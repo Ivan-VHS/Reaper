@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import os
 import re
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -216,7 +217,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     compose_parser.add_argument("--overwrite", action="store_true")
     compose_parser.add_argument("--chunk-size", type=int, default=_DEFAULT_CHUNK_SIZE)
     compose_parser.add_argument("--max-bytes", type=int)
-    args = parser.parse_args(argv)
+    arguments = list(argv) if argv is not None else sys.argv[1:]
+    if arguments and arguments[0] == "addon":
+        from .neko_addons import main as addon_main
+        return addon_main(arguments[1:])
+    args = parser.parse_args(arguments)
     try:
         if args.command == "extension":
             print(extension_pair(args.path))
