@@ -1,4 +1,5 @@
 #include "reaper/harw.h"
+#include "reaper/crc32c.h"
 
 #include <inttypes.h>
 #include <limits.h>
@@ -18,21 +19,12 @@ static void set_error(ReaperHarwError *error, int code, uint64_t offset,
 static uint32_t crc32c_update(uint32_t crc, const unsigned char *bytes,
                               size_t length)
 {
-    for (size_t i = 0u; i < length; ++i) {
-        crc ^= (uint32_t)bytes[i];
-        for (unsigned bit = 0u; bit < 8u; ++bit) {
-            const uint32_t mask = (uint32_t)-(int32_t)(crc & 1u);
-            crc = (crc >> 1u) ^ (UINT32_C(0x82F63B78) & mask);
-        }
-    }
-    return crc;
+    return reaper_crc32c_update(crc, bytes, length);
 }
 
 uint32_t reaper_harw_crc32c(const void *data, size_t length)
 {
-    if (data == NULL && length != 0u) return 0u;
-    return crc32c_update(UINT32_MAX, (const unsigned char *)data, length)
-           ^ UINT32_MAX;
+    return reaper_crc32c(data, length);
 }
 
 static int utf8_valid(const unsigned char *s, size_t length)
