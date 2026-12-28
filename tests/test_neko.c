@@ -22,7 +22,7 @@ static void test_arbitrary_file_extensions(void)
     assert(reaper_neko_extension_pair("archive.tar.GZ", second, sizeof second) == REAPER_NEKO_OK);
     assert(strcmp(second, "gz") == 0);
     assert(reaper_neko_compose_file_extension("photo.JPEG", "archive.tar.GZ", code, sizeof code) == REAPER_NEKO_OK);
-    assert(strcmp(code, "jegz") == 0);
+    assert(strcmp(code, "jpgz") == 0);
     assert(reaper_neko_extension_pair("notes.x", first, sizeof first) == REAPER_NEKO_OK);
     assert(first[0] == 'x' && first[1] >= 'a' && first[1] <= 'z');
     assert(reaper_neko_extension_pair(".gitignore", first, sizeof first) == REAPER_NEKO_OK);
