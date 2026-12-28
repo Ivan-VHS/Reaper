@@ -1,0 +1,15 @@
+module image::pipeline
+
+import graphics::renderer
+
+const MAX_WIDTH := 1920
+
+craft fit_canvas(width: Int, height: Int) {
+    when width > MAX_WIDTH {
+        yield renderer::scale(width, height)
+    }
+    yield renderer::preserve(width, height)
+}
+
+make title := "Spectrum preview"
+emit title
