@@ -46,25 +46,26 @@ def validate_rpr_source(source: str, filename: str = "<memory>") -> tuple[Any, .
     return tuple(checked.diagnostics)
 
 
-class RprFileEditorWindow(tk.Toplevel):
+class RprFileEditorWindow(tk.Frame):
     """Multi-document .rpr editor embedded in the Reaper Studio desktop."""
 
-    def __init__(self, master: tk.Misc, initial_path: str | Path | None = None) -> None:
+    def __init__(
+        self,
+        master: tk.Misc,
+        initial_path: str | Path | None = None,
+        *,
+        host: tk.Misc | None = None,
+    ) -> None:
         super().__init__(master)
-        self.host = master
-        self.title("RPR File Editor · Reaper Studio")
-        self.geometry("1260x820")
-        self.minsize(880, 580)
-        self.transient(master)
+        self.host = host or master
         self._documents: dict[str, _Document] = {}
         self._untitled_count = 0
-        self._palette = getattr(master, "_studio_palette", {})
+        self._palette = getattr(self.host, "_studio_palette", {})
         self._surface = self._palette.get("surface", "#171A1D")
         self._foreground = self._palette.get("fg", "#F3F4F6")
         self._muted = self._palette.get("muted", "#8A929A")
         self._accent = self._palette.get("brand", "#FFD600")
         self._build_ui()
-        self.protocol("WM_DELETE_WINDOW", self.close_window)
         self.bind("<Control-o>", lambda _event: self.open_files())
         self.bind("<Control-s>", lambda _event: self.save_current())
         self.bind("<Control-Shift-S>", lambda _event: self.save_current_as())
@@ -77,7 +78,6 @@ class RprFileEditorWindow(tk.Toplevel):
             self.open_path(Path(initial_path))
         else:
             self.new_document()
-        self.focus_force()
 
     def _build_ui(self) -> None:
         outer = ttk.Frame(self, padding=8)
@@ -85,6 +85,10 @@ class RprFileEditorWindow(tk.Toplevel):
 
         toolbar = ttk.Frame(outer, padding=(10, 8))
         toolbar.pack(fill="x", pady=(0, 7))
+        ttk.Button(
+            toolbar, text="← IDE", command=self.host.show_ide,
+            style="Studio.Toolbar.TButton",
+        ).pack(side="right", padx=(8, 0))
         for label, action, primary in (
             ("New", self.new_document, False),
             ("Open .rpr", self.open_files, False),
@@ -460,10 +464,23 @@ class RprFileEditorWindow(tk.Toplevel):
             return self.save_current()
         return True
 
-    def close_window(self) -> None:
+    def confirm_close(self) -> bool:
+        """Ask about every dirty document without destroying the embedded page."""
         for document in list(self._documents.values()):
             if not self._confirm_document_close(document):
-                return
+                return False
+        return True
+
+    def close_window(self, *, confirmed: bool = False) -> bool:
+        """Close the embedded page after its host has completed shutdown preflight."""
+        if not confirmed and not self.confirm_close():
+            return False
+        for document in list(self._documents.values()):
+            if document.highlight_job:
+                try:
+                    self.after_cancel(document.highlight_job)
+                except tk.TclError:
+                    pass
         self._documents.clear()
         try:
             if getattr(self.host, "_rpr_file_editor_window", None) is self:
@@ -471,6 +488,7 @@ class RprFileEditorWindow(tk.Toplevel):
         except (AttributeError, tk.TclError):
             pass
         self.destroy()
+        return True
 
     def _jump_to_diagnostic(self, _event: tk.Event | None = None) -> None:
         selection = self.diagnostics.selection()
