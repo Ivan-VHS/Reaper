@@ -1,0 +1,23 @@
+import "../stdlib/physical_quantities.rpr" as physical
+
+make one_meter := physical.unit_value("m")
+make one_centimeter := physical.unit_value("cm")
+make one_kilometer := physical.unit_value("km")
+make two_meters := physical.quantity_scale(one_meter, 2)
+make three_meters := physical.quantity_scale(one_meter, 3)
+make five_meters := physical.quantity_add(two_meters, three_meters)
+make area := physical.quantity_multiply(two_meters, three_meters)
+make root_area := physical.quantity_sqrt(area)
+make velocity := physical.quantity_divide(one_kilometer, physical.unit_value("s"))
+
+assert(physical.quantity_valid(five_meters), "quantity construction")
+assert(five_meters.value == 5 and five_meters.dimensions == [0, 1, 0, 0, 0], "same-dimension addition")
+assert(physical.quantity_subtract(five_meters, two_meters).value == 3, "same-dimension subtraction")
+assert(one_centimeter.value == 0.01, "centimetre scale")
+assert(one_kilometer.value == 1000, "kilometre scale")
+assert(area.value == 6 and area.dimensions == [0, 2, 0, 0, 0], "dimension multiplication")
+assert(root_area.value > 2.449489742 and root_area.value < 2.449489743, "dimension-aware square root")
+assert(velocity.value == 1000 and velocity.dimensions == [0, 1, -1, 0, 0], "dimension division")
+assert(physical.quantity_integer_power(one_meter, 2).dimensions == [0, 2, 0, 0, 0], "integer powers")
+assert(not physical.physical_dimensions_valid([0, 1, 0]), "invalid dimension length")
+emit "REAPER_PHYSICAL_QUANTITIES_CONTRACT:PASS"
