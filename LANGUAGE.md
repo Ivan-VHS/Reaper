@@ -143,7 +143,7 @@ The `std.*` names in that map are contract identifiers, not a claim that all nam
 The standard library now includes a bounded repository-analysis and planning contract at
 `reaper/stdlib/repository_fabric.rpr`. It provides a validated component registry,
 canonical taxonomy, dependency/node analysis, dead-code candidates, adaptive resource
-profiles, bundle and monolith plans, signature/change-integrity reports, cross-target
+profiles, bundle and monolith plans, content-signature and metadata-drift reports, cross-target
 admission, driver-ABI plans and documentation drafts. Diagnostics reuse the canonical
 `reaper.error.v1` envelope. Every operation is data-only:
 it does not edit source files, execute build tools, start a watcher or change devices.
