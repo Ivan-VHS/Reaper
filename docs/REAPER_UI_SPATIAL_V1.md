@@ -43,6 +43,17 @@ Example values for a Sovereign Gold surface:
 
 Albedo values are linear RGB rather than display-encoded sRGB. The matching C ABI uses ReaperUiSpatialMaterial; a host resolves local asset keys to the opaque normal_texture_id and ao_texture_id fields. Device resource handles are assigned only by a trusted host adapter.
 
+## Reaper language surface
+
+stdlib/uiux.rpr now exports a stable spatial UI vocabulary:
+- spatial_material_valid: validates linear albedo, metallic weight, roughness, AO and emissive values.
+- spatial_light_valid and spatial_environment_valid: validate directional lighting and local environment descriptors.
+- spatial_geometry_valid: validates bounded extruded rounded-rectangle dimensions.
+- spatial_button_state: maps hover/press states to extrusion depth and emissive values while honoring reduced motion.
+- spatial_render_plan: produces a capability-gated Vulkan/RT/VSM/PCF/MSDF/SDF/compute/HDR plan.
+- spatial_scene_valid: validates bounded geometry/material/light collections.
+
+The API is implemented with the current Reaper grammar (import, export craft, make, when, each, yield and assert). It does not add a keyword-only mini-language that competes with the parser. The executable language example is examples/spatial_ui_showcase.rpr; it covers both native fallback and an explicitly capable Vulkan path. Importing the module does not create a GPU device or imply that the host has initialized one.
 ## Renderer pipeline contract
 
 A conforming Vulkan adapter is expected to perform these stages in order:
