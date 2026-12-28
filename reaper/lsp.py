@@ -322,13 +322,13 @@ class LspServer:
                 continue
             modifiers = 0
             prefix = snapshot.text[max(0, span.start - 48):span.start]
-            if role == "function" and re.search(r"\\b(?:craft|scenario)\\s+$", prefix):
+            if role == "function" and re.search(r"\b(?:craft|scenario)\s+$", prefix):
                 modifiers |= 1 << modifier_types["declaration"]
-            elif role == "identifier" and re.search(r"\\b(?:vary|change|reg)\\s+$", prefix):
+            elif role == "identifier" and re.search(r"\b(?:vary|change|reg)\s+$", prefix):
                 modifiers |= 1 << modifier_types["declaration"]
             elif role == "constant":
                 modifiers |= 1 << modifier_types["readonly"]
-                if re.search(r"\\bmake\\s+$", prefix):
+                if re.search(r"\bmake\s+$", prefix):
                     modifiers |= 1 << modifier_types["declaration"]
             elif role == "builtin":
                 modifiers |= 1 << modifier_types["defaultLibrary"]
