@@ -40,13 +40,17 @@ def version(root: Path) -> str:
 
 
 def source_files(root: Path) -> list[Path]:
+    candidates = None
     if (root / ".git").exists():
-        result = subprocess.run(
-            ["git", "-C", str(root), "ls-files", "-z"],
-            check=True, capture_output=True, timeout=20,
-        )
-        candidates = [Path(os.fsdecode(item)) for item in result.stdout.split(b"\0") if item]
-    else:
+        try:
+            result = subprocess.run(
+                ["git", "-C", str(root), "ls-files", "-z"],
+                check=True, capture_output=True, timeout=20,
+            )
+            candidates = [Path(os.fsdecode(item)) for item in result.stdout.split(b"\0") if item]
+        except (OSError, subprocess.SubprocessError):
+            candidates = None
+    if candidates is None:
         candidates = []
         for current, dirs, names in os.walk(root, followlinks=False):
             base = Path(current)
