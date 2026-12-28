@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import argparse
 import math
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +20,7 @@ from .gui_builder_project import (
     validate_project,
 )
 from .parser import parse
+from .ui_builder import UIBuilderError, _format_reaper_value
 
 SOURCE_SCHEMA = "reaper.gui-builder.source.v1"
 MAX_SOURCE_BYTES = 1_000_000
@@ -188,6 +191,97 @@ def load_rpr_project(
     except (OSError, UnicodeError) as exc:
         raise GuiBuilderRprError(f"cannot read {source_path}: {exc}") from exc
     return project_from_rpr_source(source, declaration, str(source_path))
+
+
+def project_to_payload(project: dict[str, Any]) -> list[Any]:
+    """Convert a validated RGUI project into the stable v1 Reaper source envelope."""
+    try:
+        validate_project(project)
+        resolve_project_layout(project)
+    except (GuiBuilderProjectError, TypeError, ValueError) as exc:
+        raise GuiBuilderRprError(f"invalid RGUI project: {exc}") from exc
+
+    nodes: list[list[Any]] = []
+    for node in project["nodes"]:
+        frame = node["frame"]
+        row = [
+            node["id"], node["parent_id"], node["component"], node["layout"],
+            frame["x"], frame["y"], frame["width"], frame["height"],
+            node["min_width"], node["min_height"],
+            node["max_width"], node["max_height"],
+            node.get("gap", 0), node.get("grid_columns", 0),
+            node.get("dock_edge", "none"),
+            node.get("visible", True), node.get("enabled", True),
+            node.get("text", ""), node.get("on_click", ""),
+            node.get("event_message", ""),
+        ]
+        nodes.append(row)
+
+    metadata = project.get("metadata", {})
+    theme = project.get("theme", {})
+    return [
+        SOURCE_SCHEMA,
+        project["document_id"],
+        project["root_id"],
+        [project["viewport"]["width"], project["viewport"]["height"]],
+        nodes,
+        [
+            metadata.get("title", ""),
+            metadata.get("description", ""),
+            metadata.get("locale", "en"),
+            metadata.get("theme", "custom"),
+            metadata.get("version", "1.0.0"),
+        ],
+        [theme[field] for field in THEME_FIELDS],
+    ]
+
+
+def serialize_rpr_project(
+    project: dict[str, Any], declaration: str = "layout"
+) -> str:
+    """Serialize a project as one immutable, canonical .rpr make declaration."""
+    if (
+        not isinstance(declaration, str)
+        or not declaration.isascii()
+        or not declaration.isidentifier()
+    ):
+        raise GuiBuilderRprError("declaration name must be an ASCII Reaper identifier")
+    payload = project_to_payload(project)
+    try:
+        literal = _format_reaper_value(payload)
+    except UIBuilderError as exc:
+        raise GuiBuilderRprError(f"cannot serialize RGUI project: {exc}") from exc
+    return f"make {declaration} := {literal}\\n"
+
+
+def save_rpr_project(
+    project: dict[str, Any],
+    path: str | Path,
+    declaration: str = "layout",
+) -> Path:
+    """Atomically save a project as an editable .rpr data declaration."""
+    destination = Path(path)
+    source = serialize_rpr_project(project, declaration)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary_name: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", newline="\\n", dir=destination.parent,
+            prefix=f".{destination.name}.", suffix=".tmp", delete=False,
+        ) as stream:
+            temporary_name = stream.name
+            stream.write(source)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_name, destination)
+    except OSError:
+        if temporary_name:
+            try:
+                os.unlink(temporary_name)
+            except OSError:
+                pass
+        raise
+    return destination
 
 
 def main(argv: list[str] | None = None) -> int:
