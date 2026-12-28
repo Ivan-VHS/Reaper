@@ -1,0 +1,244 @@
+# Reaper-owned VentuSample offline pipeline contract v1.
+# Reaper owns admission, lifecycle, resource policy and federation dispatch.
+# VentuSample keeps native synthesis, DSP, I/O and pack serialization.
+# No operation in this module performs file I/O or enters an audio callback.
+
+import "../../backend/federation.v1.rpr" as federation
+
+export make VENTU_SAMPLE_BINDING_ID := "RPR-FED-005"
+export make VENTU_SAMPLE_ADAPTER_ID := "ventusample.audio"
+export make VENTU_RENDER_REQUEST_SCHEMA := "ventusample.offline-render.v2"
+export make VENTU_RENDER_REQUEST_FIELDS := 23
+export make VENTU_MAX_RENDER_FRAMES := 345600000
+export make VENTU_MAX_EFFECTS := 24
+export make VENTU_MAX_ROUTE_EDGES := 128
+export make VENTU_MAX_EFFECT_CHAIN_MEMORY_MIB := 2048
+export make VENTU_MAX_EFFECT_CHAIN_TAIL_MS := 600000
+
+export craft binding_valid() {
+    make row := federation["backend_federation_find"](VENTU_SAMPLE_BINDING_ID)
+    when kind(row) != "list" or size(row) != 8 { yield false }
+    yield row[1] == "ventusample" and
+        row[2] == "Ivan-VHS/VentuSample" and
+        row[3] == "audio_workbench" and
+        row[4] == VENTU_SAMPLE_ADAPTER_ID and
+        row[6] == "consumer" and
+        row[7] == "offline-audio-processing"
+}
+
+export craft text_bounded(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+export craft integer_bounded(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft local_relative_path_valid(path) {
+    when not text_bounded(path, 2048) { yield false }
+    when starts_with(path, "/") or starts_with(path, "\\") or
+         contains(path, "\\") or contains(path, ":") or
+         contains(path, "//") or contains(path, "..") {
+        yield false
+    }
+    each segment in split(path, "/") {
+        when segment == "" or segment == "." or segment == ".." { yield false }
+    }
+    yield true
+}
+
+export craft sample_rate_valid(rate) {
+    yield contains([22050, 44100, 48000, 88200, 96000, 176400, 192000], rate)
+}
+
+export craft sample_format_valid(format_name) {
+    yield format_name == "wav_pcm16" or format_name == "wav_pcm24" or
+        format_name == "wav_float32" or format_name == "flac_pcm24"
+}
+
+export craft effect_type_valid(effect_type) {
+    yield contains(["gain", "eq", "filter", "saturation", "compressor", "limiter", "delay", "reverb", "stereo_width", "noise_gate"], effect_type)
+}
+
+# Effect row: [slot_id, effect_type, enabled, trusted_local, deterministic, memory_mib, tail_ms].
+export craft effect_chain_valid(effects) {
+    when kind(effects) != "list" or size(effects) > VENTU_MAX_EFFECTS { yield false }
+    vary slot_ids := []
+    vary total_memory_mib := 0
+    vary total_tail_ms := 0
+    each effect in effects {
+        when kind(effect) != "list" or size(effect) != 7 { yield false }
+        when not text_bounded(effect[0], 64) or not effect_type_valid(effect[1]) { yield false }
+        when kind(effect[2]) != "boolean" or kind(effect[3]) != "boolean" or kind(effect[4]) != "boolean" { yield false }
+        when effect[3] != true or effect[4] != true { yield false }
+        when not integer_bounded(effect[5], 0, 256) or not integer_bounded(effect[6], 0, 180000) { yield false }
+        when contains(slot_ids, effect[0]) { yield false }
+        change slot_ids := push(slot_ids, effect[0])
+        change total_memory_mib := total_memory_mib + effect[5]
+        change total_tail_ms := total_tail_ms + effect[6]
+        when total_memory_mib > VENTU_MAX_EFFECT_CHAIN_MEMORY_MIB or
+             total_tail_ms > VENTU_MAX_EFFECT_CHAIN_TAIL_MS { yield false }
+    }
+    yield true
+}
+
+export craft effect_chain_memory_required_mib(effects) {
+    when not effect_chain_valid(effects) { yield -1 }
+    vary total_memory_mib := 0
+    each effect in effects {
+        change total_memory_mib := total_memory_mib + effect[5]
+    }
+    yield total_memory_mib
+}
+
+# The ordered node ranks make every accepted route acyclic by construction.
+export craft route_node_rank(node) {
+    when node == "source" or node == "generator" or node == "sample" { yield 0 }
+    when node == "bus_a" or node == "bus_b" { yield 1 }
+    when node == "master" { yield 2 }
+    when node == "output" { yield 3 }
+    yield -1
+}
+
+# Edge row: [source_node, destination_node, channel_count].
+export craft routing_graph_valid(graph) {
+    when kind(graph) != "list" or size(graph) > VENTU_MAX_ROUTE_EDGES { yield false }
+    vary edge_ids := []
+    each edge in graph {
+        when kind(edge) != "list" or size(edge) != 3 { yield false }
+        when kind(edge[0]) != "text" or kind(edge[1]) != "text" { yield false }
+        when not integer_bounded(edge[2], 1, 8) { yield false }
+        make source_rank := route_node_rank(edge[0])
+        make target_rank := route_node_rank(edge[1])
+        when source_rank < 0 or target_rank < 0 or source_rank >= target_rank { yield false }
+        make edge_id := edge[0] ++ "->" ++ edge[1]
+        when contains(edge_ids, edge_id) { yield false }
+        change edge_ids := push(edge_ids, edge_id)
+    }
+    yield true
+}
+
+export craft render_memory_required_bytes(frames, channels, effects) {
+    when not integer_bounded(frames, 1, VENTU_MAX_RENDER_FRAMES) or
+         not integer_bounded(channels, 1, 8) or not effect_chain_valid(effects) {
+        yield -1
+    }
+    # Three float32 working planes, declared effect working memory, and a fixed reserve.
+    yield frames * channels * 12 + 1048576 + effect_chain_memory_required_mib(effects) * 1048576
+}
+
+# Request layout:
+# [schema, request_id, expected_generation, project_id, preset_id, sample_rate,
+#  channels, format, frames, seed, bpm_milli, workers, memory_mib, queue_slots,
+#  timeout_ms, destination_scope, relative_output, overwrite, audio_callback,
+#  user_confirmed, deterministic, effects, routing_graph].
+export craft render_request_valid(request) {
+    when kind(request) != "list" or size(request) != VENTU_RENDER_REQUEST_FIELDS { yield false }
+    when request[0] != VENTU_RENDER_REQUEST_SCHEMA { yield false }
+    when not text_bounded(request[1], 128) or
+         not integer_bounded(request[2], 1, 1000000) or
+         not text_bounded(request[3], 128) or
+         not text_bounded(request[4], 128) { yield false }
+    when not sample_rate_valid(request[5]) or
+         not integer_bounded(request[6], 1, 8) or
+         not sample_format_valid(request[7]) or
+         not integer_bounded(request[8], 1, VENTU_MAX_RENDER_FRAMES) { yield false }
+    when not integer_bounded(request[9], 0, 2147483647) or
+         not integer_bounded(request[10], 30000, 300000) or
+         not integer_bounded(request[11], 1, 8) or
+         not integer_bounded(request[12], 64, 8192) or
+         not integer_bounded(request[13], 1, 64) or
+         not integer_bounded(request[14], 100, 3600000) { yield false }
+    when request[15] != "local_project" or not local_relative_path_valid(request[16]) { yield false }
+    when kind(request[17]) != "boolean" or kind(request[18]) != "boolean" or
+         kind(request[19]) != "boolean" or kind(request[20]) != "boolean" { yield false }
+    when request[17] != false or request[18] != false or request[20] != true { yield false }
+    when not effect_chain_valid(request[21]) or not routing_graph_valid(request[22]) { yield false }
+    when render_memory_required_bytes(request[8], request[6], request[21]) > request[12] * 1048576 { yield false }
+    yield true
+}
+
+export craft request_admission(request, operation) {
+    when not render_request_valid(request) { yield ["DENY", "RPR-VS-1001", "invalid-or-over-budget-request"] }
+    when kind(operation) != "text" { yield ["DENY", "RPR-VS-1002", "invalid-operation"] }
+    when operation == "inspect" { yield ["ADMIT", "RPR-VS-0000", "read-only-inspection"] }
+    when operation == "preview" { yield ["ADMIT", "RPR-VS-0000", "local-preview-plan"] }
+    when operation != "enqueue" and operation != "render" and operation != "package" {
+        yield ["DENY", "RPR-VS-1003", "unsupported-operation"]
+    }
+    when request[19] != true { yield ["DENY", "RPR-VS-1004", "explicit-user-confirmation-required"] }
+    yield ["ADMIT", "RPR-VS-0000", "bounded-local-offline-operation"]
+}
+
+# Queue policy: [max_workers, max_memory_mib, max_queue_slots, max_timeout_ms, max_jobs].
+export craft queue_policy_valid(policy) {
+    when kind(policy) != "list" or size(policy) != 5 { yield false }
+    yield integer_bounded(policy[0], 1, 8) and
+        integer_bounded(policy[1], 64, 16384) and
+        integer_bounded(policy[2], 1, 256) and
+        integer_bounded(policy[3], 100, 3600000) and
+        integer_bounded(policy[4], 1, 1024)
+}
+
+export craft queue_admission(request, policy, queue_depth, reserved_memory_mib) {
+    when not render_request_valid(request) or not queue_policy_valid(policy) { yield "deny-invalid-queue-input" }
+    when not integer_bounded(queue_depth, 0, policy[2]) or
+         not integer_bounded(reserved_memory_mib, 0, policy[1]) { yield "deny-invalid-queue-depth-or-reservation" }
+    when request[11] > policy[0] { yield "deny-worker-limit" }
+    when request[12] > policy[1] { yield "deny-memory-policy" }
+    when reserved_memory_mib + request[12] > policy[1] { yield "deny-memory-pressure" }
+    when request[13] > policy[2] { yield "deny-requested-queue-slots" }
+    when request[14] > policy[3] { yield "deny-timeout-policy" }
+    when queue_depth >= policy[2] { yield "deny-queue-full" }
+    when queue_depth >= policy[4] { yield "deny-job-capacity" }
+    yield "admit-bounded-queue"
+}
+
+export craft job_transition_valid(previous, next) {
+    when previous == "draft" { yield next == "previewed" or next == "cancelled" }
+    when previous == "previewed" { yield next == "queued" or next == "cancelled" }
+    when previous == "queued" { yield next == "rendering" or next == "cancelled" }
+    when previous == "rendering" { yield next == "completed" or next == "failed" or next == "cancelled" }
+    when previous == "failed" { yield next == "queued" or next == "cancelled" }
+    yield false
+}
+
+export craft cancellation_decision(state) {
+    when state == "queued" or state == "rendering" { yield "request-cooperative-cancellation" }
+    when state == "completed" or state == "failed" or state == "cancelled" { yield "deny-terminal-job-state" }
+    yield "deny-unknown-job-state"
+}
+
+export craft retry_decision(state, error_code, attempt) {
+    when state != "failed" or not integer_bounded(attempt, 0, 2) { yield "deny-retry-state-or-budget" }
+    when attempt >= 2 { yield "deny-retry-limit" }
+    when error_code == "worker_unavailable" or error_code == "temporary_resource_exhaustion" or error_code == "transient_io_error" {
+        yield "admit-bounded-retry"
+    }
+    yield "deny-nontransient-error"
+}
+
+export craft deadline_decision(now_ms, deadline_ms) {
+    when not integer_bounded(now_ms, 0, 9007199254740991) or
+         not integer_bounded(deadline_ms, 1, 9007199254740991) { yield "deny-invalid-deadline" }
+    when now_ms >= deadline_ms { yield "deny-deadline-exceeded" }
+    yield "admit-before-deadline"
+}
+
+export craft mutation_decision(operation_id, expected_generation, current_generation, operation_seen) {
+    when not text_bounded(operation_id, 128) or
+         not integer_bounded(expected_generation, 1, 1000000) or
+         not integer_bounded(current_generation, 1, 1000000) or
+         kind(operation_seen) != "boolean" { yield "deny-invalid-mutation-envelope" }
+    when operation_seen == true { yield "replay-existing-operation" }
+    when expected_generation != current_generation { yield "deny-generation-conflict" }
+    yield "admit-versioned-mutation"
+}
+
+export craft stable_error_message(code) {
+    when code == "RPR-VS-1001" { yield "The offline render request is invalid or exceeds its declared budget." }
+    when code == "RPR-VS-1002" { yield "The requested operation value is invalid." }
+    when code == "RPR-VS-1003" { yield "The requested operation is not supported by this contract version." }
+    when code == "RPR-VS-1004" { yield "A confirmed local user action is required before mutation." }
+    yield "Unknown VentuSample/Reaper contract error."
+}
