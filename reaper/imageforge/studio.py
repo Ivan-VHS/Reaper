@@ -11,7 +11,7 @@ class ImageForgeStudio(ttk.Frame):
         self.root = host or parent
         self.engine = engine
         self._closing = False
-        style = ttk.Style(root)
+        style = ttk.Style(self.root)
         style.configure("ImageForge.TFrame", background="#101010")
         style.configure("ImageForge.Panel.TFrame", background="#1A1A1A")
         style.configure("ImageForge.TLabel", background="#101010", foreground="#EEEEEE", font=("Segoe UI", 10))
@@ -34,11 +34,11 @@ class ImageForgeStudio(ttk.Frame):
         right.pack(side="left", fill="both", expand=True)
         ttk.Label(left, text="MODEL", style="ImageForge.Panel.TLabel").pack(anchor="w")
         self.model_var = tk.StringVar()
-        self.models = ttk.Combobox(left, textvariable=self.model_var, state="readonly", width=34)
+        self.models = ttk.Combobox(left, textvariable=self.model_var, state="readonly", width=34, style="ImageForge.TCombobox")
         self.models.pack(fill="x", pady=(4, 12))
-        ttk.Label(left, text="TASK", style="Panel.TLabel").pack(anchor="w")
+        ttk.Label(left, text="TASK", style="ImageForge.Panel.TLabel").pack(anchor="w")
         self.task_var = tk.StringVar(value="text2img")
-        ttk.Combobox(left, textvariable=self.task_var, state="readonly",
+        ttk.Combobox(left, textvariable=self.task_var, state="readonly", style="ImageForge.TCombobox",
                      values=("text2img", "img2img", "inpaint", "outpaint", "upscale", "controlnet")).pack(fill="x", pady=(4, 12))
         ttk.Label(left, text="PROMPT", style="Panel.TLabel").pack(anchor="w")
         self.prompt = tk.Text(left, width=38, height=7, wrap="word", bg="#252525", fg="#EEEEEE",
@@ -55,11 +55,11 @@ class ImageForgeStudio(ttk.Frame):
                                ("STRENGTH", "0.65"), ("CONTROLNET SCALE", "1.0"), ("IMAGES (1–8)", "1")):
             ttk.Label(left, text=label, style="Panel.TLabel").pack(anchor="w")
             var = tk.StringVar(value=default)
-            ttk.Entry(left, textvariable=var).pack(fill="x", pady=(3, 7))
+            ttk.Entry(left, textvariable=var, style="ImageForge.TEntry").pack(fill="x", pady=(3, 7))
             self.vars[label] = var
         ttk.Label(left, text="SCHEDULER", style="Panel.TLabel").pack(anchor="w")
         self.scheduler_var = tk.StringVar(value="dpmpp")
-        ttk.Combobox(left, textvariable=self.scheduler_var, state="readonly",
+        ttk.Combobox(left, textvariable=self.scheduler_var, state="readonly", style="ImageForge.TCombobox",
                      values=("default", "dpmpp", "euler", "ddim", "unipc")).pack(fill="x", pady=(3, 8))
         self.image_var, self.mask_var, self.lora_var = tk.StringVar(), tk.StringVar(), tk.StringVar()
         self._file_row(left, "SOURCE / CONTROL IMAGE", self.image_var, self._choose_image)
@@ -81,8 +81,8 @@ class ImageForgeStudio(ttk.Frame):
         ttk.Label(parent, text=label, style="Panel.TLabel").pack(anchor="w")
         row = ttk.Frame(parent, style="ImageForge.Panel.TFrame")
         row.pack(fill="x", pady=(3, 10))
-        ttk.Entry(row, textvariable=variable).pack(side="left", fill="x", expand=True)
-        ttk.Button(row, text="…", width=3, command=callback).pack(side="left", padx=(5, 0))
+        ttk.Entry(row, textvariable=variable, style="ImageForge.TEntry").pack(side="left", fill="x", expand=True)
+        ttk.Button(row, text="…", width=3, command=callback, style="ImageForge.TButton").pack(side="left", padx=(5, 0))
 
     def _refresh_models(self):
         try:
@@ -102,7 +102,7 @@ class ImageForgeStudio(ttk.Frame):
             self.image_var.set(path)
 
     def _choose_mask(self):
-        path = filedialog.askopenfilename(filetypes=(("Images", "*.png *.jpg *.jpeg *.webp"), ("All files", "*.*")))
+        path = filedialog.askopenfilename(parent=self, filetypes=(("Images", "*.png *.jpg *.jpeg *.webp"), ("All files", "*.*")))
         if path:
             self.mask_var.set(path)
 
