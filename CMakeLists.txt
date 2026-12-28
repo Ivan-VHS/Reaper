@@ -510,6 +510,15 @@ if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
 
+# Optional C# Reaper Vision NativeAOT adapter. Disabled by default: the trusted
+# host must explicitly enable the loader and supply the managed native artifact.
+option(REAPER_ENABLE_VISION_ADAPTER
+    "Build and link the opt-in Reaper Vision NativeAOT adapter host" OFF)
+if(REAPER_ENABLE_VISION_ADAPTER)
+    add_subdirectory(integrations/reaper-vision/native)
+    target_link_libraries(reaper_core PUBLIC reaper_vision_adapter_host)
+endif()
+
 # The static core is also linked into the optional shared ABI bridge.
 set_target_properties(
     reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog
