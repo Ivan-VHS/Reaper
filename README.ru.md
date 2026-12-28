@@ -3,7 +3,6 @@
 <p align="center"><strong>Язык системного программирования общего назначения и инструментарий разработчика.</strong></p>
 <p align="center">[English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Українська](README.uk.md)</p>
 
-<p align="center"><img src="assets/screenshots/reaper-studio.png" alt="Превью настольной среды Reaper Studio" width="100%"></p>
 
 ## О проекте
 
