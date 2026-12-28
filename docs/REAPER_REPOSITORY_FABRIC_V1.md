@@ -42,9 +42,9 @@ All operations return either `["ok", value]` or `["err", error]`, where the nest
 - `bundle_plan(components)` groups by domain into deterministic component-bundle plans.
 - `monolith_plan(components, maximum_bytes)` proposes bounded multi-component monolith candidates; it does not link or merge binaries.
 - `file_optimizer(components, maximum_file_bytes)` reports oversized, unsigned and duplicate-signature records. It never rewrites source files.
-- `signature_radar(baseline, current)` compares caller-supplied snapshots for additions, changes, removals, unchanged records and unsigned components.
+- `signature_radar(baseline, current)` compares caller-supplied snapshots for additions, content changes, metadata drift (owner/path/dependencies/effects/targets), removals, unchanged records and unsigned components.
 - `snitch_scan(baseline, current)` exposes that comparison as an explicit change-integrity scan; it is not a background watcher or network monitor.
-- `watchdog_report(baseline, current)` highlights changed/removed protected records and requires review.
+- `watchdog_report(baseline, current)` highlights changed/removed protected records, protection downgrades and metadata drift, and requires review.
 - `cross_compile_plan(components, target)` admits only components that explicitly declare a matching target. It does not invoke a compiler.
 - `driver_adaptation_plan(components, target_os, target_abi)` emits review-only ABI plans for driver-contract records. It never installs, loads or modifies a driver.
 - `documentation_draft(component)` emits a deterministic Markdown draft from declared component fields and marks unavailable purpose/interface information explicitly.
