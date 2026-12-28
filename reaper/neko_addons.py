@@ -295,7 +295,7 @@ def _module_json(module: NekoAddonModule) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="reaper-neko addon",
-        description="Inspect and validate Reaper's NEKO polyglot add-on polyglot add-on catalog.",
+        description="Inspect and validate the NEKO polyglot add-on catalog.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
