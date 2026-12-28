@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reaper-ril"
+version = "0.1.0"
+description = "An optional typed low-level instruction-language and LLVM compiler package for Reaper"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Reaper RIL contributors" }]
+
+[project.scripts]
+rilc = "rilc.cli:main"
+
+[tool.setuptools]
+packages = ["rilc"]
