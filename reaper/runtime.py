@@ -55,6 +55,7 @@ from .memory import HeapLimitError, MemoryManager, RegionError
 from .zdmo import ObscuraPool, ZDMOError, display as zdmo_display, issue_medal, member_value as zdmo_member
 from .capsule import CapsuleStore
 from .modules import ModuleError, ModuleLoader
+from .neuro456 import Neuro456
 from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
 from .source import SourceMap
