@@ -1,0 +1,70 @@
+# Error Envelope v1 — structured application error values.
+# These records are data contracts, not compiler diagnostics or thrown exceptions.
+
+export make ERROR_SCHEMA := "reaper.error.v1"
+export make ERROR_SEVERITIES := ["error", "warning", "info"]
+
+craft error_text_valid(value) {
+    yield kind(value) == "text" and size(value) > 0
+}
+
+export craft error_validate(value) {
+    when kind(value) != "list" or size(value) != 6 {
+        yield ["err", "RPR-APP-ERROR-0001", "error envelope must contain six fields"]
+    }
+    when value[0] != ERROR_SCHEMA {
+        yield ["err", "RPR-APP-ERROR-0002", "unsupported error envelope schema"]
+    }
+    when not error_text_valid(value[1]) or not error_text_valid(value[2]) {
+        yield ["err", "RPR-APP-ERROR-0003", "error code and message must be non-empty text"]
+    }
+    when not error_text_valid(value[3]) {
+        yield ["err", "RPR-APP-ERROR-0004", "source must be non-empty text"]
+    }
+    when not contains(ERROR_SEVERITIES, value[4]) {
+        yield ["err", "RPR-APP-ERROR-0005", "severity must be error, warning or info"]
+    }
+    when kind(value[5]) != "list" {
+        yield ["err", "RPR-APP-ERROR-0006", "context must be a list"]
+    }
+    yield ["ok", value]
+}
+
+export craft error_make(code, message, source, severity, context) {
+    make candidate := [ERROR_SCHEMA, code, message, source, severity, context]
+    make checked := error_validate(candidate)
+    when checked[0] != "ok" {
+        yield checked
+    }
+    yield ["ok", candidate]
+}
+
+export craft error_add_context(value, context_item) {
+    make checked := error_validate(value)
+    when checked[0] != "ok" {
+        yield checked
+    }
+    when not error_text_valid(context_item) {
+        yield ["err", "RPR-APP-ERROR-0007", "context entry must be non-empty text"]
+    }
+    yield ["ok", [
+        value[0], value[1], value[2], value[3], value[4],
+        push(value[5], context_item)
+    ]]
+}
+
+export craft error_to_outcome(value) {
+    make checked := error_validate(value)
+    when checked[0] != "ok" {
+        yield checked
+    }
+    yield ["err", value[1], value[2], value[3], value[5]]
+}
+
+export craft error_render(value) {
+    make checked := error_validate(value)
+    when checked[0] != "ok" {
+        yield "INVALID_ERROR_ENVELOPE"
+    }
+    yield value[1] ++ " [" ++ value[4] ++ "]: " ++ value[2]
+}
