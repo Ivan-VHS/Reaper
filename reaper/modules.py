@@ -179,7 +179,7 @@ class ModuleLoader:
         """
         graph = self.scan(entry, syntax)
         modules: dict[str, dict[str, Any]] = {}
-        from .typecheck import TypeChecker
+        from .typecheck import check_tree
 
         for filename in sorted(graph):
             path = Path(filename)
@@ -196,7 +196,7 @@ class ModuleLoader:
             except UnicodeError as error:
                 raise ModuleError(f"module is not valid UTF-8: {path}") from error
             tree = parse(source, filename, syntax=syntax if filename == self._canonical(Path(entry)) else None)
-            checked = TypeChecker(filename).check(tree)
+            checked = check_tree(tree, filename)
             summaries = {item.name: item for item in checked.function_effects}
             exports: list[dict[str, Any]] = []
 
