@@ -1,0 +1,37 @@
+# Reaper language facade for NEKO Runtime requests.
+#
+# This module is deliberately pure. It constructs launch/package requests;
+# only the explicit host command "reaper neko run" can start a process.
+
+export craft neko_runtime_profile() {
+    yield {
+        "schema": "reaper.neko.runtime.v1",
+        "package_command": "reaper neko package",
+        "inspect_command": "reaper neko inspect",
+        "run_command": "reaper neko run",
+        "environment_command": "reaper neko env",
+        "automatic_execution": false,
+        "integrity": "sha256",
+        "execution_boundary": "explicit host supervisor"
+    }
+}
+
+export craft neko_launch_request(package_path, component, arguments) {
+    yield {
+        "schema": "reaper.neko.launch-request.v1",
+        "package": package_path,
+        "component": component,
+        "arguments": arguments,
+        "operator_action_required": true
+    }
+}
+
+export craft neko_package_request(first_path, second_path, entrypoint) {
+    yield {
+        "schema": "reaper.neko.package-request.v1",
+        "first": first_path,
+        "second": second_path,
+        "entrypoint": entrypoint,
+        "operation": "package"
+    }
+}
