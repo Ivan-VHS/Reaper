@@ -44,11 +44,26 @@ craft bc_parameter_index(parameters, name) {
 }
 
 craft bc_verify_function(function_item) {
-    when size(function_item) != 4 or function_item[0] != "FUNCTION" {
-        yield ["ERROR", "invalid bytecode function"]
+    when kind(function_item) != "list" {
+        yield ["ERROR", "bytecode function record must be a list"]
+    }
+    when size(function_item) != 4 {
+        yield ["ERROR", "bytecode function record must contain four fields"]
+    }
+    when kind(function_item[0]) != "text" or function_item[0] != "FUNCTION" {
+        yield ["ERROR", "invalid bytecode function tag"]
+    }
+    when kind(function_item[1]) != "text" {
+        yield ["ERROR", "bytecode function name must be text"]
     }
     when size(function_item[1]) == 0 {
         yield ["ERROR", "bytecode function name must not be empty"]
+    }
+    when kind(function_item[2]) != "list" {
+        yield ["ERROR", "bytecode parameters must be a list"]
+    }
+    when kind(function_item[3]) != "list" {
+        yield ["ERROR", "bytecode instructions must be a list"]
     }
 
     make parameters := function_item[2]
@@ -56,14 +71,29 @@ craft bc_verify_function(function_item) {
     when size(code) == 0 {
         yield ["ERROR", "bytecode function has no instructions"]
     }
+    when size(code) > 65536 or size(parameters) > 128 {
+        yield ["ERROR", "bytecode function exceeds the v1 execution budget"]
+    }
 
     vary parameter_names := []
     vary parameter_indices := []
     vary parameter_cursor := 0
     loop while parameter_cursor < size(parameters) {
         make parameter := parameters[parameter_cursor]
-        when size(parameter) != 3 or parameter[0] != "PARAM" or size(parameter[1]) == 0 {
-            yield ["ERROR", "invalid bytecode parameter record"]
+        when kind(parameter) != "list" {
+            yield ["ERROR", "bytecode parameter record must be a list"]
+        }
+        when size(parameter) != 3 {
+            yield ["ERROR", "bytecode parameter record must contain three fields"]
+        }
+        when kind(parameter[0]) != "text" or parameter[0] != "PARAM" {
+            yield ["ERROR", "invalid bytecode parameter tag"]
+        }
+        when kind(parameter[1]) != "text" or size(parameter[1]) == 0 {
+            yield ["ERROR", "bytecode parameter name must be non-empty text"]
+        }
+        when kind(parameter[2]) != "number" or parameter[2] % 1 != 0 {
+            yield ["ERROR", "bytecode parameter index must be an integer"]
         }
         when bc_has_value(parameter_names, parameter[1]) {
             yield ["ERROR", "duplicate bytecode parameter name"]
@@ -86,27 +116,39 @@ craft bc_verify_function(function_item) {
 
     loop while pc < size(code) {
         make instruction := code[pc]
+        when kind(instruction) != "list" {
+            yield ["ERROR", "bytecode instruction must be a list"]
+        }
         when size(instruction) == 0 {
             yield ["ERROR", "empty bytecode instruction"]
+        }
+        when kind(instruction[0]) != "text" {
+            yield ["ERROR", "bytecode opcode must be text"]
         }
         when returned {
             yield ["ERROR", "bytecode instruction appears after RETURN"]
         }
 
         when instruction[0] == "PUSH_CONST" {
-            when size(instruction) != 3 or not bc_type_is_valid(instruction[1]) {
+            when size(instruction) != 3 or kind(instruction[1]) != "text" or not bc_type_is_valid(instruction[1]) {
                 yield ["ERROR", "invalid PUSH_CONST instruction"]
             }
             change depth := depth + 1
         } otherwise {
             when instruction[0] == "PUSH_ARG" {
-                when size(instruction) != 2 or instruction[1] < 0 or instruction[1] >= size(parameters) {
+                when size(instruction) != 2 {
+                    yield ["ERROR", "invalid PUSH_ARG instruction shape"]
+                }
+                when kind(instruction[1]) != "number" or instruction[1] % 1 != 0 {
+                    yield ["ERROR", "PUSH_ARG index must be an integer"]
+                }
+                when instruction[1] < 0 or instruction[1] >= size(parameters) {
                     yield ["ERROR", "PUSH_ARG references an invalid parameter"]
                 }
                 change depth := depth + 1
             } otherwise {
                 when instruction[0] == "UNARY" {
-                    when size(instruction) != 2 or not bc_unary_operator_is_valid(instruction[1]) {
+                    when size(instruction) != 2 or kind(instruction[1]) != "text" or not bc_unary_operator_is_valid(instruction[1]) {
                         yield ["ERROR", "invalid UNARY bytecode instruction"]
                     }
                     when depth < 1 {
@@ -114,7 +156,7 @@ craft bc_verify_function(function_item) {
                     }
                 } otherwise {
                     when instruction[0] == "BINARY" {
-                        when size(instruction) != 2 or not bc_binary_operator_is_valid(instruction[1]) {
+                        when size(instruction) != 2 or kind(instruction[1]) != "text" or not bc_binary_operator_is_valid(instruction[1]) {
                             yield ["ERROR", "invalid BINARY bytecode instruction"]
                         }
                         when depth < 2 {
@@ -152,8 +194,20 @@ craft bc_verify_function(function_item) {
 }
 
 export craft bc_verify(module_item) {
-    when size(module_item) != 3 or module_item[0] != "REAPER_BC" or module_item[1] != 1 {
-        yield ["ERROR", "unsupported bytecode header or version"]
+    when kind(module_item) != "list" {
+        yield ["ERROR", "bytecode module must be a list"]
+    }
+    when size(module_item) != 3 {
+        yield ["ERROR", "bytecode module header must contain exactly three fields"]
+    }
+    when kind(module_item[0]) != "text" or module_item[0] != "REAPER_BC" {
+        yield ["ERROR", "unsupported bytecode magic"]
+    }
+    when kind(module_item[1]) != "number" or module_item[1] % 1 != 0 or module_item[1] != 1 {
+        yield ["ERROR", "unsupported bytecode version"]
+    }
+    when kind(module_item[2]) != "list" {
+        yield ["ERROR", "bytecode function table must be a list"]
     }
     when size(module_item[2]) == 0 {
         yield ["ERROR", "bytecode module must contain at least one function"]
@@ -163,8 +217,14 @@ export craft bc_verify(module_item) {
     vary index := 0
     loop while index < size(module_item[2]) {
         make function_item := module_item[2][index]
-        when size(function_item) != 4 or function_item[0] != "FUNCTION" {
+        when kind(function_item) != "list" {
+            yield ["ERROR", "function table entry must be a list"]
+        }
+        when size(function_item) != 4 or kind(function_item[0]) != "text" or function_item[0] != "FUNCTION" {
             yield ["ERROR", "invalid function in bytecode module"]
+        }
+        when kind(function_item[1]) != "text" {
+            yield ["ERROR", "bytecode function name must be text"]
         }
         when bc_has_value(names, function_item[1]) {
             yield ["ERROR", "duplicate bytecode function name"]
