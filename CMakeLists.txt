@@ -393,7 +393,17 @@ set_target_properties(reaper_semantic_obligations PROPERTIES POSITION_INDEPENDEN
 # Canonical coarse source-language effect vocabulary (distinct from target effects).
 add_library(reaper_source_effect_registry STATIC src/effect_registry.c)
 target_include_directories(reaper_source_effect_registry PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_source_effect_registry PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set_target_properties(reaper_source_effect_registry PROPERTIES
+    C_STANDARD 17
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
+if(MSVC)
+    target_compile_options(reaper_source_effect_registry PRIVATE /W4)
+else()
+    target_compile_options(reaper_source_effect_registry PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
