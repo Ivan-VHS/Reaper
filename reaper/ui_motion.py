@@ -405,7 +405,13 @@ class MotionController:
             self._toast_after_id = None
 
     def cancel(self) -> None:
-        """Cancel a pending animation and leave the window fully visible."""
+        """Cancel pending animations and status-strip notifications."""
+        if self._toast_after_id is not None:
+            try:
+                self.root.after_cancel(self._toast_after_id)
+            except tk.TclError:
+                pass
+            self._toast_after_id = None
         if self._after_id is not None:
             try:
                 self.root.after_cancel(self._after_id)
