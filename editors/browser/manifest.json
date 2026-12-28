@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Reaper Syntax — MORA",
+  "name": "Reaper Spectrum — Browser Syntax",
   "version": "0.3.0",
-  "description": "Local Reaper Spectrum highlighting for Reaper/MOST source on GitHub, Gists, GitLab, Bitbucket, Codeberg and SourceHut.",
+  "description": "Local semantic syntax highlighting for Reaper source across major code-hosting sites.",
   "permissions": [],
   "host_permissions": [
     "https://github.com/*",
@@ -33,7 +33,7 @@
   ],
   "browser_specific_settings": {
     "gecko": {
-      "id": "reaper-syntax-mora@ivan-vhs.local",
+      "id": "reaper-spectrum@ivan-vhs.local",
       "strict_min_version": "109.0"
     }
   }
