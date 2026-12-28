@@ -124,6 +124,7 @@ BUILTINS = (
     "metric_dot",
     "minkowski_interval",
     "multiply",
+    "neko",
     "none",
     "normalize_vector",
     "number",

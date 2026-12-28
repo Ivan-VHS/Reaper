@@ -57,6 +57,10 @@ BUILTIN_EFFECTS: dict[str, frozenset[str]] = {
     "maza_links": frozenset({"network"}),
     "maza_refresh": frozenset({"network"}),
     "maza_detach": frozenset({"network"}),
+    "neko.pack": frozenset({"io"}),
+    "neko.verify": frozenset({"io"}),
+    "neko.inspect": frozenset({"io"}),
+    "neko.unpack": frozenset({"io"}),
 }
 
 
@@ -128,19 +132,28 @@ def analyze_effects(
         (module_calls if owner is None else calls[owner]).add(callee)
 
     def invoked_name(node: Node) -> str | None:
+        def callable_name(target: Node) -> str | None:
+            if target.kind == "name":
+                return target.value
+            if target.kind == "member":
+                children = target.children or []
+                if children and children[0].kind == "name":
+                    return f"{children[0].value}.{target.value}"
+            return None
+
         if node.kind == "call":
             children = node.children or []
-            return children[0].value if children and children[0].kind == "name" else None
+            return callable_name(children[0]) if children else None
         if node.kind == "binary" and node.value == "::":
             children = node.children or []
             if len(children) < 2:
                 return None
             target = children[1]
-            if target.kind == "name":
-                return target.value
+            if target.kind in {"name", "member"}:
+                return callable_name(target)
             if target.kind == "call":
                 target_children = target.children or []
-                return target_children[0].value if target_children and target_children[0].kind == "name" else None
+                return callable_name(target_children[0]) if target_children else None
         return None
 
     def scan(node: Node, owner: str | None) -> None:

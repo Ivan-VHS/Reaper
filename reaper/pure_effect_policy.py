@@ -10,12 +10,14 @@ PURE_BUILTINS = frozenset({
     "quotient", "remainder", "is_divisible", "size", "len", "text", "to_str", "number",
     "to_int", "kind", "has_key", "get", "first", "rest", "sum", "contains", "starts_with",
     "ends_with", "token_catalog", "token_info", "token_is_reserved",
+    "neko.extension", "neko.combine_extension",
 })
 EFFECTFUL_BUILTINS = frozenset({
     "say", "ask", "file_open", "file_read", "file_write", "file_close", "with_file",
     "read_json", "write_json", "app_run", "ffi_open", "ffi_bind", "ffi_close", "pytyliki_open",
     "maza_status", "maza_links", "maza_refresh", "maza_detach", "consent_check", "consent_revoke",
     "heap_collect", "region_begin", "region_end", "emit", "throw",
+    "neko.pack", "neko.verify", "neko.inspect", "neko.unpack",
 })
 
 @dataclass(frozen=True, slots=True)
@@ -40,18 +42,29 @@ class PurePolicyResult:
 
 def _called_name(node: Any) -> str | None:
     kind = getattr(node, "kind", None)
+
+    def callable_name(target: Any) -> str | None:
+        target_kind = getattr(target, "kind", None)
+        if target_kind == "name":
+            return getattr(target, "value", None)
+        if target_kind == "member":
+            children = getattr(target, "children", None) or []
+            if children and getattr(children[0], "kind", None) == "name":
+                return f"{children[0].value}.{target.value}"
+        return None
+
     if kind == "call":
         children = getattr(node, "children", None) or []
-        return getattr(children[0], "value", None) if children and getattr(children[0], "kind", None) == "name" else None
+        return callable_name(children[0]) if children else None
     if kind == "binary" and getattr(node, "value", None) == "::":
         children = getattr(node, "children", None) or []
         if len(children) > 1:
             target = children[1]
-            if getattr(target, "kind", None) == "name":
-                return getattr(target, "value", None)
+            if getattr(target, "kind", None) in {"name", "member"}:
+                return callable_name(target)
             nested = getattr(target, "children", None) or []
-            if getattr(target, "kind", None) == "call" and nested and getattr(nested[0], "kind", None) == "name":
-                return getattr(nested[0], "value", None)
+            if getattr(target, "kind", None) == "call" and nested:
+                return callable_name(nested[0])
     return None
 
 def _import_name(node: Any) -> str | None:

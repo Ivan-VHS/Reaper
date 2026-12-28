@@ -83,6 +83,14 @@ Available members:
 
 All path arguments are explicit text values. The runtime exposes no generic filesystem object, shell execution, decoder, or arbitrary plugin loading through the neko namespace.
 
+## Static language and editor integration
+
+- The Reaper type checker recognizes the qualified namespace calls, validates their argument counts and path/flag types, and records file read/write effects for functions that use them.
+- The effect analyzer and strict pure policy recognize `neko.pack`, `neko.verify`, `neko.inspect`, and `neko.unpack` as file operations. `neko.extension` and `neko.combine_extension` are pure name-resolution helpers.
+- Pygments, Vim, and the browser editor highlight the `neko` namespace.
+
+These declarations describe required effects; they do not grant host filesystem capabilities. Existing runtime and host policy remains responsible for actual access.
+
 ## CLI
 
 ~~~sh
@@ -110,5 +118,7 @@ The same API is exported from reaper as neko_pack_files, neko_verify_file, neko_
 ## Verification coverage
 
 tests/test_neko_container.py covers naming rules, arbitrary and duplicate input pairs, zero-length payloads, multi-chunk round trips, integrity failures, overwrite policy and output suffix validation. tests/test_neko_runtime.py exercises the built-ins through both interpreter engines. Existing tests/test_neko.py remains the compatibility suite for legacy behavior.
+
+The NEKO v2 pack/verify/unpack data path is currently implemented in the Python reference package/runtime/CLI. The existing C17 NEKO extension-code API remains unchanged, but a separate native C17 API for the v2 container has not yet been wired into CMake. Native MOST syntax and a GUI media player/synchronized playback engine are also not part of this integration.
 
 The container does not imply a media player. A future viewer can use the verified MIME hints and stream index to select a renderer. Until one is present, extraction and inspection remain fully usable.
