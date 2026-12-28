@@ -4,9 +4,9 @@ This folder prepares a narrowly scoped upstream contribution for native GitHub l
 
 ## Proposed language entry
 
-Add this entry alphabetically to \`lib/linguist/languages.yml\` in github-linguist/linguist. The upstream repository generates its internal language ID; do not invent one.
+Add this entry alphabetically to `lib/linguist/languages.yml` in github-linguist/linguist. The upstream repository generates its internal language ID; do not invent one.
 
-\`\`\`yaml
+```yaml
 Reaper:
   type: programming
   color: "#C792EA"
@@ -16,17 +16,17 @@ Reaper:
   ace_mode: text
   aliases:
     - RPR
-\`\`\`
+```
 
-The existing MOST compatibility extension remains \`.most\` in this project's own editor registration. The upstream Reaper definition should initially claim only \`.rpr\` to avoid taking another language's extension.
+The existing MOST compatibility extension remains `.most` in this project's own editor registration. The upstream Reaper definition should initially claim only `.rpr` to avoid taking another language's extension.
 
 ## Grammar and sample
 
-- TextMate scope: \`source.reaper\`
-- Grammar: \`editors/textmate/Reaper.tmLanguage.json\`
-- Realistic sample: \`integrations/github-linguist/sample.rpr\`
+- TextMate scope: `source.reaper`
+- Grammar: `editors/textmate/Reaper.tmLanguage.json`
+- Realistic sample: `integrations/github-linguist/sample.rpr`
 
-The Linguist maintainers require evidence of sufficient extension usage before adding new filename extensions. They also require a compatible grammar license and representative source samples. Follow the current \`github-linguist/linguist\` contribution guide and run its grammar import and cross-validation scripts. The \`language_id\` is generated upstream.
+The Linguist maintainers require evidence of sufficient extension usage before adding new filename extensions. They also require a compatible grammar license and representative source samples. Follow the current `github-linguist/linguist` contribution guide and run its grammar import and cross-validation scripts. The `language_id` is generated upstream.
 
 ## What this kit does not claim
 
