@@ -6,9 +6,10 @@ import math
 from itertools import islice
 from typing import Any
 
+from .diagnostics import diagnostic_to_dict
 from .errors import ReaperError
 from .parser import Node, parse
-from .typecheck import TypeChecker
+from .typecheck import check_source, check_tree
 
 API_VERSION = 1
 
@@ -39,14 +40,14 @@ class BackendService:
 
     def check_source(self, source: str) -> tuple[int, dict[str, Any]]:
         try:
-            tree = parse(source, "<backend-request>")
-            result = TypeChecker("<backend-request>").check(tree)
+            result = check_source(source, "<backend-request>")
             return 200, {"api_version": API_VERSION, **result.as_dict()}
         except ReaperError as error:
             return 422, {
                 "api_version": API_VERSION,
                 "ok": False,
                 "error": {"code": "source_error", "message": str(error)},
+                "diagnostics": [diagnostic_to_dict(error)],
             }
         except (RecursionError, ValueError) as error:
             return 422, {
@@ -64,7 +65,7 @@ class BackendService:
     ) -> tuple[int, dict[str, Any]]:
         try:
             tree = parse(source, "<backend-request>")
-            type_result = TypeChecker("<backend-request>").check(tree)
+            type_result = check_tree(tree, "<backend-request>")
             if not type_result.ok:
                 return 422, {
                     "api_version": API_VERSION,
