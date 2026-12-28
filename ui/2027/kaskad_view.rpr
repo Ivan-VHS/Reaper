@@ -1,0 +1,39 @@
+# Kaskad — evidence-first mathematical research workbench.
+# Run: python -m reaper ui/2027/kaskad_view.rpr
+import "frameworks/ivhs_ui_2027.rpr" as ui
+
+make heading := ui["text"]("kaskad.heading", "Kaskad heading", 24, 18, 900, 36, "KASKAD RESEARCH WORKBENCH", "primary", "bold")
+make subtitle := ui["text"]("kaskad.subtitle", "Kaskad subtitle", 24, 58, 1200, 24, "Claims · assumptions · proofs · counterexamples · computational evidence", "secondary", "regular")
+
+make n1 := ui["menu_item"]("kaskad.nav.definitions", "Definitions", 12, 18, 196, 40, "kaskad.navigate.definitions", false, "")
+make n2 := ui["menu_item"]("kaskad.nav.claims", "Claim registry", 12, 66, 196, 40, "kaskad.navigate.claims", true, "")
+make n3 := ui["menu_item"]("kaskad.nav.proofs", "Proof material", 12, 114, 196, 40, "kaskad.navigate.proofs", false, "")
+make n4 := ui["menu_item"]("kaskad.nav.counterexamples", "Counterexamples", 12, 162, 196, 40, "kaskad.navigate.counterexamples", false, "")
+make n5 := ui["menu_item"]("kaskad.nav.computation", "Computations", 12, 210, 196, 40, "kaskad.navigate.computations", false, "")
+make nav := ui["panel"]("kaskad.navigation", "Research navigation", 24, 100, 220, 680, "elevated", [n1[1], n2[1], n3[1], n4[1], n5[1]])
+
+make claim_title := ui["text"]("kaskad.claim.title", "Claim title", 18, 18, 780, 28, "K3-014 · POSITIONAL REPRESENTATION", "primary", "bold")
+make statement := ui["text"]("kaskad.claim.statement", "Claim statement", 18, 66, 800, 54, "For radix B = 1000, a finite coefficient sequence represents an integer as the weighted sum of its coefficients by powers of the radix.", "primary", "regular")
+make formula := ui["text"]("kaskad.claim.formula", "K3 formula", 18, 138, 800, 34, "N = Σ aᵢ · 1000ⁱ     where 0 ≤ aᵢ ≤ 999", "info", "mono")
+make scope := ui["badge"]("kaskad.claim.scope", "FINITE DOMAIN", 18, 190, 150, 24, "info")
+make claim := ui["panel"]("kaskad.claim", "Claim record", 264, 100, 600, 330, "surface", [claim_title[1], statement[1], formula[1], scope[1]])
+
+make proof_title := ui["text"]("kaskad.proof.title", "Proof obligations title", 18, 18, 620, 28, "PROOF OBLIGATIONS", "primary", "bold")
+make proof1 := ui["text"]("kaskad.proof.one", "Uniqueness obligation", 18, 66, 620, 22, "Uniqueness · canonical coefficient sequence", "primary", "regular")
+make proof2 := ui["badge"]("kaskad.proof.one.status", "OPEN", 18, 94, 92, 24, "warning")
+make proof3 := ui["text"]("kaskad.proof.two", "Existence obligation", 18, 142, 620, 22, "Existence · finite representation", "primary", "regular")
+make proof4 := ui["badge"]("kaskad.proof.two.status", "OPEN", 18, 170, 92, 24, "warning")
+make proof5 := ui["text"]("kaskad.proof.note", "Proof status note", 18, 220, 620, 50, "A passing finite computation is evidence for tested inputs, not a mathematical proof.", "secondary", "regular")
+make proof := ui["panel"]("kaskad.proof", "Proof obligations", 884, 100, 692, 330, "surface", [proof_title[1], proof1[1], proof2[1], proof3[1], proof4[1], proof5[1]])
+
+make evidence_title := ui["text"]("kaskad.evidence.title", "Evidence title", 18, 18, 1240, 28, "COMPUTATIONAL EVIDENCE · REPRODUCIBLE INPUTS", "primary", "bold")
+make evidence1 := ui["text"]("kaskad.evidence.input", "Evidence input", 18, 66, 1240, 22, "Input · 1k1    Radix · 1000    Expected integer · 1001", "primary", "mono")
+make evidence2 := ui["text"]("kaskad.evidence.method", "Evidence method", 18, 102, 1240, 22, "Method · parse → normalize → exact integer conversion → compare", "secondary", "mono")
+make evidence3 := ui["badge"]("kaskad.evidence.state", "EXAMPLE ONLY", 18, 148, 150, 24, "info")
+make evidence := ui["panel"]("kaskad.evidence", "Computation evidence", 264, 450, 1312, 330, "elevated", [evidence_title[1], evidence1[1], evidence2[1], evidence3[1]])
+
+make packet := ui["shell"]("kaskad", "Kaskad Research", "icon.kaskad", "theme:kaskad.research.2027", [heading[1], subtitle[1], nav[1], claim[1], proof[1], evidence[1]])
+assert(packet[0] == "OK", "Kaskad scene packet must validate")
+assert(packet[1][3] == "not_rendered", "Kaskad must not claim native rendering")
+assert(packet[1][2][5][2] * 9 == packet[1][2][5][3] * 16, "Kaskad scene must be 16:9")
+emit "KASKAD_UI_2027_RPR_PACKET_READY"

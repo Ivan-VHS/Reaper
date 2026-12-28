@@ -1,0 +1,39 @@
+# KUNGEN Digital Dojo — Quiet Prism learning view.
+# Run: python -m reaper ui/2027/kungen_view.rpr
+import "frameworks/ivhs_ui_2027.rpr" as ui
+
+make heading := ui["text"]("kungen.heading", "Kungen heading", 24, 18, 900, 36, "KUNGEN DIGITAL DOJO", "primary", "bold")
+make subtitle := ui["text"]("kungen.subtitle", "Kungen subtitle", 24, 58, 1200, 24, "Okinawan New-School Shotokan · Kihon · Kata · Bunkai · Kumite · Renkei", "secondary", "regular")
+
+make n1 := ui["menu_item"]("kungen.nav.kihon", "Kihon", 12, 18, 248, 40, "kungen.learn.kihon", true, "")
+make n2 := ui["menu_item"]("kungen.nav.kata", "Kata", 12, 66, 248, 40, "kungen.learn.kata", false, "")
+make n3 := ui["menu_item"]("kungen.nav.bunkai", "Bunkai", 12, 114, 248, 40, "kungen.learn.bunkai", false, "")
+make n4 := ui["menu_item"]("kungen.nav.kumite", "Kumite", 12, 162, 248, 40, "kungen.learn.kumite", false, "")
+make n5 := ui["menu_item"]("kungen.nav.renkei", "Renkei", 12, 210, 248, 40, "kungen.learn.renkei", false, "")
+make nav := ui["panel"]("kungen.navigation", "Quiet Prism learning navigation", 24, 100, 280, 680, "elevated", [n1[1], n2[1], n3[1], n4[1], n5[1]])
+
+make lesson_title := ui["text"]("kungen.lesson.title", "Lesson title", 18, 18, 760, 28, "CURRENT PATH · HEIAN STUDY", "primary", "bold")
+make lesson_name := ui["text"]("kungen.lesson.name", "Lesson name", 18, 66, 760, 32, "Form, rhythm and controlled transition", "primary", "semibold")
+make lesson_desc := ui["text"]("kungen.lesson.description", "Lesson description", 18, 112, 760, 56, "Study the structure and principles first; use bunkai to connect form with meaning. Partner work stays progression- and safety-gated.", "secondary", "regular")
+make lesson_progress := ui["progress"]("kungen.lesson.progress", "Lesson progress", 18, 196, 760, 16, 65, 100)
+make continue_button := ui["button"]("kungen.lesson.continue", "Continue lesson", 18, 236, 220, 44, "kungen.lesson.continue.preview", "primary")
+make lesson := ui["panel"]("kungen.lesson", "Learning module", 324, 100, 830, 420, "surface", [lesson_title[1], lesson_name[1], lesson_desc[1], lesson_progress[1], continue_button[1]])
+
+make practice_title := ui["text"]("kungen.practice.title", "Practice title", 18, 18, 760, 28, "PRACTICE PLAN", "primary", "bold")
+make practice1 := ui["text"]("kungen.practice.kihon", "Kihon practice", 18, 66, 760, 22, "Kihon · foundational technique · 15 min", "primary", "regular")
+make practice2 := ui["text"]("kungen.practice.kata", "Kata practice", 18, 102, 760, 22, "Kata · form and rhythm · 20 min", "primary", "regular")
+make practice3 := ui["text"]("kungen.practice.bunkai", "Bunkai practice", 18, 138, 760, 22, "Bunkai · interpretation · 15 min", "primary", "regular")
+make practice := ui["panel"]("kungen.practice", "Daily practice plan", 324, 540, 830, 240, "surface", [practice_title[1], practice1[1], practice2[1], practice3[1]])
+
+make detail_title := ui["text"]("kungen.detail.title", "Kungen detail title", 18, 18, 340, 28, "PROGRESSION", "primary", "bold")
+make detail1 := ui["text"]("kungen.detail.renkei", "Renkei catalogue", 18, 66, 340, 22, "Renkei forms", "primary", "semibold")
+make detail2 := ui["text"]("kungen.detail.short", "Short forms", 18, 102, 340, 22, "50 short linear", "secondary", "regular")
+make detail3 := ui["text"]("kungen.detail.extended", "Extended forms", 18, 138, 340, 22, "50 extended", "secondary", "regular")
+make detail4 := ui["badge"]("kungen.detail.identity", "QUIET PRISM", 18, 194, 130, 24, "info")
+make detail := ui["panel"]("kungen.detail", "Kungen progression inspector", 1174, 100, 402, 680, "elevated", [detail_title[1], detail1[1], detail2[1], detail3[1], detail4[1]])
+
+make packet := ui["shell"]("kungen", "KUNGEN Digital Dojo", "icon.kungen", "theme:kungen.quiet-prism.2027", [heading[1], subtitle[1], nav[1], lesson[1], practice[1], detail[1]])
+assert(packet[0] == "OK", "Kungen scene packet must validate")
+assert(packet[1][3] == "not_rendered", "Kungen must not claim native rendering")
+assert(packet[1][2][5][2] * 9 == packet[1][2][5][3] * 16, "Kungen scene must be 16:9")
+emit "KUNGEN_UI_2027_RPR_PACKET_READY"
