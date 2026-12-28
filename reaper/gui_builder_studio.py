@@ -842,7 +842,7 @@ def main() -> int:
     parser.add_argument("project", nargs="?", help="optional .rgui.json project to open")
     args = parser.parse_args()
     root = ReaperStudio()
-    root.after_idle(lambda: root.open_gui_builder())
+    root.after_idle(lambda: root.open_gui_builder(args.project))
     root.mainloop()
     return 0
 
