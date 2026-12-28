@@ -1,0 +1,64 @@
+name: Reaper unified semantic layer v1
+
+on:
+  push:
+    branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "reaper/effects.py"
+      - "reaper/typecheck.py"
+      - "reaper/semantic_pipeline.py"
+      - "tests/test_typecheck.py"
+      - "tests/test_semantic_pipeline.py"
+      - "include/reaper/effect_registry.h"
+      - "src/effect_registry.c"
+      - "tests/test_effect_registry.c"
+      - "CMakeLists.txt"
+      - "docs/REAPER_UNIFIED_SEMANTIC_LAYER_V1.md"
+      - ".vhs/tasks/reaper-unified-semantic-core-v1.json"
+      - ".github/workflows/unified-semantic-layer.yml"
+  pull_request:
+    paths:
+      - "reaper/effects.py"
+      - "reaper/typecheck.py"
+      - "reaper/semantic_pipeline.py"
+      - "tests/test_typecheck.py"
+      - "tests/test_semantic_pipeline.py"
+      - "include/reaper/effect_registry.h"
+      - "src/effect_registry.c"
+      - "tests/test_effect_registry.c"
+      - "CMakeLists.txt"
+      - "docs/REAPER_UNIFIED_SEMANTIC_LAYER_V1.md"
+      - ".vhs/tasks/reaper-unified-semantic-core-v1.json"
+      - ".github/workflows/unified-semantic-layer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-source-analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Verify canonical type and effect contracts
+        run: python -m unittest discover -s tests -p test_typecheck.py
+      - name: Verify unified source and target semantic report
+        run: python -m unittest discover -s tests -p test_semantic_pipeline.py
+      - name: Verify target semantic obligations remain stable
+        run: python -m unittest discover -s tests -p test_semantic_obligations.py
+
+  c17-source-effect-registry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure the native test build
+        run: cmake -S . -B build -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
+      - name: Build the canonical C17 source effect registry tests
+        run: cmake --build build --target reaper-source-effect-registry-tests --parallel 2
+      - name: Run the canonical C17 source effect registry
+        run: ctest --test-dir build -R "^native-source-effect-registry-v1$" --output-on-failure
