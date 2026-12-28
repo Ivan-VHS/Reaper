@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "workspace_name": "Reaper Loom Demo Workspace",
+  "roots": ["src", "projects", "assets"],
+  "source_globs": ["**/*.reaper"],
+  "project_globs": ["**/*.rpr"],
+  "asset_globs": ["**/*.wav", "**/*.json"],
+  "exclude_dirs": [".git", ".loom", "build", "dist", "node_modules"],
+  "max_file_bytes": 2000000
+}
