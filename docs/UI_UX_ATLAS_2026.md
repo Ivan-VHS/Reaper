@@ -65,6 +65,6 @@ The native Studio surface now uses a compact, keyboard-first toolbar: New / Open
 
 Typography is deliberately utilitarian. System UI fonts label controls and panes; Cascadia Code remains reserved for source, console output, identifiers and line references. Script/display fonts are not used for IDE section headings. Tree rows and tabs use compact rhythm so more project and diagnostic context remains visible.
 
-The Reaper palette retains its own semantic identity: blue is navigation / primary action, red is error / destructive feedback, and green / amber remain success / warning. The MORA profile is a separate DAK companion appearance: black / white / yellow, with red kept available for real error states. A host-provided \`MORA_THEME_MODE=light|dark\` is honored when the Studio process starts, while a Reaper-specific theme can still be selected explicitly.
+Reaper Studio uses Sovereign as its application identity: gold #D4AF37 for primary action and focus, graphite/white work surfaces, and dedicated success/warning/error/information roles. The accessible light profile preserves the same gold action semantics. `REAPER_UI_THEME=light|dark` and `MORA_THEME_MODE=light|dark` remain compatibility inputs, but both resolve to Sovereign tokens.
 
 Editor syntax colors remain readable but subordinate to source structure. The line-number gutter, caret, selection, diagnostics and focus ring derive from the active semantic palette rather than a hard-coded light gutter or a brand-color override.
