@@ -17,6 +17,7 @@ typedef struct TestUndoContext {
     uint32_t order[16];
     uint32_t budgets[16];
     size_t calls;
+    uint64_t simulated_state_hash;
     uint32_t fail_on_seq;
     uint32_t preapplied_seq;
     uint32_t mutations[16];
@@ -118,6 +119,7 @@ static int apply_undo(void *opaque, uint64_t run_id, uint32_t target_seq,
     if (target_seq == context->preapplied_seq) return 0;
     assert(target_seq < sizeof context->mutations / sizeof context->mutations[0]);
     ++context->mutations[target_seq];
+    context->simulated_state_hash -= target_seq;
     return 0;
 }
 
@@ -158,7 +160,9 @@ static void test_reverse_topological_rollback(void)
     ReaperWfLogReport report;
     TestUndoContext context = {0};
     FILE *stream = make_log(77u, 1, 0, &writer, &error);
+    const uint64_t pre_flush_hash = UINT64_C(0x8badf00d12340000);
     context.expected_run_id = 77u;
+    context.simulated_state_hash = pre_flush_hash + 2u + 4u;
 
     assert(reaper_wflog_rollback(stream, lock_digest, 500u, apply_undo,
                                  budget_for_undo, quarantine_node,
@@ -167,6 +171,7 @@ static void test_reverse_topological_rollback(void)
     assert(context.order[0] == 4u && context.order[1] == 2u);
     assert(context.budgets[0] == 25u && context.budgets[1] == 35u);
     assert(context.mutations[4] == 1u && context.mutations[2] == 1u);
+    assert(context.simulated_state_hash == pre_flush_hash);
     assert(report.committed_steps == 2u && report.compensated_steps == 2u);
     assert(report.needs_manual_review == 0);
 
@@ -197,7 +202,8 @@ static void test_replay_deduplicates_after_crash_window(void)
     TestUndoContext context = {0};
     FILE *stream = make_log(78u, 1, 0, &writer, &error);
     context.expected_run_id = 78u;
-    context.preapplied_seq = 4u; /* External transaction committed before SIGKILL. */
+    context.preapplied_seq = 4u; /* Undo committed before SIGKILL; its log marker did not. */
+    context.simulated_state_hash = UINT64_C(0x8badf00d12340000) + 2u;
 
     assert(reaper_wflog_rollback(stream, lock_digest, 500u, apply_undo,
                                  budget_for_undo, quarantine_node,
@@ -206,6 +212,7 @@ static void test_replay_deduplicates_after_crash_window(void)
     assert(context.order[0] == 4u && context.order[1] == 2u);
     assert(context.mutations[4] == 0u); /* Idempotency key (run_id, target_seq). */
     assert(context.mutations[2] == 1u);
+    assert(context.simulated_state_hash == UINT64_C(0x8badf00d12340000));
     fclose(stream);
 }
 
