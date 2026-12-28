@@ -35,7 +35,6 @@ class CoreCompilation:
             "syntax": self.syntax_version,
             "ok": self.ok,
             "effects": None if self.effects is None else self.effects.as_dict(),
-            "typecheck": None if self.type_result is None else self.type_result.as_dict(),
             "diagnostics": list(self.diagnostics),
         }
         if include_ast:
