@@ -1,0 +1,67 @@
+# Reaper ImageForge Visual Pipeline v2 contract test.
+import "../reaper/generative/imageforge.rpr" as imageforge
+
+make request := {
+    "model": "cinematic-xl",
+    "task": "text2img",
+    "prompt": "Cinematic fantasy portrait, coherent anatomy, natural skin texture",
+    "negative_prompt": "deformed hands, extra fingers, watermark, text",
+    "width": 1024,
+    "height": 1024,
+    "steps": 36,
+    "guidance_scale": 6.5,
+    "seed": 8241,
+    "image": "",
+    "mask": "",
+    "control_image": "",
+    "strength": 0.65,
+    "scheduler": "dpmpp",
+    "lora": "",
+    "controlnet_scale": 1.0,
+    "num_images": 2
+}
+make profile := imageforge["imageforge_pipeline_profile_defaults"]()
+make brief := {
+    "prompt": "cinematic fantasy portrait",
+    "style_categories": ["visual_styles", "camera_and_composition", "pbr_render_and_color"],
+    "visual_tags": ["дарк-фэнтези", "рембрандтовский свет", "PBR-текстуры", "крупный план"],
+    "reference_ids": ["ref_character_01"],
+    "identity_mode": "preserve",
+    "identity_permission_ref": ""
+}
+make conditioning := {
+    "pose": "",
+    "depth": "",
+    "normal": "",
+    "edge": "",
+    "canny": "",
+    "segmentation": "",
+    "face_identity": "asset://approved-character-reference"
+}
+make catalog := imageforge["imageforge_visual_catalog_v2"]()
+assert(catalog["category_count"] == 16, "visual catalog must expose all category groups")
+assert(len(catalog["categories"]) == 16, "visual catalog group count must be stable")
+assert(imageforge["validate_imageforge_pipeline_profile"](profile)[0] == "OK", "default pipeline profile must validate")
+make plan := imageforge["compile_imageforge_visual_pipeline"](request, profile, brief, conditioning, "approval_visual_01")
+assert(plan[0] == "PLAN_READY", "visual pipeline must compile")
+assert(plan[1]["runtime_request"]["model"] == "cinematic-xl", "base model must be retained")
+assert(plan[1]["runtime_request"]["prompt"] != request["prompt"], "visual tags must be composed into the runtime prompt")
+assert(plan[1]["execution_status"] == "HOST_ADAPTER_REQUIRED", "the plan must not claim inference ran")
+assert(plan[1]["compatibility"]["only_v1_fields_are_sent_to_the_current_service"] == true, "unsupported fields must not leak into v1 API")
+assert(len(plan[1]["stages"]) == 11, "pipeline must preserve the ordered render stages")
+
+make unsafe_identity_brief := {
+    "prompt": "portrait edit",
+    "style_categories": ["visual_styles"],
+    "visual_tags": [],
+    "reference_ids": [],
+    "identity_mode": "face_swap",
+    "identity_permission_ref": ""
+}
+assert(imageforge["validate_visual_brief"](unsafe_identity_brief)[0] == "ERR", "face replacement without permission must fail closed")
+
+make invalid_profile := profile
+change invalid_profile["quantization"] := "int2"
+assert(imageforge["validate_imageforge_pipeline_profile"](invalid_profile)[0] == "ERR", "unknown quantization must be rejected")
+
+emit "REAPER_IMAGEFORGE_VISUAL_PIPELINE_V2_OK"
