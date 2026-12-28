@@ -42,10 +42,14 @@ craft fabric_integer(value, minimum, maximum) {
 
 craft fabric_relative_path(value) {
     when not fabric_text(value, 512) { yield false }
-    when value[0] == "/" { yield false }
+    when starts_with(value, "/") { yield false }
+    when starts_with(value, "./") { yield false }
     when contains(value, "\\") { yield false }
     when contains(value, ":") { yield false }
-    when contains(value, "..") { yield false }
+    when value == "." or value == ".." { yield false }
+    when starts_with(value, "../") { yield false }
+    when ends_with(value, "/..") { yield false }
+    when contains(value, "/../") { yield false }
     when contains(value, "//") { yield false }
     yield true
 }
