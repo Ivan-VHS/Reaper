@@ -46,4 +46,21 @@ assert(lifecycle["correlation_fields_valid"]("trace-1", "span-1", "event-1"), "c
 assert(not lifecycle["correlation_fields_valid"]("", "span-1", "event-1"), "empty correlation identifiers must fail")
 assert(not lifecycle["correlation_fields_valid"]("trace-1", "", "event-1"), "missing span identifiers must fail")
 
+assert(lifecycle["feedback_submission_permitted"](true, true, true, true, false, false, false, false, 512, 4096), "redacted explicit feedback may be submitted")
+assert(not lifecycle["feedback_submission_permitted"](false, true, true, true, false, false, false, false, 512, 4096), "feedback requires explicit user action")
+assert(not lifecycle["feedback_submission_permitted"](true, true, false, true, false, false, false, false, 512, 4096), "unredacted feedback must fail")
+assert(not lifecycle["feedback_submission_permitted"](true, true, true, false, false, false, false, false, 512, 4096), "secret scan failure must block feedback")
+assert(not lifecycle["feedback_submission_permitted"](true, true, true, true, true, false, false, false, 512, 4096), "contact details need separate consent")
+assert(not lifecycle["feedback_submission_permitted"](true, true, true, true, false, false, true, false, 512, 4096), "log attachment needs separate consent")
+assert(not lifecycle["feedback_submission_permitted"](true, true, true, true, false, false, false, false, 4097, 4096), "feedback payload must be bounded")
+
+assert(lifecycle["reproduction_ticket_ready"](true, true, true, true, true, 128, 4096), "minimal reproducible ticket may be ready")
+assert(not lifecycle["reproduction_ticket_ready"](false, true, true, true, true, 128, 4096), "project version is required")
+assert(not lifecycle["reproduction_ticket_ready"](true, false, true, true, false, 0, 4096), "reproduction steps are required")
+assert(not lifecycle["reproduction_ticket_ready"](true, true, true, true, true, 4097, 4096), "fixture size must be bounded")
+
+assert(lifecycle["project_site_publish_permitted"](true, true, true, true, true, true), "reviewed project site may publish")
+assert(not lifecycle["project_site_publish_permitted"](true, true, false, true, true, true), "accessibility review is mandatory")
+assert(not lifecycle["project_site_publish_permitted"](true, true, true, true, false, true), "security check is mandatory")
+
 emit "REAPER_LIFECYCLE_METRICS_V1:PASS"
