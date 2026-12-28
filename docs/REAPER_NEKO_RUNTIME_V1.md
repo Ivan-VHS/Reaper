@@ -16,12 +16,12 @@ Create a package, choosing its default entrypoint:
 
 Inspect and verify the manifest and both payload hashes without executing anything:
 
-    reaper neko inspect my-app.rpda
+    reaper neko inspect my-app.rpjs
 
 Launch the selected component explicitly:
 
-    reaper neko run my-app.rpda
-    reaper neko run my-app.rpda --component second -- --mode preview
+    reaper neko run my-app.rpjs
+    reaper neko run my-app.rpjs --component second -- --mode preview
 
 Show host runtimes and supervision limits:
 
@@ -50,7 +50,7 @@ The package's four-letter extension is a label, not a security identity. Inspect
 - All components are verified before extraction into a fresh temporary directory. Their original basenames are preserved so relative Reaper imports can resolve.
 - Reaper source uses the installed Reaper CLI and bytecode VM with an explicit step budget.
 - Python, JavaScript, POSIX shell and PowerShell use their corresponding locally installed interpreter where supported.
-- Other extensions require an explicit runtime executable. Arguments are passed as an argv array; no shell command string is evaluated.
+- Other extensions require an explicit runtime executable. A native host executable can be started only with the additional --native flag. Arguments are passed as an argv array; no shell command string is evaluated.
 - The child process receives a reduced environment, closed stdin, a deadline and bounded POSIX CPU/address-space/file-size/open-file limits. The temporary workspace is removed after exit.
 - These controls provide process supervision, not a security sandbox. They do not isolate networking, fully contain descendants on every host, or create a Windows Job Object. Never launch untrusted files on a privileged account or with secrets accessible to the child process.
 
