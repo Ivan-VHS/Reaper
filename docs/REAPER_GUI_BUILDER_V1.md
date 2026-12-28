@@ -1,6 +1,6 @@
 # Reaper GUI Builder (RGUI) v1
 
-**Status:** Native core foundation implemented; visual Studio and renderer integration are staged follow-up work.  
+**Status:** Bounded C17 core, Tk-based visual Studio, native host adapter and Windows renderer are present; advanced runtime data binding and general-purpose application behavior remain staged.  
 **Owner:** Reaper language engineering.  
 **Native anchor:** C17 bounded component catalogue, design-tree validator and layout resolver.  
 **Language surface:** `stdlib/gui_builder.rpr`.
@@ -127,15 +127,21 @@ python -m reaper --check examples/gui_builder/file_manager_policy.rpr
 
 ## 9. Explicit non-claims and next integration gates
 
-This increment does **not** yet provide the actual graphical RGUI Studio window, native drawing/input backend, live event dispatcher, drag-and-drop editing surface, theme renderer, data-binding runtime or executable application code generator. It establishes the typed core and contracts required to build them without coupling Reaper semantics to one GUI platform.
+The repository includes a visual design-time window in `reaper/gui_builder_studio.py`, the validated project model and persistence in `reaper/gui_builder_project.py`, the bounded C17 layout core, a platform-neutral native host contract and a Windows renderer. The Studio supports palette-based construction, component selection, property/event/theme inspection, drag/resize, undo/redo, project persistence, C source generation and Windows executable build where the required compiler and native host are available.
+
+The data-only `.rpr` importer/exporter and three Stand v4 presets are documented in [REAPER_GUI_BUILDER_V2_RU.md](REAPER_GUI_BUILDER_V2_RU.md). These declarations use the canonical Reaper parser and the existing literal-only import boundary; the pseudo-`flow` syntax from the original sketch is not claimed as executable Reaper grammar.
+
+The following capabilities remain outside the implemented contract:
+
+- arbitrary user-defined callback execution from UI properties;
+- general state/data binding, event graphs and application-domain service calls;
+- a GPU compositor or universal cross-platform native renderer;
+- full OS accessibility-tree publication and automated visual quality qualification;
+- automatic synchronization between every editor mutation and every preview surface.
 
 The next gates are:
 
-1. compile and test this C17 core on the repository's supported hosts;
-2. add a platform-neutral event/state contract and regression corpus;
-3. implement a renderer adapter against the DAK desktop contracts;
-4. build the visual Designer, Palette, Inspector and Component Tree;
-5. implement editable project serialization and recovery;
-6. integrate Reaper DSL syntax through typed AST/IR and diagnostics;
-7. add code generation, packaging and sample applications;
-8. validate accessibility, DPI and multi-monitor behavior on real targets.
+1. run C17 and Python suites on supported hosts and retain CI evidence;
+2. add an explicit, typed and capability-checked state/event model before expanding host actions;
+3. qualify DPI, keyboard navigation, accessibility and multi-monitor behavior on real targets;
+4. add further layout/theme semantics only through versioned contracts and conformance tests.
