@@ -58,4 +58,17 @@ assert(shell["gui_screens_allowed"]("dind", ["project", "storyboard", "viewer", 
 assert(shell["gui_screens_allowed"]("builder-upt", ["overview", "source", "manifest", "plan", "build", "verify", "package", "receipts", "toolchains", "settings"]), "Builder-UPT workbench pages match the profile")
 assert(not shell["gui_screen_enabled"]("duck", "driver_install"), "Duck UI contract must not silently expose an unsafe driver-install surface")
 
+
+assert(shell["gui_visual_contract_valid"](), "shared visual tokens must satisfy spacing, focus, motion, elevation and contrast bounds")
+assert(size(shell["gui_visual_scale_catalog"]()) == 24, "shared visual scale must expose all semantic tokens")
+assert(shell["gui_motion_duration"](180, false) == 180, "normal motion respects the requested duration")
+assert(shell["gui_motion_duration"](180, true) == 0, "reduced-motion preference removes non-essential transitions")
+assert(shell["gui_motion_duration"](1200, false) == -1, "out-of-range motion duration is rejected")
+assert(shell["gui_density_for_viewport"](640, 480) == "compact", "small viewports use compact density")
+assert(shell["gui_density_for_viewport"](1024, 768) == "comfortable", "mid-sized viewports use comfortable density")
+assert(shell["gui_density_for_viewport"](1600, 900) == "wide", "wide screens use the full workspace")
+assert(shell["gui_focus_contract_valid"]("Save", true, true), "focusable controls have an accessible name and visible focus")
+assert(not shell["gui_focus_contract_valid"]("", true, true), "unnamed controls are rejected")
+assert(not shell["gui_focus_contract_valid"]("Save", true, false), "focusable controls cannot hide focus")
+
 emit "REPOSITORY_GUI_SHELL_V1:PASS"
