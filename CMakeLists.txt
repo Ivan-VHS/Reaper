@@ -343,9 +343,24 @@ else()
     target_compile_options(reaper_format_fabric PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Bounded caller-owned runtime primitives adopted from the 15-construct proposal.
+add_library(reaper_constructs_runtime STATIC src/constructs_runtime.c)
+target_include_directories(reaper_constructs_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_constructs_runtime PROPERTIES
+    C_STANDARD 17
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
+if(MSVC)
+    target_compile_options(reaper_constructs_runtime PRIVATE /W4)
+else()
+    target_compile_options(reaper_constructs_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_intrinsics STATIC src/intrinsics.c src/volt15_intrinsic.c)
 target_include_directories(reaper_intrinsics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_intrinsics PUBLIC reaper_volt15 reaper_system)
+target_link_libraries(reaper_intrinsics PUBLIC reaper_volt15 reaper_system reaper_constructs_runtime)
 set_target_properties(reaper_intrinsics PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_intrinsics PRIVATE /W4)
@@ -763,7 +778,7 @@ target_include_directories(reaper_ecosystem_index PUBLIC ${CMAKE_CURRENT_SOURCE_
 set(_reaper_native_leaf_targets
  reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog
  reaper_capability_suite reaper_lineage reaper_architecture
- reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_seadlow reaper_core
+ reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_constructs_runtime reaper_intrinsics reaper_seadlow reaper_core
 )
 if(MSVC)
  foreach(target IN LISTS _reaper_native_leaf_targets)
@@ -823,6 +838,11 @@ if(REAPER_BUILD_TESTS)
     "-DREAPER_VLA_POLICY_OBJECT=${CMAKE_CURRENT_BINARY_DIR}/c17-vla-policy-probe.o"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_c17_vla_policy.cmake")
  endif()
+ add_executable(reaper-constructs-runtime-tests tests/test_constructs_runtime.c)
+ target_link_libraries(reaper-constructs-runtime-tests PRIVATE reaper_constructs_runtime)
+ reaper_enable_native_test_assertions(reaper-constructs-runtime-tests)
+ add_test(NAME native-constructs-runtime-v1 COMMAND reaper-constructs-runtime-tests)
+
  add_executable(reaper-compiler-runtime-tests tests/test_compiler_runtime.c)
  target_link_libraries(reaper-compiler-runtime-tests PRIVATE reaper_compiler_runtime)
  reaper_enable_native_test_assertions(reaper-compiler-runtime-tests)
@@ -1460,7 +1480,7 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
-install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
+install(TARGETS reaper_most_text reaper_volt15 reaper_constructs_runtime reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_compiler_runtime ARCHIVE DESTINATION lib)
 install(FILES include/reaper/compiler_runtime.h DESTINATION include/reaper)
@@ -1485,4 +1505,4 @@ install(FILES frameworks/ui_spatial_v1.rpr DESTINATION share/reaper/frameworks)
 install(FILES shaders/ui_spatial.vert shaders/ui_pbr.frag shaders/ui_msdf.frag shaders/ui_spring.comp DESTINATION share/reaper/shaders)
 install(TARGETS reaper_web_frontend ARCHIVE DESTINATION lib)
 install(FILES include/reaper/web_frontend.h include/reaper/web_render_plan.h include/reaper/web_wasm.h DESTINATION include/reaper)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/constructs_runtime.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
