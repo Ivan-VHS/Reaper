@@ -1,0 +1,234 @@
+# Reaper Spatial UI v1 — executable source-level material and render policy.
+# The C17 mesh ABI and GLSL shader sources are the native geometry/shading reference.
+# Host device access, Vulkan object creation and frame submission remain adapter work.
+
+export make SPATIAL_UI_SCHEMA := "reaper.ui-spatial.v1"
+export make SPATIAL_UI_VERSION := 1
+
+export craft spatial_ui_asset_key_valid(asset_key) {
+    when kind(asset_key) != "text" or size(trim(asset_key)) == 0 or
+         contains(asset_key, "..") or contains(asset_key, "\\") or
+         contains(asset_key, ":") or
+         (not starts_with(asset_key, "assets/") and not starts_with(asset_key, "./")) {
+        yield false
+    }
+    yield true
+}
+
+# Material: [linear_albedo_rgb, metallic, perceptual_roughness, ao, emissive_rgb,
+# optional normal_map_asset, optional ao_map_asset].
+export craft spatial_ui_material_valid(material) {
+    when kind(material) != "list" or (size(material) != 5 and size(material) != 7) {
+        yield false
+    }
+    when kind(material[0]) != "list" or size(material[0]) != 3 or
+         kind(material[4]) != "list" or size(material[4]) != 3 {
+        yield false
+    }
+    each channel in material[0] {
+        when kind(channel) != "number" or channel < 0 or channel > 1 {
+            yield false
+        }
+    }
+    each glow in material[4] {
+        when kind(glow) != "number" or glow < 0 or glow > 16 {
+            yield false
+        }
+    }
+    when kind(material[1]) != "number" or material[1] < 0 or material[1] > 1 or
+         kind(material[2]) != "number" or material[2] < 0.04 or material[2] > 1 or
+         kind(material[3]) != "number" or material[3] < 0 or material[3] > 1 {
+        yield false
+    }
+    when size(material) == 7 {
+        when (material[5] != "" and not spatial_ui_asset_key_valid(material[5])) or
+             (material[6] != "" and not spatial_ui_asset_key_valid(material[6])) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft spatial_ui_shadow_mode(vulkan_13, ray_tracing, vsm, pcf) {
+    when kind(vulkan_13) != "boolean" or kind(ray_tracing) != "boolean" or
+         kind(vsm) != "boolean" or kind(pcf) != "boolean" {
+        yield ["ERR", "SPUI-E001", "shadow capability flags must be boolean"]
+    }
+    when vulkan_13 and ray_tracing {
+        yield ["OK", "ray-traced-soft"]
+    }
+    when vulkan_13 and vsm {
+        yield ["OK", "variance-shadow-map"]
+    }
+    when vulkan_13 and pcf {
+        yield ["OK", "percentage-closer-filtering"]
+    }
+    yield ["OK", "no-dynamic-shadow"]
+}
+
+export craft spatial_ui_render_plan(vulkan_13, descriptor_indexing, ibl,
+                                    ray_tracing, vsm, pcf, msdf, sdf,
+                                    compute_animation, hdr_composite) {
+    each flag in [vulkan_13, descriptor_indexing, ibl, ray_tracing,
+                  vsm, pcf, msdf, sdf, compute_animation, hdr_composite] {
+        when kind(flag) != "boolean" {
+            yield ["ERR", "SPUI-E002", "render capability must be boolean"]
+        }
+    }
+
+    make renderer := "native-fallback"
+    when vulkan_13 and descriptor_indexing and ibl {
+        change renderer := "vulkan-1.3-pbr"
+    }
+
+    make shadow := spatial_ui_shadow_mode(vulkan_13, ray_tracing, vsm, pcf)
+    when shadow[0] != "OK" {
+        yield shadow
+    }
+
+    make text_mode := "native-text"
+    when msdf {
+        change text_mode := "msdf"
+    }
+    when not msdf and sdf {
+        change text_mode := "sdf"
+    }
+
+    make animation := "host-cpu-spring"
+    when vulkan_13 and compute_animation {
+        change animation := "gpu-compute-spring"
+    }
+
+    make composite := "sdr-premultiplied-alpha"
+    when vulkan_13 and hdr_composite {
+        change composite := "linear-hdr-ui-over-viewport"
+    }
+
+    yield ["OK", [SPATIAL_UI_SCHEMA, SPATIAL_UI_VERSION,
+                   renderer, shadow[1], text_mode, animation, composite]]
+}
+
+# Light: ["directional", direction_xyz, linear_color_rgb, intensity, shadow_mode].
+export craft spatial_ui_light_valid(light) {
+    when kind(light) != "list" or size(light) != 5 or
+         light[0] != "directional" or kind(light[1]) != "list" or size(light[1]) != 3 or
+         kind(light[2]) != "list" or size(light[2]) != 3 or
+         kind(light[3]) != "number" or light[3] < 0 or light[3] > 32 or
+         not contains(["none", "percentage-closer-filtering", "variance-shadow-map", "ray-traced-soft"], light[4]) {
+        yield false
+    }
+    make direction_length := 0
+    each component in light[1] {
+        when kind(component) != "number" or component < -1 or component > 1 {
+            yield false
+        }
+        change direction_length := direction_length + component * component
+    }
+    when direction_length < 0.0001 {
+        yield false
+    }
+    each channel in light[2] {
+        when kind(channel) != "number" or channel < 0 or channel > 16 {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Environment: [environment_id, local_ibl_asset_key, ambient_intensity].
+export craft spatial_ui_environment_valid(environment) {
+    when kind(environment) != "list" or size(environment) != 3 or
+         kind(environment[0]) != "text" or size(trim(environment[0])) == 0 or
+         kind(environment[1]) != "text" or size(trim(environment[1])) == 0 or
+         not spatial_ui_asset_key_valid(environment[1]) or
+         kind(environment[2]) != "number" or environment[2] < 0 or environment[2] > 4 {
+        yield false
+    }
+    yield true
+}
+
+export craft spatial_ui_spring_valid(mass, stiffness, damping, delta_seconds) {
+    when kind(mass) != "number" or kind(stiffness) != "number" or
+         kind(damping) != "number" or kind(delta_seconds) != "number" {
+        yield false
+    }
+    yield mass >= 0.05 and mass <= 100 and stiffness >= 0 and stiffness <= 10000 and
+          damping >= 0 and damping <= 1000 and delta_seconds >= 0 and delta_seconds <= 0.05
+}
+
+# Interaction states alter generated extrusion depth/emission, not a fake 2D scale.
+# Result: [depth_scale, emissive_strength, duration_ms, animation_kind].
+export craft spatial_ui_button_state(state, reduced_motion) {
+    when kind(reduced_motion) != "boolean" {
+        yield ["ERR", "SPUI-E003", "reduced-motion flag must be boolean"]
+    }
+    when state == "idle" {
+        yield ["OK", [1, 0, 0, "none"]]
+    }
+    when state == "hover" {
+        when reduced_motion {
+            yield ["OK", [1, 0.08, 0, "none"]]
+        }
+        yield ["OK", [1.12, 0.12, 110, "spring"]]
+    }
+    when state == "pressed" {
+        when reduced_motion {
+            yield ["OK", [0.72, 0, 0, "none"]]
+        }
+        yield ["OK", [0.72, 0.04, 65, "spring"]]
+    }
+    when state == "disabled" {
+        yield ["OK", [1, 0, 0, "none"]]
+    }
+    yield ["ERR", "SPUI-E004", "unknown button state"]
+}
+
+export craft spatial_ui_geometry_valid(width, height, depth, radius, bevel, segments) {
+    when kind(width) != "number" or kind(height) != "number" or
+         kind(depth) != "number" or kind(radius) != "number" or
+         kind(bevel) != "number" or kind(segments) != "number" {
+        yield false
+    }
+    when width <= 0 or height <= 0 or depth <= 0 or radius <= 0 or bevel < 0 or
+         radius > width / 2 or radius > height / 2 or
+         (bevel > 0 and bevel >= radius) or bevel > depth / 2 or
+         bevel >= width / 2 or bevel >= height / 2 or
+         segments < 1 or segments > 32 or segments % 1 != 0 {
+        yield false
+    }
+    yield true
+}
+
+assert(spatial_ui_material_valid([[0.546, 0.352, 0.100], 0.95, 0.25, 1, [0, 0, 0]]),
+       "gold PBR material must pass validation")
+assert(not spatial_ui_material_valid([[1.2, 0, 0], 0.95, 0.25, 1, [0, 0, 0]]),
+       "out-of-range albedo must fail closed")
+assert(spatial_ui_material_valid([[0.546, 0.352, 0.100], 0.95, 0.25, 1,
+                                  [0, 0, 0], "assets/tex_gold_brushed_normal.png",
+                                  "assets/tex_button_ao.png"]),
+       "gold material with local texture keys must pass validation")
+assert(not spatial_ui_material_valid([[0.546, 0.352, 0.100], 0.95, 0.25, 1,
+                                      [0, 0, 0], "assets/../private.png", ""]),
+       "material texture traversal must fail closed")
+assert(spatial_ui_shadow_mode(true, true, true, true)[1] == "ray-traced-soft",
+       "ray tracing must be selected when supported")
+assert(spatial_ui_shadow_mode(true, false, true, true)[1] == "variance-shadow-map",
+       "VSM must be selected before PCF")
+assert(spatial_ui_light_valid(["directional", [-0.5, -0.7, -0.5], [1, 0.96, 0.9], 1.2, "variance-shadow-map"]),
+       "warm key light must pass validation")
+assert(not spatial_ui_light_valid(["directional", [0, 0, 0], [1, 1, 1], 1, "none"]),
+       "zero light direction must fail closed")
+assert(spatial_ui_environment_valid(["studio-dark", "assets/studio-dark-ibl.dds", 0.3]),
+       "local studio IBL environment must pass validation")
+assert(not spatial_ui_environment_valid(["studio-dark", "assets/../private.dds", 0.3]),
+       "environment path traversal must fail closed")
+assert(spatial_ui_spring_valid(1, 260, 28, 0.016),
+       "bounded spring parameters must pass validation")
+assert(not spatial_ui_spring_valid(0, 260, 28, 0.016),
+       "zero mass must fail closed")
+assert(spatial_ui_button_state("pressed", false)[1][0] == 0.72,
+       "press must change physical extrusion")
+assert(spatial_ui_button_state("pressed", true)[1][2] == 0,
+       "reduced motion must disable spring duration")
+assert(spatial_ui_geometry_valid(48, 48, 4, 8, 2, 6),
+       "rounded extrusion parameters must be valid")

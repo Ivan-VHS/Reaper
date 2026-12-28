@@ -1,0 +1,44 @@
+#version 450
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+struct SpringState {
+    vec4 positionVelocity;
+    vec4 targetMassStiffnessDamping;
+};
+
+layout(set = 0, binding = 0, std430) readonly buffer SpringInput {
+    SpringState inputStates[];
+};
+layout(set = 0, binding = 1, std430) writeonly buffer SpringOutput {
+    SpringState outputStates[];
+};
+layout(push_constant) uniform StepParameters {
+    uint stateCount;
+    float deltaSeconds;
+} stepParameters;
+
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    if (index >= stepParameters.stateCount) return;
+
+    SpringState state = inputStates[index];
+    float position = state.positionVelocity.x;
+    float velocity = state.positionVelocity.y;
+    float target = state.targetMassStiffnessDamping.x;
+    float mass = max(state.targetMassStiffnessDamping.y, 0.05);
+    float stiffness = max(state.targetMassStiffnessDamping.z, 0.0);
+    float damping = max(state.targetMassStiffnessDamping.w, 0.0);
+    float deltaSeconds = clamp(stepParameters.deltaSeconds, 0.0, 0.05);
+
+    /* Substeps keep the high-stiffness range stable without a CPU/GPU readback. */
+    uint substeps = uint(clamp(ceil(deltaSeconds / 0.003125), 1.0, 16.0));
+    float substep = deltaSeconds / float(substeps);
+    for (uint step = 0u; step < substeps; ++step) {
+        float acceleration = (-stiffness * (position - target) - damping * velocity) / mass;
+        velocity += acceleration * substep;
+        position += velocity * substep;
+    }
+    state.positionVelocity = vec4(position, velocity, 0.0, 0.0);
+    outputStates[index] = state;
+}

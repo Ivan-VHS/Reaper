@@ -1,0 +1,30 @@
+# Reaper Spatial UI language example.
+# The current grammar is sufficient; no parser keyword extension is required.
+import "../stdlib/uiux.rpr" as ui
+
+make sovereign_gold := [[0.546, 0.352, 0.100], 0.94, 0.24, 1.0, [0.0, 0.0, 0.0]]
+make studio_key := ["directional", [-0.5, -0.7, -0.5], [1.0, 0.96, 0.9], 1.2, "variance-shadow-map"]
+make studio_environment := ["studio-dark", "assets/studio-dark-ibl.dds", 0.3]
+
+assert(ui.spatial_material_valid(sovereign_gold), "gold PBR material must be valid")
+assert(ui.spatial_light_valid(studio_key), "directional studio key must be valid")
+assert(ui.spatial_environment_valid(studio_environment), "local IBL environment must be valid")
+assert(ui.spatial_geometry_valid(48, 48, 4, 8, 2, 6), "extruded button geometry must be valid")
+assert(ui.spatial_button_state("pressed", false)[1][0] == 0.72,
+       "press state must alter extrusion depth")
+
+make native_fallback := ui.spatial_render_plan(false, false, false, false, false, false, false, false, false, false)
+assert(native_fallback[0] == "OK", "native fallback plan must always be admissible")
+assert(native_fallback[1][2] == "native-fallback",
+       "renderer must not claim Vulkan without device capabilities")
+
+make capable_vulkan := ui.spatial_render_plan(true, true, true, true, true, true, true, false, true, true)
+assert(capable_vulkan[0] == "OK", "capable render plan must be accepted")
+assert(capable_vulkan[1][2] == "vulkan-1.3-pbr",
+       "Vulkan PBR must require explicit device capability flags")
+assert(capable_vulkan[1][3] == "ray-traced-soft",
+       "RT path must be preferred when pipeline support is reported")
+assert(capable_vulkan[1][4] == "msdf",
+       "MSDF must be preferred over SDF")
+
+emit "REAPER_SPATIAL_UI_LANGUAGE_API_V1_OK"
