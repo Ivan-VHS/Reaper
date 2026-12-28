@@ -14,7 +14,7 @@
   "language": {
     "canonical": "Reaper",
     "source_extension": ".rpr",
-    "multi_file_example": "code.neko.rpr",
+    "multi_file_example": "code.neka.rpr",
     "grammar_id": "reaper-core-v1",
     "canonical_flow_operator": "::",
     "spreadsheet_flow_marker": "~>",
@@ -176,14 +176,14 @@
       "adapter_readiness": "not-an-executable-surface"
     },
     {
-      "id": "neka",
+      "id": "neko",
       "sheet": "10_Синтез_code_neka_rpr",
-      "title": "Сборка мульти-файлов code.neka.rpr",
+      "title": "NEKO: сборка мульти-файлов Reaper",
       "category": "core-runtime",
       "vocabulary": [
-        "ast",
-        "code.neka.rpr",
-        "ir"
+        "file-composition",
+        "extension-code",
+        "NEKO"
       ],
       "source_record_count": 126,
       "adapter_readiness": "not-an-executable-surface"
@@ -373,7 +373,7 @@
     {
       "id": "ast",
       "sheet": "25_AST_Канонизация",
-      "title": "Канонический NEKA-27 AST",
+      "title": "Канонический NEKO AST",
       "category": "runtime-domain",
       "vocabulary": [
         "AST",
@@ -789,7 +789,7 @@
     {
       "id": "mig",
       "sheet": "57_Миграция_Скриптов",
-      "title": "Транслятор старых DSL в NEKA-27",
+      "title": "Транслятор старых DSL в NEKO",
       "category": "runtime-domain",
       "vocabulary": [
         "legacy",
