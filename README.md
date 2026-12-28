@@ -20,6 +20,7 @@ Reaper is a language and tooling project for readable systems and application co
 - Command-line workflows and a desktop Studio environment.
 - Shared contracts and integrations across the Ivan-VHS project family.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
+- **Reaper Vision:** opt-in C#/.NET 10 desktop media runtime, Avalonia player and NativeAOT adapter for the existing Reaper C17 bridge; see the [integration guide](integrations/reaper-vision/README.md).
 
 ## Quick start
 
