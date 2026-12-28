@@ -32,6 +32,12 @@ python -m reaper.gui_builder_rpr examples/gui-builder/ivan_vhs_shells.rpr --name
 
 Open the resulting `.rgui.json` file in Reaper GUI Builder Studio. The two checked-in `.rgui.json` examples are ready-to-open snapshots generated from the same source payload.
 
+## Additional Stand v4 preset set
+
+The Studio preset library at `reaper/gui_builder_presets.rpr` adds three immutable declarations: `studio`, `deck` and `fighters`. They use the same seven-item source envelope and 20-field node rows described below. Open the visual workflow and round-trip export details in [REAPER_GUI_BUILDER_V2_RU.md](REAPER_GUI_BUILDER_V2_RU.md).
+
+The GUI Builder can also serialize an already-validated RGUI project back to this literal-only source form. Export uses an atomic file replacement and does not execute Reaper expressions.
+
 ## Source format and safety
 
 The importer uses the canonical Reaper parser. It accepts only top-level immutable `make` declarations containing scalar literals and nested lists. It rejects mutable declarations, calls, unresolved names, imports, functions, executable expressions, duplicate identifiers, excessive source size, excessive literal depth and invalid RGUI documents. It does not evaluate the source or grant host capabilities.
