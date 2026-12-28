@@ -8,13 +8,13 @@
 
 ## 1. Consolidation
 
-The former NEKA-27 workbook catalogue is absorbed as a profile catalogue owned by NEKO. Its 63 module identities, exact vocabulary sets, source record counts and 14 language-adapter families remain available. The old independent CLI and public module namespace are removed; catalogue operations now live under \`reaper-neko catalog\`.
+The former NEKA-27 workbook has been absorbed as a profile catalogue owned by NEKO. Its 63 module identities, exact vocabulary sets, source record counts and 14 language-adapter families remain available. The old independent CLI and public module namespace are removed; catalogue operations now live under \`reaper-neko catalog\`.
 
-The source workbook filename is kept in provenance metadata only. It does not identify a separate language, runtime, compiler, package, extension namespace or executable subsystem.
+The source workbook filename and SHA-256 are kept as provenance metadata. They do not identify a separate language, runtime, compiler, package, extension namespace or executable subsystem.
 
 ## 2. Canonical Reaper contract
 
-- Reaper source files remain \`.rpr\`; tagged source names such as \`code.neka.rpr\` remain legacy Reaper role tags where the existing source-extension layer recognises them.
+- Reaper source files remain \`.rpr\`. Existing semantic role tags such as \`code.neka.rpr\` continue to be interpreted by the source-composition layer as an ordered \`ne\` + \`ka\` code chain; this is not a separate NEKA runtime or program.
 - The canonical language grammar and \`::\` flow operator are unchanged.
 - \`~>\` remains workbook documentation metadata, not an executable Reaper operator.
 - \`bind!\` remains catalogue metadata, not a keyword or executable statement.
@@ -26,7 +26,7 @@ The bounded epoch facade composes the existing \`EpochArena\` and \`RuntimeTrans
 
 The 14 foreign language families remain visible as \`catalog-only\`. They are not discovered, installed, loaded or executed. An adapter becomes executable only after a real implementation is registered with Reaper's existing polyglot bridge, capability checks, host verification and positive/negative conformance tests.
 
-Illustrative ABI names, status strings, SLA values and arena measurements from the original workbook remain metadata, not claims of implemented functionality or performance.
+Illustrative ABI names, status strings, SLA values and arena measurements from the source workbook remain metadata, not claims of implemented functionality or performance.
 
 ## 4. Commands
 
@@ -38,4 +38,4 @@ reaper-neko catalog show flow --json
 python -m unittest tests.test_neko_profiles
 \`\`\`
 
-The catalog is an extension of NEKO, not a second language or file-composition engine.
+The catalogue is an extension of NEKO, not a second language or file-composition engine.
