@@ -1,0 +1,25 @@
+module memory_demo
+
+# Explicit memory access remains available, but the compiler owns addressing and ABI.
+fn round_trip(value: i64) -> i64 {
+entry:
+    %slot = alloca i64
+    store i64 %value, %slot
+    %loaded = load i64, %slot
+    ret %loaded
+}
+
+fn main() -> i32 {
+entry:
+    %input = const i64 9001
+    %output = call i64 @round_trip(%input)
+    %expected = const i64 9001
+    %same = icmp eq %output, %expected
+    %ok = const i32 0
+    %bad = const i32 1
+    cbr %same, success, failure
+success:
+    ret %ok
+failure:
+    ret %bad
+}
