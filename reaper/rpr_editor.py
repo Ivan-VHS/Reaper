@@ -46,16 +46,18 @@ def validate_rpr_source(source: str, filename: str = "<memory>") -> tuple[Any, .
     return tuple(checked.diagnostics)
 
 
-class RprFileEditorWindow(tk.Toplevel):
+class RprFileEditorWindow(tk.Frame):
     """Multi-document .rpr editor embedded in the Reaper Studio desktop."""
 
-    def __init__(self, master: tk.Misc, initial_path: str | Path | None = None) -> None:
+    def __init__(
+        self,
+        master: tk.Misc,
+        initial_path: str | Path | None = None,
+        *,
+        host: tk.Misc | None = None,
+    ) -> None:
         super().__init__(master)
-        self.host = master
-        self.title("RPR File Editor · Reaper Studio")
-        self.geometry("1260x820")
-        self.minsize(880, 580)
-        self.transient(master)
+        self.host = host or master
         self._documents: dict[str, _Document] = {}
         self._untitled_count = 0
         self._palette = getattr(master, "_studio_palette", {})
@@ -64,7 +66,6 @@ class RprFileEditorWindow(tk.Toplevel):
         self._muted = self._palette.get("muted", "#8A929A")
         self._accent = self._palette.get("brand", "#FFD600")
         self._build_ui()
-        self.protocol("WM_DELETE_WINDOW", self.close_window)
         self.bind("<Control-o>", lambda _event: self.open_files())
         self.bind("<Control-s>", lambda _event: self.save_current())
         self.bind("<Control-Shift-S>", lambda _event: self.save_current_as())
@@ -77,7 +78,6 @@ class RprFileEditorWindow(tk.Toplevel):
             self.open_path(Path(initial_path))
         else:
             self.new_document()
-        self.focus_force()
 
     def _build_ui(self) -> None:
         outer = ttk.Frame(self, padding=8)
@@ -85,6 +85,10 @@ class RprFileEditorWindow(tk.Toplevel):
 
         toolbar = ttk.Frame(outer, padding=(10, 8))
         toolbar.pack(fill="x", pady=(0, 7))
+        ttk.Button(
+            toolbar, text="← IDE", command=self.host.show_ide,
+            style="Studio.Toolbar.TButton",
+        ).pack(side="right", padx=(8, 0))
         for label, action, primary in (
             ("New", self.new_document, False),
             ("Open .rpr", self.open_files, False),
