@@ -1,0 +1,146 @@
+# Reaper physical-quantity substrate v1.
+# Dimensions are SI exponents in [kg, m, s, K, mol] order.
+# Values are stored in SI base units. This module is deterministic and pure.
+
+export make PHYSICAL_QUANTITY_SCHEMA := "reaper.physical-quantity.v1"
+export make PHYSICAL_DIMENSION_COUNT := 5
+export make PHYSICAL_DIMENSIONLESS := [0, 0, 0, 0, 0]
+export make PHYSICAL_ENERGY := [1, 2, -2, 0, 0]
+export make PHYSICAL_SPEED := [0, 1, -1, 0, 0]
+
+export craft physical_number_valid(value) {
+    when kind(value) != "number" and kind(value) != "integer" { yield false }
+    when value != value or value > 1e300 or value < -1e300 { yield false }
+    yield true
+}
+
+export craft physical_dimensions_valid(dimensions) {
+    when kind(dimensions) != "list" or size(dimensions) != PHYSICAL_DIMENSION_COUNT { yield false }
+    each power in dimensions {
+        when not physical_number_valid(power) or power % 1 != 0 or power < -32 or power > 32 { yield false }
+    }
+    yield true
+}
+
+export craft quantity_make(value, dimensions) {
+    assert(physical_number_valid(value), "PQ-E001: quantity value must be a finite number")
+    assert(physical_dimensions_valid(dimensions), "PQ-E002: dimensions must contain five bounded integer powers")
+    yield {"schema": PHYSICAL_QUANTITY_SCHEMA, "value": value, "dimensions": dimensions}
+}
+
+export craft quantity_valid(quantity) {
+    when kind(quantity) != "map" { yield false }
+    when not ("schema" in quantity) or quantity.schema != PHYSICAL_QUANTITY_SCHEMA { yield false }
+    when not ("value" in quantity) or not physical_number_valid(quantity.value) { yield false }
+    when not ("dimensions" in quantity) or not physical_dimensions_valid(quantity.dimensions) { yield false }
+    yield true
+}
+
+export craft dimensions_equal(left, right) {
+    when not physical_dimensions_valid(left) or not physical_dimensions_valid(right) { yield false }
+    each index in range(0, PHYSICAL_DIMENSION_COUNT) {
+        when left[index] != right[index] { yield false }
+    }
+    yield true
+}
+
+export craft dimensions_combine(left, right, direction) {
+    assert(physical_dimensions_valid(left) and physical_dimensions_valid(right), "PQ-E003: invalid dimension vector")
+    assert(direction == 1 or direction == -1, "PQ-E004: dimension direction must be +1 or -1")
+    make combined := []
+    each index in range(0, PHYSICAL_DIMENSION_COUNT) {
+        make power := left[index] + direction * right[index]
+        assert(power >= -32 and power <= 32, "PQ-E005: resulting dimension exponent is out of bounds")
+        change combined := push(combined, power)
+    }
+    yield combined
+}
+
+export craft quantity_add(left, right) {
+    assert(quantity_valid(left) and quantity_valid(right), "PQ-E006: addition requires valid quantities")
+    assert(dimensions_equal(left.dimensions, right.dimensions), "PQ-E007: addition requires matching dimensions")
+    yield quantity_make(left.value + right.value, left.dimensions)
+}
+
+export craft quantity_subtract(left, right) {
+    assert(quantity_valid(left) and quantity_valid(right), "PQ-E008: subtraction requires valid quantities")
+    assert(dimensions_equal(left.dimensions, right.dimensions), "PQ-E009: subtraction requires matching dimensions")
+    yield quantity_make(left.value - right.value, left.dimensions)
+}
+
+export craft quantity_multiply(left, right) {
+    assert(quantity_valid(left) and quantity_valid(right), "PQ-E010: multiplication requires valid quantities")
+    yield quantity_make(left.value * right.value, dimensions_combine(left.dimensions, right.dimensions, 1))
+}
+
+export craft quantity_divide(left, right) {
+    assert(quantity_valid(left) and quantity_valid(right), "PQ-E011: division requires valid quantities")
+    assert(right.value != 0, "PQ-E012: division by zero quantity")
+    yield quantity_make(left.value / right.value, dimensions_combine(left.dimensions, right.dimensions, -1))
+}
+
+export craft quantity_scale(quantity, factor) {
+    assert(quantity_valid(quantity), "PQ-E013: scaling requires a valid quantity")
+    assert(physical_number_valid(factor), "PQ-E014: scale factor must be finite")
+    yield quantity_make(quantity.value * factor, quantity.dimensions)
+}
+
+export craft quantity_integer_power(quantity, exponent) {
+    assert(quantity_valid(quantity), "PQ-E015: power requires a valid quantity")
+    assert(physical_number_valid(exponent) and exponent % 1 == 0 and exponent >= -16 and exponent <= 16,
+        "PQ-E016: quantity power must be an integer in [-16, 16]")
+    assert(not (quantity.value == 0 and exponent < 0), "PQ-E017: zero quantity cannot have a negative power")
+    make dimensions := []
+    each power in quantity.dimensions { change dimensions := push(dimensions, power * exponent) }
+    yield quantity_make(quantity.value ** exponent, dimensions)
+}
+
+export craft scalar_sqrt(value) {
+    assert(physical_number_valid(value) and value >= 0, "PQ-E018: square root requires a finite non-negative number")
+    when value == 0 { yield 0 }
+    vary guess := 1.0
+    when value > 1 { change guess := value }
+    vary iteration := 0
+    vary finished := false
+    loop while iteration < 2048 and not finished {
+        make next_guess := (guess + value / guess) / 2.0
+        make delta := next_guess - guess
+        when delta < 0 { change delta := 0 - delta }
+        change guess := next_guess
+        change iteration := iteration + 1
+        when delta <= guess * 1e-15 { change finished := true }
+    }
+    yield guess
+}
+
+export craft quantity_sqrt(quantity) {
+    assert(quantity_valid(quantity), "PQ-E019: square root requires a valid quantity")
+    each power in quantity.dimensions {
+        assert(power % 2 == 0, "PQ-E020: square root requires even dimension exponents")
+    }
+    make dimensions := []
+    each power in quantity.dimensions { change dimensions := push(dimensions, power / 2) }
+    yield quantity_make(scalar_sqrt(quantity.value), dimensions)
+}
+
+export craft unit_value(name) {
+    when name == "kg" { yield quantity_make(1, [1, 0, 0, 0, 0]) }
+    when name == "g" { yield quantity_make(0.001, [1, 0, 0, 0, 0]) }
+    when name == "m" { yield quantity_make(1, [0, 1, 0, 0, 0]) }
+    when name == "cm" { yield quantity_make(0.01, [0, 1, 0, 0, 0]) }
+    when name == "km" { yield quantity_make(1000, [0, 1, 0, 0, 0]) }
+    when name == "s" { yield quantity_make(1, [0, 0, 1, 0, 0]) }
+    when name == "ms" { yield quantity_make(0.001, [0, 0, 1, 0, 0]) }
+    when name == "K" { yield quantity_make(1, [0, 0, 0, 1, 0]) }
+    when name == "mol" { yield quantity_make(1, [0, 0, 0, 0, 1]) }
+    when name == "J" { yield quantity_make(1, PHYSICAL_ENERGY) }
+    when name == "kJ" { yield quantity_make(1000, PHYSICAL_ENERGY) }
+    when name == "eV" { yield quantity_make(1.602176634e-19, PHYSICAL_ENERGY) }
+    when name == "Pa" { yield quantity_make(1, [1, -1, -2, 0, 0]) }
+    when name == "bar" { yield quantity_make(100000, [1, -1, -2, 0, 0]) }
+    when name == "Hz" { yield quantity_make(1, [0, 0, -1, 0, 0]) }
+    when name == "N" { yield quantity_make(1, [1, 1, -2, 0, 0]) }
+    when name == "L" { yield quantity_make(0.001, [0, 3, 0, 0, 0]) }
+    assert(false, "PQ-E021: unsupported unit name")
+    yield nothing
+}
