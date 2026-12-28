@@ -1,0 +1,49 @@
+# Reaper Video Engine v1 source contract.
+# Native session and frame validation are implemented by reaper_video_engine (C17).
+# Decoders and OS/GPU surfaces are explicit host providers; this module grants no I/O.
+
+export make RVE_SCHEMA := "reaper.video-engine.v1"
+export make RVE_ABI := 1
+export make RVE_MAX_DIMENSION := 16384
+export make RVE_PIXEL_FORMATS := [
+    "rgba8", "bgra8", "rgba16f", "nv12", "yuv420p", "p010"
+]
+export make RVE_COLOR_SPACES := [
+    "unknown", "srgb", "bt709", "bt2020-pq", "bt2020-hlg", "linear-srgb"
+]
+export make RVE_BACKEND_CAPABILITIES := [
+    "video-decode", "seek", "hardware-decode", "zero-copy", "hdr", "async"
+]
+
+export craft rve_dimension_valid(width, height) {
+    when kind(width) != "number" or kind(height) != "number" { yield false }
+    when width < 1 or height < 1 or width > RVE_MAX_DIMENSION or height > RVE_MAX_DIMENSION {
+        yield false
+    }
+    yield width % 1 == 0 and height % 1 == 0
+}
+
+export craft rve_timebase_valid(numerator, denominator) {
+    when kind(numerator) != "number" or kind(denominator) != "number" { yield false }
+    yield numerator > 0 and denominator > 0 and denominator <= 1000000000
+}
+
+export craft rve_pixel_format_valid(format) {
+    yield kind(format) == "text" and contains(RVE_PIXEL_FORMATS, format)
+}
+
+export craft rve_source_policy_valid(uri, read_only, max_width, max_height) {
+    when kind(uri) != "text" or size(uri) < 1 or size(uri) > 4096 { yield false }
+    when kind(read_only) != "boolean" or read_only != true { yield false }
+    yield rve_dimension_valid(max_width, max_height)
+}
+
+export craft rve_backend_policy_valid(capabilities) {
+    when kind(capabilities) != "list" or size(capabilities) < 1 { yield false }
+    each capability in capabilities {
+        when kind(capability) != "text" or not contains(RVE_BACKEND_CAPABILITIES, capability) {
+            yield false
+        }
+    }
+    yield contains(capabilities, "video-decode")
+}

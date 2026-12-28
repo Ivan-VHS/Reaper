@@ -165,6 +165,25 @@ else()
     target_compile_options(reaper_gui_builder_native PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Host-neutral video decode/session core and bridge into the existing RGUI video-player node.
+add_library(reaper_video_engine STATIC src/video_engine.c)
+target_include_directories(reaper_video_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_video_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_video_engine PRIVATE /W4)
+else()
+    target_compile_options(reaper_video_engine PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+add_library(reaper_gui_video_bridge STATIC src/gui_video_bridge.c)
+target_include_directories(reaper_gui_video_bridge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_gui_video_bridge PUBLIC reaper_gui_builder reaper_video_engine)
+if(MSVC)
+    target_compile_options(reaper_gui_video_bridge PRIVATE /W4)
+else()
+    target_compile_options(reaper_gui_video_bridge PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Direct Win32/GDI renderer. The symbol exists only on Windows builds.
 if(WIN32)
     add_library(reaper_gui_builder_win32 STATIC src/gui_builder_win32.c)
@@ -1340,6 +1359,18 @@ if(REAPER_BUILD_TESTS)
     target_link_libraries(reaper-gui-builder-native-tests PRIVATE reaper_gui_builder_native)
     reaper_enable_native_test_assertions(reaper-gui-builder-native-tests)
     add_test(NAME native-gui-builder-host COMMAND reaper-gui-builder-native-tests)
+endif()
+
+if(REAPER_BUILD_TESTS)
+    add_executable(reaper-video-engine-tests tests/test_video_engine.c)
+    target_link_libraries(reaper-video-engine-tests PRIVATE reaper_video_engine)
+    reaper_enable_native_test_assertions(reaper-video-engine-tests)
+    add_test(NAME native-video-engine COMMAND reaper-video-engine-tests)
+
+    add_executable(reaper-gui-video-bridge-tests tests/test_gui_video_bridge.c)
+    target_link_libraries(reaper-gui-video-bridge-tests PRIVATE reaper_gui_video_bridge)
+    reaper_enable_native_test_assertions(reaper-gui-video-bridge-tests)
+    add_test(NAME native-gui-video-bridge COMMAND reaper-gui-video-bridge-tests)
 endif()
 
 
