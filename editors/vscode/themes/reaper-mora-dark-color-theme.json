@@ -189,6 +189,13 @@
         "foreground": "#FF7777",
         "fontStyle": "underline"
       }
+    },
+    {
+      "scope": "constant.other.uppercase.reaper",
+      "settings": {
+        "foreground": "#FFCB6B",
+        "fontStyle": "bold"
+      }
     }
   ],
   "semanticTokenColors": {
