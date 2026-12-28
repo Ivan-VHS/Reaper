@@ -55,6 +55,8 @@ class UnifiedSemanticPipelineTests(unittest.TestCase):
         self.assertTrue(result.ok, result.as_dict())
         self.assertEqual(result.profile, "platform-v2")
         self.assertEqual(result.compilation.typed_ast["schema"], "reaper.typed-ast.v2")
+        self.assertTrue(result.as_dict()["typecheck"]["ok"])
+        self.assertEqual(len(result.as_dict()["source_digest"]), 64)
         self.assertEqual(
             result.compilation.effects.function_effects["root"],
             frozenset({"io"}),
