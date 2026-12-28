@@ -7,6 +7,7 @@ imports, host effects or arbitrary Reaper expressions.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import os
 import tempfile
@@ -20,7 +21,6 @@ from .gui_builder_project import (
     validate_project,
 )
 from .parser import parse
-from .ui_builder import UIBuilderError, _format_reaper_value
 
 SOURCE_SCHEMA = "reaper.gui-builder.source.v1"
 MAX_SOURCE_BYTES = 1_000_000
@@ -193,6 +193,42 @@ def load_rpr_project(
     return project_from_rpr_source(source, declaration, str(source_path))
 
 
+def _format_reaper_literal(value: Any, depth: int = 0) -> str:
+    """Format the bounded scalar/list subset accepted by the importer."""
+    if depth > MAX_LITERAL_DEPTH + 4:
+        raise GuiBuilderRprError("serialized RGUI value exceeds the nesting limit")
+    if value is None:
+        return "nothing"
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise GuiBuilderRprError("RGUI source strings must be valid UTF-8") from exc
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise GuiBuilderRprError("RGUI source numbers must be finite")
+        return repr(value)
+    if isinstance(value, (list, tuple)):
+        if not value:
+            return "[]"
+        indentation = "    " * depth
+        rows = [
+            "    " * (depth + 1) + _format_reaper_literal(item, depth + 1)
+            for item in value
+        ]
+        return "[\\n" + ",\\n".join(rows) + "\\n" + indentation + "]"
+    raise GuiBuilderRprError(
+        f"unsupported RGUI source literal type: {type(value).__name__}"
+    )
+
+
 def project_to_payload(project: dict[str, Any]) -> list[Any]:
     """Convert a validated RGUI project into the stable v1 Reaper source envelope."""
     try:
@@ -247,10 +283,7 @@ def serialize_rpr_project(
     ):
         raise GuiBuilderRprError("declaration name must be an ASCII Reaper identifier")
     payload = project_to_payload(project)
-    try:
-        literal = _format_reaper_value(payload)
-    except UIBuilderError as exc:
-        raise GuiBuilderRprError(f"cannot serialize RGUI project: {exc}") from exc
+    literal = _format_reaper_literal(payload)
     return f"make {declaration} := {literal}\n"
 
 
