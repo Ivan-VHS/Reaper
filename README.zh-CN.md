@@ -15,6 +15,7 @@ Reaper 是面向可读系统代码和应用代码的编程语言及工具链项�
 - 用于语言行为的诊断机制与一致性测试。
 - 命令行工作流和桌面 Studio 环境。
 - Ivan-VHS 项目体系内的共享契约与集成。
+- **Reaper Vision：**基于 C#/.NET 10 的 GUI 与媒体运行时，包含 Avalonia 播放器和连接现有 Reaper C17 ABI 的 NativeAOT 适配器；[集成指南](integrations/reaper-vision/README.md)。
 
 ## 快速开始
 
