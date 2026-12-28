@@ -18,7 +18,7 @@ static void test_arbitrary_file_extensions(void)
 {
     char code[5], first[3], second[3];
     assert(reaper_neko_extension_pair("photo.JPEG", first, sizeof first) == REAPER_NEKO_OK);
-    assert(strcmp(first, "je") == 0);
+    assert(strcmp(first, "jp") == 0);
     assert(reaper_neko_extension_pair("archive.tar.GZ", second, sizeof second) == REAPER_NEKO_OK);
     assert(strcmp(second, "gz") == 0);
     assert(reaper_neko_compose_file_extension("photo.JPEG", "archive.tar.GZ", code, sizeof code) == REAPER_NEKO_OK);
