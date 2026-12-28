@@ -1,0 +1,21 @@
+{
+  "schema": "reaper.duckmedia-interop.v1",
+  "version": 1,
+  "owner": "Reaper",
+  "implementation": "integrations/duckmedia/duckmedia_runtime.rpr",
+  "role": "declarative_contract_and_future_ffi_boundary",
+  "codec_implementation": "Duck/DAK",
+  "playback_runtime": "Duck/DAK",
+  "reaper_audio_device_subsystem": false,
+  "reaper_audio_callback": false,
+  "ventusample_ownership_preserved": true,
+  "abi_version": 1,
+  "automatic_native_library_loading": false,
+  "required_capability_prefix": "media.",
+  "minimum_engine_version": "0.1.1",
+  "compatibility_rules": {
+    "container_bounds": "RIFF size and every padded chunk must fit the file/container boundary",
+    "timestamp_updates": "audio/video master-clock updates must be monotonic",
+    "unsupported_formats": "fail_closed"
+  }
+}
