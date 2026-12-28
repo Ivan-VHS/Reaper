@@ -27,6 +27,9 @@ class NekoProfileRegistryTests(unittest.TestCase):
         self.assertEqual(len(self.registry.list_modules("runtime-domain")), 39)
         self.assertEqual(self.registry.source["normalized_record_count"], 7_938)
 
+    def test_registry_is_owned_by_neko_catalog(self) -> None:
+        self.assertEqual(self.registry.source["catalog_identity"], "NEKO profile catalog")
+
     def test_canonical_reaper_flow_contract_is_preserved(self) -> None:
         self.assertEqual(self.registry.language["canonical_flow_operator"], "::")
         self.assertEqual(self.registry.language["spreadsheet_flow_marker"], "~>")
