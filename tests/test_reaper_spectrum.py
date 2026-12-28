@@ -85,6 +85,21 @@ class ReaperSpectrumTests(unittest.TestCase):
         self.assertEqual(roles["name"], "parameter")
         self.assertEqual(roles["title"], "identifier")
 
+    def test_native_studio_builtin_registry_matches_reaper_runtime(self) -> None:
+        from reaper.typecheck import BUILTIN_ARITY
+        from reaper.shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
+
+        native_source = (ROOT / "studio" / "native" / "win32_main.c").read_text(encoding="utf-8")
+        table_start = native_source.index("static int syntax_is_builtin")
+        table_end = native_source.index("static int syntax_is_upper_constant", table_start)
+        native_table = native_source[table_start:table_end]
+
+        for name in set(BUILTIN_ARITY) | set(SHELLFISH_FUNCTION_NAMES):
+            self.assertIn(f'"{name}"', native_table, name)
+
+        for color in ("RGB(199, 146, 234)", "RGB(255, 158, 100)", "RGB(130, 170, 255)", "RGB(86, 214, 201)"):
+            self.assertIn(color, native_source)
+
     def test_reserved_words_are_not_misrepresented_as_executable(self) -> None:
         roles = role_map("fn future_feature() { return nothing }")
         self.assertEqual(roles["fn"], "reserved")
