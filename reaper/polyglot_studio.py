@@ -2081,38 +2081,48 @@ def launch_gui(
             self._refresh_engine_tree()
             self.log("Workspace explorer, toolchain inventory and engine sessions refreshed.")
 
-        def close_for_host_shutdown(self) -> bool:
-            return self._close()
-
-        def _close(self) -> bool:
-            if self._closing:
-                return True
-            self._closing = True
+        def confirm_close(self) -> bool:
+            """Preflight unsaved fleet buffers without stopping LSP/DAP sessions."""
             for key in tuple(self.dirty):
                 editor = self.open_buffers.get(key)
-                if editor and key in self.dirty:
+                if editor is not None and key in self.dirty:
                     if not messagebox.askyesno(
                         APP_TITLE, f"Discard unsaved changes in {key}?", parent=self.root
                     ):
-                        self._closing = False
                         return False
+            return True
+
+        def close_for_host_shutdown(self, *, confirmed: bool = False) -> bool:
+            """Release fleet sessions only after the host confirms every page can close."""
+            if self._closing:
+                return True
+            if not confirmed and not self.confirm_close():
+                return False
+            self._closing = True
             for session in tuple(self.lsp_sessions.values()):
                 session.channel.stop()
             self.lsp_sessions.clear()
             if self.dap_session is not None:
                 self.dap_session.channel.stop()
                 self.dap_session = None
-            if self.embedded:
-                try:
+            try:
+                if self.embedded:
                     self.container.destroy()
-                except tk.TclError:
-                    pass
+                else:
+                    self.root.destroy()
+            except tk.TclError:
+                pass
+            return True
+
+        def _close(self) -> bool:
+            if not self.confirm_close():
+                return False
+            result = self.close_for_host_shutdown(confirmed=True)
+            if result and self.embedded:
                 callback = getattr(self.host, "show_ide", None)
                 if callable(callback):
                     callback()
-            else:
-                self.root.destroy()
-            return True
+            return result
 
     if parent is None:
         from reaper.desktop import ReaperStudio
