@@ -978,7 +978,7 @@ class RguiDesignerWindow(tk.Toplevel):
                 "C17": generate_app_source(self.project),
                 "RGUI JSON": json.dumps(
                     self.project, ensure_ascii=False, indent=2, sort_keys=True
-                ) + "\\n",
+                ) + "\n",
             }
         except (GuiBuilderProjectError, GuiBuilderRprError) as exc:
             messagebox.showerror("Code preview failed", str(exc), parent=self)
