@@ -113,6 +113,16 @@ class MapLanguageTests(unittest.TestCase):
         self.assertEqual(self.capture(source), expected)
         self.assertEqual(self.capture(source, engine="vm"), expected)
 
+    def test_filter_entries_builtin_is_bound_in_runtime(self) -> None:
+        source = """
+        craft keep_positive(key, value) { yield value > 0 }
+        make data := {negative: -1, zero: 0, positive: 3}
+        emit filter_entries(data, keep_positive)
+        """
+        expected = ["{positive: 3}"]
+        self.assertEqual(self.capture(source), expected)
+        self.assertEqual(self.capture(source, engine="vm"), expected)
+
     def test_sequence_toolbox(self) -> None:
         source = """
         craft parity(value) { yield value % 2 }
