@@ -195,6 +195,7 @@ def _reaper_highlight_spans(
     spans: list[HighlightSpan] = []
     previous_word = ""
     awaiting_function_name = False
+    awaiting_binding_role: str | None = None
     awaiting_parameters = False
     parameter_depth = 0
     type_context = False
@@ -271,6 +272,10 @@ def _reaper_highlight_spans(
             elif canonical in _REAPER_DECLARATIONS:
                 role = "declaration"
                 awaiting_function_name = canonical in {"craft", "scenario"}
+                if canonical == "make":
+                    awaiting_binding_role = "constant"
+                elif canonical in {"vary", "change", "reg"}:
+                    awaiting_binding_role = "identifier"
             elif canonical in _REAPER_CONTROL:
                 role = "control"
             elif canonical in _REAPER_IMPORTS:
@@ -279,12 +284,15 @@ def _reaper_highlight_spans(
                 role = "type"
             elif canonical in CORE_KEYWORDS or value in KEYWORDS:
                 role = "reserved"
-            elif canonical in _REAPER_BUILTINS:
-                role = "builtin"
             elif awaiting_function_name:
                 role = "function"
                 awaiting_function_name = False
                 awaiting_parameters = True
+            elif awaiting_binding_role is not None:
+                role = awaiting_binding_role
+                awaiting_binding_role = None
+            elif canonical in _REAPER_BUILTINS:
+                role = "builtin"
             elif parameter_depth:
                 role = "parameter"
             elif previous_word == ".":
