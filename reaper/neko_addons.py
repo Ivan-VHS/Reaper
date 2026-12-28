@@ -167,7 +167,7 @@ class NekoAddonRegistry:
 
     @classmethod
     def load(cls, path: str | Path | None = None) -> "NekoAddonRegistry":
-        registry_path = Path(path) if path is not None else Path(__file__).with_name("neko_addons_registry.v1.json")
+        registry_path = Path(path) if path is not None else Path(__file__).with_name("neko_addon_registry.v1.json")
         try:
             with registry_path.open("r", encoding="utf-8") as stream:
                 document = json.load(stream)
@@ -281,7 +281,7 @@ def _module_json(module: NekoAddonModule) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="reaper-neko_addons",
+        prog="reaper-neko addon",
         description="Inspect and validate Reaper's NEKO polyglot add-on polyglot add-on catalog.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
