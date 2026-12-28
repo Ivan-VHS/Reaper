@@ -4,12 +4,14 @@ import hashlib
 import json
 import tempfile
 import unittest
+import sys
 from pathlib import Path
 
 from reaper.neko_runtime import (
     MAGIC, NekoRuntimeError, _HEADER, _launch_command,
     create_package, load_package, run_package, verify_package,
 )
+from reaper.parser import parse
 
 
 class NekoRuntimePackageTests(unittest.TestCase):
