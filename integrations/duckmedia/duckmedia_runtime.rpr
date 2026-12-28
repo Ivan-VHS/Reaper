@@ -1,0 +1,13 @@
+# Reaper-facing contract only. Codec and playback implementation belongs to DuckMedia.
+# Reaper does not own a separate audio engine.
+export craft duckmedia_abi_version() { yield 1 }
+export craft duckmedia_required_capabilities() { yield ["media.probe", "media.demux", "media.decode", "media.encode", "media.mux", "media.playback.session", "media.playback.seek", "media.playback.pause"] }
+export craft duckmedia_request_valid(request) {
+    when kind(request) != "map" { yield false }
+    when request["abi_version"] != duckmedia_abi_version() { yield false }
+    when kind(request["operation"]) != "text" { yield false }
+    when request["operation"] != "probe" and request["operation"] != "decode" and request["operation"] != "encode" and request["operation"] != "mux" and request["operation"] != "playback" and request["operation"] != "seek" and request["operation"] != "pause" { yield false }
+    when kind(request["media_uri"]) != "text" or size(trim(request["media_uri"])) == 0 { yield false }
+    yield true
+}
+export craft duckmedia_host_boundary() { yield { "owner": "Duck", "implementation": "DuckMedia C11", "abi": "duckmedia.v1", "device_access": "host_capability_required", "automatic_plugin_loading": false, "player_ui": false } }
