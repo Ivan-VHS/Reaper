@@ -1,0 +1,18 @@
+import "../../frameworks/reaper_native_ui_portfolio_v1.rpr" as portfolio
+
+export craft report() {
+    yield [
+        "reaper.native-ui.portfolio.v1",
+        portfolio["repository_count"](),
+        portfolio["route_count"](),
+        portfolio["mapped_route_count"](),
+        portfolio["cutover_status"]()
+    ]
+}
+
+emit "REAPER NATIVE UI PORTFOLIO V1"
+emit "Repositories: 9"
+emit "HTML routes mapped to Reaper scenes: 69 / 69"
+emit "CSS/JS behavior parity: NOT VERIFIED"
+emit "Native platform renderer parity: NOT VERIFIED"
+emit "Legacy compatibility surfaces: RETAINED"

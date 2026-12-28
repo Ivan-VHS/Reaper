@@ -1,0 +1,59 @@
+export make SCHEMA := "reaper.native-ui.portfolio.v1"
+export make VERSION := 1
+export make ENTRIES := [
+    ["Pytyliki", 4, 4, "semantic-scenes-present", "native-host-not-qualified"],
+    ["Reaper", 9, 9, "c17-scene-core-and-svg-reference-renderer", "native-platform-host-pending"],
+    ["OPlague", 5, 5, "semantic-scenes-present", "native-host-not-qualified"],
+    ["VentuSample", 4, 4, "semantic-scenes-present", "native-host-not-qualified"],
+    ["DAK", 34, 34, "qt-widgets-host-and-qt-quick-foundry-present", "reaper-scene-adapter-not-qualified"],
+    ["Kaskad", 3, 3, "semantic-scenes-present", "native-host-not-qualified"],
+    ["SAM", 4, 4, "semantic-scenes-present", "native-host-not-qualified"],
+    ["Kungen", 3, 3, "semantic-scenes-present", "native-host-not-qualified"],
+    ["Potreby", 3, 3, "native-game-core-and-semantic-scenes-present", "reaper-scene-adapter-not-qualified"]
+]
+
+export craft entries() { yield ENTRIES }
+export craft repository_count() { yield size(ENTRIES) }
+
+export craft route_count() {
+    vary total := 0
+    each row in ENTRIES { change total := total + row[1] }
+    yield total
+}
+
+export craft mapped_route_count() {
+    vary total := 0
+    each row in ENTRIES { change total := total + row[2] }
+    yield total
+}
+
+export craft find(repository) {
+    each row in ENTRIES {
+        when row[0] == repository { yield row }
+    }
+    yield nothing
+}
+
+export craft validate() {
+    when size(ENTRIES) != 9 { yield false }
+    vary seen := []
+    each row in ENTRIES {
+        when kind(row) != "list" or size(row) != 5 { yield false }
+        when kind(row[0]) != "text" or row[0] == "" { yield false }
+        when kind(row[1]) != "number" or kind(row[2]) != "number" { yield false }
+        when row[1] < 0 or row[2] < 0 or row[1] != row[2] { yield false }
+        when row[3] == "" or row[4] == "" { yield false }
+        when contains(seen, row[0]) { yield false }
+        change seen := push(seen, row[0])
+    }
+    yield route_count() == 69 and mapped_route_count() == 69
+}
+
+export craft cutover_status() {
+    yield [
+        "semantic-route-coverage", "complete",
+        "css-js-behavior-parity", "not-verified",
+        "native-platform-rendering-parity", "not-verified",
+        "legacy-html-css-js", "retain-until-host-parity"
+    ]
+}
