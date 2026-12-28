@@ -1,6 +1,6 @@
 # Functional Compression Contract — Reaper
 
-**Target:** Reaper compiler and language runtime  
+**Target:** Reaper compiler and language runtime
 **Status:** Target architecture added; implementation refactor remains gated on caller/dependency audit and parity tests.
 
 Свести внешнюю оркестрацию компилятора и runtime к четырём стабильным стадиям; семантика языка, IR, diagnostics, ABI и host-разделение остаются самостоятельными владельцами.
