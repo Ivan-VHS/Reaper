@@ -17,6 +17,7 @@ from .gui_builder_rpr import (
     load_rpr_project,
     parse_rpr_declarations,
     save_rpr_project,
+    serialize_rpr_project,
 )
 
 from .gui_builder_project import (
@@ -973,9 +974,7 @@ class RguiDesignerWindow(tk.Toplevel):
     def show_code_preview(self) -> None:
         try:
             outputs = {
-                ".RPR": __import__(
-                    "reaper.gui_builder_rpr", fromlist=["serialize_rpr_project"]
-                ).serialize_rpr_project(self.project, "layout"),
+                ".RPR": serialize_rpr_project(self.project, "layout"),
                 "C17": generate_app_source(self.project),
                 "RGUI JSON": json.dumps(
                     self.project, ensure_ascii=False, indent=2, sort_keys=True
