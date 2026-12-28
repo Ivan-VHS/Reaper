@@ -33,7 +33,7 @@ StudioAdapterRegistry owns stable IDs, labels, categories, descriptions, maturit
 
 Entries without a handler are inspectable and searchable but cannot be dispatched. This prevents a catalogue row from becoming a fake button.
 
-The initial catalog registers the IDE/editor, language service, runtime debugger, Native Workbench, UI/UX Builder, RGUI Designer, plugin catalog, Embedded C workbench, and NOO TAH diagnostics. LSP/DAP stdio servers and the partial native C17 shell are visible with their actual integration boundaries.
+The initial catalog registers the IDE/editor, multi-document RPR File Editor, language service, runtime debugger, Native Workbench, UI/UX Builder, RGUI Designer, plugin catalog, Embedded C workbench, and NOO TAH diagnostics. LSP/DAP stdio servers and the partial native C17 shell are visible with their actual integration boundaries.
 
 ## Deliberately separate products and boundaries
 
