@@ -1276,6 +1276,7 @@ add_executable(reaper-ffi-tests tests/test_ffi.c)
   add_test(NAME python-patch-pipeline COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_patch_pipeline.py)
   add_test(NAME python-feature-registry COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_feature_registry.py)
   add_test(NAME python-workframe-autoscaling COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_workframe_autoscaling.py)
+  add_test(NAME python-hyter-framework-unifier COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_hyter.py -v)
   add_test(NAME most-feature-registry COMMAND ${Python3_EXECUTABLE} tools/validate_features.py language/features.json)
   add_test(NAME most-combinatorial-matrix COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_most_matrix.py)
   add_test(NAME most-combinatorial-matrix-data COMMAND ${Python3_EXECUTABLE} tools/validate_most_matrix.py language/most_matrix_20x20.json)
@@ -1296,7 +1297,7 @@ add_executable(reaper-ffi-tests tests/test_ffi.c)
   set_tests_properties(python-processor-fabric-typed-ir PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   set_tests_properties(python-bua-contract PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   set_tests_properties(python-bua-source-integration PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-  set_tests_properties(python-studio-dimension-constructors python-token-catalog python-atomic-quantum generated-token-catalog python-self-hosting-bootstrap python-patch-pipeline python-feature-registry most-feature-registry most-combinatorial-matrix most-combinatorial-matrix-data systems-language-matrix python-extended-runtime python-extended-metrics python-native-ffi python-embedded-ffi python-noo-tah-bridge bootstrap-reproducibility-preflight PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  set_tests_properties(python-hyter-framework-unifier python-studio-dimension-constructors python-token-catalog python-atomic-quantum generated-token-catalog python-self-hosting-bootstrap python-patch-pipeline python-feature-registry most-feature-registry most-combinatorial-matrix most-combinatorial-matrix-data systems-language-matrix python-extended-runtime python-extended-metrics python-native-ffi python-embedded-ffi python-noo-tah-bridge bootstrap-reproducibility-preflight PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
  endif()
 endif()
 
@@ -1370,6 +1371,9 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 
+# Hyter owns deterministic framework-plan composition and bounded C17 pruning.
+add_subdirectory(hyter)
+
 # HopeYouRise is an independently buildable engine; Reaper owns language-level
 # combat policy and the deterministic application adapters.
 add_subdirectory(hyr)
@@ -1405,6 +1409,8 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
+install(TARGETS reaper_hyter ARCHIVE DESTINATION lib)
+install(FILES include/reaper/hyter.h DESTINATION include/reaper)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_compiler_runtime ARCHIVE DESTINATION lib)

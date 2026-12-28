@@ -20,6 +20,7 @@ Reaper is a language and tooling project for readable systems and application co
 - Command-line workflows and a desktop Studio environment.
 - **NEKO:** universal byte-exact joining of any two files, with a four-letter extension formed from the first two extension letters of each input; supports arbitrary binary formats and a safe streaming CLI/API.
 - **RPR File Editor:** a multi-document `.rpr` source workbench integrated into Reaper Studio, with canonical syntax/type diagnostics, syntax highlighting, safe saves and formatting.
+- **Hyter:** a Reaper-native framework unifier with deterministic semantic pruning, `workframe.lock`, verified `wfplan.bin`, and explicit promote/rollback snapshots. v1 compiles bounded framework descriptors into plans; it does not claim universal cross-language source fusion or native executable code generation.
 - Shared contracts and integrations across the Ivan-VHS project family.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
 

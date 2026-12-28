@@ -1,0 +1,327 @@
+# Hyter is the Reaper-native semantic planner. It consumes validated,
+# flattened descriptors; it never imports or executes framework code.
+
+export make HYTER_SCHEMA := "reaper.hyter.plan.v1"
+export make HYTER_VERSION := "1.0.0"
+export make HYTER_POLICY := "ccp_l0_l4_v1"
+export make HYTER_MAX_NODES := 65536
+export make HYTER_MAX_BRIDGES := 262144
+
+craft hyter_set_to(value) {
+    craft replace_value(present, current) { yield value }
+    yield replace_value
+}
+
+craft hyter_map_put(mapping, key, value) {
+    yield map_alter(mapping, key, hyter_set_to(value))
+}
+
+craft hyter_map_push(mapping, key, value) {
+    make current := get(mapping, key, [])
+    yield map_alter(mapping, key, hyter_set_to(push(current, value)))
+}
+
+craft hyter_has(values, wanted) {
+    vary found := false
+    each value in values {
+        when value == wanted { change found := true }
+    }
+    yield found
+}
+
+craft hyter_node_lex(node) {
+    yield node["namespace"] ++ "::" ++ node["id"]
+}
+
+craft hyter_row_lex(row) {
+    yield hyter_node_lex(row[0])
+}
+
+craft hyter_row_weight(row) {
+    yield row[0]["bridge_weight"]
+}
+
+craft hyter_node_weight(node) {
+    yield node["bridge_weight"]
+}
+
+craft hyter_node_tier(node) {
+    yield node["tier"]
+}
+
+craft hyter_node_phase(node) {
+    yield node["phase"]
+}
+
+craft hyter_plan_lex(step) {
+    yield step["key"]
+}
+
+craft hyter_plan_weight(step) {
+    yield step["bridge_weight"]
+}
+
+craft hyter_plan_tier(step) {
+    yield step["tier"]
+}
+
+craft hyter_plan_phase(step) {
+    yield step["phase"]
+}
+
+craft hyter_pruned_key(entry) {
+    yield entry["tuple_key"]
+}
+
+craft hyter_domain_blocked(node, forbidden_pairs) {
+    vary domain_index := map_new()
+    each domain in node["domains"] {
+        change domain_index := hyter_map_put(domain_index, domain, true)
+    }
+    vary blocked := false
+    each pair in forbidden_pairs {
+        when size(pair) == 2 and
+             has_key(domain_index, pair[0]) and
+             has_key(domain_index, pair[1]) {
+            change blocked := true
+        }
+    }
+    yield blocked
+}
+
+craft hyter_result_error(code, message) {
+    yield {
+        "ok": false,
+        "schema": HYTER_SCHEMA,
+        "error": code,
+        "message": message
+    }
+}
+
+export craft hyter_solve(request) {
+    when request["schema"] != "reaper.hyter.request.v1" {
+        yield hyter_result_error("HYTER-E0001", "unsupported request schema")
+    }
+
+    make nodes := request["nodes"]
+    make bridges := request["bridges"]
+    make framework_count := request["framework_count"]
+    make policy := request["pruning"]
+
+    when kind(nodes) != "list" or size(nodes) > HYTER_MAX_NODES {
+        yield hyter_result_error("HYTER-E0002", "node list is invalid or exceeds the configured limit")
+    }
+    when kind(bridges) != "list" or size(bridges) > HYTER_MAX_BRIDGES {
+        yield hyter_result_error("HYTER-E0003", "bridge list is invalid or exceeds the configured limit")
+    }
+    when framework_count < 1 or framework_count > 64 {
+        yield hyter_result_error("HYTER-E0004", "framework count must be between 1 and 64")
+    }
+
+    make max_steps := policy["max_tensor_steps"]
+    when kind(max_steps) != "number" or max_steps < 1 or max_steps > HYTER_MAX_NODES {
+        yield hyter_result_error("HYTER-E0005", "max_tensor_steps is outside the supported range")
+    }
+
+    # Build degree and outgoing-edge indexes once. Map lookup keeps L0/L4
+    # proportional to graph size rather than repeatedly scanning all bridges.
+    vary degrees := map_new()
+    vary outgoing := map_new()
+    each node in nodes {
+        make key := hyter_node_lex(node)
+        change degrees := hyter_map_put(degrees, key, 0)
+        change outgoing := hyter_map_put(outgoing, key, [])
+    }
+    each bridge in bridges {
+        change degrees := hyter_map_put(
+            degrees, bridge["from"], get(degrees, bridge["from"], 0) + 1
+        )
+        change degrees := hyter_map_put(
+            degrees, bridge["to"], get(degrees, bridge["to"], 0) + 1
+        )
+        change outgoing := hyter_map_push(outgoing, bridge["from"], bridge["to"])
+    }
+
+    vary base := []
+    vary pruned := []
+    vary folded := []
+    vary leaves := []
+    vary mandatory := []
+    vary optional := []
+
+    # Canonical node tuple is phase, tier, bridge weight, namespace::id.
+    make canonical_nodes := sort_by(nodes, hyter_node_lex, "asc")
+    change canonical_nodes := sort_by(canonical_nodes, hyter_node_weight, "asc")
+    change canonical_nodes := sort_by(canonical_nodes, hyter_node_tier, "asc")
+    change canonical_nodes := sort_by(canonical_nodes, hyter_node_phase, "asc")
+
+    # L0: reject domain combinations before they enter the candidate frontier.
+    each node in canonical_nodes {
+        make key := hyter_node_lex(node)
+        make degree := get(degrees, key, 0)
+        when hyter_domain_blocked(node, policy["forbidden_domain_pairs"]) {
+            when node["mandatory"] {
+                yield hyter_result_error("HYTER-E0010", "a mandatory node violates a forbidden domain pair: " ++ key)
+            }
+            change pruned := push(pruned, {
+                "tuple_key": key, "layer": "L0", "reason": "domain_capability"
+            })
+        } otherwise {
+            # L1: disconnected optional nodes in a 5+ composition become leaves.
+            make linear_leaf := framework_count >= 5 and degree == 0 and not node["mandatory"]
+            change base := push(base, [node, degree, linear_leaf])
+        }
+    }
+
+    # L2: fold pure read-only hooks through an indexed canonical identity.
+    vary unique_rows := []
+    vary seen_hooks := map_new()
+    each row in base {
+        make node := row[0]
+        make signature := node["namespace"] ++ "|" ++ node["phase"] ++ "|" ++ node["digest"]
+        make foldable := node["read_only"] and node["side_effect_free"] and size(node["effects"]) == 0
+        when foldable and has_key(seen_hooks, signature) {
+            change folded := push(folded, {
+                "tuple_key": hyter_node_lex(node),
+                "canonical_key": get(seen_hooks, signature, ""),
+                "layer": "L2",
+                "reason": "idempotent_read_only_hook"
+            })
+        } otherwise {
+            change unique_rows := push(unique_rows, row)
+            when foldable {
+                change seen_hooks := hyter_map_put(seen_hooks, signature, hyter_node_lex(node))
+            }
+        }
+    }
+
+    # L3: mandatory work is admitted first; an impossible mandatory budget fails.
+    each row in unique_rows {
+        when row[0]["mandatory"] {
+            change mandatory := push(mandatory, row)
+        } otherwise {
+            change optional := push(optional, row)
+        }
+    }
+    when size(mandatory) > max_steps {
+        yield hyter_result_error("HYTER-E0011", "mandatory steps exceed max_tensor_steps; no required step was discarded")
+    }
+
+    make ranked_optional := sort_by(optional, hyter_row_weight, "desc")
+    vary selected := mandatory
+    each row in ranked_optional {
+        when size(selected) < max_steps {
+            change selected := push(selected, row)
+        } otherwise {
+            change pruned := push(pruned, {
+                "tuple_key": hyter_node_lex(row[0]),
+                "layer": "L3",
+                "reason": "budget_cap"
+            })
+        }
+    }
+
+    # L4: traverse only selected edges from lifecycle roots. Every selected node
+    # is enqueued at most once; map membership makes this O(V + E).
+    vary selected_keys := map_new()
+    vary reached := map_new()
+    vary queue := []
+    each row in selected {
+        make node := row[0]
+        change selected_keys := hyter_map_put(selected_keys, node["key"], true)
+        when node["root"] or node["phase"] == "INIT" or node["phase"] == "TICK" {
+            when not has_key(reached, node["key"]) {
+                change reached := hyter_map_put(reached, node["key"], true)
+                change queue := push(queue, node["key"])
+            }
+        }
+    }
+    when size(queue) == 0 {
+        yield hyter_result_error("HYTER-E0012", "no INIT/TICK lifecycle root reaches the selected plan")
+    }
+
+    vary queue_index := 0
+    loop while queue_index < size(queue) {
+        make source_key := queue[queue_index]
+        make targets := get(outgoing, source_key, [])
+        each target_key in targets {
+            when has_key(selected_keys, target_key) and not has_key(reached, target_key) {
+                change reached := hyter_map_put(reached, target_key, true)
+                change queue := push(queue, target_key)
+            }
+        }
+        change queue_index := queue_index + 1
+    }
+
+    vary plan := []
+    each row in selected {
+        make node := row[0]
+        make key := hyter_node_lex(node)
+        when node["kind"] == "barrier" and row[1] == 0 and not node["mandatory"] {
+            change pruned := push(pruned, {
+                "tuple_key": key, "layer": "L4", "reason": "dead_barrier"
+            })
+        } otherwise {
+            when row[2] or has_key(reached, key) {
+                make mode := "tensor"
+                when row[2] {
+                    change mode := "linear_leaf"
+                }
+                change plan := push(plan, {
+                    "key": key,
+                    "framework_id": node["framework_id"],
+                    "namespace": node["namespace"],
+                    "node_id": node["id"],
+                    "phase": node["phase"],
+                    "tier": node["tier"],
+                    "bridge_weight": node["bridge_weight"],
+                    "bridge_degree": row[1],
+                    "execution_mode": mode,
+                    "digest": node["digest"]
+                })
+                when row[2] {
+                    change leaves := push(leaves, {
+                        "key": key,
+                        "framework_id": node["framework_id"],
+                        "execution_mode": "linear_leaf"
+                    })
+                }
+            } otherwise {
+                when node["mandatory"] {
+                    yield hyter_result_error(
+                        "HYTER-E0013",
+                        "mandatory node is unreachable from INIT/TICK roots: " ++ key
+                    )
+                }
+                change pruned := push(pruned, {
+                    "tuple_key": key, "layer": "L4", "reason": "unreachable"
+                })
+            }
+        }
+    }
+
+    # Stable sorting refines (phase, tier, bridge_weight, namespace::node).
+    make sorted_leaves := sort_by(leaves, hyter_plan_lex, "asc")
+    make ordered := sort_by(plan, hyter_plan_lex, "asc")
+    change ordered := sort_by(ordered, hyter_plan_weight, "asc")
+    change ordered := sort_by(ordered, hyter_plan_tier, "asc")
+    change ordered := sort_by(ordered, hyter_plan_phase, "asc")
+    make sorted_pruned := sort_by(pruned, hyter_pruned_key, "asc")
+    make sorted_folded := sort_by(folded, hyter_pruned_key, "asc")
+
+    yield {
+        "ok": true,
+        "schema": HYTER_SCHEMA,
+        "policy": HYTER_POLICY,
+        "framework_count": framework_count,
+        "retained_steps": size(ordered),
+        "pruned_steps": size(sorted_pruned),
+        "folded_steps": size(sorted_folded),
+        "linear_leaf_steps": size(sorted_leaves),
+        "budget_exceeded": false,
+        "plan": ordered,
+        "pruned_entries": sorted_pruned,
+        "folded_entries": sorted_folded,
+        "linear_leaves": sorted_leaves
+    }
+}

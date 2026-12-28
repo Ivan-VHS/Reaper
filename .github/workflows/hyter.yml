@@ -1,0 +1,63 @@
+name: Hyter
+
+on:
+  pull_request:
+    paths:
+      - "reaper/hyter.py"
+      - "reaper/hyter_core.rpr"
+      - "include/reaper/hyter.h"
+      - "src/hyter.c"
+      - "hyter/**"
+      - "tests/test_hyter.py"
+      - "tests/test_hyter.c"
+      - "examples/hyter/**"
+      - "schemas/reaper.hyter-project.v1.schema.json"
+      - "pyproject.toml"
+      - ".github/workflows/hyter.yml"
+  push:
+    branches: [main]
+    paths:
+      - "reaper/hyter.py"
+      - "reaper/hyter_core.rpr"
+      - "include/reaper/hyter.h"
+      - "src/hyter.c"
+      - "hyter/**"
+      - "tests/test_hyter.py"
+      - "tests/test_hyter.c"
+      - "examples/hyter/**"
+      - "schemas/reaper.hyter-project.v1.schema.json"
+      - "pyproject.toml"
+      - ".github/workflows/hyter.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  reference-planner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Reaper package
+        run: python -m pip install -e .
+      - name: Run Hyter and Workframe reference tests
+        run: |
+          python -m unittest discover -s tests -p test_hyter.py -v
+          python -m unittest discover -s tests -p test_workframe_autoscaling.py -v
+
+  native-c17:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure native kernel
+        run: cmake -S hyter -B build/hyter -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Debug
+      - name: Build native kernel
+        run: cmake --build build/hyter --config Debug --parallel
+      - name: Run native conformance tests
+        run: ctest --test-dir build/hyter -C Debug --output-on-failure

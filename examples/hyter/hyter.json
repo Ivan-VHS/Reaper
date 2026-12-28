@@ -1,0 +1,100 @@
+{
+  "schema": "reaper.hyter.project.v1",
+  "version": 1,
+  "frameworks": [
+    {
+      "id": "tiny_router",
+      "version": "2.4.1",
+      "namespace": "rt",
+      "role": "ingress",
+      "nodes": [
+        {
+          "id": "dispatch", "phase": "INIT", "tier": 0, "bridge_weight": 90,
+          "domains": ["RT"], "mandatory": true, "root": true
+        },
+        {
+          "id": "idle", "phase": "WORK", "tier": 3, "bridge_weight": 1,
+          "domains": ["RT"], "mandatory": false
+        }
+      ]
+    },
+    {
+      "id": "kv_engine",
+      "version": "4.1.0",
+      "namespace": "kv",
+      "role": "state",
+      "nodes": [
+        {
+          "id": "tx_begin", "phase": "TICK", "tier": 1, "bridge_weight": 80,
+          "domains": ["DB"], "mandatory": true
+        },
+        {
+          "id": "gc_tap", "phase": "TICK", "tier": 5, "bridge_weight": 5,
+          "domains": ["DB", "IO"], "mandatory": false
+        }
+      ]
+    },
+    {
+      "id": "trace_tap",
+      "version": "1.2.0",
+      "namespace": "tr",
+      "role": "observability",
+      "nodes": [
+        {
+          "id": "sample", "phase": "TICK", "tier": 2, "bridge_weight": 35,
+          "domains": ["TRACE"], "mandatory": false,
+          "read_only": true, "side_effect_free": true, "effects": [],
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "id": "verbose_dump", "phase": "TICK", "tier": 2, "bridge_weight": 2,
+          "domains": ["TRACE"], "mandatory": false,
+          "read_only": true, "side_effect_free": true, "effects": [],
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    },
+    {
+      "id": "metrics",
+      "version": "1.0.0",
+      "namespace": "mx",
+      "role": "telemetry",
+      "nodes": [
+        {
+          "id": "publish", "phase": "FLUSH", "tier": 3, "bridge_weight": 20,
+          "domains": ["TRACE"], "mandatory": false
+        },
+        {
+          "id": "telemetry", "phase": "OBSERVE", "tier": 8, "bridge_weight": 1,
+          "domains": ["TRACE"], "mandatory": false
+        }
+      ]
+    },
+    {
+      "id": "io_bridge",
+      "version": "1.0.0",
+      "namespace": "io",
+      "role": "flush",
+      "nodes": [
+        {
+          "id": "flush", "phase": "FLUSH", "tier": 4, "bridge_weight": 50,
+          "domains": ["IO"], "mandatory": true, "kind": "barrier"
+        },
+        {
+          "id": "blocking_rt_hook", "phase": "TICK", "tier": 7, "bridge_weight": 0,
+          "domains": ["RT", "IO"], "mandatory": false
+        }
+      ]
+    }
+  ],
+  "bridges": [
+    {"from": "rt::dispatch", "to": "kv::tx_begin", "kind": "sync_barrier", "timeout_ms": 25},
+    {"from": "kv::tx_begin", "to": "tr::sample", "kind": "state"},
+    {"from": "tr::sample", "to": "mx::publish", "kind": "event"},
+    {"from": "mx::publish", "to": "io::flush", "kind": "io_barrier", "timeout_ms": 100}
+  ],
+  "pruning": {
+    "max_tensor_steps": 8,
+    "forbidden_domain_pairs": [["RT", "IO"]]
+  }
+}
