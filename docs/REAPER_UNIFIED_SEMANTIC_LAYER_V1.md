@@ -32,8 +32,8 @@ result = analyze_source_semantics(
     target_contract=target_contract,
 )
 
-if result.target_qualified:
-    # The source checks and the supplied target contract both passed.
+if result.ok and result.target_obligations_verified:
+    # Requested source checks and the target contract validator passed.
     ...
 \`\`\`
 
