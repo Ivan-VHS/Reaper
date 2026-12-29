@@ -25,6 +25,10 @@
 
 The root [README](../README.md) describes the language, current implementation maturity, build entry point and engineering boundaries. Architecture, terminal and toolchain illustrations are supplementary explanations, not proof of backend completeness.
 
+## Creative capabilities
+
+- [Creative Capability Federation v1](CREATIVE_CAPABILITY_FEDERATION_V1.md) — evidence-based capability registry and provider admission for advanced UI/graphics, game runtime, VentuSample audio, cross-repository integration and bounded self-improvement.
+
 ## Domain workflow profiles
 
 - [Digital Necropolis domain contract v2](DIGITAL_NECROPOLIS_DOMAIN_V2.md) — typed workflows for post-mortem digital estate, consent directives, archive provenance, derived persona manifests, scoped agent capabilities and erasure/revocation.
@@ -59,6 +63,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Neural AutoTeacher v1](NEURAL_AUTO_TEACHER_V1.md) — automatic local training plans, validation, evaluation and checkpoints across the full eight-model stack.
 
 - [Software GPU fallback v1](SOFTWARE_GPU_FALLBACK_V1.md) — Reaper-side bounded backend selection and request admission for the Pytyliki CPU fallback.
+- [Native GPU backends v2](NATIVE_GPU_BACKENDS_V2.md) — CUDA/Vulkan/Direct3D routing, WARP/lavapipe classification, feature and presentation admission.
 
 - [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.
 
@@ -82,6 +87,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Studio Experience Engine 2026](REAPER_STUDIO_EXPERIENCE_ENGINE_2026.md) — shared Studio shell, semantic view model and evidence-governed experience evolution.
 
 - [Studio and IDE](REAPER_IDE.md) — current LSP/DAP transport and supported protocol slice.
+- [Reaper Loom v1 — Workspace Atlas](REAPER_LOOM_V1.md) — Reaper-native workspace registry, bounded .rpr dependency graph, deterministic dependency order and offline HTML dashboard.
 - [Examples](../examples/README.md) — runnable and illustrative language examples with implementation boundaries.
 - [Applications](../applications/README.md) — application-layer source and build guidance.
 - [Frameworks](../frameworks/README.md) — framework catalogue and maturity.

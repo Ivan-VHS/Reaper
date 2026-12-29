@@ -1,0 +1,325 @@
+{
+  "schema": "reaper.archive-migration.v1",
+  "version": 1,
+  "source_entry_count": 44,
+  "archives": [
+    {
+      "name": "reaper-1.0.0 (1).zip",
+      "entry_count": 20
+    },
+    {
+      "name": "reaper-lang-v1.0.0.zip",
+      "entry_count": 24
+    }
+  ],
+  "entries": [
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "Dockerfile",
+      "disposition": "retained-host-infrastructure",
+      "target": "Dockerfile; existing host container build contract",
+      "notes": "Docker is packaging infrastructure, not Reaper source."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "README.md",
+      "disposition": "replaced-by-migration-record",
+      "target": "docs/ARCHIVE_MIGRATION_V1.md",
+      "notes": "Archive overview and language claims reconciled into the migration record."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "pyproject.toml",
+      "disposition": "retained-host-infrastructure",
+      "target": "pyproject.toml",
+      "notes": "Keep Python packaging as the declared bootstrap/compatibility adapter."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": ".github/workflows/ci.yml",
+      "disposition": "retained-host-infrastructure",
+      "target": ".github/workflows/",
+      "notes": "CI workflow files remain YAML host automation."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "tests/test_reaper.py",
+      "disposition": "ported-regression-coverage",
+      "target": "tests/test_archive_migration.py; tests/test_archive_migration.c",
+      "notes": "Core flow/runtime behavior is re-exercised through tree-walk/VM and C17 lexer audit."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "tests/__pycache__/test_reaper.cpython-310.pyc",
+      "disposition": "excluded-generated",
+      "target": "none",
+      "notes": "Generated Python bytecode is excluded."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "examples/hello_world.rpr",
+      "disposition": "ported-example",
+      "target": "examples/archive_migration/hello_world.rpr",
+      "notes": "Legacy |> flow is rewritten to canonical ::."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "core_c/Makefile",
+      "disposition": "retained-host-infrastructure",
+      "target": "CMakeLists.txt",
+      "notes": "Native build orchestration remains CMake."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "core_c/reaper_core.c",
+      "disposition": "replaced-by-c17-core",
+      "target": "src/lexer.c; src/source_audit.c; include/reaper/source_audit.h",
+      "notes": "The small C stub is superseded by the repository C17 frontend and bounded source-audit API."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "src/reaper/cli.py",
+      "disposition": "replaced-by-canonical-cli",
+      "target": "reaper/cli.py; reaper/compiler_cli.py; reaper/format_cli.py",
+      "notes": "The root toolchain already owns CLI/build/format commands."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "src/reaper/interpreter.py",
+      "disposition": "replaced-by-reference-runtime",
+      "target": "reaper/runtime.py; reaper/vm.py",
+      "notes": "The repository already has a fuller reference interpreter and VM."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "src/reaper/parser.py",
+      "disposition": "replaced-by-canonical-parser",
+      "target": "reaper/parser.py; selfhost/parser.rpr; selfhost/program_parser_core.rpr",
+      "notes": "Use the repository parser and Reaper-authored bootstrap parser."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "src/reaper/ast_nodes.py",
+      "disposition": "replaced-by-canonical-ast",
+      "target": "reaper/parser.py; selfhost/ast.rpr; selfhost/typed_ast.rpr",
+      "notes": "Canonical syntax and typed AST already exist."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "src/reaper/lexer.py",
+      "disposition": "replaced-by-canonical-lexer",
+      "target": "reaper/lexer.py; selfhost/lexer.rpr; src/lexer.c",
+      "notes": "Use existing profile-aware Python, Reaper-authored and C17 lexers."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "src/reaper/__init__.py",
+      "disposition": "retained-bootstrap-package",
+      "target": "reaper/__init__.py",
+      "notes": "Package initialization remains adapter packaging."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "src/reaper/__pycache__/ast_nodes.cpython-310.pyc",
+      "disposition": "excluded-generated",
+      "target": "none",
+      "notes": "Generated Python bytecode is excluded."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "src/reaper/__pycache__/parser.cpython-310.pyc",
+      "disposition": "excluded-generated",
+      "target": "none",
+      "notes": "Generated Python bytecode is excluded."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "src/reaper/__pycache__/lexer.cpython-310.pyc",
+      "disposition": "excluded-generated",
+      "target": "none",
+      "notes": "Generated Python bytecode is excluded."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "src/reaper/__pycache__/interpreter.cpython-310.pyc",
+      "disposition": "excluded-generated",
+      "target": "none",
+      "notes": "Generated Python bytecode is excluded."
+    },
+    {
+      "archive": "reaper-1.0.0 (1).zip",
+      "path": "src/reaper/__pycache__/__init__.cpython-310.pyc",
+      "disposition": "excluded-generated",
+      "target": "none",
+      "notes": "Generated Python bytecode is excluded."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper_cli.py",
+      "disposition": "replaced-by-canonical-cli",
+      "target": "reaper/cli.py; reaper/compiler_cli.py; reaper/format_cli.py",
+      "notes": "The root CLI already owns run, compile, REPL and formatting entry points."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "pyproject.toml",
+      "disposition": "retained-host-infrastructure",
+      "target": "pyproject.toml",
+      "notes": "Build/package metadata remains in the host packaging format."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "README.md",
+      "disposition": "replaced-by-migration-record",
+      "target": "docs/ARCHIVE_MIGRATION_V1.md",
+      "notes": "Migration disposition and evidence are consolidated in one record."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "docs/SPEC.md",
+      "disposition": "reconciled-with-canonical-spec",
+      "target": "docs/COMPILER_FOUNDATIONS_V1.md; docs/COMPILER_PIPELINE_V1.md; docs/REAPER_COMPILER_CONTRACTS_V2_RU.md",
+      "notes": "The archive grammar is not imported as a second normative grammar."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "tests/test_reaper.py",
+      "disposition": "ported-regression-coverage",
+      "target": "tests/test_archive_migration.py; tests/test_language_v2.py; tests/test_archive_migration.c",
+      "notes": "Behavior is checked against root tree-walk/VM and the C17 frontend."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "examples/stdlib_demo.rpr",
+      "disposition": "not-directly-ported-api-mismatch",
+      "target": "stdlib/; reaper/stdlib/",
+      "notes": "math/crypto/json imports need explicit API mapping; they are not silently rebound."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "examples/fibonacci.rpr",
+      "disposition": "ported-example",
+      "target": "examples/archive_migration/fibonacci.rpr",
+      "notes": "Recursion/loop example is rewritten using craft/yield/when/each."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "examples/hello.rpr",
+      "disposition": "ported-example",
+      "target": "examples/archive_migration/hello_world.rpr",
+      "notes": "Basic output example is folded into the migrated flow-first example."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/__init__.py",
+      "disposition": "retained-bootstrap-package",
+      "target": "reaper/__init__.py",
+      "notes": "Keep the package boundary for host adapter compatibility."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/tools/repl.py",
+      "disposition": "replaced-by-canonical-tooling",
+      "target": "reaper/cli.py",
+      "notes": "The installed REPL entry point is owned by the root CLI."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/tools/pkg.py",
+      "disposition": "replaced-by-canonical-tooling",
+      "target": "reaper/package_manager.py; selfhost/package_resolver.rpr",
+      "notes": "Package resolution already has canonical implementations."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/tools/linter.py",
+      "disposition": "replaced-by-canonical-tooling",
+      "target": "reaper/cli.py --check; reaper/compiler.py; reaper/typecheck.py",
+      "notes": "Static diagnostics and type checking are integrated into the root pipeline."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/tools/formatter.py",
+      "disposition": "replaced-by-canonical-tooling",
+      "target": "reaper/format_cli.py; reaper/formatter.py",
+      "notes": "Formatting is a root toolchain responsibility."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/tools/__init__.py",
+      "disposition": "retained-bootstrap-package",
+      "target": "none",
+      "notes": "Empty package marker, not product-language logic."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/stdlib/builtins.py",
+      "disposition": "replaced-by-runtime-contracts",
+      "target": "reaper/runtime.py; reaper/system_functions.py; reaper/stdlib/system.rpr; stdlib/",
+      "notes": "Host builtins remain adapters; Reaper standard-library modules own source APIs."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/stdlib/__init__.py",
+      "disposition": "retained-bootstrap-package",
+      "target": "none",
+      "notes": "Empty package marker, not product-language logic."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/vm/vm.py",
+      "disposition": "replaced-by-canonical-vm",
+      "target": "reaper/vm.py; selfhost/vm_core.rpr; selfhost/bytecode_vm.rpr",
+      "notes": "Root and Reaper-authored VM stages exist; expression VM v1 remains bounded."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/vm/__init__.py",
+      "disposition": "retained-bootstrap-package",
+      "target": "none",
+      "notes": "Empty package marker, not product-language logic."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/compiler/compiler.py",
+      "disposition": "replaced-by-canonical-compiler",
+      "target": "reaper/compiler.py; selfhost/compiler.rpr; selfhost/compiler_core.rpr",
+      "notes": "Canonical typed/compiler stages remain authoritative."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/compiler/parser.py",
+      "disposition": "replaced-by-canonical-parser",
+      "target": "reaper/parser.py; selfhost/parser.rpr; selfhost/program_parser_core.rpr",
+      "notes": "Current parser remains the single language grammar authority."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/compiler/ast_nodes.py",
+      "disposition": "replaced-by-canonical-ast",
+      "target": "reaper/parser.py; selfhost/ast.rpr; selfhost/typed_ast.rpr",
+      "notes": "Existing syntax/typed AST modules replace the archive AST."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/compiler/lexer.py",
+      "disposition": "replaced-by-canonical-lexer",
+      "target": "reaper/lexer.py; selfhost/lexer.rpr; src/lexer.c",
+      "notes": "Existing profile-aware and native lexers replace the duplicate lexer."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/compiler/tokens.py",
+      "disposition": "replaced-by-token-catalog",
+      "target": "reaper/token_catalog.py; src/token_catalog.c",
+      "notes": "Use stable token identities and operator catalogues."
+    },
+    {
+      "archive": "reaper-lang-v1.0.0.zip",
+      "path": "reaper/compiler/__init__.py",
+      "disposition": "retained-bootstrap-package",
+      "target": "none",
+      "notes": "Empty package marker, not product-language logic."
+    }
+  ]
+}

@@ -68,15 +68,18 @@ THEME_FIELDS = {
 }
 
 
-class RguiDesignerWindow(tk.Toplevel):
+class RguiDesignerWindow(tk.Frame):
     """A draggable, editable project canvas with properties, events and theme tabs."""
 
-    def __init__(self, master: tk.Misc, project_path: str | Path | None = None) -> None:
+    def __init__(
+        self,
+        master: tk.Misc,
+        project_path: str | Path | None = None,
+        *,
+        host: tk.Misc | None = None,
+    ) -> None:
         super().__init__(master)
-        self.title("RGUI Studio · Reaper")
-        self.geometry("1440x900")
-        self.minsize(1040, 680)
-        self.transient(master)
+        self.host = host or master
         self.project = new_project()
         self.history = ProjectHistory(self.project)
         self._saved_snapshot = copy.deepcopy(self.project)
@@ -95,7 +98,6 @@ class RguiDesignerWindow(tk.Toplevel):
         self._selected_label = tk.StringVar(value="Nothing selected")
         self._build_shell()
         self._render_all()
-        self.protocol("WM_DELETE_WINDOW", self._close_window)
         if project_path is not None:
             self.open_project(project_path)
 
@@ -111,6 +113,7 @@ class RguiDesignerWindow(tk.Toplevel):
         for label, action in (
             ("New", self.new_document),
             ("Open", self.open_project_dialog),
+            ("Import Flow", self.import_legacy_flow_dialog),
             ("Save", self.save_project_dialog),
             ("Undo", self.undo),
             ("Redo", self.redo),
@@ -324,20 +327,22 @@ class RguiDesignerWindow(tk.Toplevel):
     def _update_window_title(self) -> None:
         title = self.project.get("metadata", {}).get("title", "Untitled Reaper Application")
         dirty = self.project != self._saved_snapshot
-        self.title(f"{title}{' *' if dirty else ''} · RGUI Studio")
+
+    def confirm_close(self) -> bool:
+        if self.project == self._saved_snapshot:
+            return True
+        choice = messagebox.askyesnocancel(
+            "Unsaved RGUI project",
+            "Save changes before closing Reaper Studio?",
+            parent=self,
+        )
+        if choice is None:
+            return False
+        return not choice or self.save_project_dialog()
 
     def _close_window(self) -> None:
-        if self.project != self._saved_snapshot:
-            choice = messagebox.askyesnocancel(
-                "Unsaved RGUI project",
-                "Save changes before closing the visual designer?",
-                parent=self,
-            )
-            if choice is None:
-                return
-            if choice and not self.save_project_dialog():
-                return
-        self.destroy()
+        if self.confirm_close():
+            self.host.show_ide()
 
     def _draw_canvas(self) -> None:
         if not hasattr(self, "canvas"):
@@ -742,6 +747,44 @@ class RguiDesignerWindow(tk.Toplevel):
         self.selected_id = None
         self._render_all()
 
+    def import_legacy_flow_dialog(self) -> None:
+        path = filedialog.askopenfilename(
+            parent=self,
+            title="Import legacy Flow UI source",
+            filetypes=(("Legacy Reaper Flow UI", "*.rpr"), ("All files", "*.*")),
+        )
+        if not path:
+            return
+        if self.project != self._saved_snapshot:
+            choice = messagebox.askyesnocancel(
+                "Unsaved RGUI project",
+                "Save current changes before importing another design?",
+                parent=self,
+            )
+            if choice is None:
+                return
+            if choice and not self.save_project_dialog():
+                return
+        source_path = Path(path)
+        try:
+            from .gui_builder_flow_import import import_flow_file
+            project = import_flow_file(source_path, write=False)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Cannot import legacy Flow UI", str(exc), parent=self)
+            return
+
+        self.project = copy.deepcopy(project)
+        self.history = ProjectHistory(self.project)
+        self._saved_snapshot = {}
+        self.project_path = source_path.with_suffix(".rgui.json")
+        self.selected_id = None
+        title = project.get("metadata", {}).get("title", "Reaper Application")
+        self.title(f"{title} · RGUI Studio")
+        self._render_all()
+        self._status_var.set(
+            f"Imported {source_path.name} · Save to create {self.project_path.name}"
+        )
+
     def open_project_dialog(self) -> None:
         path = filedialog.askopenfilename(
             parent=self, title="Open RGUI project",
@@ -762,7 +805,6 @@ class RguiDesignerWindow(tk.Toplevel):
         self.project_path = Path(path)
         self.selected_id = None
         title = project.get("metadata", {}).get("title", "RGUI Application")
-        self.title(f"{title} · RGUI Studio")
         self._render_all()
         self._status_var.set(f"Opened {self.project_path}")
 
@@ -831,16 +873,15 @@ class RguiDesignerWindow(tk.Toplevel):
 
 
 def main() -> int:
-    """Open RGUI Studio as a standalone desktop application."""
+    """Open the RGUI designer as a page in the one Reaper Studio application."""
     import argparse
+    from reaper.desktop import ReaperStudio
 
     parser = argparse.ArgumentParser(prog="reaper-gui-builder", description="Open the Reaper visual GUI Builder.")
     parser.add_argument("project", nargs="?", help="optional .rgui.json project to open")
     args = parser.parse_args()
-    root = tk.Tk()
-    root.withdraw()
-    designer = RguiDesignerWindow(root, args.project)
-    designer.bind("<Destroy>", lambda event: root.destroy() if event.widget is designer else None, add="+")
+    root = ReaperStudio()
+    root.after_idle(lambda: root.open_gui_builder(args.project))
     root.mainloop()
     return 0
 

@@ -1,0 +1,24 @@
+{
+  "schema": "reaper.task-result.v1",
+  "id": "rpr-15-new-constructs-200l",
+  "title": "Integrate the 15 proposed constructs into the Reaper native runtime",
+  "repository": "Ivan-VHS/Reaper",
+  "workstream": "language-engineering",
+  "status": "implemented-pending-review",
+  "source": "rpr-15-new-constructs-200l.zip",
+  "decision": "Adopt the 15 mechanisms as a single bounded C17 runtime ABI and append intrinsic-catalogue routes. Do not copy repeated stage/panel/assert scaffolding as executable language modules.",
+  "implementation": [
+    "Versioned caller-owned C17 runtime ABI for all 15 constructs",
+    "Append-only intrinsic IDs 52 through 66 with effect, capability, target and native-runtime metadata",
+    "CMake and package-install integration",
+    "Native runtime and intrinsic-catalogue regression tests",
+    "Document the source-level parser/lowering boundary explicitly"
+  ],
+  "acceptance": [
+    "C17 strict-warning build passes for the new runtime source and tests",
+    "15 runtime test groups pass",
+    "Every construct has a stable intrinsic-catalogue route",
+    "Existing intrinsic IDs 1 through 51 remain unchanged",
+    "No unverified .rpr syntax or complete native AOT claim is introduced"
+  ]
+}

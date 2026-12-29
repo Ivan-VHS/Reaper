@@ -1,0 +1,81 @@
+{
+  "schema": "reaper.loom-workspace.v1",
+  "name": "Reaper Language Workbench",
+  "projects": [
+    {
+      "id": "reaper-foundation",
+      "name": "Reaper Language & Studio",
+      "depends_on": [],
+      "entrypoints": ["loom-atlas", "studio-backend"],
+      "modules": [
+        {
+          "id": "loom-atlas",
+          "path": "domains/loom/atlas.rpr",
+          "role": "workspace-domain",
+          "imports": ["shinnn-graph"]
+        },
+        {
+          "id": "shinnn-graph",
+          "path": "frameworks/Shinnn/src/graph.rpr",
+          "role": "dependency-graph",
+          "imports": []
+        },
+        {
+          "id": "studio-backend",
+          "path": "applications/studio_experience/backend.rpr",
+          "role": "studio-contract",
+          "imports": ["studio-shell"]
+        },
+        {
+          "id": "studio-shell",
+          "path": "studio/experience_shell.rpr",
+          "role": "studio-shell",
+          "imports": []
+        }
+      ]
+    },
+    {
+      "id": "automation-policy",
+      "name": "Reaper Automation Policy",
+      "depends_on": [],
+      "entrypoints": ["github-auto-forge"],
+      "modules": [
+        {
+          "id": "github-auto-forge",
+          "path": "domains/github_auto_forge/github_auto_forge.rpr",
+          "role": "public-domain",
+          "imports": ["forge-plan", "forge-target-router", "forge-patch-guard", "forge-release-gate"]
+        },
+        {
+          "id": "forge-plan",
+          "path": "domains/github_auto_forge/plan.rpr",
+          "role": "planning-policy",
+          "imports": ["forge-target-router"]
+        },
+        {
+          "id": "forge-target-router",
+          "path": "domains/github_auto_forge/target_router.rpr",
+          "role": "target-registry",
+          "imports": []
+        },
+        {
+          "id": "forge-patch-guard",
+          "path": "domains/github_auto_forge/patch_guard.rpr",
+          "role": "patch-policy",
+          "imports": []
+        },
+        {
+          "id": "forge-release-gate",
+          "path": "domains/github_auto_forge/release_gate.rpr",
+          "role": "release-policy",
+          "imports": ["forge-plan"]
+        }
+      ]
+    }
+  ],
+  "limits": {
+    "max_projects": 16,
+    "max_modules": 192,
+    "max_edges": 1024
+  }
+}

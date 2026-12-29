@@ -3,8 +3,18 @@ name: Portfolio architecture spine
 on:
   push:
     branches: [main, "feat/**", "architecture/**"]
+    paths:
+      - ".architecture/portfolio-spine.v1.json"
+      - ".architecture/**"
+      - "docs/IVAN_VHS_SYSTEM_ARCHITECTURE_V1.md"
+      - "REPOSITORY_COMPRESSION_STANDARD.md"
   pull_request:
     branches: [main]
+    paths:
+      - ".architecture/portfolio-spine.v1.json"
+      - ".architecture/**"
+      - "docs/IVAN_VHS_SYSTEM_ARCHITECTURE_V1.md"
+      - "REPOSITORY_COMPRESSION_STANDARD.md"
   workflow_dispatch:
 
 permissions:

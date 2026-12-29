@@ -9,7 +9,7 @@ make report := system["contract_graph_check"](contracts)
 emit report["ok"]
 ```
 
-The module exposes ten system-function families. The functions are executable in
+The module exposes ten original system-function families plus the DAK Semantic Domains v2 extension. The functions are executable in
 the current Python reference runtime through the ordinary Reaper `craft` API.
 They are not yet implemented by the partial native C17 frontend/runtime.
 
@@ -71,3 +71,24 @@ The integration suite exercises the Reaper API through both `treewalk` and
 `vm`, including cycle rejection, bounded regions, cooperative worker halts,
 reconciliation invariants/checksums, host-issued overrides, local-only checks,
 latency percentiles and migration rollback fixtures.
+
+
+
+
+## DAK Semantic Domains v2
+
+The system module exposes a typed runtime vocabulary in which each registered
+term is an individually callable Reaper function. The vocabulary is interpreted
+as programmer concepts across runtime, compiler, memory, scheduler, resource
+accounting, streaming, events, IPC, security, storage, testing and observability.
+
+- `semantic_dispatch(term, context)` resolves a UTF-8 term and evaluates its pure semantic operation.
+- `semantic_invoke_id(symbol_id, context)` invokes a stable symbol ID.
+- `semantic_resolve(term)` returns function/domain/operation/result-type metadata.
+- `semantic_symbol_count()` and `semantic_operation_count()` return registry sizes.
+- `semantic_runtime_info()` returns schema/version and execution boundary.
+
+The v2 registry is `language/dak_semantics.v2.json`; the Reaper functions are
+in `stdlib/dak_semantics.rpr`. The lexer and grammar remain unchanged.
+Operations return deterministic plans; they do not implicitly acquire host I/O,
+process, device or kernel authority.

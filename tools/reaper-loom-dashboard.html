@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Reaper Loom — Workspace Atlas</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#090a09;--surface:#111311;--surface-raised:#171a17;--surface-soft:#0e100e;
+  --line:#30352f;--line-soft:#222720;--text:#f2f3ec;--muted:#a1a89b;
+  --faint:#697064;--acid:#e9d448;--acid-dim:#93852f;--green:#9bcf9d;--red:#e28d7e;
+  --blue:#91b3c8;--shadow:0 18px 50px rgba(0,0,0,.28);
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 85% -10%,#282b1e 0,transparent 37%),var(--bg);color:var(--text);min-width:320px}
+button,input{font:inherit}
+button{cursor:pointer}
+a{color:var(--acid)}
+.shell{max-width:1680px;margin:auto;padding:0 30px 44px}
+.topbar{height:62px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line-soft);gap:20px}
+.brand{display:flex;align-items:center;gap:12px;font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+.brand-mark{width:27px;height:27px;border:1px solid var(--acid);display:grid;place-items:center;transform:rotate(45deg);color:var(--acid);font-size:13px}
+.brand-mark span{transform:rotate(-45deg)}
+.top-meta{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.status-dot{height:7px;width:7px;background:var(--acid);border-radius:50%;box-shadow:0 0 14px #e9d44877}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:32px;padding:44px 0 29px}
+.kicker{color:var(--acid);font-size:10px;letter-spacing:.24em;text-transform:uppercase;font-weight:800}
+h1{font-size:clamp(38px,6vw,76px);letter-spacing:-.075em;line-height:.91;margin:14px 0 15px;font-weight:760}
+.hero-copy{max-width:720px;color:var(--muted);font-size:14px;line-height:1.7;margin:0}
+.hero-side{text-align:right;padding-bottom:5px}
+.hero-side strong{display:block;font-size:13px;letter-spacing:.1em;text-transform:uppercase}
+.hero-side small{color:var(--muted);font-size:11px}
+.action-row{display:flex;gap:9px;align-items:center;justify-content:flex-end;margin-top:15px}
+.primary,.secondary{border-radius:7px;padding:10px 14px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line)}
+.primary{background:var(--acid);color:#16170f;border-color:var(--acid)}
+.primary:hover{background:#f4e36b}
+.secondary{background:var(--surface);color:var(--text)}
+.secondary:hover{border-color:var(--acid);color:var(--acid)}
+#file-input{display:none}
+#load-status{font-size:11px;color:var(--muted);margin-top:9px;max-width:290px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 0 22px}
+.metric{background:linear-gradient(145deg,#141714,#0e100e);border:1px solid var(--line-soft);border-radius:9px;padding:15px 16px;min-height:93px}
+.metric small{display:block;color:var(--muted);font-size:9px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:8px}
+.metric strong{display:block;font-size:30px;line-height:1;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.metric em{font-style:normal;color:var(--faint);font-size:10px;display:block;margin-top:7px}
+.workspace-warning{display:flex;align-items:flex-start;gap:12px;background:#16160f;border:1px solid #4a4524;border-radius:8px;color:#ded7a7;padding:13px 15px;font-size:11px;line-height:1.6;margin:0 0 19px}
+.warning-glyph{color:var(--acid);font-size:14px;font-weight:900;line-height:1.3}
+.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(310px,.85fr);gap:14px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line-soft);border-radius:10px;min-width:0;box-shadow:var(--shadow)}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 18px;border-bottom:1px solid var(--line-soft)}
+.panel-title{font-size:11px;font-weight:850;letter-spacing:.15em;text-transform:uppercase;margin:0}
+.panel-sub{color:var(--muted);font-size:10px;margin-top:4px}
+.count{font-size:10px;color:var(--acid);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+.graph-tools{display:flex;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line-soft)}
+.search-wrap{position:relative;flex:1;min-width:0}
+.search-wrap:before{content:"⌕";position:absolute;left:11px;top:7px;color:var(--faint);font-size:17px}
+.search{width:100%;background:#0c0e0c;border:1px solid var(--line);border-radius:6px;padding:9px 10px 9px 32px;color:var(--text);outline:none;font-size:11px}
+.search:focus{border-color:var(--acid-dim)}
+.filter{background:#0c0e0c;border:1px solid var(--line);border-radius:6px;padding:9px 10px;color:var(--muted);font-size:10px;min-width:116px}
+.graph-wrap{position:relative;overflow:auto;min-height:340px;background-image:radial-gradient(#343a2e 1px,transparent 1px);background-size:23px 23px;background-position:10px 10px}
+#graph{display:block;min-width:720px;width:100%;height:auto;min-height:340px}
+.graph-empty{padding:56px 20px;text-align:center;color:var(--muted);font-size:12px}
+.legend{display:flex;gap:18px;align-items:center;padding:11px 16px;border-top:1px solid var(--line-soft);color:var(--muted);font-size:10px;flex-wrap:wrap}
+.legend-item{display:flex;align-items:center;gap:7px}
+.legend-shape{width:8px;height:8px;border:1px solid var(--acid);border-radius:2px}
+.legend-shape.project{background:#363b2d}
+.legend-shape.module{background:#111}
+.legend-line{height:1px;width:17px;background:#777d70}
+.legend-line.entry{background:var(--acid)}
+.right-stack{display:grid;gap:14px}
+.registry-body{padding:12px;display:grid;gap:8px;max-height:330px;overflow:auto}
+.project-card{border:1px solid var(--line-soft);background:#0e100e;border-radius:7px;padding:12px 13px}
+.project-top{display:flex;justify-content:space-between;align-items:start;gap:12px}
+.project-name{font-size:12px;font-weight:750}
+.project-id{color:var(--muted);font-size:10px;margin-top:4px}
+.project-badge{font-size:8px;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--line);border-radius:30px;padding:4px 7px;color:var(--green);white-space:nowrap}
+.project-meta{display:flex;gap:13px;color:var(--muted);font-size:10px;margin-top:10px;flex-wrap:wrap}
+.project-meta b{color:var(--text);font-weight:700}
+.inspector-body{padding:16px;min-height:190px}
+.empty-inspector{color:var(--muted);font-size:11px;line-height:1.7}
+.inspect-kicker{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--acid)}
+.inspect-title{font-size:18px;line-height:1.25;letter-spacing:-.03em;margin:7px 0 4px;overflow-wrap:anywhere}
+.inspect-path{font:10px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere}
+.inspect-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}
+.inspect-cell{border:1px solid var(--line-soft);background:#0c0e0c;border-radius:6px;padding:9px}
+.inspect-cell small{display:block;color:var(--faint);font-size:8px;text-transform:uppercase;letter-spacing:.13em;margin-bottom:5px}
+.inspect-cell strong{font-size:11px;overflow-wrap:anywhere}
+.chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:13px}
+.chip{font-size:9px;color:#d7d9cf;background:#1b2019;border:1px solid #343a2c;padding:4px 7px;border-radius:5px}
+.order-list{padding:12px 16px 16px;display:grid;gap:6px;max-height:245px;overflow:auto}
+.order-row{display:grid;grid-template-columns:23px minmax(0,1fr);gap:8px;align-items:start;color:var(--muted);font-size:10px}
+.order-index{color:var(--acid);font:10px ui-monospace,monospace}
+.order-name{overflow-wrap:anywhere}
+.footer{display:flex;justify-content:space-between;gap:18px;margin-top:17px;color:var(--faint);font-size:9px;letter-spacing:.05em;flex-wrap:wrap}
+.footer strong{color:var(--muted);font-weight:600}
+.drop-overlay{display:none;position:fixed;inset:14px;z-index:10;border:2px dashed var(--acid);border-radius:18px;background:#0b0e0bea;place-items:center;text-align:center;color:var(--acid);font-size:18px;font-weight:800;letter-spacing:.08em;pointer-events:none}
+.drop-overlay.active{display:grid}
+svg text{font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+.edge-path{fill:none;stroke:#7b8175;stroke-width:1.25;opacity:.75}
+.edge-path.entry{stroke:var(--acid);stroke-width:1.6}
+.edge-path.project-dependency{stroke:var(--blue);stroke-dasharray:4 4}
+.graph-node{cursor:pointer}
+.graph-node rect{stroke-width:1.1}
+.graph-node.module rect{fill:#151915;stroke:#50584b}
+.graph-node.module.entry rect{stroke:var(--acid);stroke-width:1.5}
+.graph-node.project rect{fill:#292d22;stroke:#8e8b5e}
+.graph-node.selected rect{stroke:#fff;stroke-width:2}
+.graph-node:focus{outline:none}
+.graph-node:focus rect{stroke:#fff;stroke-width:2}
+.node-title{font-size:11px;fill:#f0f1e9;font-weight:650}
+.node-meta{font-size:8px;fill:#a0a797}
+.project-node-title{font-size:11px;fill:#f1e9a5;font-weight:750}
+@media(max-width:1020px){.layout{grid-template-columns:1fr}.right-stack{grid-template-columns:1fr 1fr}.hero{grid-template-columns:1fr}.hero-side{text-align:left}.action-row{justify-content:flex-start}.metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:680px){.shell{padding:0 14px 30px}.hero{padding:34px 0 23px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{min-height:82px}.metric strong{font-size:26px}.right-stack{grid-template-columns:1fr}.top-meta{font-size:9px}.filter{min-width:92px}.panel-head{padding:14px}}
+</style>
+</head>
+<body>
+<div class="drop-overlay" id="drop-overlay">DROP LOOM REPORT JSON</div>
+<div class="shell">
+  <nav class="topbar">
+    <div class="brand"><div class="brand-mark"><span>R</span></div><span>Reaper / Workbench</span></div>
+    <div class="top-meta"><span class="status-dot"></span><span>Local artifact viewer</span></div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <div class="kicker">Workspace systems / 01</div>
+      <h1>Reaper Loom<span style="color:var(--acid)">.</span></h1>
+      <p class="hero-copy">A single atlas for declared Reaper projects and their <code>.rpr</code> module relationships. One graph, one registry, one inspectable report — composed with Reaper's native graph contract.</p>
+    </div>
+    <div class="hero-side">
+      <strong id="workspace-name">Awaiting workspace report</strong>
+      <small id="report-state">No report loaded</small>
+      <div class="action-row">
+        <input id="file-input" type="file" accept="application/json,.json">
+        <button class="primary" id="load-button" type="button">Load report JSON ↗</button>
+        
+      </div>
+      <div id="load-status" aria-live="polite">Select reaper-loom-report.json or drop it anywhere on this page.</div>
+    </div>
+  </header>
+
+  <section class="metrics" aria-label="Workspace metrics">
+    <article class="metric"><small>Projects indexed</small><strong id="metric-projects">—</strong><em>Declared workspace units</em></article>
+    <article class="metric"><small>.rpr modules</small><strong id="metric-modules">—</strong><em>Registered source modules</em></article>
+    <article class="metric"><small>Dependency edges</small><strong id="metric-edges">—</strong><em>Imports and entrypoints</em></article>
+    <article class="metric"><small>Entrypoints</small><strong id="metric-entrypoints">—</strong><em>Project launch surfaces</em></article>
+  </section>
+
+  <div class="workspace-warning">
+    <span class="warning-glyph">!</span>
+    <span><strong>Declared registry, not a source crawler.</strong> This atlas visualizes the module paths and relationships listed in the workspace JSON. It does not inspect file contents, verify that declared paths exist, compile, or execute <code>.rpr</code> files.</span>
+  </div>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2 class="panel-title">Dependency topology</h2><div class="panel-sub">Project boundaries · entrypoints · module imports</div></div>
+        <span class="count" id="graph-count">0 nodes</span>
+      </div>
+      <div class="graph-tools">
+        <div class="search-wrap"><input id="search" class="search" type="search" placeholder="Search module, path, role or project…" aria-label="Search graph"></div>
+        <select id="edge-filter" class="filter" aria-label="Filter graph edges">
+          <option value="all">All edges</option><option value="import">Imports</option><option value="entrypoint">Entrypoints</option><option value="project-dependency">Project deps</option>
+        </select>
+      </div>
+      <div class="graph-wrap" id="graph-wrap">
+        <svg id="graph" viewBox="0 0 940 420" role="img" aria-label="Reaper Loom dependency graph"></svg>
+        <div id="graph-empty" class="graph-empty">Load a Loom report to reveal the workspace map.</div>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><i class="legend-shape project"></i> Project</span>
+        <span class="legend-item"><i class="legend-shape module"></i> .rpr module</span>
+        <span class="legend-item"><i class="legend-line entry"></i> Entrypoint</span>
+        <span class="legend-item"><i class="legend-line"></i> Import</span>
+        <span class="legend-item"><i class="legend-line" style="background:var(--blue)"></i> Project dependency</span>
+      </div>
+    </section>
+
+    <aside class="right-stack">
+      <section class="panel">
+        <div class="panel-head"><div><h2 class="panel-title">Project registry</h2><div class="panel-sub">Declared workspace composition</div></div><span class="count" id="project-count">0</span></div>
+        <div class="registry-body" id="project-registry"><div class="empty-inspector">Project records will appear here.</div></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><div><h2 class="panel-title">Node inspector</h2><div class="panel-sub">Selected source or project node</div></div><span class="count" id="inspector-kind">IDLE</span></div>
+        <div class="inspector-body" id="inspector"><div class="empty-inspector">Select any node in the graph to inspect its identity, declared path, role, entrypoint status and direct imports.</div></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><div><h2 class="panel-title">Build order</h2><div class="panel-sub">Dependency-first topological order</div></div><span class="count" id="order-count">0</span></div>
+        <div class="order-list" id="dependency-order"><div class="empty-inspector">Dependency order will appear here.</div></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <span>REAPER LOOM / WORKSPACE ATLAS <strong>v1</strong></span>
+    <span>Runs locally in this browser · No network requests · Source files remain untouched</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+const byId = (id) => document.getElementById(id);
+const state = { report:null, selected:null, query:"", edgeKind:"all" };
+const svgNS = "http://www.w3.org/2000/svg";
+
+function el(tag, cls, value){
+  const node=document.createElement(tag);
+  if(cls) node.className=cls;
+  if(value!==undefined) node.textContent=String(value);
+  return node;
+}
+function svg(tag, attrs, value){
+  const node=document.createElementNS(svgNS,tag);
+  Object.entries(attrs||{}).forEach(([key,val])=>node.setAttribute(key,String(val)));
+  if(value!==undefined) node.textContent=String(value);
+  return node;
+}
+function setStatus(message){byId("load-status").textContent=message;}
+function safeReport(value){
+  if(!value || typeof value!=="object" || Array.isArray(value)) throw new Error("Report root must be an object.");
+  if(value.schema!=="reaper.loom-report.v1") throw new Error("Unsupported report schema.");
+  const keys=["workspace","projects","modules","nodes","node_records","edges","dependency_order","summary","graph_validation"];
+  for(const key of keys) if(!(key in value)) throw new Error("Missing report field: "+key);
+  if(value.graph_validation!=="passed") throw new Error("Graph has no passed validation state.");
+  if(!Array.isArray(value.projects)||!Array.isArray(value.modules)||!Array.isArray(value.node_records)||!Array.isArray(value.nodes)||!Array.isArray(value.edges)||!Array.isArray(value.dependency_order)) throw new Error("Report arrays are malformed.");
+  if(value.projects.length>32||value.modules.length>224||value.nodes.length>256||value.edges.length>2048) throw new Error("Report exceeds the Loom v1 graph limits.");
+  if(value.dependency_order.length!==value.nodes.length||value.node_records.length!==value.nodes.length) throw new Error("Report node/order counts do not agree.");
+  if(!value.summary || typeof value.summary!=="object") throw new Error("Report summary is malformed.");
+  ["project_count","module_count","edge_count","entrypoint_count"].forEach(key=>{
+    if(!Number.isSafeInteger(value.summary[key])||value.summary[key]<0)throw new Error("Invalid summary counter: "+key);
+  });
+  const nodeIds=new Set();
+  value.nodes.forEach(node=>{if(typeof node!=="string"||nodeIds.has(node))throw new Error("Invalid or duplicate graph node.");nodeIds.add(node);});
+  value.edges.forEach(edge=>{
+    if(!edge||typeof edge.from!=="string"||typeof edge.to!=="string"||typeof edge.kind!=="string")throw new Error("Malformed graph edge.");
+    if(!nodeIds.has(edge.from)||!nodeIds.has(edge.to))throw new Error("Edge references a missing graph node.");
+  });
+  value.node_records.forEach(record=>{if(!record||typeof record.id!=="string"||!nodeIds.has(record.id))throw new Error("Malformed node record.");});
+  return value;
+}
+function loadText(text, label){
+  try{
+    if(text.length>2000000)throw new Error("Report exceeds the 2 MB viewer limit.");
+    const report=safeReport(JSON.parse(text));
+    state.report=report;state.selected=null;state.query="";state.edgeKind="all";
+    byId("search").value="";byId("edge-filter").value="all";
+    render();
+    setStatus("Loaded "+label+" · "+report.summary.project_count+" project(s) · graph validation passed.");
+  }catch(error){setStatus("Could not load report: "+error.message);}
+}
+function projectFor(id){
+  return state.report.projects.find(project=>project.id===id)||null;
+}
+function nodeFor(id){
+  return state.report.node_records.find(node=>node.id===id)||null;
+}
+function moduleProjectId(node){
+  return node.project_id;
+}
+function matches(node){
+  const q=state.query.trim().toLowerCase();
+  if(!q)return true;
+  const project=projectFor(node.project_id);
+  return [node.id,node.label,node.path,node.role,node.project_id,project&&project.name].filter(Boolean).join(" ").toLowerCase().includes(q);
+}
+function filteredNodes(){
+  if(!state.report)return [];
+  const matched=state.report.node_records.filter(matches);
+  const ids=new Set(matched.map(node=>node.id));
+  matched.filter(node=>node.kind==="module").forEach(node=>{
+    const parent="project:"+node.project_id;
+    if(state.report.node_records.some(candidate=>candidate.id===parent))ids.add(parent);
+  });
+  return state.report.node_records.filter(node=>ids.has(node.id));
+}
+function filteredEdges(visible){
+  const ids=new Set(visible.map(node=>node.id));
+  return state.report.edges.filter(edge=>(state.edgeKind==="all"||edge.kind===state.edgeKind)&&ids.has(edge.from)&&ids.has(edge.to));
+}
+function renderMetrics(){
+  const s=state.report.summary;
+  byId("metric-projects").textContent=s.project_count??state.report.projects.length;
+  byId("metric-modules").textContent=s.module_count??state.report.modules.length;
+  byId("metric-edges").textContent=s.edge_count??state.report.edges.length;
+  byId("metric-entrypoints").textContent=s.entrypoint_count??state.report.projects.reduce((n,p)=>n+(p.entrypoints||[]).length,0);
+  byId("workspace-name").textContent=state.report.workspace;
+  byId("report-state").textContent="Graph validation · "+state.report.graph_validation;
+  byId("graph-count").textContent=state.report.nodes.length+" nodes";
+  byId("project-count").textContent=state.report.projects.length+" projects";
+  byId("order-count").textContent=state.report.dependency_order.length+" steps";
+}
+function renderProjects(){
+  const root=byId("project-registry");root.replaceChildren();
+  state.report.projects.forEach(project=>{
+    const card=el("article","project-card");
+    const top=el("div","project-top");
+    const heading=el("div");
+    heading.append(el("div","project-name",project.name),el("div","project-id",project.id));
+    top.append(heading,el("span","project-badge","REGISTERED"));
+    card.append(top);
+    const meta=el("div","project-meta");
+    [["Modules",project.module_count],["Entrypoints",(project.entrypoints||[]).length],["Dependencies",(project.depends_on||[]).length]].forEach(([label,value])=>{
+      const span=el("span");span.append(document.createTextNode(label+" "),el("b","",value));meta.append(span);
+    });
+    card.append(meta);root.append(card);
+  });
+}
+function renderOrder(){
+  const root=byId("dependency-order");root.replaceChildren();
+  state.report.dependency_order.forEach((id,index)=>{
+    const row=el("div","order-row");
+    row.append(el("span","order-index",String(index+1).padStart(2,"0")),el("span","order-name",id));
+    row.addEventListener("click",()=>selectNode(id));
+    row.style.cursor="pointer";root.append(row);
+  });
+}
+function layoutGraph(nodes){
+  const projects=state.report.projects;
+  const visibleIds=new Set(nodes.map(node=>node.id));
+  const order=new Map(state.report.dependency_order.map((id,index)=>[id,index]));
+  const groups=projects.map(project=>{
+    const projectNode=nodeFor("project:"+project.id);
+    const modules=nodes.filter(node=>node.kind==="module"&&node.project_id===project.id)
+      .sort((a,b)=>(order.get(a.id)??Number.MAX_SAFE_INTEGER)-(order.get(b.id)??Number.MAX_SAFE_INTEGER));
+    return {project,projectNode,modules};
+  }).filter(group=>group.projectNode&&visibleIds.has(group.projectNode.id));
+  const width=Math.max(940,groups.length*460+80);
+  const positions=new Map();
+  let maxY=100;
+  groups.forEach((group,index)=>{
+    const x=38+index*460;
+    let y=75;
+    group.modules.forEach(module=>{
+      positions.set(module.id,{x:x+24,y,width:346,height:44});
+      y+=62;
+    });
+    y+=8;
+    positions.set(group.projectNode.id,{x,y,width:370,height:48});
+    maxY=Math.max(maxY,y+76);
+  });
+  return {groups,positions,width,height:Math.max(380,maxY)};
+}
+function renderGraph(){
+  const root=byId("graph");root.replaceChildren();
+  const nodes=filteredNodes();
+  const edges=filteredEdges(nodes);
+  byId("graph-empty").style.display=nodes.length?"none":"block";
+  if(!nodes.length){root.style.display="none";return;}
+  root.style.display="block";
+  const layout=layoutGraph(nodes);
+  root.setAttribute("viewBox","0 0 "+layout.width+" "+layout.height);
+  root.setAttribute("height",layout.height);
+  const lookup=new Map(nodes.map(node=>[node.id,node]));
+  edges.forEach((edge,index)=>{
+    const source=layout.positions.get(edge.from),target=layout.positions.get(edge.to);
+    if(!source||!target)return;
+    const midX=source.x+source.width/2;
+    const sourceBelow=source.y>target.y;
+    const sx=midX,sy=sourceBelow?source.y:source.y+source.height;
+    const tx=target.x+target.width/2,ty=sourceBelow?target.y+target.height:target.y;
+    const offset=(index%2===0?1:-1)*Math.min(150,Math.max(54,Math.abs(sy-ty)*.24));
+    const path=svg("path",{d:"M "+sx+" "+sy+" C "+(sx+offset)+" "+sy+", "+(tx+offset)+" "+ty+", "+tx+" "+ty,class:"edge-path "+edge.kind});
+    root.append(path);
+  });
+  layout.groups.forEach(group=>{
+    const pos=layout.positions.get(group.projectNode.id);
+    root.append(svg("text",{x:pos.x,y:32,fill:"#a4aa9b","font-size":"9","letter-spacing":"2.2"},group.project.id.toUpperCase()));
+  });
+  nodes.forEach(node=>{
+    const pos=layout.positions.get(node.id);if(!pos)return;
+    const selected=state.selected===node.id;
+    const kind=node.kind==="project"?"project":"module";
+    const group=svg("g",{class:"graph-node "+kind+(node.entrypoint?" entry":"")+(selected?" selected":""),tabindex:"0",role:"button","aria-label":"Inspect "+node.id});
+    group.append(svg("rect",{x:pos.x,y:pos.y,width:pos.width,height:pos.height,rx:7}));
+    if(node.kind==="project"){
+      group.append(svg("text",{x:pos.x+13,y:pos.y+19,class:"project-node-title"},node.label));
+      group.append(svg("text",{x:pos.x+13,y:pos.y+34,class:"node-meta"},node.project_id+"  /  PROJECT"));
+    }else{
+      const label=node.label||node.module_id;
+      group.append(svg("text",{x:pos.x+12,y:pos.y+18,class:"node-title"},label+(node.entrypoint?"  •  ENTRY":"")));
+      group.append(svg("text",{x:pos.x+12,y:pos.y+33,class:"node-meta"},node.role+"   /   "+node.path));
+    }
+    const choose=()=>selectNode(node.id);
+    group.addEventListener("click",choose);
+    group.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();choose();}});
+    root.append(group);
+  });
+}
+function selectNode(id){
+  state.selected=id;
+  const node=nodeFor(id);
+  if(!node)return;
+  const root=byId("inspector");root.replaceChildren();
+  byId("inspector-kind").textContent=node.kind.toUpperCase();
+  root.append(el("div","inspect-kicker",node.kind==="project"?"Project record":"Reaper source module"));
+  root.append(el("h3","inspect-title",node.label||node.module_id));
+  root.append(el("div","inspect-path",node.path||node.id));
+  const grid=el("div","inspect-grid");
+  const cells=node.kind==="project"?[
+    ["Project ID",node.project_id],["Module count",node.module_count],["Entrypoints",node.entrypoint_count],["Type","Workspace project"]
+  ]:[
+    ["Module ID",node.module_id],["Project",node.project_id],["Role",node.role],["Entrypoint",node.entrypoint?"Yes":"No"]
+  ];
+  cells.forEach(([label,value])=>{
+    const cell=el("div","inspect-cell");cell.append(el("small","",label),el("strong","",value));grid.append(cell);
+  });
+  root.append(grid);
+  if(node.kind==="module"){
+    const chips=el("div","chip-row");
+    (node.imports||[]).forEach(id=>chips.append(el("span","chip","imports → "+id)));
+    if(!(node.imports||[]).length)chips.append(el("span","chip","no direct imports"));
+    root.append(chips);
+  }else{
+    const chips=el("div","chip-row");
+    (node.entrypoints||[]).forEach(id=>chips.append(el("span","chip","entry · "+id)));
+    (node.depends_on||[]).forEach(id=>chips.append(el("span","chip","depends · "+id)));
+    root.append(chips);
+  }
+  renderGraph();
+}
+function render(){
+  if(!state.report)return;
+  renderMetrics();renderProjects();renderOrder();renderGraph();
+  if(state.selected&&nodeFor(state.selected))selectNode(state.selected);
+  else byId("inspector-kind").textContent="IDLE";
+}
+byId("load-button").addEventListener("click",()=>byId("file-input").click());
+byId("file-input").addEventListener("change",event=>{
+  const file=event.target.files&&event.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>loadText(String(reader.result),file.name);
+  reader.onerror=()=>setStatus("Browser could not read that file.");
+  reader.readAsText(file);
+});
+byId("search").addEventListener("input",event=>{state.query=event.target.value;state.selected=null;renderGraph();});
+byId("edge-filter").addEventListener("change",event=>{state.edgeKind=event.target.value;renderGraph();});
+let dragDepth=0;
+document.addEventListener("dragenter",event=>{event.preventDefault();dragDepth++;byId("drop-overlay").classList.add("active");});
+document.addEventListener("dragover",event=>event.preventDefault());
+document.addEventListener("dragleave",event=>{event.preventDefault();dragDepth=Math.max(0,dragDepth-1);if(!dragDepth)byId("drop-overlay").classList.remove("active");});
+document.addEventListener("drop",event=>{
+  event.preventDefault();dragDepth=0;byId("drop-overlay").classList.remove("active");
+  const file=event.dataTransfer&&event.dataTransfer.files&&event.dataTransfer.files[0];
+  if(!file){setStatus("No file dropped.");return;}
+  if(!file.name.toLowerCase().endsWith(".json")){setStatus("Drop a JSON report generated by Reaper Loom.");return;}
+  const reader=new FileReader();reader.onload=()=>loadText(String(reader.result),file.name);
+  reader.onerror=()=>setStatus("Browser could not read the dropped file.");reader.readAsText(file);
+});
+})();
+</script>
+</body>
+</html>

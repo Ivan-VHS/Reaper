@@ -75,6 +75,24 @@ endif()
 
 add_library(reaper_ui_extent STATIC src/ui_extent.c)
 
+add_library(reaper_ui_spatial STATIC src/ui_spatial.c)
+target_include_directories(reaper_ui_spatial PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_ui_spatial PROPERTIES
+    C_STANDARD 17
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
+if(UNIX)
+    target_link_libraries(reaper_ui_spatial PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_ui_spatial PRIVATE /W4)
+else()
+    target_compile_options(reaper_ui_spatial PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+
 # Typed, bounded host-neutral web render plan and browser event mailbox.
 add_library(reaper_web_frontend STATIC
     src/web_frontend.c
@@ -325,9 +343,24 @@ else()
     target_compile_options(reaper_format_fabric PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Bounded caller-owned runtime primitives adopted from the 15-construct proposal.
+add_library(reaper_constructs_runtime STATIC src/constructs_runtime.c)
+target_include_directories(reaper_constructs_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_constructs_runtime PROPERTIES
+    C_STANDARD 17
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
+if(MSVC)
+    target_compile_options(reaper_constructs_runtime PRIVATE /W4)
+else()
+    target_compile_options(reaper_constructs_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_intrinsics STATIC src/intrinsics.c src/volt15_intrinsic.c)
 target_include_directories(reaper_intrinsics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_intrinsics PUBLIC reaper_volt15 reaper_system)
+target_link_libraries(reaper_intrinsics PUBLIC reaper_volt15 reaper_system reaper_constructs_runtime)
 set_target_properties(reaper_intrinsics PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_intrinsics PRIVATE /W4)
@@ -355,6 +388,7 @@ add_subdirectory(native/compute)
 
 reaper_add_source_module(reaper_frontend_objects
     src/lexer.c
+    src/source_audit.c
     src/parser.c
     src/typed_expression.c
     src/token_catalog.c
@@ -745,7 +779,7 @@ target_include_directories(reaper_ecosystem_index PUBLIC ${CMAKE_CURRENT_SOURCE_
 set(_reaper_native_leaf_targets
  reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog
  reaper_capability_suite reaper_lineage reaper_architecture
- reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_seadlow reaper_core
+ reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_constructs_runtime reaper_intrinsics reaper_seadlow reaper_core
 )
 if(MSVC)
  foreach(target IN LISTS _reaper_native_leaf_targets)
@@ -805,6 +839,11 @@ if(REAPER_BUILD_TESTS)
     "-DREAPER_VLA_POLICY_OBJECT=${CMAKE_CURRENT_BINARY_DIR}/c17-vla-policy-probe.o"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_c17_vla_policy.cmake")
  endif()
+ add_executable(reaper-constructs-runtime-tests tests/test_constructs_runtime.c)
+ target_link_libraries(reaper-constructs-runtime-tests PRIVATE reaper_constructs_runtime)
+ reaper_enable_native_test_assertions(reaper-constructs-runtime-tests)
+ add_test(NAME native-constructs-runtime-v1 COMMAND reaper-constructs-runtime-tests)
+
  add_executable(reaper-compiler-runtime-tests tests/test_compiler_runtime.c)
  target_link_libraries(reaper-compiler-runtime-tests PRIVATE reaper_compiler_runtime)
  reaper_enable_native_test_assertions(reaper-compiler-runtime-tests)
@@ -866,6 +905,10 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-lexer-tests)
  add_test(NAME native-lexer COMMAND reaper-lexer-tests)
+ add_executable(reaper-archive-migration-tests tests/test_archive_migration.c)
+ target_link_libraries(reaper-archive-migration-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-archive-migration-tests)
+ add_test(NAME native-archive-migration-audit COMMAND reaper-archive-migration-tests)
  add_executable(reaper-music-genre-tests tests/test_music_genre.c)
  target_link_libraries(reaper-music-genre-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-music-genre-tests)
@@ -1320,6 +1363,8 @@ add_executable(reaper-ffi-tests tests/test_ffi.c)
   add_test(NAME python-dak-target-profile COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_dak_target.py)
   add_test(NAME dak-target-profile-contract COMMAND ${Python3_EXECUTABLE} tools/validate_system_target.py)
   add_test(NAME python-noo-tah-bridge COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_noo_tah.py)
+  add_test(NAME python-neko-runtime COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_neko tests.test_neko_runtime tests.test_neko_profiles)
+  set_tests_properties(python-neko-runtime PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   add_test(NAME python-rfs01 COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_rfs01.py)
   add_test(NAME python-rfs01-ffi COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_rfs01_ffi.py)
   add_test(NAME bootstrap-reproducibility-preflight COMMAND ${Python3_EXECUTABLE} scripts/bootstrap_check.py --compiler $<TARGET_FILE:reaper-c> --source ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.rpr)
@@ -1373,6 +1418,11 @@ if(REAPER_BUILD_TESTS)
     target_link_libraries(reaper-ui-extent-tests PRIVATE reaper_ui_extent)
     reaper_enable_native_test_assertions(reaper-ui-extent-tests)
     add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
+
+    add_executable(reaper-ui-spatial-tests tests/test_ui_spatial.c)
+    target_link_libraries(reaper-ui-spatial-tests PRIVATE reaper_ui_spatial)
+    reaper_enable_native_test_assertions(reaper-ui-spatial-tests)
+    add_test(NAME native-ui-spatial-mesh-material-plan COMMAND reaper-ui-spatial-tests)
 
     add_executable(reaper-web-frontend-tests tests/test_web_frontend.c)
     target_link_libraries(reaper-web-frontend-tests PRIVATE reaper_web_frontend)
@@ -1435,7 +1485,7 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
-install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
+install(TARGETS reaper_most_text reaper_volt15 reaper_constructs_runtime reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_compiler_runtime ARCHIVE DESTINATION lib)
 install(FILES include/reaper/compiler_runtime.h DESTINATION include/reaper)
@@ -1454,6 +1504,10 @@ install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
+install(TARGETS reaper_ui_spatial ARCHIVE DESTINATION lib)
+install(FILES include/reaper/ui_spatial.h DESTINATION include/reaper)
+install(FILES frameworks/ui_spatial_v1.rpr DESTINATION share/reaper/frameworks)
+install(FILES shaders/ui_spatial.vert shaders/ui_pbr.frag shaders/ui_msdf.frag shaders/ui_spring.comp DESTINATION share/reaper/shaders)
 install(TARGETS reaper_web_frontend ARCHIVE DESTINATION lib)
 install(FILES include/reaper/web_frontend.h include/reaper/web_render_plan.h include/reaper/web_wasm.h DESTINATION include/reaper)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/constructs_runtime.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)

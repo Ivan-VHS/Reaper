@@ -1,0 +1,206 @@
+# Reaper-native positive and negative checks for Reaper Loom v1.
+import "../domains/loom/atlas.rpr" as loom
+
+make base_project := {
+    "id": "reaper-core",
+    "name": "Reaper Core",
+    "depends_on": [],
+    "entrypoints": ["atlas"],
+    "modules": [
+        {
+            "id": "atlas",
+            "path": "domains/loom/atlas.rpr",
+            "role": "workspace-domain",
+            "imports": ["graph"]
+        },
+        {
+            "id": "graph",
+            "path": "frameworks/Shinnn/src/graph.rpr",
+            "role": "dependency-graph",
+            "imports": []
+        }
+    ]
+}
+
+make valid_workspace := {
+    "schema": "reaper.loom-workspace.v1",
+    "name": "Loom Conformance",
+    "projects": [base_project],
+    "limits": {
+        "max_projects": 4,
+        "max_modules": 16,
+        "max_edges": 32
+    }
+}
+
+make workspace_check := loom["loom_workspace_validate"](valid_workspace)
+assert(workspace_check[0], "valid workspace descriptor must pass")
+make report_result := loom["loom_workspace_report"](valid_workspace)
+assert(report_result[0], "valid module graph must produce a report")
+make report := report_result[1]
+assert(loom["loom_report_valid"](report), "generated report must pass its own structural validator")
+assert(report["summary"]["project_count"] == 1, "project count must be exact")
+assert(report["summary"]["module_count"] == 2, "module count must be exact")
+assert(report["summary"]["edge_count"] == 2, "entrypoint and import edges must both be retained")
+assert(report["summary"]["entrypoint_count"] == 1, "entrypoint count must be exact")
+assert(report["dependency_order"][0] == "module:reaper-core:graph", "dependencies must precede their consumers")
+assert(report["dependency_order"][2] == "project:reaper-core", "project node must follow its entrypoint")
+
+make cyclic_project := {
+    "id": "cycle",
+    "name": "Cycle Fixture",
+    "depends_on": [],
+    "entrypoints": ["a"],
+    "modules": [
+        {"id": "a", "path": "tests/a.rpr", "role": "fixture", "imports": ["b"]},
+        {"id": "b", "path": "tests/b.rpr", "role": "fixture", "imports": ["a"]}
+    ]
+}
+make cyclic_workspace := {
+    "schema": "reaper.loom-workspace.v1",
+    "name": "Cyclic Workspace",
+    "projects": [cyclic_project]
+}
+assert(loom["loom_workspace_validate"](cyclic_workspace)[0], "structurally declared cycle must reach graph validation")
+make cyclic_report := loom["loom_workspace_report"](cyclic_workspace)
+assert(not cyclic_report[0], "cyclic module imports must be rejected")
+assert(cyclic_report[1] == "graph-dependency_cycle", "cycle diagnostic must be stable")
+
+make missing_import_project := {
+    "id": "missing",
+    "name": "Missing Import Fixture",
+    "depends_on": [],
+    "entrypoints": ["main"],
+    "modules": [
+        {"id": "main", "path": "tests/main.rpr", "role": "fixture", "imports": ["absent"]}
+    ]
+}
+make missing_import_workspace := {
+    "schema": "reaper.loom-workspace.v1",
+    "name": "Missing Import",
+    "projects": [missing_import_project]
+}
+assert(not loom["loom_workspace_validate"](missing_import_workspace)[0], "undeclared module import must be rejected")
+
+make traversal_project := {
+    "id": "traversal",
+    "name": "Traversal Fixture",
+    "depends_on": [],
+    "entrypoints": ["main"],
+    "modules": [
+        {"id": "main", "path": "../outside.rpr", "role": "fixture", "imports": []}
+    ]
+}
+make traversal_workspace := {
+    "schema": "reaper.loom-workspace.v1",
+    "name": "Traversal",
+    "projects": [traversal_project]
+}
+assert(not loom["loom_workspace_validate"](traversal_workspace)[0], "parent path traversal must be rejected")
+
+make duplicate_module_project := {
+    "id": "duplicate",
+    "name": "Duplicate Fixture",
+    "depends_on": [],
+    "entrypoints": ["main"],
+    "modules": [
+        {"id": "main", "path": "tests/main.rpr", "role": "fixture", "imports": []},
+        {"id": "main", "path": "tests/other.rpr", "role": "fixture", "imports": []}
+    ]
+}
+make duplicate_module_workspace := {
+    "schema": "reaper.loom-workspace.v1",
+    "name": "Duplicate Modules",
+    "projects": [duplicate_module_project]
+}
+assert(not loom["loom_workspace_validate"](duplicate_module_workspace)[0], "duplicate module ids must be rejected")
+
+make duplicate_project_workspace := {
+    "schema": "reaper.loom-workspace.v1",
+    "name": "Duplicate Projects",
+    "projects": [base_project, base_project]
+}
+assert(not loom["loom_workspace_validate"](duplicate_project_workspace)[0], "duplicate project ids must be rejected")
+
+make missing_project_dependency := {
+    "id": "consumer",
+    "name": "Consumer",
+    "depends_on": ["not-present"],
+    "entrypoints": ["main"],
+    "modules": [
+        {"id": "main", "path": "tests/main.rpr", "role": "fixture", "imports": []}
+    ]
+}
+make missing_dependency_workspace := {
+    "schema": "reaper.loom-workspace.v1",
+    "name": "Missing Project Dependency",
+    "projects": [missing_project_dependency]
+}
+assert(not loom["loom_workspace_validate"](missing_dependency_workspace)[0], "undeclared project dependency must be rejected")
+
+make alpha_project := {
+    "id": "alpha",
+    "name": "Alpha Project",
+    "depends_on": ["beta"],
+    "entrypoints": ["main"],
+    "modules": [
+        {"id": "main", "path": "alpha/main.rpr", "role": "fixture", "imports": []}
+    ]
+}
+make beta_project := {
+    "id": "beta",
+    "name": "Beta Project",
+    "depends_on": ["alpha"],
+    "entrypoints": ["main"],
+    "modules": [
+        {"id": "main", "path": "beta/main.rpr", "role": "fixture", "imports": []}
+    ]
+}
+make project_cycle_workspace := {
+    "schema": "reaper.loom-workspace.v1",
+    "name": "Project Dependency Cycle",
+    "projects": [alpha_project, beta_project]
+}
+assert(loom["loom_workspace_validate"](project_cycle_workspace)[0], "declared project-cycle fixture must pass structural validation")
+make project_cycle_report := loom["loom_workspace_report"](project_cycle_workspace)
+assert(not project_cycle_report[0] and project_cycle_report[1] == "graph-dependency_cycle", "project dependency cycles must be rejected by Shinnn")
+
+make unknown_limit_workspace := {
+    "schema": "reaper.loom-workspace.v1",
+    "name": "Unknown Limit",
+    "projects": [base_project],
+    "limits": {"max_projects": 4, "unbounded_mode": 1}
+}
+assert(not loom["loom_workspace_validate"](unknown_limit_workspace)[0], "unknown workspace limits must be rejected")
+
+make unknown_workspace_field := {
+    "schema": "reaper.loom-workspace.v1",
+    "name": "Unknown Field",
+    "projects": [base_project],
+    "unbounded_mode": true
+}
+assert(not loom["loom_workspace_validate"](unknown_workspace_field)[0], "unknown workspace fields must be rejected")
+
+make too_small_workspace := {
+    "schema": "reaper.loom-workspace.v1",
+    "name": "Bounded Workspace",
+    "projects": [base_project],
+    "limits": {"max_projects": 1, "max_modules": 1, "max_edges": 1}
+}
+assert(not loom["loom_workspace_validate"](too_small_workspace)[0], "workspace module and edge budgets must be enforced")
+
+make invalid_report := {
+    "schema": "reaper.loom-report.v1",
+    "workspace": "Invalid",
+    "projects": [],
+    "modules": [],
+    "nodes": [],
+    "node_records": [],
+    "edges": [],
+    "dependency_order": [],
+    "summary": {"project_count": 0, "module_count": 0, "edge_count": 0, "entrypoint_count": 0},
+    "graph_validation": "pending"
+}
+assert(not loom["loom_report_valid"](invalid_report), "unverified report must not pass")
+
+emit "REAPER_LOOM_V1:PASS"

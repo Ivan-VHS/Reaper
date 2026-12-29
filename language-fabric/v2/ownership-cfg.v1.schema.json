@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/language-fabric/v2/ownership-cfg.v1.schema.json",
+  "title": "VHS Ownership CFG v1",
+  "description": "Portable, bounded control-flow ownership contract shared by language frontends.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "regions",
+    "resources",
+    "entry_block",
+    "exit_blocks",
+    "blocks"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.ownership-cfg.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "regions": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "$ref": "#/$defs/region"
+      }
+    },
+    "resources": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "$ref": "#/$defs/resource"
+      }
+    },
+    "entry_block": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "exit_blocks": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16384,
+      "items": {
+        "$ref": "#/$defs/block"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967294
+    },
+    "region": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "region_id",
+        "parent_region_id"
+      ],
+      "properties": {
+        "region_id": {
+          "$ref": "#/$defs/id"
+        },
+        "parent_region_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resource_id",
+        "region_id",
+        "ownership",
+        "must_consume",
+        "mutable_access"
+      ],
+      "properties": {
+        "resource_id": {
+          "$ref": "#/$defs/id"
+        },
+        "region_id": {
+          "$ref": "#/$defs/id"
+        },
+        "ownership": {
+          "enum": [
+            "owned",
+            "borrowed"
+          ]
+        },
+        "must_consume": {
+          "type": "boolean"
+        },
+        "mutable_access": {
+          "type": "boolean"
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resource_id",
+        "operation"
+      ],
+      "properties": {
+        "resource_id": {
+          "$ref": "#/$defs/id"
+        },
+        "operation": {
+          "enum": [
+            "read",
+            "write",
+            "borrow_read",
+            "borrow_write",
+            "borrow_shared",
+            "borrow_mut",
+            "end_borrow",
+            "move",
+            "drop"
+          ]
+        },
+        "borrow_id": {
+          "$ref": "#/$defs/id"
+        },
+        "region_id": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "block_id",
+        "events",
+        "successors"
+      ],
+      "properties": {
+        "block_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "events": {
+          "type": "array",
+          "maxItems": 4096,
+          "items": {
+            "$ref": "#/$defs/event"
+          }
+        },
+        "successors": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      }
+    }
+  }
+}

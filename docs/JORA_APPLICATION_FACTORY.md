@@ -207,3 +207,40 @@ The former framework catalogues remain as internal implementation modules behind
 
 
 Jora's neural application integration catalogue includes three existing application surfaces: Content Foundry (`content.foundry`) for modality-aware local discovery and non-executable plans; Kontexa (`kontexa.workspace`) for user-configured model-assisted translation; and Application Forge (`application.forge`) for offline requirements/gap analysis and scaffold planning, including a delegated Content Foundry neural-plan adapter. These remain separately packaged products. A Jora framework closure or app catalogue record never implies model execution, provider credentials or network permission.
+
+
+## Production-readiness boundary and release gates
+
+Jora's composition engine can be used to create and audit deterministic Reaper project scaffolds. That is a production-oriented engineering workflow, but it is **not** equivalent to a production-ready application marketplace or to production-ready generated apps.
+
+The current catalogue maturity remains explicit and authoritative:
+
+- The capability packs listed as `specification_only` are contracts, not executable feature implementations.
+- The six public framework families listed as `contract_only` are dependency and responsibility contracts, not completed runtime services.
+- A generated project remains `installable=false` with `executable_capabilities=[]` until real modules, host adapters and verification evidence are supplied.
+- Provider discovery, a manifest, a source stub, a passing parser check or an evidence file does not prove that a model, device, storage engine or external service can execute.
+
+### Release gates
+
+A marketplace release must satisfy all of the following independently:
+
+1. **Catalogue integrity:** immutable package IDs and semantic versions; strict schemas; dependency closure and conflict checks; package content hashes; licence and third-party inventory.
+2. **Implementation evidence:** each advertised capability has a real implementation, declared runtime/target, interface contract, negative tests, compatibility tests and bounded resource behavior.
+3. **Trust and security:** signed package and provenance records; trusted signing-key rotation/revocation; default-deny capabilities; explicit permission grants; isolated build/install lifecycle; no secrets in generated source.
+4. **Reproducibility and recovery:** locked dependencies/toolchains; deterministic builds; SBOM and provenance; artifact verification; upgrade compatibility; atomic installation and rollback to a known-good version.
+5. **Platform ownership:** Reaper produces and statically validates project artifacts; DAK owns marketplace presentation, user approval, package installation, updates, isolation and rollback. Reaper must not silently claim host installation privileges.
+
+### Readiness commands
+
+```sh
+reaper jora catalog --json
+reaper jora compose --request ./jora-request.json --json
+reaper jora build --request ./jora-request.json --output ./MyApplication --json
+reaper jora audit --project ./MyApplication
+reaper jora repair --project ./MyApplication
+reaper jora repair --project ./MyApplication --apply
+```
+
+`audit` distinguishes structural completeness from functional and release readiness. `repair --apply` may recreate only missing deterministic Jora-owned artifacts; it never overwrites modified source, synthesizes application behavior, executes generated code or promotes a scaffold to installable status.
+
+**Release policy:** Jora core changes may be merged when code review, focused tests, repository CI and security checks pass. The marketplace and any generated application remain unreleased until their own capability-level evidence and DAK package-lifecycle gates pass. No readiness status may be inferred from a successful scaffold build alone.

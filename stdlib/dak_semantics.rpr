@@ -1,0 +1,2564 @@
+# Reaper Semantic Domains Runtime v2.
+# Every supplied term is an individually callable programmer-semantic function.
+# No parser keyword changes and no implicit host authority.
+
+export make SEMANTIC_SCHEMA := "reaper.dak-semantic-domains.v2"
+export make SEMANTIC_VERSION := 2
+export make SEMANTIC_SYMBOLS := [
+    [1, "люцифер", "sem_0001_lyutsifer", "runtime", "runtime.bootstrap_context", "context_handle", "«люцифер» — Создаёт декларативный bootstrap-контекст выполнения; не повышает привилегии. Символьная функция: sem_0001_lyutsifer; тип результата: context_handle; домен: runtime."],
+    [2, "сатана", "sem_0002_satana", "security", "security.adversarial_probe", "test_probe", "«сатана» — Формирует безопасный adversarial-тест защитных инвариантов. Символьная функция: sem_0002_satana; тип результата: test_probe; домен: security."],
+    [3, "вельзевул", "sem_0003_velzevul", "memory", "memory.gc_sweep", "reclaim_plan", "«вельзевул» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0003_velzevul; тип результата: reclaim_plan; домен: memory."],
+    [4, "асмодей", "sem_0004_asmodey", "identity", "identity.resolve", "identity_record", "«асмодей» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0004_asmodey; тип результата: identity_record; домен: identity."],
+    [5, "левиафан", "sem_0005_leviafan", "streaming", "stream.backpressure", "flow_control", "«левиафан» — Вычисляет обратное давление и допустимость приёма следующего элемента потока. Символьная функция: sem_0005_leviafan; тип результата: flow_control; домен: streaming."],
+    [6, "маммона", "sem_0006_mammona", "resources", "resource.budget_account", "budget_decision", "«маммона» — Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса. Символьная функция: sem_0006_mammona; тип результата: budget_decision; домен: resources."],
+    [7, "бельфегор", "sem_0007_belfegor", "scheduler", "scheduler.idle_queue", "queue_plan", "«бельфегор» — Формирует план очереди задач, idle-слота или фонового исполнителя. Символьная функция: sem_0007_belfegor; тип результата: queue_plan; домен: scheduler."],
+    [8, "лилит", "sem_0008_lilit", "runtime", "runtime.isolate_context", "isolation_plan", "«лилит» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0008_lilit; тип результата: isolation_plan; домен: runtime."],
+    [9, "суккуб", "sem_0009_sukkub", "runtime", "runtime.isolate_context", "isolation_plan", "«суккуб» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0009_sukkub; тип результата: isolation_plan; домен: runtime."],
+    [10, "инкуб", "sem_0010_inkub", "runtime", "runtime.isolate_context", "isolation_plan", "«инкуб» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0010_inkub; тип результата: isolation_plan; домен: runtime."],
+    [11, "самаэль", "sem_0011_sama_l", "identity", "identity.resolve", "identity_record", "«самаэль» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0011_sama_l; тип результата: identity_record; домен: identity."],
+    [12, "азазель", "sem_0012_azazel", "identity", "identity.resolve", "identity_record", "«азазель» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0012_azazel; тип результата: identity_record; домен: identity."],
+    [13, "баал", "sem_0013_baal", "identity", "identity.resolve", "identity_record", "«баал» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0013_baal; тип результата: identity_record; домен: identity."],
+    [14, "молох", "sem_0014_molokh", "identity", "identity.resolve", "identity_record", "«молох» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0014_molokh; тип результата: identity_record; домен: identity."],
+    [15, "дагон", "sem_0015_dagon", "identity", "identity.resolve", "identity_record", "«дагон» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0015_dagon; тип результата: identity_record; домен: identity."],
+    [16, "астарот", "sem_0016_astarot", "identity", "identity.resolve", "identity_record", "«астарот» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0016_astarot; тип результата: identity_record; домен: identity."],
+    [17, "пазузу", "sem_0017_pazuzu", "identity", "identity.resolve", "identity_record", "«пазузу» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0017_pazuzu; тип результата: identity_record; домен: identity."],
+    [18, "ламасу", "sem_0018_lamasu", "identity", "identity.resolve", "identity_record", "«ламасу» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0018_lamasu; тип результата: identity_record; домен: identity."],
+    [19, "валак", "sem_0019_valak", "identity", "identity.resolve", "identity_record", "«валак» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0019_valak; тип результата: identity_record; домен: identity."],
+    [20, "столос", "sem_0020_stolos", "identity", "identity.resolve", "identity_record", "«столос» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0020_stolos; тип результата: identity_record; домен: identity."],
+    [21, "фурфур", "sem_0021_furfur", "identity", "identity.resolve", "identity_record", "«фурфур» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0021_furfur; тип результата: identity_record; домен: identity."],
+    [22, "марбас", "sem_0022_marbas", "identity", "identity.resolve", "identity_record", "«марбас» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0022_marbas; тип результата: identity_record; домен: identity."],
+    [23, "ситри", "sem_0023_sitri", "identity", "identity.resolve", "identity_record", "«ситри» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0023_sitri; тип результата: identity_record; домен: identity."],
+    [24, "берит", "sem_0024_berit", "identity", "identity.resolve", "identity_record", "«берит» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0024_berit; тип результата: identity_record; домен: identity."],
+    [25, "батин", "sem_0025_batin", "identity", "identity.resolve", "identity_record", "«батин» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0025_batin; тип результата: identity_record; домен: identity."],
+    [26, "буне", "sem_0026_bune", "identity", "identity.resolve", "identity_record", "«буне» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0026_bune; тип результата: identity_record; домен: identity."],
+    [27, "ронове", "sem_0027_ronove", "identity", "identity.resolve", "identity_record", "«ронове» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0027_ronove; тип результата: identity_record; домен: identity."],
+    [28, "фокас", "sem_0028_fokas", "identity", "identity.resolve", "identity_record", "«фокас» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0028_fokas; тип результата: identity_record; домен: identity."],
+    [29, "вапула", "sem_0029_vapula", "identity", "identity.resolve", "identity_record", "«вапула» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0029_vapula; тип результата: identity_record; домен: identity."],
+    [30, "заган", "sem_0030_zagan", "identity", "identity.resolve", "identity_record", "«заган» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0030_zagan; тип результата: identity_record; домен: identity."],
+    [31, "валафор", "sem_0031_valafor", "identity", "identity.resolve", "identity_record", "«валафор» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0031_valafor; тип результата: identity_record; домен: identity."],
+    [32, "андрас", "sem_0032_andras", "identity", "identity.resolve", "identity_record", "«андрас» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0032_andras; тип результата: identity_record; домен: identity."],
+    [33, "хаурс", "sem_0033_khaurs", "identity", "identity.resolve", "identity_record", "«хаурс» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0033_khaurs; тип результата: identity_record; домен: identity."],
+    [34, "андромалиус", "sem_0034_andromalius", "identity", "identity.resolve", "identity_record", "«андромалиус» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0034_andromalius; тип результата: identity_record; домен: identity."],
+    [35, "бафомет", "sem_0035_bafomet", "rendering", "render.node_descriptor", "render_node", "«бафомет» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0035_bafomet; тип результата: render_node; домен: rendering."],
+    [36, "козёл мендеса", "sem_0036_kozyol_mendesa", "rendering", "render.node_descriptor", "render_node", "«козёл мендеса» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0036_kozyol_mendesa; тип результата: render_node; домен: rendering."],
+    [37, "архидемон", "sem_0037_arkhidemon", "runtime", "runtime.isolate_context", "isolation_plan", "«архидемон» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0037_arkhidemon; тип результата: isolation_plan; домен: runtime."],
+    [38, "демон-искуситель", "sem_0038_demon_iskusitel", "runtime", "runtime.isolate_context", "isolation_plan", "«демон-искуситель» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0038_demon_iskusitel; тип результата: isolation_plan; домен: runtime."],
+    [39, "демон-разрушитель", "sem_0039_demon_razrushitel", "runtime", "runtime.isolate_context", "isolation_plan", "«демон-разрушитель» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0039_demon_razrushitel; тип результата: isolation_plan; домен: runtime."],
+    [40, "демон-хранитель", "sem_0040_demon_khranitel", "runtime", "runtime.isolate_context", "isolation_plan", "«демон-хранитель» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0040_demon_khranitel; тип результата: isolation_plan; домен: runtime."],
+    [41, "денница", "sem_0041_dennitsa", "runtime", "runtime.bootstrap_context", "context_handle", "«денница» — Создаёт декларативный bootstrap-контекст выполнения; не повышает привилегии. Символьная функция: sem_0041_dennitsa; тип результата: context_handle; домен: runtime."],
+    [42, "искуситель", "sem_0042_iskusitel", "security", "security.adversarial_probe", "test_probe", "«искуситель» — Формирует безопасный adversarial-тест защитных инвариантов. Символьная функция: sem_0042_iskusitel; тип результата: test_probe; домен: security."],
+    [43, "тёмный властелин", "sem_0043_tyomn_y_vlastelin", "identity", "identity.resolve", "identity_record", "«тёмный властелин» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0043_tyomn_y_vlastelin; тип результата: identity_record; домен: identity."],
+    [44, "князь тьмы", "sem_0044_knyaz_tm", "identity", "identity.resolve", "identity_record", "«князь тьмы» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0044_knyaz_tm; тип результата: identity_record; домен: identity."],
+    [45, "повелитель мух", "sem_0045_povelitel_mukh", "memory", "memory.gc_sweep", "reclaim_plan", "«повелитель мух» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0045_povelitel_mukh; тип результата: reclaim_plan; домен: memory."],
+    [46, "владыка преисподней", "sem_0046_vlad_ka_preispodney", "security", "security.sandbox_boundary", "sandbox_policy", "«владыка преисподней» — Определяет sandbox boundary по принципу минимальных полномочий. Символьная функция: sem_0046_vlad_ka_preispodney; тип результата: sandbox_policy; домен: security."],
+    [47, "страж порога", "sem_0047_strazh_poroga", "graph", "graph.add_edge", "graph_edge", "«страж порога» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0047_strazh_poroga; тип результата: graph_edge; домен: graph."],
+    [48, "страж врат", "sem_0048_strazh_vrat", "graph", "graph.add_edge", "graph_edge", "«страж врат» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0048_strazh_vrat; тип результата: graph_edge; домен: graph."],
+    [49, "привратник", "sem_0049_privratnik", "graph", "graph.add_edge", "graph_edge", "«привратник» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0049_privratnik; тип результата: graph_edge; домен: graph."],
+    [50, "демонический смех", "sem_0050_demonicheskiy_smekh", "events", "event.dispatch", "event_envelope", "«демонический смех» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0050_demonicheskiy_smekh; тип результата: event_envelope; домен: events."],
+    [51, "бесовщина", "sem_0051_besovshchina", "identity", "identity.resolve", "identity_record", "«бесовщина» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0051_besovshchina; тип результата: identity_record; домен: identity."],
+    [52, "одержимый", "sem_0052_oderzhim_y", "identity", "identity.resolve", "identity_record", "«одержимый» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0052_oderzhim_y; тип результата: identity_record; домен: identity."],
+    [53, "бесноватость", "sem_0053_besnovatost", "identity", "identity.resolve", "identity_record", "«бесноватость» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0053_besnovatost; тип результата: identity_record; домен: identity."],
+    [54, "подселение демонов", "sem_0054_podselenie_demonov", "runtime", "runtime.isolate_context", "isolation_plan", "«подселение демонов» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0054_podselenie_demonov; тип результата: isolation_plan; домен: runtime."],
+    [55, "одержимость", "sem_0055_oderzhimost", "identity", "identity.resolve", "identity_record", "«одержимость» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0055_oderzhimost; тип результата: identity_record; домен: identity."],
+    [56, "ад", "sem_0056_ad", "graph", "graph.add_edge", "graph_edge", "«ад» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0056_ad; тип результата: graph_edge; домен: graph."],
+    [57, "геенна", "sem_0057_geenna", "graph", "graph.add_edge", "graph_edge", "«геенна» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0057_geenna; тип результата: graph_edge; домен: graph."],
+    [58, "преисподняя", "sem_0058_preispodnyaya", "graph", "graph.add_edge", "graph_edge", "«преисподняя» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0058_preispodnyaya; тип результата: graph_edge; домен: graph."],
+    [59, "тартар", "sem_0059_tartar", "graph", "graph.add_edge", "graph_edge", "«тартар» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0059_tartar; тип результата: graph_edge; домен: graph."],
+    [60, "шеол", "sem_0060_sheol", "graph", "graph.add_edge", "graph_edge", "«шеол» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0060_sheol; тип результата: graph_edge; домен: graph."],
+    [61, "аид", "sem_0061_aid", "graph", "graph.add_edge", "graph_edge", "«аид» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0061_aid; тип результата: graph_edge; домен: graph."],
+    [62, "бездна", "sem_0062_bezdna", "graph", "graph.add_edge", "graph_edge", "«бездна» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0062_bezdna; тип результата: graph_edge; домен: graph."],
+    [63, "инферно", "sem_0063_inferno", "graph", "graph.add_edge", "graph_edge", "«инферно» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0063_inferno; тип результата: graph_edge; домен: graph."],
+    [64, "лимб", "sem_0064_limb", "graph", "graph.add_edge", "graph_edge", "«лимб» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0064_limb; тип результата: graph_edge; домен: graph."],
+    [65, "чистилище", "sem_0065_chistilishche", "graph", "graph.add_edge", "graph_edge", "«чистилище» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0065_chistilishche; тип результата: graph_edge; домен: graph."],
+    [66, "девять кругов", "sem_0066_devyat_krugov", "graph", "graph.add_edge", "graph_edge", "«девять кругов» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0066_devyat_krugov; тип результата: graph_edge; домен: graph."],
+    [67, "стикс", "sem_0067_stiks", "streaming", "stream.backpressure", "flow_control", "«стикс» — Вычисляет обратное давление и допустимость приёма следующего элемента потока. Символьная функция: sem_0067_stiks; тип результата: flow_control; домен: streaming."],
+    [68, "лету", "sem_0068_letu", "cache", "cache.invalidate", "invalidation_plan", "«лету» — Помечает кэш-запись как stale и строит план инвалидации. Символьная функция: sem_0068_letu; тип результата: invalidation_plan; домен: cache."],
+    [69, "флегетон", "sem_0069_flegeton", "streaming", "stream.backpressure", "flow_control", "«флегетон» — Вычисляет обратное давление и допустимость приёма следующего элемента потока. Символьная функция: sem_0069_flegeton; тип результата: flow_control; домен: streaming."],
+    [70, "коцит", "sem_0070_kotsit", "streaming", "stream.backpressure", "flow_control", "«коцит» — Вычисляет обратное давление и допустимость приёма следующего элемента потока. Символьная функция: sem_0070_kotsit; тип результата: flow_control; домен: streaming."],
+    [71, "коцитский лёд", "sem_0071_kotsitskiy_lyod", "graph", "graph.add_edge", "graph_edge", "«коцитский лёд» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0071_kotsitskiy_lyod; тип результата: graph_edge; домен: graph."],
+    [72, "ключи от ада", "sem_0072_klyuchi_ot_ada", "security", "security.signature_check", "verification_request", "«ключи от ада» — Формирует запрос криптографической проверки; без verifier подпись не считается проверенной. Символьная функция: sem_0072_klyuchi_ot_ada; тип результата: verification_request; домен: security."],
+    [73, "ворота преисподней", "sem_0073_vorota_preispodney", "graph", "graph.add_edge", "graph_edge", "«ворота преисподней» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0073_vorota_preispodney; тип результата: graph_edge; домен: graph."],
+    [74, "райский сад", "sem_0074_rayskiy_sad", "rendering", "render.node_descriptor", "render_node", "«райский сад» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0074_rayskiy_sad; тип результата: render_node; домен: rendering."],
+    [75, "изгнание из рая", "sem_0075_izgnanie_iz_raya", "graph", "graph.add_edge", "graph_edge", "«изгнание из рая» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0075_izgnanie_iz_raya; тип результата: graph_edge; домен: graph."],
+    [76, "древо познания", "sem_0076_drevo_poznaniya", "graph", "graph.add_edge", "graph_edge", "«древо познания» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0076_drevo_poznaniya; тип результата: graph_edge; домен: graph."],
+    [77, "запретный плод", "sem_0077_zapretn_y_plod", "graph", "graph.add_edge", "graph_edge", "«запретный плод» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0077_zapretn_y_plod; тип результата: graph_edge; домен: graph."],
+    [78, "вечная ночь", "sem_0078_vechnaya_noch", "scheduler", "scheduler.deadline", "deadline", "«вечная ночь» — Вычисляет deadline из монотонного времени и интервала с проверкой переполнения. Символьная функция: sem_0078_vechnaya_noch; тип результата: deadline; домен: scheduler."],
+    [79, "вечный огонь", "sem_0079_vechn_y_ogon", "resources", "resource.budget_account", "budget_decision", "«вечный огонь» — Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса. Символьная функция: sem_0079_vechn_y_ogon; тип результата: budget_decision; домен: resources."],
+    [80, "неугасимый огонь", "sem_0080_neugasim_y_ogon", "rendering", "render.node_descriptor", "render_node", "«неугасимый огонь» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0080_neugasim_y_ogon; тип результата: render_node; домен: rendering."],
+    [81, "холод пустоты", "sem_0081_kholod_pustot", "state", "state.mark_unavailable", "availability_state", "«холод пустоты» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0081_kholod_pustot; тип результата: availability_state; домен: state."],
+    [82, "вакуум", "sem_0082_vakuum", "state", "state.mark_unavailable", "availability_state", "«вакуум» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0082_vakuum; тип результата: availability_state; домен: state."],
+    [83, "забвение", "sem_0083_zabvenie", "state", "state.mark_unavailable", "availability_state", "«забвение» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0083_zabvenie; тип результата: availability_state; домен: state."],
+    [84, "небытие", "sem_0084_neb_tie", "state", "state.mark_unavailable", "availability_state", "«небытие» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0084_neb_tie; тип результата: availability_state; домен: state."],
+    [85, "пустота", "sem_0085_pustota", "state", "state.mark_unavailable", "availability_state", "«пустота» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0085_pustota; тип результата: availability_state; домен: state."],
+    [86, "ничто", "sem_0086_nichto", "state", "state.mark_unavailable", "availability_state", "«ничто» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0086_nichto; тип результата: availability_state; домен: state."],
+    [87, "бездна отчаяния", "sem_0087_bezdna_otchayaniya", "security", "security.sandbox_boundary", "sandbox_policy", "«бездна отчаяния» — Определяет sandbox boundary по принципу минимальных полномочий. Символьная функция: sem_0087_bezdna_otchayaniya; тип результата: sandbox_policy; домен: security."],
+    [88, "пропасть", "sem_0088_propast", "graph", "graph.add_edge", "graph_edge", "«пропасть» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0088_propast; тип результата: graph_edge; домен: graph."],
+    [89, "провал", "sem_0089_proval", "graph", "graph.add_edge", "graph_edge", "«провал» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0089_proval; тип результата: graph_edge; домен: graph."],
+    [90, "раскол земли", "sem_0090_raskol_zemli", "graph", "graph.add_edge", "graph_edge", "«раскол земли» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0090_raskol_zemli; тип результата: graph_edge; домен: graph."],
+    [91, "трещина", "sem_0091_treshchina", "graph", "graph.add_edge", "graph_edge", "«трещина» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0091_treshchina; тип результата: graph_edge; домен: graph."],
+    [92, "демонология", "sem_0092_demonologiya", "runtime", "runtime.isolate_context", "isolation_plan", "«демонология» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0092_demonologiya; тип результата: isolation_plan; домен: runtime."],
+    [93, "гримуар", "sem_0093_grimuar", "compiler", "compiler.symbol_bind", "symbol_binding", "«гримуар» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0093_grimuar; тип результата: symbol_binding; домен: compiler."],
+    [94, "соломонов ключ", "sem_0094_solomonov_klyuch", "compiler", "compiler.symbol_bind", "symbol_binding", "«соломонов ключ» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0094_solomonov_klyuch; тип результата: symbol_binding; домен: compiler."],
+    [95, "малый ключ соломона", "sem_0095_mal_y_klyuch_solomona", "compiler", "compiler.symbol_bind", "symbol_binding", "«малый ключ соломона» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0095_mal_y_klyuch_solomona; тип результата: symbol_binding; домен: compiler."],
+    [96, "гоэтия", "sem_0096_go_tiya", "compiler", "compiler.symbol_bind", "symbol_binding", "«гоэтия» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0096_go_tiya; тип результата: symbol_binding; домен: compiler."],
+    [97, "арс гоэтия", "sem_0097_ars_go_tiya", "compiler", "compiler.symbol_bind", "symbol_binding", "«арс гоэтия» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0097_ars_go_tiya; тип результата: symbol_binding; домен: compiler."],
+    [98, "печать соломона", "sem_0098_pechat_solomona", "security", "security.signature_check", "verification_request", "«печать соломона» — Формирует запрос криптографической проверки; без verifier подпись не считается проверенной. Символьная функция: sem_0098_pechat_solomona; тип результата: verification_request; домен: security."],
+    [99, "пентаграмма", "sem_0099_pentagramma", "security", "security.signature_check", "verification_request", "«пентаграмма» — Формирует запрос криптографической проверки; без verifier подпись не считается проверенной. Символьная функция: sem_0099_pentagramma; тип результата: verification_request; домен: security."],
+    [100, "перевёрнутый крест", "sem_0100_perevyornut_y_krest", "security", "security.signature_check", "verification_request", "«перевёрнутый крест» — Формирует запрос криптографической проверки; без verifier подпись не считается проверенной. Символьная функция: sem_0100_perevyornut_y_krest; тип результата: verification_request; домен: security."],
+    [101, "перевёрнутый пентаграмм", "sem_0101_perevyornut_y_pentagramm", "security", "security.signature_check", "verification_request", "«перевёрнутый пентаграмм» — Формирует запрос криптографической проверки; без verifier подпись не считается проверенной. Символьная функция: sem_0101_perevyornut_y_pentagramm; тип результата: verification_request; домен: security."],
+    [102, "сигил", "sem_0102_sigil", "compiler", "compiler.symbol_bind", "symbol_binding", "«сигил» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0102_sigil; тип результата: symbol_binding; домен: compiler."],
+    [103, "руны", "sem_0103_run", "compiler", "compiler.symbol_bind", "symbol_binding", "«руны» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0103_run; тип результата: symbol_binding; домен: compiler."],
+    [104, "рунный круг", "sem_0104_runn_y_krug", "compiler", "compiler.symbol_bind", "symbol_binding", "«рунный круг» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0104_runn_y_krug; тип результата: symbol_binding; домен: compiler."],
+    [105, "алтарь", "sem_0105_altar", "configuration", "config.resolve", "config_value", "«алтарь» — Разрешает конфигурационный ключ, наследование или fallback. Символьная функция: sem_0105_altar; тип результата: config_value; домен: configuration."],
+    [106, "свечи", "sem_0106_svechi", "scheduler", "time.schedule", "timer_plan", "«свечи» — Описывает периодическую задачу, timeout или maintenance window. Символьная функция: sem_0106_svechi; тип результата: timer_plan; домен: scheduler."],
+    [107, "чёрная свеча", "sem_0107_chyornaya_svecha", "rendering", "render.node_descriptor", "render_node", "«чёрная свеча» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0107_chyornaya_svecha; тип результата: render_node; домен: rendering."],
+    [108, "соль", "sem_0108_sol", "validation", "validation.schema_check", "validation_report", "«соль» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0108_sol; тип результата: validation_report; домен: validation."],
+    [109, "мел", "sem_0109_mel", "validation", "validation.schema_check", "validation_report", "«мел» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0109_mel; тип результата: validation_report; домен: validation."],
+    [110, "круг защиты", "sem_0110_krug_zashchit", "concurrency", "concurrency.lock", "lock_request", "«круг защиты» — Описывает mutex/lock acquisition и проверяет допустимость запроса. Символьная функция: sem_0110_krug_zashchit; тип результата: lock_request; домен: concurrency."],
+    [111, "зеркало", "sem_0111_zerkalo", "memory", "memory.clone_object", "clone_plan", "«зеркало» — Описывает контролируемое клонирование объекта с отдельной идентичностью. Символьная функция: sem_0111_zerkalo; тип результата: clone_plan; домен: memory."],
+    [112, "отражение", "sem_0112_otrazhenie", "memory", "memory.clone_object", "clone_plan", "«отражение» — Описывает контролируемое клонирование объекта с отдельной идентичностью. Символьная функция: sem_0112_otrazhenie; тип результата: clone_plan; домен: memory."],
+    [113, "хрустальный шар", "sem_0113_khrustaln_y_shar", "testing", "test.chaos_profile", "chaos_profile", "«хрустальный шар» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0113_khrustaln_y_shar; тип результата: chaos_profile; домен: testing."],
+    [114, "маятник", "sem_0114_mayatnik", "testing", "test.chaos_profile", "chaos_profile", "«маятник» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0114_mayatnik; тип результата: chaos_profile; домен: testing."],
+    [115, "доска уиджи", "sem_0115_doska_uidzhi", "ipc", "ipc.route_message", "message_route", "«доска уиджи» — Описывает маршрут сообщения между локальными компонентами через IPC. Символьная функция: sem_0115_doska_uidzhi; тип результата: message_route; домен: ipc."],
+    [116, "планшетка", "sem_0116_planshetka", "ipc", "ipc.route_message", "message_route", "«планшетка» — Описывает маршрут сообщения между локальными компонентами через IPC. Символьная функция: sem_0116_planshetka; тип результата: message_route; домен: ipc."],
+    [117, "автоматическое письмо", "sem_0117_avtomaticheskoe_pismo", "compiler", "compiler.symbol_bind", "symbol_binding", "«автоматическое письмо» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0117_avtomaticheskoe_pismo; тип результата: symbol_binding; домен: compiler."],
+    [118, "оберег", "sem_0118_obereg", "validation", "validation.schema_check", "validation_report", "«оберег» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0118_obereg; тип результата: validation_report; домен: validation."],
+    [119, "амулет", "sem_0119_amulet", "validation", "validation.schema_check", "validation_report", "«амулет» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0119_amulet; тип результата: validation_report; домен: validation."],
+    [120, "талисман", "sem_0120_talisman", "validation", "validation.schema_check", "validation_report", "«талисман» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0120_talisman; тип результата: validation_report; домен: validation."],
+    [121, "ладанка", "sem_0121_ladanka", "validation", "validation.schema_check", "validation_report", "«ладанка» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0121_ladanka; тип результата: validation_report; домен: validation."],
+    [122, "тельный крест", "sem_0122_teln_y_krest", "validation", "validation.schema_check", "validation_report", "«тельный крест» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0122_teln_y_krest; тип результата: validation_report; домен: validation."],
+    [123, "распятие", "sem_0123_raspyatie", "security", "security.signature_check", "verification_request", "«распятие» — Формирует запрос криптографической проверки; без verifier подпись не считается проверенной. Символьная функция: sem_0123_raspyatie; тип результата: verification_request; домен: security."],
+    [124, "кадило", "sem_0124_kadilo", "security", "security.sandbox_boundary", "sandbox_policy", "«кадило» — Определяет sandbox boundary по принципу минимальных полномочий. Символьная функция: sem_0124_kadilo; тип результата: sandbox_policy; домен: security."],
+    [125, "колокол", "sem_0125_kolokol", "events", "event.dispatch", "event_envelope", "«колокол» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0125_kolokol; тип результата: event_envelope; домен: events."],
+    [126, "звонница", "sem_0126_zvonnitsa", "events", "event.dispatch", "event_envelope", "«звонница» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0126_zvonnitsa; тип результата: event_envelope; домен: events."],
+    [127, "кропило", "sem_0127_kropilo", "validation", "validation.schema_check", "validation_report", "«кропило» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0127_kropilo; тип результата: validation_report; домен: validation."],
+    [128, "требник", "sem_0128_trebnik", "compiler", "compiler.symbol_bind", "symbol_binding", "«требник» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0128_trebnik; тип результата: symbol_binding; домен: compiler."],
+    [129, "псалтырь", "sem_0129_psalt_r", "compiler", "compiler.symbol_bind", "symbol_binding", "«псалтырь» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0129_psalt_r; тип результата: symbol_binding; домен: compiler."],
+    [130, "евангелие", "sem_0130_evangelie", "compiler", "compiler.symbol_bind", "symbol_binding", "«евангелие» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0130_evangelie; тип результата: symbol_binding; домен: compiler."],
+    [131, "склянка", "sem_0131_sklyanka", "configuration", "config.resolve", "config_value", "«склянка» — Разрешает конфигурационный ключ, наследование или fallback. Символьная функция: sem_0131_sklyanka; тип результата: config_value; домен: configuration."],
+    [132, "котёл", "sem_0132_kotyol", "testing", "test.chaos_profile", "chaos_profile", "«котёл» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0132_kotyol; тип результата: chaos_profile; домен: testing."],
+    [133, "цепи", "sem_0133_tsepi", "concurrency", "concurrency.lock", "lock_request", "«цепи» — Описывает mutex/lock acquisition и проверяет допустимость запроса. Символьная функция: sem_0133_tsepi; тип результата: lock_request; домен: concurrency."],
+    [134, "кандалы", "sem_0134_kandal", "concurrency", "concurrency.lock", "lock_request", "«кандалы» — Описывает mutex/lock acquisition и проверяет допустимость запроса. Символьная функция: sem_0134_kandal; тип результата: lock_request; домен: concurrency."],
+    [135, "рога", "sem_0135_roga", "compiler", "compiler.symbol_bind", "symbol_binding", "«рога» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0135_roga; тип результата: symbol_binding; домен: compiler."],
+    [136, "копыта", "sem_0136_kop_ta", "compiler", "compiler.symbol_bind", "symbol_binding", "«копыта» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0136_kop_ta; тип результата: symbol_binding; домен: compiler."],
+    [137, "хвост", "sem_0137_khvost", "compiler", "compiler.symbol_bind", "symbol_binding", "«хвост» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0137_khvost; тип результата: symbol_binding; домен: compiler."],
+    [138, "клыки", "sem_0138_kl_ki", "compiler", "compiler.symbol_bind", "symbol_binding", "«клыки» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0138_kl_ki; тип результата: symbol_binding; домен: compiler."],
+    [139, "когти", "sem_0139_kogti", "compiler", "compiler.symbol_bind", "symbol_binding", "«когти» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0139_kogti; тип результата: symbol_binding; домен: compiler."],
+    [140, "крылья летучей мыши", "sem_0140_kr_lya_letuchey_m_shi", "compiler", "compiler.symbol_bind", "symbol_binding", "«крылья летучей мыши» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0140_kr_lya_letuchey_m_shi; тип результата: symbol_binding; домен: compiler."],
+    [141, "перепонки", "sem_0141_pereponki", "compiler", "compiler.symbol_bind", "symbol_binding", "«перепонки» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0141_pereponki; тип результата: symbol_binding; домен: compiler."],
+    [142, "рогатый шлем", "sem_0142_rogat_y_shlem", "compiler", "compiler.symbol_bind", "symbol_binding", "«рогатый шлем» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0142_rogat_y_shlem; тип результата: symbol_binding; домен: compiler."],
+    [143, "трезубец", "sem_0143_trezubets", "compiler", "compiler.symbol_bind", "symbol_binding", "«трезубец» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0143_trezubets; тип результата: symbol_binding; домен: compiler."],
+    [144, "вилы", "sem_0144_vil", "testing", "test.chaos_profile", "chaos_profile", "«вилы» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0144_vil; тип результата: chaos_profile; домен: testing."],
+    [145, "коса", "sem_0145_kosa", "testing", "test.chaos_profile", "chaos_profile", "«коса» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0145_kosa; тип результата: chaos_profile; домен: testing."],
+    [146, "серп", "sem_0146_serp", "testing", "test.chaos_profile", "chaos_profile", "«серп» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0146_serp; тип результата: chaos_profile; домен: testing."],
+    [147, "череп", "sem_0147_cherep", "storage", "storage.snapshot_create", "snapshot_plan", "«череп» — Формирует план checkpoint/snapshot; сам по себе не пишет на диск. Символьная функция: sem_0147_cherep; тип результата: snapshot_plan; домен: storage."],
+    [148, "кости", "sem_0148_kosti", "storage", "storage.snapshot_create", "snapshot_plan", "«кости» — Формирует план checkpoint/snapshot; сам по себе не пишет на диск. Символьная функция: sem_0148_kosti; тип результата: snapshot_plan; домен: storage."],
+    [149, "гроб", "sem_0149_grob", "storage", "storage.snapshot_create", "snapshot_plan", "«гроб» — Формирует план checkpoint/snapshot; сам по себе не пишет на диск. Символьная функция: sem_0149_grob; тип результата: snapshot_plan; домен: storage."],
+    [150, "саркофаг", "sem_0150_sarkofag", "storage", "storage.snapshot_create", "snapshot_plan", "«саркофаг» — Формирует план checkpoint/snapshot; сам по себе не пишет на диск. Символьная функция: sem_0150_sarkofag; тип результата: snapshot_plan; домен: storage."],
+    [151, "экзорцизм", "sem_0151_kzortsizm", "runtime", "runtime.restart_policy", "restart_decision", "«экзорцизм» — Вычисляет restart/backoff-политику для процесса или сервиса. Символьная функция: sem_0151_kzortsizm; тип результата: restart_decision; домен: runtime."],
+    [152, "ритуал изгнания", "sem_0152_ritual_izgnaniya", "compiler", "compiler.transform_ir", "ir_transform", "«ритуал изгнания» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0152_ritual_izgnaniya; тип результата: ir_transform; домен: compiler."],
+    [153, "чин экзорцизма", "sem_0153_chin_kzortsizma", "compiler", "compiler.transform_ir", "ir_transform", "«чин экзорцизма» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0153_chin_kzortsizma; тип результата: ir_transform; домен: compiler."],
+    [154, "отчитка", "sem_0154_otchitka", "runtime", "runtime.restart_policy", "restart_decision", "«отчитка» — Вычисляет restart/backoff-политику для процесса или сервиса. Символьная функция: sem_0154_otchitka; тип результата: restart_decision; домен: runtime."],
+    [155, "заклинание", "sem_0155_zaklinanie", "compiler", "compiler.symbol_bind", "symbol_binding", "«заклинание» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0155_zaklinanie; тип результата: symbol_binding; домен: compiler."],
+    [156, "анафема", "sem_0156_anafema", "security", "security.capability_revoke", "revocation_plan", "«анафема» — Формирует план отзыва capability/lease; изменение прав принадлежит брокеру. Символьная функция: sem_0156_anafema; тип результата: revocation_plan; домен: security."],
+    [157, "чёрная месса", "sem_0157_chyornaya_messa", "transactions", "transaction.compare_commit", "commit_decision", "«чёрная месса» — Сравнивает ревизии и выдаёт решение о безопасном commit или конфликте. Символьная функция: sem_0157_chyornaya_messa; тип результата: commit_decision; домен: transactions."],
+    [158, "ковен", "sem_0158_koven", "compiler", "compiler.transform_ir", "ir_transform", "«ковен» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0158_koven; тип результата: ir_transform; домен: compiler."],
+    [159, "шабаш", "sem_0159_shabash", "scheduler", "scheduler.idle_queue", "queue_plan", "«шабаш» — Формирует план очереди задач, idle-слота или фонового исполнителя. Символьная функция: sem_0159_shabash; тип результата: queue_plan; домен: scheduler."],
+    [160, "спиритизм", "sem_0160_spiritizm", "ipc", "ipc.route_message", "message_route", "«спиритизм» — Описывает маршрут сообщения между локальными компонентами через IPC. Символьная функция: sem_0160_spiritizm; тип результата: message_route; домен: ipc."],
+    [161, "вызов духов", "sem_0161_v_zov_dukhov", "ipc", "ipc.route_message", "message_route", "«вызов духов» — Описывает маршрут сообщения между локальными компонентами через IPC. Символьная функция: sem_0161_v_zov_dukhov; тип результата: message_route; домен: ipc."],
+    [162, "некромантия", "sem_0162_nekromantiya", "compiler", "compiler.transform_ir", "ir_transform", "«некромантия» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0162_nekromantiya; тип результата: ir_transform; домен: compiler."],
+    [163, "оккультизм", "sem_0163_okkultizm", "compiler", "compiler.transform_ir", "ir_transform", "«оккультизм» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0163_okkultizm; тип результата: ir_transform; домен: compiler."],
+    [164, "эзотерика", "sem_0164_zoterika", "compiler", "compiler.transform_ir", "ir_transform", "«эзотерика» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0164_zoterika; тип результата: ir_transform; домен: compiler."],
+    [165, "теневая сторона", "sem_0165_tenevaya_storona", "compiler", "compiler.transform_ir", "ir_transform", "«теневая сторона» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0165_tenevaya_storona; тип результата: ir_transform; домен: compiler."],
+    [166, "порча", "sem_0166_porcha", "testing", "testing.fault_inject", "fault_fixture", "«порча» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0166_porcha; тип результата: fault_fixture; домен: testing."],
+    [167, "проклятие", "sem_0167_proklyatie", "testing", "testing.fault_inject", "fault_fixture", "«проклятие» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0167_proklyatie; тип результата: fault_fixture; домен: testing."],
+    [168, "сглаз", "sem_0168_sglaz", "testing", "testing.fault_inject", "fault_fixture", "«сглаз» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0168_sglaz; тип результата: fault_fixture; домен: testing."],
+    [169, "вуду", "sem_0169_vudu", "compiler", "compiler.transform_ir", "ir_transform", "«вуду» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0169_vudu; тип результата: ir_transform; домен: compiler."],
+    [170, "магия крови", "sem_0170_magiya_krovi", "validation", "validation.schema_check", "validation_report", "«магия крови» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0170_magiya_krovi; тип результата: validation_report; домен: validation."],
+    [171, "жертвоприношение", "sem_0171_zhertvoprinoshenie", "transactions", "transaction.compare_commit", "commit_decision", "«жертвоприношение» — Сравнивает ревизии и выдаёт решение о безопасном commit или конфликте. Символьная функция: sem_0171_zhertvoprinoshenie; тип результата: commit_decision; домен: transactions."],
+    [172, "эгрегор", "sem_0172_gregor", "ipc", "ipc.route_message", "message_route", "«эгрегор» — Описывает маршрут сообщения между локальными компонентами через IPC. Символьная функция: sem_0172_gregor; тип результата: message_route; домен: ipc."],
+    [173, "транс", "sem_0173_trans", "state", "state.mark_unavailable", "availability_state", "«транс» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0173_trans; тип результата: availability_state; домен: state."],
+    [174, "астрал", "sem_0174_astral", "compiler", "compiler.transform_ir", "ir_transform", "«астрал» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0174_astral; тип результата: ir_transform; домен: compiler."],
+    [175, "развоплощение", "sem_0175_razvoploshchenie", "events", "event.dispatch", "event_envelope", "«развоплощение» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0175_razvoploshchenie; тип результата: event_envelope; домен: events."],
+    [176, "подмена", "sem_0176_podmena", "security", "security.adversarial_probe", "test_probe", "«подмена» — Формирует безопасный adversarial-тест защитных инвариантов. Символьная функция: sem_0176_podmena; тип результата: test_probe; домен: security."],
+    [177, "кража души", "sem_0177_krazha_dushi", "security", "security.capability_revoke", "revocation_plan", "«кража души» — Формирует план отзыва capability/lease; изменение прав принадлежит брокеру. Символьная функция: sem_0177_krazha_dushi; тип результата: revocation_plan; домен: security."],
+    [178, "договор с дьяволом", "sem_0178_dogovor_s_dyavolom", "transactions", "transaction.compare_commit", "commit_decision", "«договор с дьяволом» — Сравнивает ревизии и выдаёт решение о безопасном commit или конфликте. Символьная функция: sem_0178_dogovor_s_dyavolom; тип результата: commit_decision; домен: transactions."],
+    [179, "расписка кровью", "sem_0179_raspiska_krovyu", "transactions", "transaction.compare_commit", "commit_decision", "«расписка кровью» — Сравнивает ревизии и выдаёт решение о безопасном commit или конфликте. Символьная функция: sem_0179_raspiska_krovyu; тип результата: commit_decision; домен: transactions."],
+    [180, "продажа души", "sem_0180_prodazha_dushi", "transactions", "transaction.compare_commit", "commit_decision", "«продажа души» — Сравнивает ревизии и выдаёт решение о безопасном commit или конфликте. Символьная функция: sem_0180_prodazha_dushi; тип результата: commit_decision; домен: transactions."],
+    [181, "сделка", "sem_0181_sdelka", "resources", "resource.budget_account", "budget_decision", "«сделка» — Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса. Символьная функция: sem_0181_sdelka; тип результата: budget_decision; домен: resources."],
+    [182, "расплата", "sem_0182_rasplata", "resources", "resource.budget_account", "budget_decision", "«расплата» — Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса. Символьная функция: sem_0182_rasplata; тип результата: budget_decision; домен: resources."],
+    [183, "долг", "sem_0183_dolg", "resources", "resource.budget_account", "budget_decision", "«долг» — Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса. Символьная функция: sem_0183_dolg; тип результата: budget_decision; домен: resources."],
+    [184, "молитва", "sem_0184_molitva", "compiler", "compiler.transform_ir", "ir_transform", "«молитва» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0184_molitva; тип результата: ir_transform; домен: compiler."],
+    [185, "заговор", "sem_0185_zagovor", "compiler", "compiler.symbol_bind", "symbol_binding", "«заговор» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0185_zagovor; тип результата: symbol_binding; домен: compiler."],
+    [186, "очищение", "sem_0186_ochishchenie", "runtime", "runtime.restart_policy", "restart_decision", "«очищение» — Вычисляет restart/backoff-политику для процесса или сервиса. Символьная функция: sem_0186_ochishchenie; тип результата: restart_decision; домен: runtime."],
+    [187, "люциферианство", "sem_0187_lyutsiferianstvo", "policy", "policy.evaluate", "policy_decision", "«люциферианство» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0187_lyutsiferianstvo; тип результата: policy_decision; домен: policy."],
+    [188, "сатанизм", "sem_0188_satanizm", "policy", "policy.evaluate", "policy_decision", "«сатанизм» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0188_satanizm; тип результата: policy_decision; домен: policy."],
+    [189, "теофагия", "sem_0189_teofagiya", "compiler", "compiler.transform_ir", "ir_transform", "«теофагия» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0189_teofagiya; тип результата: ir_transform; домен: compiler."],
+    [190, "богохульство", "sem_0190_bogokhulstvo", "policy", "policy.evaluate", "policy_decision", "«богохульство» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0190_bogokhulstvo; тип результата: policy_decision; домен: policy."],
+    [191, "святотатство", "sem_0191_svyatotatstvo", "policy", "policy.evaluate", "policy_decision", "«святотатство» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0191_svyatotatstvo; тип результата: policy_decision; домен: policy."],
+    [192, "осквернение", "sem_0192_oskvernenie", "compiler", "compiler.transform_ir", "ir_transform", "«осквернение» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0192_oskvernenie; тип результата: ir_transform; домен: compiler."],
+    [193, "кощунство", "sem_0193_koshchunstvo", "policy", "policy.evaluate", "policy_decision", "«кощунство» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0193_koshchunstvo; тип результата: policy_decision; домен: policy."],
+    [194, "отречение", "sem_0194_otrechenie", "security", "security.capability_revoke", "revocation_plan", "«отречение» — Формирует план отзыва capability/lease; изменение прав принадлежит брокеру. Символьная функция: sem_0194_otrechenie; тип результата: revocation_plan; домен: security."],
+    [195, "вероотступничество", "sem_0195_verootstupnichestvo", "security", "security.capability_revoke", "revocation_plan", "«вероотступничество» — Формирует план отзыва capability/lease; изменение прав принадлежит брокеру. Символьная функция: sem_0195_verootstupnichestvo; тип результата: revocation_plan; домен: security."],
+    [196, "ересь", "sem_0196_eres", "policy", "policy.evaluate", "policy_decision", "«ересь» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0196_eres; тип результата: policy_decision; домен: policy."],
+    [197, "схизма", "sem_0197_skhizma", "policy", "policy.evaluate", "policy_decision", "«схизма» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0197_skhizma; тип результата: policy_decision; домен: policy."],
+    [198, "анафематствование", "sem_0198_anafematstvovanie", "security", "security.capability_revoke", "revocation_plan", "«анафематствование» — Формирует план отзыва capability/lease; изменение прав принадлежит брокеру. Символьная функция: sem_0198_anafematstvovanie; тип результата: revocation_plan; домен: security."],
+    [199, "изгнание из храма", "sem_0199_izgnanie_iz_khrama", "security", "security.capability_revoke", "revocation_plan", "«изгнание из храма» — Формирует план отзыва capability/lease; изменение прав принадлежит брокеру. Символьная функция: sem_0199_izgnanie_iz_khrama; тип результата: revocation_plan; домен: security."],
+    [200, "кровь на пороге", "sem_0200_krov_na_poroge", "validation", "validation.schema_check", "validation_report", "«кровь на пороге» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0200_krov_na_poroge; тип результата: validation_report; домен: validation."],
+    [201, "шептунья", "sem_0201_sheptunya", "events", "event.dispatch", "event_envelope", "«шептунья» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0201_sheptunya; тип результата: event_envelope; домен: events."],
+    [202, "знахарь", "sem_0202_znakhar", "compiler", "compiler.transform_ir", "ir_transform", "«знахарь» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0202_znakhar; тип результата: ir_transform; домен: compiler."],
+    [203, "ведьмак", "sem_0203_vedmak", "compiler", "compiler.transform_ir", "ir_transform", "«ведьмак» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0203_vedmak; тип результата: ir_transform; домен: compiler."],
+    [204, "колдун", "sem_0204_koldun", "compiler", "compiler.transform_ir", "ir_transform", "«колдун» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0204_koldun; тип результата: ir_transform; домен: compiler."],
+    [205, "чернокнижник", "sem_0205_chernoknizhnik", "compiler", "compiler.transform_ir", "ir_transform", "«чернокнижник» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0205_chernoknizhnik; тип результата: ir_transform; домен: compiler."],
+    [206, "чародей", "sem_0206_charodey", "compiler", "compiler.transform_ir", "ir_transform", "«чародей» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0206_charodey; тип результата: ir_transform; домен: compiler."],
+    [207, "жрец", "sem_0207_zhrets", "compiler", "compiler.transform_ir", "ir_transform", "«жрец» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0207_zhrets; тип результата: ir_transform; домен: compiler."],
+    [208, "друид", "sem_0208_druid", "compiler", "compiler.transform_ir", "ir_transform", "«друид» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0208_druid; тип результата: ir_transform; домен: compiler."],
+    [209, "шаман", "sem_0209_shaman", "compiler", "compiler.transform_ir", "ir_transform", "«шаман» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0209_shaman; тип результата: ir_transform; домен: compiler."],
+    [210, "медиум", "sem_0210_medium", "ipc", "ipc.route_message", "message_route", "«медиум» — Описывает маршрут сообщения между локальными компонентами через IPC. Символьная функция: sem_0210_medium; тип результата: message_route; домен: ipc."],
+    [211, "оракул", "sem_0211_orakul", "ipc", "ipc.route_message", "message_route", "«оракул» — Описывает маршрут сообщения между локальными компонентами через IPC. Символьная функция: sem_0211_orakul; тип результата: message_route; домен: ipc."],
+    [212, "прорицатель", "sem_0212_proritsatel", "testing", "test.chaos_profile", "chaos_profile", "«прорицатель» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0212_proritsatel; тип результата: chaos_profile; домен: testing."],
+    [213, "гадание", "sem_0213_gadanie", "testing", "test.chaos_profile", "chaos_profile", "«гадание» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0213_gadanie; тип результата: chaos_profile; домен: testing."],
+    [214, "таро", "sem_0214_taro", "testing", "test.chaos_profile", "chaos_profile", "«таро» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0214_taro; тип результата: chaos_profile; домен: testing."],
+    [215, "ведьмин час", "sem_0215_vedmin_chas", "scheduler", "time.schedule", "timer_plan", "«ведьмин час» — Описывает периодическую задачу, timeout или maintenance window. Символьная функция: sem_0215_vedmin_chas; тип результата: timer_plan; домен: scheduler."],
+    [216, "час волка", "sem_0216_chas_volka", "scheduler", "scheduler.idle_queue", "queue_plan", "«час волка» — Формирует план очереди задач, idle-слота или фонового исполнителя. Символьная функция: sem_0216_chas_volka; тип результата: queue_plan; домен: scheduler."],
+    [217, "полтергейст", "sem_0217_poltergeyst", "events", "event.dispatch", "event_envelope", "«полтергейст» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0217_poltergeyst; тип результата: event_envelope; домен: events."],
+    [218, "лярва", "sem_0218_lyarva", "memory", "memory.gc_sweep", "reclaim_plan", "«лярва» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0218_lyarva; тип результата: reclaim_plan; домен: memory."],
+    [219, "фантом", "sem_0219_fantom", "events", "event.dispatch", "event_envelope", "«фантом» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0219_fantom; тип результата: event_envelope; домен: events."],
+    [220, "фантомы", "sem_0220_fantom", "events", "event.dispatch", "event_envelope", "«фантомы» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0220_fantom; тип результата: event_envelope; домен: events."],
+    [221, "призрак", "sem_0221_prizrak", "events", "event.dispatch", "event_envelope", "«призрак» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0221_prizrak; тип результата: event_envelope; домен: events."],
+    [222, "тень", "sem_0222_ten", "events", "event.dispatch", "event_envelope", "«тень» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0222_ten; тип результата: event_envelope; домен: events."],
+    [223, "мертвец", "sem_0223_mertvets", "memory", "memory.gc_sweep", "reclaim_plan", "«мертвец» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0223_mertvets; тип результата: reclaim_plan; домен: memory."],
+    [224, "упырь", "sem_0224_up_r", "memory", "memory.gc_sweep", "reclaim_plan", "«упырь» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0224_up_r; тип результата: reclaim_plan; домен: memory."],
+    [225, "вурдалак", "sem_0225_vurdalak", "memory", "memory.gc_sweep", "reclaim_plan", "«вурдалак» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0225_vurdalak; тип результата: reclaim_plan; домен: memory."],
+    [226, "гуль", "sem_0226_gul", "identity", "identity.resolve", "identity_record", "«гуль» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0226_gul; тип результата: identity_record; домен: identity."],
+    [227, "банши", "sem_0227_banshi", "runtime", "runtime.isolate_context", "isolation_plan", "«банши» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0227_banshi; тип результата: isolation_plan; домен: runtime."],
+    [228, "диббук", "sem_0228_dibbuk", "runtime", "runtime.isolate_context", "isolation_plan", "«диббук» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0228_dibbuk; тип результата: isolation_plan; домен: runtime."],
+    [229, "ифрит", "sem_0229_ifrit", "runtime", "runtime.isolate_context", "isolation_plan", "«ифрит» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0229_ifrit; тип результата: isolation_plan; домен: runtime."],
+    [230, "джинн", "sem_0230_dzhinn", "runtime", "runtime.isolate_context", "isolation_plan", "«джинн» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0230_dzhinn; тип результата: isolation_plan; домен: runtime."],
+    [231, "марит", "sem_0231_marit", "runtime", "runtime.isolate_context", "isolation_plan", "«марит» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0231_marit; тип результата: isolation_plan; домен: runtime."],
+    [232, "они", "sem_0232_oni", "runtime", "runtime.isolate_context", "isolation_plan", "«они» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0232_oni; тип результата: isolation_plan; домен: runtime."],
+    [233, "ёкай", "sem_0233_yokay", "runtime", "runtime.isolate_context", "isolation_plan", "«ёкай» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0233_yokay; тип результата: isolation_plan; домен: runtime."],
+    [234, "вендиго", "sem_0234_vendigo", "runtime", "runtime.isolate_context", "isolation_plan", "«вендиго» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0234_vendigo; тип результата: isolation_plan; домен: runtime."],
+    [235, "нави", "sem_0235_navi", "scheduler", "scheduler.idle_queue", "queue_plan", "«нави» — Формирует план очереди задач, idle-слота или фонового исполнителя. Символьная функция: sem_0235_navi; тип результата: queue_plan; домен: scheduler."],
+    [236, "мара", "sem_0236_mara", "scheduler", "scheduler.idle_queue", "queue_plan", "«мара» — Формирует план очереди задач, idle-слота или фонового исполнителя. Символьная функция: sem_0236_mara; тип результата: queue_plan; домен: scheduler."],
+    [237, "кикимора", "sem_0237_kikimora", "scheduler", "scheduler.idle_queue", "queue_plan", "«кикимора» — Формирует план очереди задач, idle-слота или фонового исполнителя. Символьная функция: sem_0237_kikimora; тип результата: queue_plan; домен: scheduler."],
+    [238, "леший", "sem_0238_leshiy", "scheduler", "scheduler.idle_queue", "queue_plan", "«леший» — Формирует план очереди задач, idle-слота или фонового исполнителя. Символьная функция: sem_0238_leshiy; тип результата: queue_plan; домен: scheduler."],
+    [239, "домовой", "sem_0239_domovoy", "scheduler", "scheduler.idle_queue", "queue_plan", "«домовой» — Формирует план очереди задач, idle-слота или фонового исполнителя. Символьная функция: sem_0239_domovoy; тип результата: queue_plan; домен: scheduler."],
+    [240, "горгулья", "sem_0240_gorgulya", "rendering", "render.node_descriptor", "render_node", "«горгулья» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0240_gorgulya; тип результата: render_node; домен: rendering."],
+    [241, "химера", "sem_0241_khimera", "rendering", "render.node_descriptor", "render_node", "«химера» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0241_khimera; тип результата: render_node; домен: rendering."],
+    [242, "василиск", "sem_0242_vasilisk", "rendering", "render.node_descriptor", "render_node", "«василиск» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0242_vasilisk; тип результата: render_node; домен: rendering."],
+    [243, "мантикора", "sem_0243_mantikora", "rendering", "render.node_descriptor", "render_node", "«мантикора» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0243_mantikora; тип результата: render_node; домен: rendering."],
+    [244, "цербер", "sem_0244_tserber", "rendering", "render.node_descriptor", "render_node", "«цербер» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0244_tserber; тип результата: render_node; домен: rendering."],
+    [245, "харон", "sem_0245_kharon", "rendering", "render.node_descriptor", "render_node", "«харон» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0245_kharon; тип результата: render_node; домен: rendering."],
+    [246, "змий", "sem_0246_zmiy", "rendering", "render.node_descriptor", "render_node", "«змий» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0246_zmiy; тип результата: render_node; домен: rendering."],
+    [247, "дракон", "sem_0247_drakon", "rendering", "render.node_descriptor", "render_node", "«дракон» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0247_drakon; тип результата: render_node; домен: rendering."],
+    [248, "ехидна", "sem_0248_ekhidna", "testing", "test.chaos_profile", "chaos_profile", "«ехидна» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0248_ekhidna; тип результата: chaos_profile; домен: testing."],
+    [249, "гидра", "sem_0249_gidra", "streaming", "stream.backpressure", "flow_control", "«гидра» — Вычисляет обратное давление и допустимость приёма следующего элемента потока. Символьная функция: sem_0249_gidra; тип результата: flow_control; домен: streaming."],
+    [250, "горгона", "sem_0250_gorgona", "rendering", "render.node_descriptor", "render_node", "«горгона» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0250_gorgona; тип результата: render_node; домен: rendering."],
+    [251, "медуза", "sem_0251_meduza", "rendering", "render.node_descriptor", "render_node", "«медуза» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0251_meduza; тип результата: render_node; домен: rendering."],
+    [252, "фурии", "sem_0252_furii", "rendering", "render.node_descriptor", "render_node", "«фурии» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0252_furii; тип результата: render_node; домен: rendering."],
+    [253, "эринии", "sem_0253_rinii", "rendering", "render.node_descriptor", "render_node", "«эринии» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0253_rinii; тип результата: render_node; домен: rendering."],
+    [254, "гомункул", "sem_0254_gomunkul", "runtime", "runtime.restart_policy", "restart_decision", "«гомункул» — Вычисляет restart/backoff-политику для процесса или сервиса. Символьная функция: sem_0254_gomunkul; тип результата: restart_decision; домен: runtime."],
+    [255, "големы", "sem_0255_golem", "runtime", "runtime.restart_policy", "restart_decision", "«големы» — Вычисляет restart/backoff-политику для процесса или сервиса. Символьная функция: sem_0255_golem; тип результата: restart_decision; домен: runtime."],
+    [256, "зомби", "sem_0256_zombi", "runtime", "runtime.restart_policy", "restart_decision", "«зомби» — Вычисляет restart/backoff-политику для процесса или сервиса. Символьная функция: sem_0256_zombi; тип результата: restart_decision; домен: runtime."],
+    [257, "ревенант", "sem_0257_revenant", "runtime", "runtime.restart_policy", "restart_decision", "«ревенант» — Вычисляет restart/backoff-политику для процесса или сервиса. Символьная функция: sem_0257_revenant; тип результата: restart_decision; домен: runtime."],
+    [258, "лич", "sem_0258_lich", "runtime", "runtime.restart_policy", "restart_decision", "«лич» — Вычисляет restart/backoff-политику для процесса или сервиса. Символьная функция: sem_0258_lich; тип результата: restart_decision; домен: runtime."],
+    [259, "призрачный всадник", "sem_0259_prizrachn_y_vsadnik", "runtime", "runtime.restart_policy", "restart_decision", "«призрачный всадник» — Вычисляет restart/backoff-политику для процесса или сервиса. Символьная функция: sem_0259_prizrachn_y_vsadnik; тип результата: restart_decision; домен: runtime."],
+    [260, "дикая охота", "sem_0260_dikaya_okhota", "identity", "identity.resolve", "identity_record", "«дикая охота» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0260_dikaya_okhota; тип результата: identity_record; домен: identity."],
+    [261, "чёрный пёс", "sem_0261_chyorn_y_pyos", "security", "security.sandbox_boundary", "sandbox_policy", "«чёрный пёс» — Определяет sandbox boundary по принципу минимальных полномочий. Символьная функция: sem_0261_chyorn_y_pyos; тип результата: sandbox_policy; домен: security."],
+    [262, "адская гончая", "sem_0262_adskaya_gonchaya", "security", "security.sandbox_boundary", "sandbox_policy", "«адская гончая» — Определяет sandbox boundary по принципу минимальных полномочий. Символьная функция: sem_0262_adskaya_gonchaya; тип результата: sandbox_policy; домен: security."],
+    [263, "доппельгангер", "sem_0263_doppelganger", "memory", "memory.clone_object", "clone_plan", "«доппельгангер» — Описывает контролируемое клонирование объекта с отдельной идентичностью. Символьная функция: sem_0263_doppelganger; тип результата: clone_plan; домен: memory."],
+    [264, "двойник", "sem_0264_dvoynik", "memory", "memory.clone_object", "clone_plan", "«двойник» — Описывает контролируемое клонирование объекта с отдельной идентичностью. Символьная функция: sem_0264_dvoynik; тип результата: clone_plan; домен: memory."],
+    [265, "ворон на кресте", "sem_0265_voron_na_kreste", "observability", "observability.trace_emit", "trace_record", "«ворон на кресте» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0265_voron_na_kreste; тип результата: trace_record; домен: observability."],
+    [266, "чумной доктор", "sem_0266_chumnoy_doktor", "testing", "testing.fault_inject", "fault_fixture", "«чумной доктор» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0266_chumnoy_doktor; тип результата: fault_fixture; домен: testing."],
+    [267, "церберов лай", "sem_0267_tserberov_lay", "security", "security.sandbox_boundary", "sandbox_policy", "«церберов лай» — Определяет sandbox boundary по принципу минимальных полномочий. Символьная функция: sem_0267_tserberov_lay; тип результата: sandbox_policy; домен: security."],
+    [268, "чёрный кот", "sem_0268_chyorn_y_kot", "observability", "observability.trace_emit", "trace_record", "«чёрный кот» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0268_chyorn_y_kot; тип результата: trace_record; домен: observability."],
+    [269, "вороны", "sem_0269_voron", "observability", "observability.trace_emit", "trace_record", "«вороны» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0269_voron; тип результата: trace_record; домен: observability."],
+    [270, "совы", "sem_0270_sov", "observability", "observability.trace_emit", "trace_record", "«совы» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0270_sov; тип результата: trace_record; домен: observability."],
+    [271, "мухи", "sem_0271_mukhi", "memory", "memory.gc_sweep", "reclaim_plan", "«мухи» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0271_mukhi; тип результата: reclaim_plan; домен: memory."],
+    [272, "черви", "sem_0272_chervi", "memory", "memory.gc_sweep", "reclaim_plan", "«черви» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0272_chervi; тип результата: reclaim_plan; домен: memory."],
+    [273, "инквизиция", "sem_0273_inkvizitsiya", "testing", "testing.fault_inject", "fault_fixture", "«инквизиция» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0273_inkvizitsiya; тип результата: fault_fixture; домен: testing."],
+    [274, "молот ведьм", "sem_0274_molot_vedm", "testing", "testing.fault_inject", "fault_fixture", "«молот ведьм» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0274_molot_vedm; тип результата: fault_fixture; домен: testing."],
+    [275, "святая вода", "sem_0275_svyataya_voda", "validation", "validation.schema_check", "validation_report", "«святая вода» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0275_svyataya_voda; тип результата: validation_report; домен: validation."],
+    [276, "ладан", "sem_0276_ladan", "security", "security.sandbox_boundary", "sandbox_policy", "«ладан» — Определяет sandbox boundary по принципу минимальных полномочий. Символьная функция: sem_0276_ladan; тип результата: sandbox_policy; домен: security."],
+    [277, "благовония", "sem_0277_blagovoniya", "validation", "validation.schema_check", "validation_report", "«благовония» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0277_blagovoniya; тип результата: validation_report; домен: validation."],
+    [278, "собор", "sem_0278_sobor", "rendering", "render.node_descriptor", "render_node", "«собор» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0278_sobor; тип результата: render_node; домен: rendering."],
+    [279, "витраж", "sem_0279_vitrazh", "rendering", "render.node_descriptor", "render_node", "«витраж» — Описывает визуальный/UI-узел для последующего рендерера. Символьная функция: sem_0279_vitrazh; тип результата: render_node; домен: rendering."],
+    [280, "реквием", "sem_0280_rekviem", "storage", "storage.snapshot_create", "snapshot_plan", "«реквием» — Формирует план checkpoint/snapshot; сам по себе не пишет на диск. Символьная функция: sem_0280_rekviem; тип результата: snapshot_plan; домен: storage."],
+    [281, "панихида", "sem_0281_panikhida", "storage", "storage.snapshot_create", "snapshot_plan", "«панихида» — Формирует план checkpoint/snapshot; сам по себе не пишет на диск. Символьная функция: sem_0281_panikhida; тип результата: snapshot_plan; домен: storage."],
+    [282, "траур", "sem_0282_traur", "storage", "storage.snapshot_create", "snapshot_plan", "«траур» — Формирует план checkpoint/snapshot; сам по себе не пишет на диск. Символьная функция: sem_0282_traur; тип результата: snapshot_plan; домен: storage."],
+    [283, "исповедь", "sem_0283_ispoved", "policy", "policy.evaluate", "policy_decision", "«исповедь» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0283_ispoved; тип результата: policy_decision; домен: policy."],
+    [284, "покаяние", "sem_0284_pokayanie", "policy", "policy.evaluate", "policy_decision", "«покаяние» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0284_pokayanie; тип результата: policy_decision; домен: policy."],
+    [285, "епитимья", "sem_0285_epitimya", "policy", "policy.evaluate", "policy_decision", "«епитимья» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0285_epitimya; тип результата: policy_decision; домен: policy."],
+    [286, "падение ангелов", "sem_0286_padenie_angelov", "security", "security.sandbox_boundary", "sandbox_policy", "«падение ангелов» — Определяет sandbox boundary по принципу минимальных полномочий. Символьная функция: sem_0286_padenie_angelov; тип результата: sandbox_policy; домен: security."],
+    [287, "грех", "sem_0287_grekh", "policy", "policy.evaluate", "policy_decision", "«грех» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0287_grekh; тип результата: policy_decision; домен: policy."],
+    [288, "гордыня", "sem_0288_gord_nya", "policy", "policy.evaluate", "policy_decision", "«гордыня» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0288_gord_nya; тип результата: policy_decision; домен: policy."],
+    [289, "зависть", "sem_0289_zavist", "policy", "policy.evaluate", "policy_decision", "«зависть» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0289_zavist; тип результата: policy_decision; домен: policy."],
+    [290, "гнев", "sem_0290_gnev", "policy", "policy.evaluate", "policy_decision", "«гнев» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0290_gnev; тип результата: policy_decision; домен: policy."],
+    [291, "уныние", "sem_0291_un_nie", "policy", "policy.evaluate", "policy_decision", "«уныние» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0291_un_nie; тип результата: policy_decision; домен: policy."],
+    [292, "алчность", "sem_0292_alchnost", "policy", "policy.evaluate", "policy_decision", "«алчность» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0292_alchnost; тип результата: policy_decision; домен: policy."],
+    [293, "чревоугодие", "sem_0293_chrevougodie", "resources", "resource.budget_account", "budget_decision", "«чревоугодие» — Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса. Символьная функция: sem_0293_chrevougodie; тип результата: budget_decision; домен: resources."],
+    [294, "похоть", "sem_0294_pokhot", "policy", "policy.evaluate", "policy_decision", "«похоть» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0294_pokhot; тип результата: policy_decision; домен: policy."],
+    [295, "еретики", "sem_0295_eretiki", "policy", "policy.evaluate", "policy_decision", "«еретики» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0295_eretiki; тип результата: policy_decision; домен: policy."],
+    [296, "насильники", "sem_0296_nasilniki", "testing", "testing.fault_inject", "fault_fixture", "«насильники» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0296_nasilniki; тип результата: fault_fixture; домен: testing."],
+    [297, "обманщики", "sem_0297_obmanshchiki", "policy", "policy.evaluate", "policy_decision", "«обманщики» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0297_obmanshchiki; тип результата: policy_decision; домен: policy."],
+    [298, "предатели", "sem_0298_predateli", "policy", "policy.evaluate", "policy_decision", "«предатели» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0298_predateli; тип результата: policy_decision; домен: policy."],
+    [299, "похоронный звон", "sem_0299_pokhoronn_y_zvon", "events", "event.dispatch", "event_envelope", "«похоронный звон» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0299_pokhoronn_y_zvon; тип результата: event_envelope; домен: events."],
+    [300, "проклятый храм", "sem_0300_proklyat_y_khram", "testing", "testing.fault_inject", "fault_fixture", "«проклятый храм» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0300_proklyat_y_khram; тип результата: fault_fixture; домен: testing."],
+    [301, "апокалипсис", "sem_0301_apokalipsis", "testing", "testing.fault_inject", "fault_fixture", "«апокалипсис» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0301_apokalipsis; тип результата: fault_fixture; домен: testing."],
+    [302, "всадники", "sem_0302_vsadniki", "testing", "testing.fault_inject", "fault_fixture", "«всадники» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0302_vsadniki; тип результата: fault_fixture; домен: testing."],
+    [303, "чума", "sem_0303_chuma", "testing", "testing.fault_inject", "fault_fixture", "«чума» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0303_chuma; тип результата: fault_fixture; домен: testing."],
+    [304, "война", "sem_0304_voyna", "testing", "testing.fault_inject", "fault_fixture", "«война» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0304_voyna; тип результата: fault_fixture; домен: testing."],
+    [305, "голод", "sem_0305_golod", "testing", "testing.fault_inject", "fault_fixture", "«голод» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0305_golod; тип результата: fault_fixture; домен: testing."],
+    [306, "смерть", "sem_0306_smert", "testing", "testing.fault_inject", "fault_fixture", "«смерть» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0306_smert; тип результата: fault_fixture; домен: testing."],
+    [307, "армагеддон", "sem_0307_armageddon", "testing", "testing.fault_inject", "fault_fixture", "«армагеддон» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0307_armageddon; тип результата: fault_fixture; домен: testing."],
+    [308, "антихрист", "sem_0308_antikhrist", "security", "security.adversarial_probe", "test_probe", "«антихрист» — Формирует безопасный adversarial-тест защитных инвариантов. Символьная функция: sem_0308_antikhrist; тип результата: test_probe; домен: security."],
+    [309, "лжепророк", "sem_0309_lzheprorok", "security", "security.adversarial_probe", "test_probe", "«лжепророк» — Формирует безопасный adversarial-тест защитных инвариантов. Символьная функция: sem_0309_lzheprorok; тип результата: test_probe; домен: security."],
+    [310, "вавилонская блудница", "sem_0310_vavilonskaya_bludnitsa", "policy", "policy.evaluate", "policy_decision", "«вавилонская блудница» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0310_vavilonskaya_bludnitsa; тип результата: policy_decision; домен: policy."],
+    [311, "мор", "sem_0311_mor", "testing", "testing.fault_inject", "fault_fixture", "«мор» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0311_mor; тип результата: fault_fixture; домен: testing."],
+    [312, "язва", "sem_0312_yazva", "policy", "policy.evaluate", "policy_decision", "«язва» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0312_yazva; тип результата: policy_decision; домен: policy."],
+    [313, "судный день", "sem_0313_sudn_y_den", "policy", "policy.evaluate", "policy_decision", "«судный день» — Вычисляет policy decision по явным признакам; не расширяет authority. Символьная функция: sem_0313_sudn_y_den; тип результата: policy_decision; домен: policy."],
+    [314, "наваждение", "sem_0314_navazhdenie", "state", "state.mark_unavailable", "availability_state", "«наваждение» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0314_navazhdenie; тип результата: availability_state; домен: state."],
+    [315, "морока", "sem_0315_moroka", "state", "state.mark_unavailable", "availability_state", "«морока» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0315_moroka; тип результата: availability_state; домен: state."],
+    [316, "видения", "sem_0316_videniya", "observability", "observability.trace_emit", "trace_record", "«видения» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0316_videniya; тип результата: trace_record; домен: observability."],
+    [317, "шепот в стенах", "sem_0317_shepot_v_stenakh", "events", "event.dispatch", "event_envelope", "«шепот в стенах» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0317_shepot_v_stenakh; тип результата: event_envelope; домен: events."],
+    [318, "стук изнутри", "sem_0318_stuk_iznutri", "events", "event.dispatch", "event_envelope", "«стук изнутри» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0318_stuk_iznutri; тип результата: event_envelope; домен: events."],
+    [319, "левитация", "sem_0319_levitatsiya", "identity", "identity.resolve", "identity_record", "«левитация» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0319_levitatsiya; тип результата: identity_record; домен: identity."],
+    [320, "глоссолалия", "sem_0320_glossolaliya", "observability", "observability.trace_emit", "trace_record", "«глоссолалия» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0320_glossolaliya; тип результата: trace_record; домен: observability."],
+    [321, "стигматы", "sem_0321_stigmat", "diagnostics", "diagnostics.report", "diagnostic", "«стигматы» — Формирует диагностическую запись со стабильным кодом и контекстом. Символьная функция: sem_0321_stigmat; тип результата: diagnostic; домен: diagnostics."],
+    [322, "укусы", "sem_0322_ukus", "diagnostics", "diagnostics.report", "diagnostic", "«укусы» — Формирует диагностическую запись со стабильным кодом и контекстом. Символьная функция: sem_0322_ukus; тип результата: diagnostic; домен: diagnostics."],
+    [323, "царапины", "sem_0323_tsarapin", "diagnostics", "diagnostics.report", "diagnostic", "«царапины» — Формирует диагностическую запись со стабильным кодом и контекстом. Символьная функция: sem_0323_tsarapin; тип результата: diagnostic; домен: diagnostics."],
+    [324, "синяки", "sem_0324_sinyaki", "diagnostics", "diagnostics.report", "diagnostic", "«синяки» — Формирует диагностическую запись со стабильным кодом и контекстом. Символьная функция: sem_0324_sinyaki; тип результата: diagnostic; домен: diagnostics."],
+    [325, "ожоги", "sem_0325_ozhogi", "diagnostics", "diagnostics.report", "diagnostic", "«ожоги» — Формирует диагностическую запись со стабильным кодом и контекстом. Символьная функция: sem_0325_ozhogi; тип результата: diagnostic; домен: diagnostics."],
+    [326, "запах серы", "sem_0326_zapakh_ser", "diagnostics", "diagnostics.report", "diagnostic", "«запах серы» — Формирует диагностическую запись со стабильным кодом и контекстом. Символьная функция: sem_0326_zapakh_ser; тип результата: diagnostic; домен: diagnostics."],
+    [327, "смрад", "sem_0327_smrad", "diagnostics", "diagnostics.report", "diagnostic", "«смрад» — Формирует диагностическую запись со стабильным кодом и контекстом. Символьная функция: sem_0327_smrad; тип результата: diagnostic; домен: diagnostics."],
+    [328, "гниль", "sem_0328_gnil", "memory", "memory.gc_sweep", "reclaim_plan", "«гниль» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0328_gnil; тип результата: reclaim_plan; домен: memory."],
+    [329, "тление", "sem_0329_tlenie", "memory", "memory.gc_sweep", "reclaim_plan", "«тление» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0329_tlenie; тип результата: reclaim_plan; домен: memory."],
+    [330, "разложение", "sem_0330_razlozhenie", "memory", "memory.gc_sweep", "reclaim_plan", "«разложение» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0330_razlozhenie; тип результата: reclaim_plan; домен: memory."],
+    [331, "шорох в темноте", "sem_0331_shorokh_v_temnote", "observability", "observability.trace_emit", "trace_record", "«шорох в темноте» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0331_shorokh_v_temnote; тип результата: trace_record; домен: observability."],
+    [332, "холодное дыхание", "sem_0332_kholodnoe_d_khanie", "observability", "observability.trace_emit", "trace_record", "«холодное дыхание» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0332_kholodnoe_d_khanie; тип результата: trace_record; домен: observability."],
+    [333, "чужой голос", "sem_0333_chuzhoy_golos", "events", "event.dispatch", "event_envelope", "«чужой голос» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0333_chuzhoy_golos; тип результата: event_envelope; домен: events."],
+    [334, "двойной голос", "sem_0334_dvoynoy_golos", "events", "event.dispatch", "event_envelope", "«двойной голос» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0334_dvoynoy_golos; тип результата: event_envelope; домен: events."],
+    [335, "рычание", "sem_0335_r_chanie", "events", "event.dispatch", "event_envelope", "«рычание» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0335_r_chanie; тип результата: event_envelope; домен: events."],
+    [336, "скрежет", "sem_0336_skrezhet", "events", "event.dispatch", "event_envelope", "«скрежет» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0336_skrezhet; тип результата: event_envelope; домен: events."],
+    [337, "вой", "sem_0337_voy", "events", "event.dispatch", "event_envelope", "«вой» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0337_voy; тип результата: event_envelope; домен: events."],
+    [338, "тень в углу", "sem_0338_ten_v_uglu", "observability", "observability.trace_emit", "trace_record", "«тень в углу» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0338_ten_v_uglu; тип результата: trace_record; домен: observability."],
+    [339, "тени прошлого", "sem_0339_teni_proshlogo", "configuration", "config.resolve", "config_value", "«тени прошлого» — Разрешает конфигурационный ключ, наследование или fallback. Символьная функция: sem_0339_teni_proshlogo; тип результата: config_value; домен: configuration."],
+    [340, "печать зверя", "sem_0340_pechat_zverya", "security", "security.signature_check", "verification_request", "«печать зверя» — Формирует запрос криптографической проверки; без verifier подпись не считается проверенной. Символьная функция: sem_0340_pechat_zverya; тип результата: verification_request; домен: security."],
+    [341, "шестьсот шестьдесят шесть", "sem_0341_shestsot_shestdesyat_shest", "compiler", "compiler.symbol_bind", "symbol_binding", "«шестьсот шестьдесят шесть» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0341_shestsot_shestdesyat_shest; тип результата: symbol_binding; домен: compiler."],
+    [342, "яблоко раздора", "sem_0342_yabloko_razdora", "transactions", "transaction.compare_commit", "commit_decision", "«яблоко раздора» — Сравнивает ревизии и выдаёт решение о безопасном commit или конфликте. Символьная функция: sem_0342_yabloko_razdora; тип результата: commit_decision; домен: transactions."],
+    [343, "змеиный язык", "sem_0343_zmein_y_yaz_k", "security", "security.adversarial_probe", "test_probe", "«змеиный язык» — Формирует безопасный adversarial-тест защитных инвариантов. Символьная функция: sem_0343_zmein_y_yaz_k; тип результата: test_probe; домен: security."],
+    [344, "раздвоенный хвост", "sem_0344_razdvoenn_y_khvost", "data", "data.normalize", "normalized_value", "«раздвоенный хвост» — Нормализует представление данных с сохранением исходного значения. Символьная функция: sem_0344_razdvoenn_y_khvost; тип результата: normalized_value; домен: data."],
+    [345, "слепота", "sem_0345_slepota", "state", "state.mark_unavailable", "availability_state", "«слепота» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0345_slepota; тип результата: availability_state; домен: state."],
+    [346, "немота", "sem_0346_nemota", "state", "state.mark_unavailable", "availability_state", "«немота» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0346_nemota; тип результата: availability_state; домен: state."],
+    [347, "судороги", "sem_0347_sudorogi", "diagnostics", "diagnostics.report", "diagnostic", "«судороги» — Формирует диагностическую запись со стабильным кодом и контекстом. Символьная функция: sem_0347_sudorogi; тип результата: diagnostic; домен: diagnostics."],
+    [348, "конвульсии", "sem_0348_konvulsii", "diagnostics", "diagnostics.report", "diagnostic", "«конвульсии» — Формирует диагностическую запись со стабильным кодом и контекстом. Символьная функция: sem_0348_konvulsii; тип результата: diagnostic; домен: diagnostics."],
+    [349, "сомнамбулизм", "sem_0349_somnambulizm", "state", "state.mark_unavailable", "availability_state", "«сомнамбулизм» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0349_somnambulizm; тип результата: availability_state; домен: state."],
+    [350, "истерия", "sem_0350_isteriya", "observability", "observability.trace_emit", "trace_record", "«истерия» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0350_isteriya; тип результата: trace_record; домен: observability."],
+    [351, "каталепсия", "sem_0351_katalepsiya", "state", "state.mark_unavailable", "availability_state", "«каталепсия» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0351_katalepsiya; тип результата: availability_state; домен: state."],
+    [352, "обморок", "sem_0352_obmorok", "state", "state.mark_unavailable", "availability_state", "«обморок» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0352_obmorok; тип результата: availability_state; домен: state."],
+    [353, "кошмар", "sem_0353_koshmar", "observability", "observability.trace_emit", "trace_record", "«кошмар» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0353_koshmar; тип результата: trace_record; домен: observability."],
+    [354, "сонный паралич", "sem_0354_sonn_y_paralich", "observability", "observability.trace_emit", "trace_record", "«сонный паралич» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0354_sonn_y_paralich; тип результата: trace_record; домен: observability."],
+    [355, "галлюцинации", "sem_0355_gallyutsinatsii", "observability", "observability.trace_emit", "trace_record", "«галлюцинации» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0355_gallyutsinatsii; тип результата: trace_record; домен: observability."],
+    [356, "кошмарный сон", "sem_0356_koshmarn_y_son", "observability", "observability.trace_emit", "trace_record", "«кошмарный сон» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0356_koshmarn_y_son; тип результата: trace_record; домен: observability."],
+    [357, "бессонница", "sem_0357_bessonnitsa", "observability", "observability.trace_emit", "trace_record", "«бессонница» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0357_bessonnitsa; тип результата: trace_record; домен: observability."],
+    [358, "бред", "sem_0358_bred", "observability", "observability.trace_emit", "trace_record", "«бред» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0358_bred; тип результата: trace_record; домен: observability."],
+    [359, "помешательство", "sem_0359_pomeshatelstvo", "observability", "observability.trace_emit", "trace_record", "«помешательство» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0359_pomeshatelstvo; тип результата: trace_record; домен: observability."],
+    [360, "безумие", "sem_0360_bezumie", "observability", "observability.trace_emit", "trace_record", "«безумие» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0360_bezumie; тип результата: trace_record; домен: observability."],
+    [361, "безысходность", "sem_0361_bez_skhodnost", "observability", "observability.trace_emit", "trace_record", "«безысходность» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0361_bez_skhodnost; тип результата: trace_record; домен: observability."],
+    [362, "тоска", "sem_0362_toska", "observability", "observability.trace_emit", "trace_record", "«тоска» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0362_toska; тип результата: trace_record; домен: observability."],
+    [363, "жуть", "sem_0363_zhut", "observability", "observability.trace_emit", "trace_record", "«жуть» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0363_zhut; тип результата: trace_record; домен: observability."],
+    [364, "трепет", "sem_0364_trepet", "observability", "observability.trace_emit", "trace_record", "«трепет» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0364_trepet; тип результата: trace_record; домен: observability."],
+    [365, "озноб", "sem_0365_oznob", "observability", "observability.trace_emit", "trace_record", "«озноб» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0365_oznob; тип результата: trace_record; домен: observability."],
+    [366, "мурашки", "sem_0366_murashki", "observability", "observability.trace_emit", "trace_record", "«мурашки» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0366_murashki; тип результата: trace_record; домен: observability."],
+    [367, "ледяной пот", "sem_0367_ledyanoy_pot", "observability", "observability.trace_emit", "trace_record", "«ледяной пот» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0367_ledyanoy_pot; тип результата: trace_record; домен: observability."],
+    [368, "учащённое сердцебиение", "sem_0368_uchashchyonnoe_serdtsebienie", "observability", "observability.trace_emit", "trace_record", "«учащённое сердцебиение» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0368_uchashchyonnoe_serdtsebienie; тип результата: trace_record; домен: observability."],
+    [369, "паника", "sem_0369_panika", "observability", "observability.trace_emit", "trace_record", "«паника» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0369_panika; тип результата: trace_record; домен: observability."],
+    [370, "ужас", "sem_0370_uzhas", "observability", "observability.trace_emit", "trace_record", "«ужас» — Создаёт запись trace/log/metric с уровнем и источником. Символьная функция: sem_0370_uzhas; тип результата: trace_record; домен: observability."],
+    [371, "распад", "sem_0371_raspad", "security", "security.sandbox_boundary", "sandbox_policy", "«распад» — Определяет sandbox boundary по принципу минимальных полномочий. Символьная функция: sem_0371_raspad; тип результата: sandbox_policy; домен: security."],
+    [372, "крах", "sem_0372_krakh", "runtime", "runtime.process_terminate", "termination_plan", "«крах» — Формирует запрос завершения процесса; не убивает процесс напрямую. Символьная функция: sem_0372_krakh; тип результата: termination_plan; домен: runtime."],
+    [373, "гибель", "sem_0373_gibel", "runtime", "runtime.process_terminate", "termination_plan", "«гибель» — Формирует запрос завершения процесса; не убивает процесс напрямую. Символьная функция: sem_0373_gibel; тип результата: termination_plan; домен: runtime."],
+    [374, "обречённость", "sem_0374_obrechyonnost", "runtime", "runtime.process_terminate", "termination_plan", "«обречённость» — Формирует запрос завершения процесса; не убивает процесс напрямую. Символьная функция: sem_0374_obrechyonnost; тип результата: termination_plan; домен: runtime."],
+    [375, "сера", "sem_0375_sera", "validation", "validation.schema_check", "validation_report", "«сера» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0375_sera; тип результата: validation_report; домен: validation."],
+    [376, "зола", "sem_0376_zola", "memory", "memory.gc_sweep", "reclaim_plan", "«зола» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0376_zola; тип результата: reclaim_plan; домен: memory."],
+    [377, "полынь", "sem_0377_pol_n", "validation", "validation.schema_check", "validation_report", "«полынь» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0377_pol_n; тип результата: validation_report; домен: validation."],
+    [378, "осиновый кол", "sem_0378_osinov_y_kol", "runtime", "runtime.restart_policy", "restart_decision", "«осиновый кол» — Вычисляет restart/backoff-политику для процесса или сервиса. Символьная функция: sem_0378_osinov_y_kol; тип результата: restart_decision; домен: runtime."],
+    [379, "серебро", "sem_0379_serebro", "runtime", "runtime.restart_policy", "restart_decision", "«серебро» — Вычисляет restart/backoff-политику для процесса или сервиса. Символьная функция: sem_0379_serebro; тип результата: restart_decision; домен: runtime."],
+    [380, "чеснок", "sem_0380_chesnok", "runtime", "runtime.restart_policy", "restart_decision", "«чеснок» — Вычисляет restart/backoff-политику для процесса или сервиса. Символьная функция: sem_0380_chesnok; тип результата: restart_decision; домен: runtime."],
+    [381, "вербена", "sem_0381_verbena", "runtime", "runtime.restart_policy", "restart_decision", "«вербена» — Вычисляет restart/backoff-политику для процесса или сервиса. Символьная функция: sem_0381_verbena; тип результата: restart_decision; домен: runtime."],
+    [382, "белладонна", "sem_0382_belladonna", "validation", "validation.schema_check", "validation_report", "«белладонна» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0382_belladonna; тип результата: validation_report; домен: validation."],
+    [383, "мандрагора", "sem_0383_mandragora", "validation", "validation.schema_check", "validation_report", "«мандрагора» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0383_mandragora; тип результата: validation_report; домен: validation."],
+    [384, "дурман", "sem_0384_durman", "validation", "validation.schema_check", "validation_report", "«дурман» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0384_durman; тип результата: validation_report; домен: validation."],
+    [385, "белена", "sem_0385_belena", "validation", "validation.schema_check", "validation_report", "«белена» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0385_belena; тип результата: validation_report; домен: validation."],
+    [386, "аконит", "sem_0386_akonit", "validation", "validation.schema_check", "validation_report", "«аконит» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0386_akonit; тип результата: validation_report; домен: validation."],
+    [387, "волчьи ягоды", "sem_0387_volchi_yagod", "validation", "validation.schema_check", "validation_report", "«волчьи ягоды» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0387_volchi_yagod; тип результата: validation_report; домен: validation."],
+    [388, "яд", "sem_0388_yad", "validation", "validation.schema_check", "validation_report", "«яд» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0388_yad; тип результата: validation_report; домен: validation."],
+    [389, "отрава", "sem_0389_otrava", "validation", "validation.schema_check", "validation_report", "«отрава» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0389_otrava; тип результата: validation_report; домен: validation."],
+    [390, "пепел", "sem_0390_pepel", "cache", "cache.invalidate", "invalidation_plan", "«пепел» — Помечает кэш-запись как stale и строит план инвалидации. Символьная функция: sem_0390_pepel; тип результата: invalidation_plan; домен: cache."],
+    [391, "угли", "sem_0391_ugli", "resources", "resource.budget_account", "budget_decision", "«угли» — Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса. Символьная функция: sem_0391_ugli; тип результата: budget_decision; домен: resources."],
+    [392, "пламя", "sem_0392_plamya", "testing", "test.chaos_profile", "chaos_profile", "«пламя» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0392_plamya; тип результата: chaos_profile; домен: testing."],
+    [393, "лава", "sem_0393_lava", "resources", "resource.budget_account", "budget_decision", "«лава» — Проверяет бюджет CPU, памяти, очереди или иного ограниченного ресурса. Символьная функция: sem_0393_lava; тип результата: budget_decision; домен: resources."],
+    [394, "дым", "sem_0394_d_m", "validation", "validation.schema_check", "validation_report", "«дым» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0394_d_m; тип результата: validation_report; домен: validation."],
+    [395, "копоть", "sem_0395_kopot", "testing", "test.chaos_profile", "chaos_profile", "«копоть» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0395_kopot; тип результата: chaos_profile; домен: testing."],
+    [396, "сажа", "sem_0396_sazha", "validation", "validation.schema_check", "validation_report", "«сажа» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0396_sazha; тип результата: validation_report; домен: validation."],
+    [397, "угар", "sem_0397_ugar", "testing", "test.chaos_profile", "chaos_profile", "«угар» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0397_ugar; тип результата: chaos_profile; домен: testing."],
+    [398, "молния", "sem_0398_molniya", "scheduler", "scheduler.deadline", "deadline", "«молния» — Вычисляет deadline из монотонного времени и интервала с проверкой переполнения. Символьная функция: sem_0398_molniya; тип результата: deadline; домен: scheduler."],
+    [399, "гром", "sem_0399_grom", "scheduler", "scheduler.deadline", "deadline", "«гром» — Вычисляет deadline из монотонного времени и интервала с проверкой переполнения. Символьная функция: sem_0399_grom; тип результата: deadline; домен: scheduler."],
+    [400, "пытки", "sem_0400_p_tki", "testing", "testing.fault_inject", "fault_fixture", "«пытки» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0400_p_tki; тип результата: fault_fixture; домен: testing."],
+    [401, "муки", "sem_0401_muki", "testing", "testing.fault_inject", "fault_fixture", "«муки» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0401_muki; тип результата: fault_fixture; домен: testing."],
+    [402, "топор палача", "sem_0402_topor_palacha", "testing", "test.chaos_profile", "chaos_profile", "«топор палача» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0402_topor_palacha; тип результата: chaos_profile; домен: testing."],
+    [403, "эшафот", "sem_0403_shafot", "testing", "test.chaos_profile", "chaos_profile", "«эшафот» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0403_shafot; тип результата: chaos_profile; домен: testing."],
+    [404, "виселица", "sem_0404_viselitsa", "testing", "test.chaos_profile", "chaos_profile", "«виселица» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0404_viselitsa; тип результата: chaos_profile; домен: testing."],
+    [405, "дыба", "sem_0405_d_ba", "testing", "test.chaos_profile", "chaos_profile", "«дыба» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0405_d_ba; тип результата: chaos_profile; домен: testing."],
+    [406, "железная дева", "sem_0406_zheleznaya_deva", "testing", "test.chaos_profile", "chaos_profile", "«железная дева» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0406_zheleznaya_deva; тип результата: chaos_profile; домен: testing."],
+    [407, "костёр", "sem_0407_kostyor", "testing", "test.chaos_profile", "chaos_profile", "«костёр» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0407_kostyor; тип результата: chaos_profile; домен: testing."],
+    [408, "аутодафе", "sem_0408_autodafe", "testing", "test.chaos_profile", "chaos_profile", "«аутодафе» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0408_autodafe; тип результата: chaos_profile; домен: testing."],
+    [409, "пепелище", "sem_0409_pepelishche", "storage", "storage.snapshot_create", "snapshot_plan", "«пепелище» — Формирует план checkpoint/snapshot; сам по себе не пишет на диск. Символьная функция: sem_0409_pepelishche; тип результата: snapshot_plan; домен: storage."],
+    [410, "гарь", "sem_0410_gar", "testing", "test.chaos_profile", "chaos_profile", "«гарь» — Создаёт профиль нагрузочного/хаос-тестирования и проверки отказоустойчивости. Символьная функция: sem_0410_gar; тип результата: chaos_profile; домен: testing."],
+    [411, "вопли", "sem_0411_vopli", "events", "event.dispatch", "event_envelope", "«вопли» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0411_vopli; тип результата: event_envelope; домен: events."],
+    [412, "стоны", "sem_0412_ston", "events", "event.dispatch", "event_envelope", "«стоны» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0412_ston; тип результата: event_envelope; домен: events."],
+    [413, "скрежет зубов", "sem_0413_skrezhet_zubov", "diagnostics", "diagnostics.report", "diagnostic", "«скрежет зубов» — Формирует диагностическую запись со стабильным кодом и контекстом. Символьная функция: sem_0413_skrezhet_zubov; тип результата: diagnostic; домен: diagnostics."],
+    [414, "тьма", "sem_0414_tma", "state", "state.mark_unavailable", "availability_state", "«тьма» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0414_tma; тип результата: availability_state; домен: state."],
+    [415, "мрак", "sem_0415_mrak", "state", "state.mark_unavailable", "availability_state", "«мрак» — Переводит компонент в явное состояние unavailable/degraded вместо фиктивного успеха. Символьная функция: sem_0415_mrak; тип результата: availability_state; домен: state."],
+    [416, "сумерки", "sem_0416_sumerki", "scheduler", "scheduler.idle_queue", "queue_plan", "«сумерки» — Формирует план очереди задач, idle-слота или фонового исполнителя. Символьная функция: sem_0416_sumerki; тип результата: queue_plan; домен: scheduler."],
+    [417, "затмение", "sem_0417_zatmenie", "scheduler", "scheduler.deadline", "deadline", "«затмение» — Вычисляет deadline из монотонного времени и интервала с проверкой переполнения. Символьная функция: sem_0417_zatmenie; тип результата: deadline; домен: scheduler."],
+    [418, "полночь", "sem_0418_polnoch", "scheduler", "scheduler.idle_queue", "queue_plan", "«полночь» — Формирует план очереди задач, idle-слота или фонового исполнителя. Символьная функция: sem_0418_polnoch; тип результата: queue_plan; домен: scheduler."],
+    [419, "склеп", "sem_0419_sklep", "storage", "storage.snapshot_create", "snapshot_plan", "«склеп» — Формирует план checkpoint/snapshot; сам по себе не пишет на диск. Символьная функция: sem_0419_sklep; тип результата: snapshot_plan; домен: storage."],
+    [420, "катакомбы", "sem_0420_katakomb", "storage", "storage.snapshot_create", "snapshot_plan", "«катакомбы» — Формирует план checkpoint/snapshot; сам по себе не пишет на диск. Символьная функция: sem_0420_katakomb; тип результата: snapshot_plan; домен: storage."],
+    [421, "могила", "sem_0421_mogila", "storage", "storage.snapshot_create", "snapshot_plan", "«могила» — Формирует план checkpoint/snapshot; сам по себе не пишет на диск. Символьная функция: sem_0421_mogila; тип результата: snapshot_plan; домен: storage."],
+    [422, "прах", "sem_0422_prakh", "memory", "memory.gc_sweep", "reclaim_plan", "«прах» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0422_prakh; тип результата: reclaim_plan; домен: memory."],
+    [423, "туман", "sem_0423_tuman", "scheduler", "scheduler.deadline", "deadline", "«туман» — Вычисляет deadline из монотонного времени и интервала с проверкой переполнения. Символьная функция: sem_0423_tuman; тип результата: deadline; домен: scheduler."],
+    [424, "морось", "sem_0424_moros", "scheduler", "scheduler.deadline", "deadline", "«морось» — Вычисляет deadline из монотонного времени и интервала с проверкой переполнения. Символьная функция: sem_0424_moros; тип результата: deadline; домен: scheduler."],
+    [425, "гроза", "sem_0425_groza", "scheduler", "scheduler.deadline", "deadline", "«гроза» — Вычисляет deadline из монотонного времени и интервала с проверкой переполнения. Символьная функция: sem_0425_groza; тип результата: deadline; домен: scheduler."],
+    [426, "чёрная вода", "sem_0426_chyornaya_voda", "streaming", "stream.backpressure", "flow_control", "«чёрная вода» — Вычисляет обратное давление и допустимость приёма следующего элемента потока. Символьная функция: sem_0426_chyornaya_voda; тип результата: flow_control; домен: streaming."],
+    [427, "омуты", "sem_0427_omut", "streaming", "stream.backpressure", "flow_control", "«омуты» — Вычисляет обратное давление и допустимость приёма следующего элемента потока. Символьная функция: sem_0427_omut; тип результата: flow_control; домен: streaming."],
+    [428, "трясина", "sem_0428_tryasina", "streaming", "stream.backpressure", "flow_control", "«трясина» — Вычисляет обратное давление и допустимость приёма следующего элемента потока. Символьная функция: sem_0428_tryasina; тип результата: flow_control; домен: streaming."],
+    [429, "болото", "sem_0429_boloto", "streaming", "stream.backpressure", "flow_control", "«болото» — Вычисляет обратное давление и допустимость приёма следующего элемента потока. Символьная функция: sem_0429_boloto; тип результата: flow_control; домен: streaming."],
+    [430, "паутина", "sem_0430_pautina", "data", "data.normalize", "normalized_value", "«паутина» — Нормализует представление данных с сохранением исходного значения. Символьная функция: sem_0430_pautina; тип результата: normalized_value; домен: data."],
+    [431, "возмездие", "sem_0431_vozmezdie", "testing", "testing.fault_inject", "fault_fixture", "«возмездие» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0431_vozmezdie; тип результата: fault_fixture; домен: testing."],
+    [432, "кара", "sem_0432_kara", "testing", "testing.fault_inject", "fault_fixture", "«кара» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0432_kara; тип результата: fault_fixture; домен: testing."],
+    [433, "фауст", "sem_0433_faust", "identity", "identity.resolve", "identity_record", "«фауст» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0433_faust; тип результата: identity_record; домен: identity."],
+    [434, "мефистофель", "sem_0434_mefistofel", "identity", "identity.resolve", "identity_record", "«мефистофель» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0434_mefistofel; тип результата: identity_record; домен: identity."],
+    [435, "проклятый род", "sem_0435_proklyat_y_rod", "configuration", "config.resolve", "config_value", "«проклятый род» — Разрешает конфигурационный ключ, наследование или fallback. Символьная функция: sem_0435_proklyat_y_rod; тип результата: config_value; домен: configuration."],
+    [436, "родовое проклятие", "sem_0436_rodovoe_proklyatie", "configuration", "config.resolve", "config_value", "«родовое проклятие» — Разрешает конфигурационный ключ, наследование или fallback. Символьная функция: sem_0436_rodovoe_proklyatie; тип результата: config_value; домен: configuration."],
+    [437, "клипот", "sem_0437_klipot", "graph", "graph.add_edge", "graph_edge", "«клипот» — Описывает ориентированную связь между узлами графа зависимостей или состояний. Символьная функция: sem_0437_klipot; тип результата: graph_edge; домен: graph."],
+    [438, "алхимия", "sem_0438_alkhimiya", "compiler", "compiler.transform_ir", "ir_transform", "«алхимия» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0438_alkhimiya; тип результата: ir_transform; домен: compiler."],
+    [439, "философский камень", "sem_0439_filosofskiy_kamen", "compiler", "compiler.transform_ir", "ir_transform", "«философский камень» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0439_filosofskiy_kamen; тип результата: ir_transform; домен: compiler."],
+    [440, "эликсир", "sem_0440_liksir", "compiler", "compiler.transform_ir", "ir_transform", "«эликсир» — Формирует детерминированный план преобразования AST/IR. Символьная функция: sem_0440_liksir; тип результата: ir_transform; домен: compiler."],
+    [441, "демон", "sem_0441_demon", "runtime", "runtime.isolate_context", "isolation_plan", "«демон» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0441_demon; тип результата: isolation_plan; домен: runtime."],
+    [442, "демоны", "sem_0442_demon", "runtime", "runtime.isolate_context", "isolation_plan", "«демоны» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0442_demon; тип результата: isolation_plan; домен: runtime."],
+    [443, "дух", "sem_0443_dukh", "ipc", "ipc.route_message", "message_route", "«дух» — Описывает маршрут сообщения между локальными компонентами через IPC. Символьная функция: sem_0443_dukh; тип результата: message_route; домен: ipc."],
+    [444, "духи", "sem_0444_dukhi", "ipc", "ipc.route_message", "message_route", "«духи» — Описывает маршрут сообщения между локальными компонентами через IPC. Символьная функция: sem_0444_dukhi; тип результата: message_route; домен: ipc."],
+    [445, "злой дух", "sem_0445_zloy_dukh", "ipc", "ipc.route_message", "message_route", "«злой дух» — Описывает маршрут сообщения между локальными компонентами через IPC. Символьная функция: sem_0445_zloy_dukh; тип результата: message_route; домен: ipc."],
+    [446, "нечисть", "sem_0446_nechist", "identity", "identity.resolve", "identity_record", "«нечисть» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0446_nechist; тип результата: identity_record; домен: identity."],
+    [447, "чёрт", "sem_0447_chyort", "identity", "identity.resolve", "identity_record", "«чёрт» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0447_chyort; тип результата: identity_record; домен: identity."],
+    [448, "черт", "sem_0448_chert", "identity", "identity.resolve", "identity_record", "«черт» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0448_chert; тип результата: identity_record; домен: identity."],
+    [449, "бес", "sem_0449_bes", "identity", "identity.resolve", "identity_record", "«бес» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0449_bes; тип результата: identity_record; домен: identity."],
+    [450, "бесы", "sem_0450_bes", "identity", "identity.resolve", "identity_record", "«бесы» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0450_bes; тип результата: identity_record; домен: identity."],
+    [451, "экзорцист", "sem_0451_kzortsist", "identity", "identity.resolve", "identity_record", "«экзорцист» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0451_kzortsist; тип результата: identity_record; домен: identity."],
+    [452, "хрип", "sem_0452_khrip", "identity", "identity.resolve", "identity_record", "«хрип» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0452_khrip; тип результата: identity_record; домен: identity."],
+    [453, "страх", "sem_0453_strakh", "identity", "identity.resolve", "identity_record", "«страх» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0453_strakh; тип результата: identity_record; домен: identity."],
+    [454, "кровь", "sem_0454_krov", "validation", "validation.schema_check", "validation_report", "«кровь» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0454_krov; тип результата: validation_report; домен: validation."],
+    [455, "кол", "sem_0455_kol", "identity", "identity.resolve", "identity_record", "«кол» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0455_kol; тип результата: identity_record; домен: identity."],
+    [456, "шёпот", "sem_0456_shyopot", "events", "event.dispatch", "event_envelope", "«шёпот» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0456_shyopot; тип результата: event_envelope; домен: events."],
+    [457, "шепот", "sem_0457_shepot", "events", "event.dispatch", "event_envelope", "«шепот» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0457_shepot; тип результата: event_envelope; домен: events."],
+    [458, "вопль", "sem_0458_vopl", "events", "event.dispatch", "event_envelope", "«вопль» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0458_vopl; тип результата: event_envelope; домен: events."],
+    [459, "стук", "sem_0459_stuk", "events", "event.dispatch", "event_envelope", "«стук» — Создаёт типизированный конверт события для локальной очереди диспетчеризации. Символьная функция: sem_0459_stuk; тип результата: event_envelope; домен: events."],
+    [460, "шум", "sem_0460_shum", "identity", "identity.resolve", "identity_record", "«шум» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0460_shum; тип результата: identity_record; домен: identity."],
+    [461, "треск", "sem_0461_tresk", "identity", "identity.resolve", "identity_record", "«треск» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0461_tresk; тип результата: identity_record; домен: identity."],
+    [462, "ворон", "sem_0462_voron", "identity", "identity.resolve", "identity_record", "«ворон» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0462_voron; тип результата: identity_record; домен: identity."],
+    [463, "сова", "sem_0463_sova", "identity", "identity.resolve", "identity_record", "«сова» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0463_sova; тип результата: identity_record; домен: identity."],
+    [464, "червь", "sem_0464_cherv", "memory", "memory.gc_sweep", "reclaim_plan", "«червь» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0464_cherv; тип результата: reclaim_plan; домен: memory."],
+    [465, "муха", "sem_0465_mukha", "memory", "memory.gc_sweep", "reclaim_plan", "«муха» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0465_mukha; тип результата: reclaim_plan; домен: memory."],
+    [466, "знамение", "sem_0466_znamenie", "identity", "identity.resolve", "identity_record", "«знамение» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0466_znamenie; тип результата: identity_record; домен: identity."],
+    [467, "потусторонний мир", "sem_0467_potustoronniy_mir", "identity", "identity.resolve", "identity_record", "«потусторонний мир» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0467_potustoronniy_mir; тип результата: identity_record; домен: identity."],
+    [468, "загробный мир", "sem_0468_zagrobn_y_mir", "memory", "memory.gc_sweep", "reclaim_plan", "«загробный мир» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0468_zagrobn_y_mir; тип результата: reclaim_plan; домен: memory."],
+    [469, "нечистая сила", "sem_0469_nechistaya_sila", "identity", "identity.resolve", "identity_record", "«нечистая сила» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0469_nechistaya_sila; тип результата: identity_record; домен: identity."],
+    [470, "порочный круг", "sem_0470_porochn_y_krug", "security", "security.sandbox_boundary", "sandbox_policy", "«порочный круг» — Определяет sandbox boundary по принципу минимальных полномочий. Символьная функция: sem_0470_porochn_y_krug; тип результата: sandbox_policy; домен: security."],
+    [471, "чёрный ритуал", "sem_0471_chyorn_y_ritual", "identity", "identity.resolve", "identity_record", "«чёрный ритуал» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0471_chyorn_y_ritual; тип результата: identity_record; домен: identity."],
+    [472, "чёрная магия", "sem_0472_chyornaya_magiya", "identity", "identity.resolve", "identity_record", "«чёрная магия» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0472_chyornaya_magiya; тип результата: identity_record; домен: identity."],
+    [473, "чёрная книга", "sem_0473_chyornaya_kniga", "compiler", "compiler.symbol_bind", "symbol_binding", "«чёрная книга» — Регистрирует имя в таблице символов и связывает его со стабильным идентификатором. Символьная функция: sem_0473_chyornaya_kniga; тип результата: symbol_binding; домен: compiler."],
+    [474, "книга мёртвых", "sem_0474_kniga_myortv_kh", "memory", "memory.gc_sweep", "reclaim_plan", "«книга мёртвых» — Строит план маркировки и освобождения устаревших объектов управляемой кучи. Символьная функция: sem_0474_kniga_myortv_kh; тип результата: reclaim_plan; домен: memory."],
+    [475, "гадательная доска", "sem_0475_gadatelnaya_doska", "security", "security.sandbox_boundary", "sandbox_policy", "«гадательная доска» — Определяет sandbox boundary по принципу минимальных полномочий. Символьная функция: sem_0475_gadatelnaya_doska; тип результата: sandbox_policy; домен: security."],
+    [476, "обряд", "sem_0476_obryad", "validation", "validation.schema_check", "validation_report", "«обряд» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0476_obryad; тип результата: validation_report; домен: validation."],
+    [477, "обряды", "sem_0477_obryad", "validation", "validation.schema_check", "validation_report", "«обряды» — Проверяет форму входных данных, типы, размер и схему. Символьная функция: sem_0477_obryad; тип результата: validation_report; домен: validation."],
+    [478, "одержимость демоном", "sem_0478_oderzhimost_demonom", "runtime", "runtime.isolate_context", "isolation_plan", "«одержимость демоном» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0478_oderzhimost_demonom; тип результата: isolation_plan; домен: runtime."],
+    [479, "изгнание бесов", "sem_0479_izgnanie_besov", "runtime", "runtime.restart_policy", "restart_decision", "«изгнание бесов» — Вычисляет restart/backoff-политику для процесса или сервиса. Символьная функция: sem_0479_izgnanie_besov; тип результата: restart_decision; домен: runtime."],
+    [480, "демоническое влияние", "sem_0480_demonicheskoe_vliyanie", "runtime", "runtime.isolate_context", "isolation_plan", "«демоническое влияние» — Описывает отдельный контекст процесса/задачи с явными границами владения. Символьная функция: sem_0480_demonicheskoe_vliyanie; тип результата: isolation_plan; домен: runtime."],
+    [481, "тёмная сущность", "sem_0481_tyomnaya_sushchnost", "identity", "identity.resolve", "identity_record", "«тёмная сущность» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0481_tyomnaya_sushchnost; тип результата: identity_record; домен: identity."],
+    [482, "сущность", "sem_0482_sushchnost", "identity", "identity.resolve", "identity_record", "«сущность» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0482_sushchnost; тип результата: identity_record; домен: identity."],
+    [483, "призыв", "sem_0483_priz_v", "identity", "identity.resolve", "identity_record", "«призыв» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0483_priz_v; тип результата: identity_record; домен: identity."],
+    [484, "проклятая земля", "sem_0484_proklyataya_zemlya", "testing", "testing.fault_inject", "fault_fixture", "«проклятая земля» — Создаёт тестовый сценарий отказа или negative fixture; не воздействует на реальное устройство. Символьная функция: sem_0484_proklyataya_zemlya; тип результата: fault_fixture; домен: testing."],
+    [485, "призрачный дом", "sem_0485_prizrachn_y_dom", "identity", "identity.resolve", "identity_record", "«призрачный дом» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0485_prizrachn_y_dom; тип результата: identity_record; домен: identity."],
+    [486, "заброшенная церковь", "sem_0486_zabroshennaya_tserkov", "identity", "identity.resolve", "identity_record", "«заброшенная церковь» — Разрешает ID, alias, principal или ссылку на объект. Символьная функция: sem_0486_zabroshennaya_tserkov; тип результата: identity_record; домен: identity."],
+    [487, "полночный колокол", "sem_0487_polnochn_y_kolokol", "scheduler", "scheduler.deadline", "deadline", "«полночный колокол» — Вычисляет deadline из монотонного времени и интервала с проверкой переполнения. Символьная функция: sem_0487_polnochn_y_kolokol; тип результата: deadline; домен: scheduler."]
+]
+
+export craft semantic_valid_context(context) {
+    yield kind(context) == "list" and size(context) <= 16
+}
+export craft semantic_result(symbol, status, value0, value1, context) {
+    yield [true, status, symbol[0], symbol[1], symbol[2], symbol[3], symbol[4], symbol[5], symbol[6], value0, value1, context]
+}
+export craft semantic_error(code, symbol_id, message) {
+    yield [false, code, symbol_id, message]
+}
+export craft semantic_evaluate(symbol, context) {
+    when not semantic_valid_context(context) {
+        yield semantic_error("SEM-E001", symbol[0], "context must be a list with at most 16 values")
+    }
+    vary arg0 := 0
+    vary arg1 := 0
+    when size(context) > 0 { change arg0 := context[0] }
+    when size(context) > 1 { change arg1 := context[1] }
+    make op := symbol[4]
+
+    when op == "resource.budget_account" {
+        when kind(arg0) != "number" or kind(arg1) != "number" or arg0 < 0 or arg1 < 0 {
+            yield semantic_error("SEM-E010", symbol[0], "resource request and budget must be non-negative numbers")
+        }
+        when arg0 > arg1 { yield semantic_result(symbol, "budget-denied", 0, arg1, context) }
+        yield semantic_result(symbol, "budget-accepted", arg1 - arg0, arg1, context)
+    }
+    when op == "stream.backpressure" or op == "scheduler.idle_queue" {
+        when kind(arg0) != "number" or kind(arg1) != "number" or arg0 < 0 or arg1 < 0 {
+            yield semantic_error("SEM-E011", symbol[0], "queue size and capacity must be non-negative numbers")
+        }
+        when arg0 >= arg1 { yield semantic_result(symbol, "backpressure-on", arg0, arg1, context) }
+        yield semantic_result(symbol, "backpressure-off", arg0, arg1, context)
+    }
+    when op == "scheduler.deadline" or op == "time.schedule" {
+        when kind(arg0) != "number" or kind(arg1) != "number" or arg0 < 0 or arg1 < 0 {
+            yield semantic_error("SEM-E012", symbol[0], "monotonic time and interval must be non-negative numbers")
+        }
+        yield semantic_result(symbol, "deadline-plan", arg0 + arg1, arg1, context)
+    }
+    when op == "transaction.compare_commit" {
+        when arg0 == arg1 { yield semantic_result(symbol, "commit-eligible", arg0, arg1, context) }
+        yield semantic_result(symbol, "revision-conflict", arg0, arg1, context)
+    }
+    when op == "math.transform" or op == "compiler.constant_fold" {
+        when kind(arg0) == "number" and kind(arg1) == "number" {
+            yield semantic_result(symbol, "numeric-plan", arg0 + arg1, arg0 * arg1, context)
+        }
+        yield semantic_result(symbol, "transform-plan", 0, 0, context)
+    }
+    when op == "validation.schema_check" {
+        yield semantic_result(symbol, "schema-checked", size(context), 16, context)
+    }
+    when op == "security.capability_revoke" or op == "security.sandbox_boundary" {
+        yield semantic_result(symbol, "authority-plan-only", 0, 0, context)
+    }
+    when op == "testing.fault_inject" or op == "test.chaos_profile" or op == "security.adversarial_probe" {
+        yield semantic_result(symbol, "test-fixture-ready", 1, 0, context)
+    }
+    when op == "runtime.process_terminate" {
+        yield semantic_result(symbol, "termination-request-only", 0, 0, context)
+    }
+    when op == "runtime.restart_policy" or op == "memory.gc_sweep" or op == "resources.release" {
+        yield semantic_result(symbol, "reclamation-or-restart-plan", 0, 0, context)
+    }
+    when op == "concurrency.lock" {
+        yield semantic_result(symbol, "lock-request-plan", 0, 0, context)
+    }
+    when op == "state.mark_unavailable" {
+        yield semantic_result(symbol, "unavailable-state", 0, 0, context)
+    }
+    when op == "storage.snapshot_create" {
+        yield semantic_result(symbol, "snapshot-plan-only", 0, 0, context)
+    }
+    when op == "security.signature_check" {
+        yield semantic_result(symbol, "verifier-required", 0, 0, context)
+    }
+    when op == "network.route" or op == "ipc.route_message" {
+        yield semantic_result(symbol, "message-route-plan", 0, 0, context)
+    }
+    when op == "compiler.symbol_bind" or op == "parser.tokenize" {
+        yield semantic_result(symbol, "symbol-token-plan", symbol[0], 0, context)
+    }
+    when op == "event.dispatch" {
+        yield semantic_result(symbol, "event-envelope", symbol[0], size(context), context)
+    }
+    yield semantic_result(symbol, "operation-plan-ready", symbol[0], size(context), context)
+}
+export craft semantic_invoke_id(symbol_id, context) {
+    each symbol in SEMANTIC_SYMBOLS {
+        when symbol[0] == symbol_id { yield semantic_evaluate(symbol, context) }
+    }
+    yield semantic_error("SEM-E404", symbol_id, "semantic symbol id not found")
+}
+export craft semantic_resolve(term) {
+    when kind(term) != "text" or size(trim(term)) == 0 or size(term) > 160 { yield [false, []] }
+    make needle := term :: trim() :: lower()
+    each symbol in SEMANTIC_SYMBOLS {
+        make normalized := symbol[1] :: lower()
+        when normalized == needle { yield [true, symbol] }
+    }
+    yield [false, []]
+}
+export craft semantic_dispatch(term, context) {
+    make resolved := semantic_resolve(term)
+    when not resolved[0] { yield semantic_error("SEM-E404", 0, "term not found") }
+    yield semantic_evaluate(resolved[1], context)
+}
+export craft semantic_symbol_count() { yield size(SEMANTIC_SYMBOLS) }
+export craft semantic_operation_count() { yield 35 }
+export craft semantic_symbols() { yield SEMANTIC_SYMBOLS }
+export craft semantic_functions() {
+    vary result := []
+    each symbol in SEMANTIC_SYMBOLS {
+        change result := push(result, [symbol[0], symbol[1], symbol[2], symbol[3], symbol[4], symbol[5]])
+    }
+    yield result
+}
+export craft semantic_runtime_info() {
+    yield [SEMANTIC_SCHEMA, SEMANTIC_VERSION, semantic_symbol_count(), semantic_operation_count(), "Reaper", "DAK-user-space", "pure-plan", "zero-capabilities"]
+}
+
+export craft sem_0001_lyutsifer(context) {
+    yield semantic_invoke_id(1, context)
+}
+
+export craft sem_0002_satana(context) {
+    yield semantic_invoke_id(2, context)
+}
+
+export craft sem_0003_velzevul(context) {
+    yield semantic_invoke_id(3, context)
+}
+
+export craft sem_0004_asmodey(context) {
+    yield semantic_invoke_id(4, context)
+}
+
+export craft sem_0005_leviafan(context) {
+    yield semantic_invoke_id(5, context)
+}
+
+export craft sem_0006_mammona(context) {
+    yield semantic_invoke_id(6, context)
+}
+
+export craft sem_0007_belfegor(context) {
+    yield semantic_invoke_id(7, context)
+}
+
+export craft sem_0008_lilit(context) {
+    yield semantic_invoke_id(8, context)
+}
+
+export craft sem_0009_sukkub(context) {
+    yield semantic_invoke_id(9, context)
+}
+
+export craft sem_0010_inkub(context) {
+    yield semantic_invoke_id(10, context)
+}
+
+export craft sem_0011_sama_l(context) {
+    yield semantic_invoke_id(11, context)
+}
+
+export craft sem_0012_azazel(context) {
+    yield semantic_invoke_id(12, context)
+}
+
+export craft sem_0013_baal(context) {
+    yield semantic_invoke_id(13, context)
+}
+
+export craft sem_0014_molokh(context) {
+    yield semantic_invoke_id(14, context)
+}
+
+export craft sem_0015_dagon(context) {
+    yield semantic_invoke_id(15, context)
+}
+
+export craft sem_0016_astarot(context) {
+    yield semantic_invoke_id(16, context)
+}
+
+export craft sem_0017_pazuzu(context) {
+    yield semantic_invoke_id(17, context)
+}
+
+export craft sem_0018_lamasu(context) {
+    yield semantic_invoke_id(18, context)
+}
+
+export craft sem_0019_valak(context) {
+    yield semantic_invoke_id(19, context)
+}
+
+export craft sem_0020_stolos(context) {
+    yield semantic_invoke_id(20, context)
+}
+
+export craft sem_0021_furfur(context) {
+    yield semantic_invoke_id(21, context)
+}
+
+export craft sem_0022_marbas(context) {
+    yield semantic_invoke_id(22, context)
+}
+
+export craft sem_0023_sitri(context) {
+    yield semantic_invoke_id(23, context)
+}
+
+export craft sem_0024_berit(context) {
+    yield semantic_invoke_id(24, context)
+}
+
+export craft sem_0025_batin(context) {
+    yield semantic_invoke_id(25, context)
+}
+
+export craft sem_0026_bune(context) {
+    yield semantic_invoke_id(26, context)
+}
+
+export craft sem_0027_ronove(context) {
+    yield semantic_invoke_id(27, context)
+}
+
+export craft sem_0028_fokas(context) {
+    yield semantic_invoke_id(28, context)
+}
+
+export craft sem_0029_vapula(context) {
+    yield semantic_invoke_id(29, context)
+}
+
+export craft sem_0030_zagan(context) {
+    yield semantic_invoke_id(30, context)
+}
+
+export craft sem_0031_valafor(context) {
+    yield semantic_invoke_id(31, context)
+}
+
+export craft sem_0032_andras(context) {
+    yield semantic_invoke_id(32, context)
+}
+
+export craft sem_0033_khaurs(context) {
+    yield semantic_invoke_id(33, context)
+}
+
+export craft sem_0034_andromalius(context) {
+    yield semantic_invoke_id(34, context)
+}
+
+export craft sem_0035_bafomet(context) {
+    yield semantic_invoke_id(35, context)
+}
+
+export craft sem_0036_kozyol_mendesa(context) {
+    yield semantic_invoke_id(36, context)
+}
+
+export craft sem_0037_arkhidemon(context) {
+    yield semantic_invoke_id(37, context)
+}
+
+export craft sem_0038_demon_iskusitel(context) {
+    yield semantic_invoke_id(38, context)
+}
+
+export craft sem_0039_demon_razrushitel(context) {
+    yield semantic_invoke_id(39, context)
+}
+
+export craft sem_0040_demon_khranitel(context) {
+    yield semantic_invoke_id(40, context)
+}
+
+export craft sem_0041_dennitsa(context) {
+    yield semantic_invoke_id(41, context)
+}
+
+export craft sem_0042_iskusitel(context) {
+    yield semantic_invoke_id(42, context)
+}
+
+export craft sem_0043_tyomn_y_vlastelin(context) {
+    yield semantic_invoke_id(43, context)
+}
+
+export craft sem_0044_knyaz_tm(context) {
+    yield semantic_invoke_id(44, context)
+}
+
+export craft sem_0045_povelitel_mukh(context) {
+    yield semantic_invoke_id(45, context)
+}
+
+export craft sem_0046_vlad_ka_preispodney(context) {
+    yield semantic_invoke_id(46, context)
+}
+
+export craft sem_0047_strazh_poroga(context) {
+    yield semantic_invoke_id(47, context)
+}
+
+export craft sem_0048_strazh_vrat(context) {
+    yield semantic_invoke_id(48, context)
+}
+
+export craft sem_0049_privratnik(context) {
+    yield semantic_invoke_id(49, context)
+}
+
+export craft sem_0050_demonicheskiy_smekh(context) {
+    yield semantic_invoke_id(50, context)
+}
+
+export craft sem_0051_besovshchina(context) {
+    yield semantic_invoke_id(51, context)
+}
+
+export craft sem_0052_oderzhim_y(context) {
+    yield semantic_invoke_id(52, context)
+}
+
+export craft sem_0053_besnovatost(context) {
+    yield semantic_invoke_id(53, context)
+}
+
+export craft sem_0054_podselenie_demonov(context) {
+    yield semantic_invoke_id(54, context)
+}
+
+export craft sem_0055_oderzhimost(context) {
+    yield semantic_invoke_id(55, context)
+}
+
+export craft sem_0056_ad(context) {
+    yield semantic_invoke_id(56, context)
+}
+
+export craft sem_0057_geenna(context) {
+    yield semantic_invoke_id(57, context)
+}
+
+export craft sem_0058_preispodnyaya(context) {
+    yield semantic_invoke_id(58, context)
+}
+
+export craft sem_0059_tartar(context) {
+    yield semantic_invoke_id(59, context)
+}
+
+export craft sem_0060_sheol(context) {
+    yield semantic_invoke_id(60, context)
+}
+
+export craft sem_0061_aid(context) {
+    yield semantic_invoke_id(61, context)
+}
+
+export craft sem_0062_bezdna(context) {
+    yield semantic_invoke_id(62, context)
+}
+
+export craft sem_0063_inferno(context) {
+    yield semantic_invoke_id(63, context)
+}
+
+export craft sem_0064_limb(context) {
+    yield semantic_invoke_id(64, context)
+}
+
+export craft sem_0065_chistilishche(context) {
+    yield semantic_invoke_id(65, context)
+}
+
+export craft sem_0066_devyat_krugov(context) {
+    yield semantic_invoke_id(66, context)
+}
+
+export craft sem_0067_stiks(context) {
+    yield semantic_invoke_id(67, context)
+}
+
+export craft sem_0068_letu(context) {
+    yield semantic_invoke_id(68, context)
+}
+
+export craft sem_0069_flegeton(context) {
+    yield semantic_invoke_id(69, context)
+}
+
+export craft sem_0070_kotsit(context) {
+    yield semantic_invoke_id(70, context)
+}
+
+export craft sem_0071_kotsitskiy_lyod(context) {
+    yield semantic_invoke_id(71, context)
+}
+
+export craft sem_0072_klyuchi_ot_ada(context) {
+    yield semantic_invoke_id(72, context)
+}
+
+export craft sem_0073_vorota_preispodney(context) {
+    yield semantic_invoke_id(73, context)
+}
+
+export craft sem_0074_rayskiy_sad(context) {
+    yield semantic_invoke_id(74, context)
+}
+
+export craft sem_0075_izgnanie_iz_raya(context) {
+    yield semantic_invoke_id(75, context)
+}
+
+export craft sem_0076_drevo_poznaniya(context) {
+    yield semantic_invoke_id(76, context)
+}
+
+export craft sem_0077_zapretn_y_plod(context) {
+    yield semantic_invoke_id(77, context)
+}
+
+export craft sem_0078_vechnaya_noch(context) {
+    yield semantic_invoke_id(78, context)
+}
+
+export craft sem_0079_vechn_y_ogon(context) {
+    yield semantic_invoke_id(79, context)
+}
+
+export craft sem_0080_neugasim_y_ogon(context) {
+    yield semantic_invoke_id(80, context)
+}
+
+export craft sem_0081_kholod_pustot(context) {
+    yield semantic_invoke_id(81, context)
+}
+
+export craft sem_0082_vakuum(context) {
+    yield semantic_invoke_id(82, context)
+}
+
+export craft sem_0083_zabvenie(context) {
+    yield semantic_invoke_id(83, context)
+}
+
+export craft sem_0084_neb_tie(context) {
+    yield semantic_invoke_id(84, context)
+}
+
+export craft sem_0085_pustota(context) {
+    yield semantic_invoke_id(85, context)
+}
+
+export craft sem_0086_nichto(context) {
+    yield semantic_invoke_id(86, context)
+}
+
+export craft sem_0087_bezdna_otchayaniya(context) {
+    yield semantic_invoke_id(87, context)
+}
+
+export craft sem_0088_propast(context) {
+    yield semantic_invoke_id(88, context)
+}
+
+export craft sem_0089_proval(context) {
+    yield semantic_invoke_id(89, context)
+}
+
+export craft sem_0090_raskol_zemli(context) {
+    yield semantic_invoke_id(90, context)
+}
+
+export craft sem_0091_treshchina(context) {
+    yield semantic_invoke_id(91, context)
+}
+
+export craft sem_0092_demonologiya(context) {
+    yield semantic_invoke_id(92, context)
+}
+
+export craft sem_0093_grimuar(context) {
+    yield semantic_invoke_id(93, context)
+}
+
+export craft sem_0094_solomonov_klyuch(context) {
+    yield semantic_invoke_id(94, context)
+}
+
+export craft sem_0095_mal_y_klyuch_solomona(context) {
+    yield semantic_invoke_id(95, context)
+}
+
+export craft sem_0096_go_tiya(context) {
+    yield semantic_invoke_id(96, context)
+}
+
+export craft sem_0097_ars_go_tiya(context) {
+    yield semantic_invoke_id(97, context)
+}
+
+export craft sem_0098_pechat_solomona(context) {
+    yield semantic_invoke_id(98, context)
+}
+
+export craft sem_0099_pentagramma(context) {
+    yield semantic_invoke_id(99, context)
+}
+
+export craft sem_0100_perevyornut_y_krest(context) {
+    yield semantic_invoke_id(100, context)
+}
+
+export craft sem_0101_perevyornut_y_pentagramm(context) {
+    yield semantic_invoke_id(101, context)
+}
+
+export craft sem_0102_sigil(context) {
+    yield semantic_invoke_id(102, context)
+}
+
+export craft sem_0103_run(context) {
+    yield semantic_invoke_id(103, context)
+}
+
+export craft sem_0104_runn_y_krug(context) {
+    yield semantic_invoke_id(104, context)
+}
+
+export craft sem_0105_altar(context) {
+    yield semantic_invoke_id(105, context)
+}
+
+export craft sem_0106_svechi(context) {
+    yield semantic_invoke_id(106, context)
+}
+
+export craft sem_0107_chyornaya_svecha(context) {
+    yield semantic_invoke_id(107, context)
+}
+
+export craft sem_0108_sol(context) {
+    yield semantic_invoke_id(108, context)
+}
+
+export craft sem_0109_mel(context) {
+    yield semantic_invoke_id(109, context)
+}
+
+export craft sem_0110_krug_zashchit(context) {
+    yield semantic_invoke_id(110, context)
+}
+
+export craft sem_0111_zerkalo(context) {
+    yield semantic_invoke_id(111, context)
+}
+
+export craft sem_0112_otrazhenie(context) {
+    yield semantic_invoke_id(112, context)
+}
+
+export craft sem_0113_khrustaln_y_shar(context) {
+    yield semantic_invoke_id(113, context)
+}
+
+export craft sem_0114_mayatnik(context) {
+    yield semantic_invoke_id(114, context)
+}
+
+export craft sem_0115_doska_uidzhi(context) {
+    yield semantic_invoke_id(115, context)
+}
+
+export craft sem_0116_planshetka(context) {
+    yield semantic_invoke_id(116, context)
+}
+
+export craft sem_0117_avtomaticheskoe_pismo(context) {
+    yield semantic_invoke_id(117, context)
+}
+
+export craft sem_0118_obereg(context) {
+    yield semantic_invoke_id(118, context)
+}
+
+export craft sem_0119_amulet(context) {
+    yield semantic_invoke_id(119, context)
+}
+
+export craft sem_0120_talisman(context) {
+    yield semantic_invoke_id(120, context)
+}
+
+export craft sem_0121_ladanka(context) {
+    yield semantic_invoke_id(121, context)
+}
+
+export craft sem_0122_teln_y_krest(context) {
+    yield semantic_invoke_id(122, context)
+}
+
+export craft sem_0123_raspyatie(context) {
+    yield semantic_invoke_id(123, context)
+}
+
+export craft sem_0124_kadilo(context) {
+    yield semantic_invoke_id(124, context)
+}
+
+export craft sem_0125_kolokol(context) {
+    yield semantic_invoke_id(125, context)
+}
+
+export craft sem_0126_zvonnitsa(context) {
+    yield semantic_invoke_id(126, context)
+}
+
+export craft sem_0127_kropilo(context) {
+    yield semantic_invoke_id(127, context)
+}
+
+export craft sem_0128_trebnik(context) {
+    yield semantic_invoke_id(128, context)
+}
+
+export craft sem_0129_psalt_r(context) {
+    yield semantic_invoke_id(129, context)
+}
+
+export craft sem_0130_evangelie(context) {
+    yield semantic_invoke_id(130, context)
+}
+
+export craft sem_0131_sklyanka(context) {
+    yield semantic_invoke_id(131, context)
+}
+
+export craft sem_0132_kotyol(context) {
+    yield semantic_invoke_id(132, context)
+}
+
+export craft sem_0133_tsepi(context) {
+    yield semantic_invoke_id(133, context)
+}
+
+export craft sem_0134_kandal(context) {
+    yield semantic_invoke_id(134, context)
+}
+
+export craft sem_0135_roga(context) {
+    yield semantic_invoke_id(135, context)
+}
+
+export craft sem_0136_kop_ta(context) {
+    yield semantic_invoke_id(136, context)
+}
+
+export craft sem_0137_khvost(context) {
+    yield semantic_invoke_id(137, context)
+}
+
+export craft sem_0138_kl_ki(context) {
+    yield semantic_invoke_id(138, context)
+}
+
+export craft sem_0139_kogti(context) {
+    yield semantic_invoke_id(139, context)
+}
+
+export craft sem_0140_kr_lya_letuchey_m_shi(context) {
+    yield semantic_invoke_id(140, context)
+}
+
+export craft sem_0141_pereponki(context) {
+    yield semantic_invoke_id(141, context)
+}
+
+export craft sem_0142_rogat_y_shlem(context) {
+    yield semantic_invoke_id(142, context)
+}
+
+export craft sem_0143_trezubets(context) {
+    yield semantic_invoke_id(143, context)
+}
+
+export craft sem_0144_vil(context) {
+    yield semantic_invoke_id(144, context)
+}
+
+export craft sem_0145_kosa(context) {
+    yield semantic_invoke_id(145, context)
+}
+
+export craft sem_0146_serp(context) {
+    yield semantic_invoke_id(146, context)
+}
+
+export craft sem_0147_cherep(context) {
+    yield semantic_invoke_id(147, context)
+}
+
+export craft sem_0148_kosti(context) {
+    yield semantic_invoke_id(148, context)
+}
+
+export craft sem_0149_grob(context) {
+    yield semantic_invoke_id(149, context)
+}
+
+export craft sem_0150_sarkofag(context) {
+    yield semantic_invoke_id(150, context)
+}
+
+export craft sem_0151_kzortsizm(context) {
+    yield semantic_invoke_id(151, context)
+}
+
+export craft sem_0152_ritual_izgnaniya(context) {
+    yield semantic_invoke_id(152, context)
+}
+
+export craft sem_0153_chin_kzortsizma(context) {
+    yield semantic_invoke_id(153, context)
+}
+
+export craft sem_0154_otchitka(context) {
+    yield semantic_invoke_id(154, context)
+}
+
+export craft sem_0155_zaklinanie(context) {
+    yield semantic_invoke_id(155, context)
+}
+
+export craft sem_0156_anafema(context) {
+    yield semantic_invoke_id(156, context)
+}
+
+export craft sem_0157_chyornaya_messa(context) {
+    yield semantic_invoke_id(157, context)
+}
+
+export craft sem_0158_koven(context) {
+    yield semantic_invoke_id(158, context)
+}
+
+export craft sem_0159_shabash(context) {
+    yield semantic_invoke_id(159, context)
+}
+
+export craft sem_0160_spiritizm(context) {
+    yield semantic_invoke_id(160, context)
+}
+
+export craft sem_0161_v_zov_dukhov(context) {
+    yield semantic_invoke_id(161, context)
+}
+
+export craft sem_0162_nekromantiya(context) {
+    yield semantic_invoke_id(162, context)
+}
+
+export craft sem_0163_okkultizm(context) {
+    yield semantic_invoke_id(163, context)
+}
+
+export craft sem_0164_zoterika(context) {
+    yield semantic_invoke_id(164, context)
+}
+
+export craft sem_0165_tenevaya_storona(context) {
+    yield semantic_invoke_id(165, context)
+}
+
+export craft sem_0166_porcha(context) {
+    yield semantic_invoke_id(166, context)
+}
+
+export craft sem_0167_proklyatie(context) {
+    yield semantic_invoke_id(167, context)
+}
+
+export craft sem_0168_sglaz(context) {
+    yield semantic_invoke_id(168, context)
+}
+
+export craft sem_0169_vudu(context) {
+    yield semantic_invoke_id(169, context)
+}
+
+export craft sem_0170_magiya_krovi(context) {
+    yield semantic_invoke_id(170, context)
+}
+
+export craft sem_0171_zhertvoprinoshenie(context) {
+    yield semantic_invoke_id(171, context)
+}
+
+export craft sem_0172_gregor(context) {
+    yield semantic_invoke_id(172, context)
+}
+
+export craft sem_0173_trans(context) {
+    yield semantic_invoke_id(173, context)
+}
+
+export craft sem_0174_astral(context) {
+    yield semantic_invoke_id(174, context)
+}
+
+export craft sem_0175_razvoploshchenie(context) {
+    yield semantic_invoke_id(175, context)
+}
+
+export craft sem_0176_podmena(context) {
+    yield semantic_invoke_id(176, context)
+}
+
+export craft sem_0177_krazha_dushi(context) {
+    yield semantic_invoke_id(177, context)
+}
+
+export craft sem_0178_dogovor_s_dyavolom(context) {
+    yield semantic_invoke_id(178, context)
+}
+
+export craft sem_0179_raspiska_krovyu(context) {
+    yield semantic_invoke_id(179, context)
+}
+
+export craft sem_0180_prodazha_dushi(context) {
+    yield semantic_invoke_id(180, context)
+}
+
+export craft sem_0181_sdelka(context) {
+    yield semantic_invoke_id(181, context)
+}
+
+export craft sem_0182_rasplata(context) {
+    yield semantic_invoke_id(182, context)
+}
+
+export craft sem_0183_dolg(context) {
+    yield semantic_invoke_id(183, context)
+}
+
+export craft sem_0184_molitva(context) {
+    yield semantic_invoke_id(184, context)
+}
+
+export craft sem_0185_zagovor(context) {
+    yield semantic_invoke_id(185, context)
+}
+
+export craft sem_0186_ochishchenie(context) {
+    yield semantic_invoke_id(186, context)
+}
+
+export craft sem_0187_lyutsiferianstvo(context) {
+    yield semantic_invoke_id(187, context)
+}
+
+export craft sem_0188_satanizm(context) {
+    yield semantic_invoke_id(188, context)
+}
+
+export craft sem_0189_teofagiya(context) {
+    yield semantic_invoke_id(189, context)
+}
+
+export craft sem_0190_bogokhulstvo(context) {
+    yield semantic_invoke_id(190, context)
+}
+
+export craft sem_0191_svyatotatstvo(context) {
+    yield semantic_invoke_id(191, context)
+}
+
+export craft sem_0192_oskvernenie(context) {
+    yield semantic_invoke_id(192, context)
+}
+
+export craft sem_0193_koshchunstvo(context) {
+    yield semantic_invoke_id(193, context)
+}
+
+export craft sem_0194_otrechenie(context) {
+    yield semantic_invoke_id(194, context)
+}
+
+export craft sem_0195_verootstupnichestvo(context) {
+    yield semantic_invoke_id(195, context)
+}
+
+export craft sem_0196_eres(context) {
+    yield semantic_invoke_id(196, context)
+}
+
+export craft sem_0197_skhizma(context) {
+    yield semantic_invoke_id(197, context)
+}
+
+export craft sem_0198_anafematstvovanie(context) {
+    yield semantic_invoke_id(198, context)
+}
+
+export craft sem_0199_izgnanie_iz_khrama(context) {
+    yield semantic_invoke_id(199, context)
+}
+
+export craft sem_0200_krov_na_poroge(context) {
+    yield semantic_invoke_id(200, context)
+}
+
+export craft sem_0201_sheptunya(context) {
+    yield semantic_invoke_id(201, context)
+}
+
+export craft sem_0202_znakhar(context) {
+    yield semantic_invoke_id(202, context)
+}
+
+export craft sem_0203_vedmak(context) {
+    yield semantic_invoke_id(203, context)
+}
+
+export craft sem_0204_koldun(context) {
+    yield semantic_invoke_id(204, context)
+}
+
+export craft sem_0205_chernoknizhnik(context) {
+    yield semantic_invoke_id(205, context)
+}
+
+export craft sem_0206_charodey(context) {
+    yield semantic_invoke_id(206, context)
+}
+
+export craft sem_0207_zhrets(context) {
+    yield semantic_invoke_id(207, context)
+}
+
+export craft sem_0208_druid(context) {
+    yield semantic_invoke_id(208, context)
+}
+
+export craft sem_0209_shaman(context) {
+    yield semantic_invoke_id(209, context)
+}
+
+export craft sem_0210_medium(context) {
+    yield semantic_invoke_id(210, context)
+}
+
+export craft sem_0211_orakul(context) {
+    yield semantic_invoke_id(211, context)
+}
+
+export craft sem_0212_proritsatel(context) {
+    yield semantic_invoke_id(212, context)
+}
+
+export craft sem_0213_gadanie(context) {
+    yield semantic_invoke_id(213, context)
+}
+
+export craft sem_0214_taro(context) {
+    yield semantic_invoke_id(214, context)
+}
+
+export craft sem_0215_vedmin_chas(context) {
+    yield semantic_invoke_id(215, context)
+}
+
+export craft sem_0216_chas_volka(context) {
+    yield semantic_invoke_id(216, context)
+}
+
+export craft sem_0217_poltergeyst(context) {
+    yield semantic_invoke_id(217, context)
+}
+
+export craft sem_0218_lyarva(context) {
+    yield semantic_invoke_id(218, context)
+}
+
+export craft sem_0219_fantom(context) {
+    yield semantic_invoke_id(219, context)
+}
+
+export craft sem_0220_fantom(context) {
+    yield semantic_invoke_id(220, context)
+}
+
+export craft sem_0221_prizrak(context) {
+    yield semantic_invoke_id(221, context)
+}
+
+export craft sem_0222_ten(context) {
+    yield semantic_invoke_id(222, context)
+}
+
+export craft sem_0223_mertvets(context) {
+    yield semantic_invoke_id(223, context)
+}
+
+export craft sem_0224_up_r(context) {
+    yield semantic_invoke_id(224, context)
+}
+
+export craft sem_0225_vurdalak(context) {
+    yield semantic_invoke_id(225, context)
+}
+
+export craft sem_0226_gul(context) {
+    yield semantic_invoke_id(226, context)
+}
+
+export craft sem_0227_banshi(context) {
+    yield semantic_invoke_id(227, context)
+}
+
+export craft sem_0228_dibbuk(context) {
+    yield semantic_invoke_id(228, context)
+}
+
+export craft sem_0229_ifrit(context) {
+    yield semantic_invoke_id(229, context)
+}
+
+export craft sem_0230_dzhinn(context) {
+    yield semantic_invoke_id(230, context)
+}
+
+export craft sem_0231_marit(context) {
+    yield semantic_invoke_id(231, context)
+}
+
+export craft sem_0232_oni(context) {
+    yield semantic_invoke_id(232, context)
+}
+
+export craft sem_0233_yokay(context) {
+    yield semantic_invoke_id(233, context)
+}
+
+export craft sem_0234_vendigo(context) {
+    yield semantic_invoke_id(234, context)
+}
+
+export craft sem_0235_navi(context) {
+    yield semantic_invoke_id(235, context)
+}
+
+export craft sem_0236_mara(context) {
+    yield semantic_invoke_id(236, context)
+}
+
+export craft sem_0237_kikimora(context) {
+    yield semantic_invoke_id(237, context)
+}
+
+export craft sem_0238_leshiy(context) {
+    yield semantic_invoke_id(238, context)
+}
+
+export craft sem_0239_domovoy(context) {
+    yield semantic_invoke_id(239, context)
+}
+
+export craft sem_0240_gorgulya(context) {
+    yield semantic_invoke_id(240, context)
+}
+
+export craft sem_0241_khimera(context) {
+    yield semantic_invoke_id(241, context)
+}
+
+export craft sem_0242_vasilisk(context) {
+    yield semantic_invoke_id(242, context)
+}
+
+export craft sem_0243_mantikora(context) {
+    yield semantic_invoke_id(243, context)
+}
+
+export craft sem_0244_tserber(context) {
+    yield semantic_invoke_id(244, context)
+}
+
+export craft sem_0245_kharon(context) {
+    yield semantic_invoke_id(245, context)
+}
+
+export craft sem_0246_zmiy(context) {
+    yield semantic_invoke_id(246, context)
+}
+
+export craft sem_0247_drakon(context) {
+    yield semantic_invoke_id(247, context)
+}
+
+export craft sem_0248_ekhidna(context) {
+    yield semantic_invoke_id(248, context)
+}
+
+export craft sem_0249_gidra(context) {
+    yield semantic_invoke_id(249, context)
+}
+
+export craft sem_0250_gorgona(context) {
+    yield semantic_invoke_id(250, context)
+}
+
+export craft sem_0251_meduza(context) {
+    yield semantic_invoke_id(251, context)
+}
+
+export craft sem_0252_furii(context) {
+    yield semantic_invoke_id(252, context)
+}
+
+export craft sem_0253_rinii(context) {
+    yield semantic_invoke_id(253, context)
+}
+
+export craft sem_0254_gomunkul(context) {
+    yield semantic_invoke_id(254, context)
+}
+
+export craft sem_0255_golem(context) {
+    yield semantic_invoke_id(255, context)
+}
+
+export craft sem_0256_zombi(context) {
+    yield semantic_invoke_id(256, context)
+}
+
+export craft sem_0257_revenant(context) {
+    yield semantic_invoke_id(257, context)
+}
+
+export craft sem_0258_lich(context) {
+    yield semantic_invoke_id(258, context)
+}
+
+export craft sem_0259_prizrachn_y_vsadnik(context) {
+    yield semantic_invoke_id(259, context)
+}
+
+export craft sem_0260_dikaya_okhota(context) {
+    yield semantic_invoke_id(260, context)
+}
+
+export craft sem_0261_chyorn_y_pyos(context) {
+    yield semantic_invoke_id(261, context)
+}
+
+export craft sem_0262_adskaya_gonchaya(context) {
+    yield semantic_invoke_id(262, context)
+}
+
+export craft sem_0263_doppelganger(context) {
+    yield semantic_invoke_id(263, context)
+}
+
+export craft sem_0264_dvoynik(context) {
+    yield semantic_invoke_id(264, context)
+}
+
+export craft sem_0265_voron_na_kreste(context) {
+    yield semantic_invoke_id(265, context)
+}
+
+export craft sem_0266_chumnoy_doktor(context) {
+    yield semantic_invoke_id(266, context)
+}
+
+export craft sem_0267_tserberov_lay(context) {
+    yield semantic_invoke_id(267, context)
+}
+
+export craft sem_0268_chyorn_y_kot(context) {
+    yield semantic_invoke_id(268, context)
+}
+
+export craft sem_0269_voron(context) {
+    yield semantic_invoke_id(269, context)
+}
+
+export craft sem_0270_sov(context) {
+    yield semantic_invoke_id(270, context)
+}
+
+export craft sem_0271_mukhi(context) {
+    yield semantic_invoke_id(271, context)
+}
+
+export craft sem_0272_chervi(context) {
+    yield semantic_invoke_id(272, context)
+}
+
+export craft sem_0273_inkvizitsiya(context) {
+    yield semantic_invoke_id(273, context)
+}
+
+export craft sem_0274_molot_vedm(context) {
+    yield semantic_invoke_id(274, context)
+}
+
+export craft sem_0275_svyataya_voda(context) {
+    yield semantic_invoke_id(275, context)
+}
+
+export craft sem_0276_ladan(context) {
+    yield semantic_invoke_id(276, context)
+}
+
+export craft sem_0277_blagovoniya(context) {
+    yield semantic_invoke_id(277, context)
+}
+
+export craft sem_0278_sobor(context) {
+    yield semantic_invoke_id(278, context)
+}
+
+export craft sem_0279_vitrazh(context) {
+    yield semantic_invoke_id(279, context)
+}
+
+export craft sem_0280_rekviem(context) {
+    yield semantic_invoke_id(280, context)
+}
+
+export craft sem_0281_panikhida(context) {
+    yield semantic_invoke_id(281, context)
+}
+
+export craft sem_0282_traur(context) {
+    yield semantic_invoke_id(282, context)
+}
+
+export craft sem_0283_ispoved(context) {
+    yield semantic_invoke_id(283, context)
+}
+
+export craft sem_0284_pokayanie(context) {
+    yield semantic_invoke_id(284, context)
+}
+
+export craft sem_0285_epitimya(context) {
+    yield semantic_invoke_id(285, context)
+}
+
+export craft sem_0286_padenie_angelov(context) {
+    yield semantic_invoke_id(286, context)
+}
+
+export craft sem_0287_grekh(context) {
+    yield semantic_invoke_id(287, context)
+}
+
+export craft sem_0288_gord_nya(context) {
+    yield semantic_invoke_id(288, context)
+}
+
+export craft sem_0289_zavist(context) {
+    yield semantic_invoke_id(289, context)
+}
+
+export craft sem_0290_gnev(context) {
+    yield semantic_invoke_id(290, context)
+}
+
+export craft sem_0291_un_nie(context) {
+    yield semantic_invoke_id(291, context)
+}
+
+export craft sem_0292_alchnost(context) {
+    yield semantic_invoke_id(292, context)
+}
+
+export craft sem_0293_chrevougodie(context) {
+    yield semantic_invoke_id(293, context)
+}
+
+export craft sem_0294_pokhot(context) {
+    yield semantic_invoke_id(294, context)
+}
+
+export craft sem_0295_eretiki(context) {
+    yield semantic_invoke_id(295, context)
+}
+
+export craft sem_0296_nasilniki(context) {
+    yield semantic_invoke_id(296, context)
+}
+
+export craft sem_0297_obmanshchiki(context) {
+    yield semantic_invoke_id(297, context)
+}
+
+export craft sem_0298_predateli(context) {
+    yield semantic_invoke_id(298, context)
+}
+
+export craft sem_0299_pokhoronn_y_zvon(context) {
+    yield semantic_invoke_id(299, context)
+}
+
+export craft sem_0300_proklyat_y_khram(context) {
+    yield semantic_invoke_id(300, context)
+}
+
+export craft sem_0301_apokalipsis(context) {
+    yield semantic_invoke_id(301, context)
+}
+
+export craft sem_0302_vsadniki(context) {
+    yield semantic_invoke_id(302, context)
+}
+
+export craft sem_0303_chuma(context) {
+    yield semantic_invoke_id(303, context)
+}
+
+export craft sem_0304_voyna(context) {
+    yield semantic_invoke_id(304, context)
+}
+
+export craft sem_0305_golod(context) {
+    yield semantic_invoke_id(305, context)
+}
+
+export craft sem_0306_smert(context) {
+    yield semantic_invoke_id(306, context)
+}
+
+export craft sem_0307_armageddon(context) {
+    yield semantic_invoke_id(307, context)
+}
+
+export craft sem_0308_antikhrist(context) {
+    yield semantic_invoke_id(308, context)
+}
+
+export craft sem_0309_lzheprorok(context) {
+    yield semantic_invoke_id(309, context)
+}
+
+export craft sem_0310_vavilonskaya_bludnitsa(context) {
+    yield semantic_invoke_id(310, context)
+}
+
+export craft sem_0311_mor(context) {
+    yield semantic_invoke_id(311, context)
+}
+
+export craft sem_0312_yazva(context) {
+    yield semantic_invoke_id(312, context)
+}
+
+export craft sem_0313_sudn_y_den(context) {
+    yield semantic_invoke_id(313, context)
+}
+
+export craft sem_0314_navazhdenie(context) {
+    yield semantic_invoke_id(314, context)
+}
+
+export craft sem_0315_moroka(context) {
+    yield semantic_invoke_id(315, context)
+}
+
+export craft sem_0316_videniya(context) {
+    yield semantic_invoke_id(316, context)
+}
+
+export craft sem_0317_shepot_v_stenakh(context) {
+    yield semantic_invoke_id(317, context)
+}
+
+export craft sem_0318_stuk_iznutri(context) {
+    yield semantic_invoke_id(318, context)
+}
+
+export craft sem_0319_levitatsiya(context) {
+    yield semantic_invoke_id(319, context)
+}
+
+export craft sem_0320_glossolaliya(context) {
+    yield semantic_invoke_id(320, context)
+}
+
+export craft sem_0321_stigmat(context) {
+    yield semantic_invoke_id(321, context)
+}
+
+export craft sem_0322_ukus(context) {
+    yield semantic_invoke_id(322, context)
+}
+
+export craft sem_0323_tsarapin(context) {
+    yield semantic_invoke_id(323, context)
+}
+
+export craft sem_0324_sinyaki(context) {
+    yield semantic_invoke_id(324, context)
+}
+
+export craft sem_0325_ozhogi(context) {
+    yield semantic_invoke_id(325, context)
+}
+
+export craft sem_0326_zapakh_ser(context) {
+    yield semantic_invoke_id(326, context)
+}
+
+export craft sem_0327_smrad(context) {
+    yield semantic_invoke_id(327, context)
+}
+
+export craft sem_0328_gnil(context) {
+    yield semantic_invoke_id(328, context)
+}
+
+export craft sem_0329_tlenie(context) {
+    yield semantic_invoke_id(329, context)
+}
+
+export craft sem_0330_razlozhenie(context) {
+    yield semantic_invoke_id(330, context)
+}
+
+export craft sem_0331_shorokh_v_temnote(context) {
+    yield semantic_invoke_id(331, context)
+}
+
+export craft sem_0332_kholodnoe_d_khanie(context) {
+    yield semantic_invoke_id(332, context)
+}
+
+export craft sem_0333_chuzhoy_golos(context) {
+    yield semantic_invoke_id(333, context)
+}
+
+export craft sem_0334_dvoynoy_golos(context) {
+    yield semantic_invoke_id(334, context)
+}
+
+export craft sem_0335_r_chanie(context) {
+    yield semantic_invoke_id(335, context)
+}
+
+export craft sem_0336_skrezhet(context) {
+    yield semantic_invoke_id(336, context)
+}
+
+export craft sem_0337_voy(context) {
+    yield semantic_invoke_id(337, context)
+}
+
+export craft sem_0338_ten_v_uglu(context) {
+    yield semantic_invoke_id(338, context)
+}
+
+export craft sem_0339_teni_proshlogo(context) {
+    yield semantic_invoke_id(339, context)
+}
+
+export craft sem_0340_pechat_zverya(context) {
+    yield semantic_invoke_id(340, context)
+}
+
+export craft sem_0341_shestsot_shestdesyat_shest(context) {
+    yield semantic_invoke_id(341, context)
+}
+
+export craft sem_0342_yabloko_razdora(context) {
+    yield semantic_invoke_id(342, context)
+}
+
+export craft sem_0343_zmein_y_yaz_k(context) {
+    yield semantic_invoke_id(343, context)
+}
+
+export craft sem_0344_razdvoenn_y_khvost(context) {
+    yield semantic_invoke_id(344, context)
+}
+
+export craft sem_0345_slepota(context) {
+    yield semantic_invoke_id(345, context)
+}
+
+export craft sem_0346_nemota(context) {
+    yield semantic_invoke_id(346, context)
+}
+
+export craft sem_0347_sudorogi(context) {
+    yield semantic_invoke_id(347, context)
+}
+
+export craft sem_0348_konvulsii(context) {
+    yield semantic_invoke_id(348, context)
+}
+
+export craft sem_0349_somnambulizm(context) {
+    yield semantic_invoke_id(349, context)
+}
+
+export craft sem_0350_isteriya(context) {
+    yield semantic_invoke_id(350, context)
+}
+
+export craft sem_0351_katalepsiya(context) {
+    yield semantic_invoke_id(351, context)
+}
+
+export craft sem_0352_obmorok(context) {
+    yield semantic_invoke_id(352, context)
+}
+
+export craft sem_0353_koshmar(context) {
+    yield semantic_invoke_id(353, context)
+}
+
+export craft sem_0354_sonn_y_paralich(context) {
+    yield semantic_invoke_id(354, context)
+}
+
+export craft sem_0355_gallyutsinatsii(context) {
+    yield semantic_invoke_id(355, context)
+}
+
+export craft sem_0356_koshmarn_y_son(context) {
+    yield semantic_invoke_id(356, context)
+}
+
+export craft sem_0357_bessonnitsa(context) {
+    yield semantic_invoke_id(357, context)
+}
+
+export craft sem_0358_bred(context) {
+    yield semantic_invoke_id(358, context)
+}
+
+export craft sem_0359_pomeshatelstvo(context) {
+    yield semantic_invoke_id(359, context)
+}
+
+export craft sem_0360_bezumie(context) {
+    yield semantic_invoke_id(360, context)
+}
+
+export craft sem_0361_bez_skhodnost(context) {
+    yield semantic_invoke_id(361, context)
+}
+
+export craft sem_0362_toska(context) {
+    yield semantic_invoke_id(362, context)
+}
+
+export craft sem_0363_zhut(context) {
+    yield semantic_invoke_id(363, context)
+}
+
+export craft sem_0364_trepet(context) {
+    yield semantic_invoke_id(364, context)
+}
+
+export craft sem_0365_oznob(context) {
+    yield semantic_invoke_id(365, context)
+}
+
+export craft sem_0366_murashki(context) {
+    yield semantic_invoke_id(366, context)
+}
+
+export craft sem_0367_ledyanoy_pot(context) {
+    yield semantic_invoke_id(367, context)
+}
+
+export craft sem_0368_uchashchyonnoe_serdtsebienie(context) {
+    yield semantic_invoke_id(368, context)
+}
+
+export craft sem_0369_panika(context) {
+    yield semantic_invoke_id(369, context)
+}
+
+export craft sem_0370_uzhas(context) {
+    yield semantic_invoke_id(370, context)
+}
+
+export craft sem_0371_raspad(context) {
+    yield semantic_invoke_id(371, context)
+}
+
+export craft sem_0372_krakh(context) {
+    yield semantic_invoke_id(372, context)
+}
+
+export craft sem_0373_gibel(context) {
+    yield semantic_invoke_id(373, context)
+}
+
+export craft sem_0374_obrechyonnost(context) {
+    yield semantic_invoke_id(374, context)
+}
+
+export craft sem_0375_sera(context) {
+    yield semantic_invoke_id(375, context)
+}
+
+export craft sem_0376_zola(context) {
+    yield semantic_invoke_id(376, context)
+}
+
+export craft sem_0377_pol_n(context) {
+    yield semantic_invoke_id(377, context)
+}
+
+export craft sem_0378_osinov_y_kol(context) {
+    yield semantic_invoke_id(378, context)
+}
+
+export craft sem_0379_serebro(context) {
+    yield semantic_invoke_id(379, context)
+}
+
+export craft sem_0380_chesnok(context) {
+    yield semantic_invoke_id(380, context)
+}
+
+export craft sem_0381_verbena(context) {
+    yield semantic_invoke_id(381, context)
+}
+
+export craft sem_0382_belladonna(context) {
+    yield semantic_invoke_id(382, context)
+}
+
+export craft sem_0383_mandragora(context) {
+    yield semantic_invoke_id(383, context)
+}
+
+export craft sem_0384_durman(context) {
+    yield semantic_invoke_id(384, context)
+}
+
+export craft sem_0385_belena(context) {
+    yield semantic_invoke_id(385, context)
+}
+
+export craft sem_0386_akonit(context) {
+    yield semantic_invoke_id(386, context)
+}
+
+export craft sem_0387_volchi_yagod(context) {
+    yield semantic_invoke_id(387, context)
+}
+
+export craft sem_0388_yad(context) {
+    yield semantic_invoke_id(388, context)
+}
+
+export craft sem_0389_otrava(context) {
+    yield semantic_invoke_id(389, context)
+}
+
+export craft sem_0390_pepel(context) {
+    yield semantic_invoke_id(390, context)
+}
+
+export craft sem_0391_ugli(context) {
+    yield semantic_invoke_id(391, context)
+}
+
+export craft sem_0392_plamya(context) {
+    yield semantic_invoke_id(392, context)
+}
+
+export craft sem_0393_lava(context) {
+    yield semantic_invoke_id(393, context)
+}
+
+export craft sem_0394_d_m(context) {
+    yield semantic_invoke_id(394, context)
+}
+
+export craft sem_0395_kopot(context) {
+    yield semantic_invoke_id(395, context)
+}
+
+export craft sem_0396_sazha(context) {
+    yield semantic_invoke_id(396, context)
+}
+
+export craft sem_0397_ugar(context) {
+    yield semantic_invoke_id(397, context)
+}
+
+export craft sem_0398_molniya(context) {
+    yield semantic_invoke_id(398, context)
+}
+
+export craft sem_0399_grom(context) {
+    yield semantic_invoke_id(399, context)
+}
+
+export craft sem_0400_p_tki(context) {
+    yield semantic_invoke_id(400, context)
+}
+
+export craft sem_0401_muki(context) {
+    yield semantic_invoke_id(401, context)
+}
+
+export craft sem_0402_topor_palacha(context) {
+    yield semantic_invoke_id(402, context)
+}
+
+export craft sem_0403_shafot(context) {
+    yield semantic_invoke_id(403, context)
+}
+
+export craft sem_0404_viselitsa(context) {
+    yield semantic_invoke_id(404, context)
+}
+
+export craft sem_0405_d_ba(context) {
+    yield semantic_invoke_id(405, context)
+}
+
+export craft sem_0406_zheleznaya_deva(context) {
+    yield semantic_invoke_id(406, context)
+}
+
+export craft sem_0407_kostyor(context) {
+    yield semantic_invoke_id(407, context)
+}
+
+export craft sem_0408_autodafe(context) {
+    yield semantic_invoke_id(408, context)
+}
+
+export craft sem_0409_pepelishche(context) {
+    yield semantic_invoke_id(409, context)
+}
+
+export craft sem_0410_gar(context) {
+    yield semantic_invoke_id(410, context)
+}
+
+export craft sem_0411_vopli(context) {
+    yield semantic_invoke_id(411, context)
+}
+
+export craft sem_0412_ston(context) {
+    yield semantic_invoke_id(412, context)
+}
+
+export craft sem_0413_skrezhet_zubov(context) {
+    yield semantic_invoke_id(413, context)
+}
+
+export craft sem_0414_tma(context) {
+    yield semantic_invoke_id(414, context)
+}
+
+export craft sem_0415_mrak(context) {
+    yield semantic_invoke_id(415, context)
+}
+
+export craft sem_0416_sumerki(context) {
+    yield semantic_invoke_id(416, context)
+}
+
+export craft sem_0417_zatmenie(context) {
+    yield semantic_invoke_id(417, context)
+}
+
+export craft sem_0418_polnoch(context) {
+    yield semantic_invoke_id(418, context)
+}
+
+export craft sem_0419_sklep(context) {
+    yield semantic_invoke_id(419, context)
+}
+
+export craft sem_0420_katakomb(context) {
+    yield semantic_invoke_id(420, context)
+}
+
+export craft sem_0421_mogila(context) {
+    yield semantic_invoke_id(421, context)
+}
+
+export craft sem_0422_prakh(context) {
+    yield semantic_invoke_id(422, context)
+}
+
+export craft sem_0423_tuman(context) {
+    yield semantic_invoke_id(423, context)
+}
+
+export craft sem_0424_moros(context) {
+    yield semantic_invoke_id(424, context)
+}
+
+export craft sem_0425_groza(context) {
+    yield semantic_invoke_id(425, context)
+}
+
+export craft sem_0426_chyornaya_voda(context) {
+    yield semantic_invoke_id(426, context)
+}
+
+export craft sem_0427_omut(context) {
+    yield semantic_invoke_id(427, context)
+}
+
+export craft sem_0428_tryasina(context) {
+    yield semantic_invoke_id(428, context)
+}
+
+export craft sem_0429_boloto(context) {
+    yield semantic_invoke_id(429, context)
+}
+
+export craft sem_0430_pautina(context) {
+    yield semantic_invoke_id(430, context)
+}
+
+export craft sem_0431_vozmezdie(context) {
+    yield semantic_invoke_id(431, context)
+}
+
+export craft sem_0432_kara(context) {
+    yield semantic_invoke_id(432, context)
+}
+
+export craft sem_0433_faust(context) {
+    yield semantic_invoke_id(433, context)
+}
+
+export craft sem_0434_mefistofel(context) {
+    yield semantic_invoke_id(434, context)
+}
+
+export craft sem_0435_proklyat_y_rod(context) {
+    yield semantic_invoke_id(435, context)
+}
+
+export craft sem_0436_rodovoe_proklyatie(context) {
+    yield semantic_invoke_id(436, context)
+}
+
+export craft sem_0437_klipot(context) {
+    yield semantic_invoke_id(437, context)
+}
+
+export craft sem_0438_alkhimiya(context) {
+    yield semantic_invoke_id(438, context)
+}
+
+export craft sem_0439_filosofskiy_kamen(context) {
+    yield semantic_invoke_id(439, context)
+}
+
+export craft sem_0440_liksir(context) {
+    yield semantic_invoke_id(440, context)
+}
+
+export craft sem_0441_demon(context) {
+    yield semantic_invoke_id(441, context)
+}
+
+export craft sem_0442_demon(context) {
+    yield semantic_invoke_id(442, context)
+}
+
+export craft sem_0443_dukh(context) {
+    yield semantic_invoke_id(443, context)
+}
+
+export craft sem_0444_dukhi(context) {
+    yield semantic_invoke_id(444, context)
+}
+
+export craft sem_0445_zloy_dukh(context) {
+    yield semantic_invoke_id(445, context)
+}
+
+export craft sem_0446_nechist(context) {
+    yield semantic_invoke_id(446, context)
+}
+
+export craft sem_0447_chyort(context) {
+    yield semantic_invoke_id(447, context)
+}
+
+export craft sem_0448_chert(context) {
+    yield semantic_invoke_id(448, context)
+}
+
+export craft sem_0449_bes(context) {
+    yield semantic_invoke_id(449, context)
+}
+
+export craft sem_0450_bes(context) {
+    yield semantic_invoke_id(450, context)
+}
+
+export craft sem_0451_kzortsist(context) {
+    yield semantic_invoke_id(451, context)
+}
+
+export craft sem_0452_khrip(context) {
+    yield semantic_invoke_id(452, context)
+}
+
+export craft sem_0453_strakh(context) {
+    yield semantic_invoke_id(453, context)
+}
+
+export craft sem_0454_krov(context) {
+    yield semantic_invoke_id(454, context)
+}
+
+export craft sem_0455_kol(context) {
+    yield semantic_invoke_id(455, context)
+}
+
+export craft sem_0456_shyopot(context) {
+    yield semantic_invoke_id(456, context)
+}
+
+export craft sem_0457_shepot(context) {
+    yield semantic_invoke_id(457, context)
+}
+
+export craft sem_0458_vopl(context) {
+    yield semantic_invoke_id(458, context)
+}
+
+export craft sem_0459_stuk(context) {
+    yield semantic_invoke_id(459, context)
+}
+
+export craft sem_0460_shum(context) {
+    yield semantic_invoke_id(460, context)
+}
+
+export craft sem_0461_tresk(context) {
+    yield semantic_invoke_id(461, context)
+}
+
+export craft sem_0462_voron(context) {
+    yield semantic_invoke_id(462, context)
+}
+
+export craft sem_0463_sova(context) {
+    yield semantic_invoke_id(463, context)
+}
+
+export craft sem_0464_cherv(context) {
+    yield semantic_invoke_id(464, context)
+}
+
+export craft sem_0465_mukha(context) {
+    yield semantic_invoke_id(465, context)
+}
+
+export craft sem_0466_znamenie(context) {
+    yield semantic_invoke_id(466, context)
+}
+
+export craft sem_0467_potustoronniy_mir(context) {
+    yield semantic_invoke_id(467, context)
+}
+
+export craft sem_0468_zagrobn_y_mir(context) {
+    yield semantic_invoke_id(468, context)
+}
+
+export craft sem_0469_nechistaya_sila(context) {
+    yield semantic_invoke_id(469, context)
+}
+
+export craft sem_0470_porochn_y_krug(context) {
+    yield semantic_invoke_id(470, context)
+}
+
+export craft sem_0471_chyorn_y_ritual(context) {
+    yield semantic_invoke_id(471, context)
+}
+
+export craft sem_0472_chyornaya_magiya(context) {
+    yield semantic_invoke_id(472, context)
+}
+
+export craft sem_0473_chyornaya_kniga(context) {
+    yield semantic_invoke_id(473, context)
+}
+
+export craft sem_0474_kniga_myortv_kh(context) {
+    yield semantic_invoke_id(474, context)
+}
+
+export craft sem_0475_gadatelnaya_doska(context) {
+    yield semantic_invoke_id(475, context)
+}
+
+export craft sem_0476_obryad(context) {
+    yield semantic_invoke_id(476, context)
+}
+
+export craft sem_0477_obryad(context) {
+    yield semantic_invoke_id(477, context)
+}
+
+export craft sem_0478_oderzhimost_demonom(context) {
+    yield semantic_invoke_id(478, context)
+}
+
+export craft sem_0479_izgnanie_besov(context) {
+    yield semantic_invoke_id(479, context)
+}
+
+export craft sem_0480_demonicheskoe_vliyanie(context) {
+    yield semantic_invoke_id(480, context)
+}
+
+export craft sem_0481_tyomnaya_sushchnost(context) {
+    yield semantic_invoke_id(481, context)
+}
+
+export craft sem_0482_sushchnost(context) {
+    yield semantic_invoke_id(482, context)
+}
+
+export craft sem_0483_priz_v(context) {
+    yield semantic_invoke_id(483, context)
+}
+
+export craft sem_0484_proklyataya_zemlya(context) {
+    yield semantic_invoke_id(484, context)
+}
+
+export craft sem_0485_prizrachn_y_dom(context) {
+    yield semantic_invoke_id(485, context)
+}
+
+export craft sem_0486_zabroshennaya_tserkov(context) {
+    yield semantic_invoke_id(486, context)
+}
+
+export craft sem_0487_polnochn_y_kolokol(context) {
+    yield semantic_invoke_id(487, context)
+}

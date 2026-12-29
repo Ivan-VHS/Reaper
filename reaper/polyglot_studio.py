@@ -525,8 +525,13 @@ def _write_text(path: Path, content: str) -> None:
     path.write_text(content, encoding="utf-8", newline="\n")
 
 
-def launch_gui(workspace: Path | None = None) -> int:
-    """Start the Tk desktop shell; imported lazily so the core remains headless-testable."""
+def launch_gui(
+    workspace: Path | None = None,
+    *,
+    parent=None,
+    host=None,
+):
+    """Embed Polyglot Studio into Reaper Studio; standalone calls delegate to the same host."""
     try:
         import tkinter as tk
         from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -534,11 +539,17 @@ def launch_gui(workspace: Path | None = None) -> int:
         raise StudioError("Tkinter is required for the desktop interface") from error
 
     class PolyglotWindow:
-        def __init__(self, root: tk.Tk) -> None:
+        def __init__(self, root, *, parent=None, host=None) -> None:
             self.root = root
-            self.root.title(f"{APP_TITLE} · {APP_VERSION}")
-            self.root.geometry("1660x1000")
-            self.root.minsize(1180, 760)
+            self.host = host or root
+            self.parent = parent
+            self.embedded = parent is not None
+            self.container = ttk.Frame(parent if parent is not None else root)
+            self.container.pack(fill="both", expand=True)
+            if not self.embedded:
+                self.root.title(f"{APP_TITLE} · {APP_VERSION}")
+                self.root.geometry("1660x1000")
+                self.root.minsize(1180, 760)
             self.workspace: Path | None = None
             self.open_buffers: dict[str, tk.Text] = {}
             self.buffer_frames: dict[str, ttk.Frame] = {}
@@ -562,30 +573,26 @@ def launch_gui(workspace: Path | None = None) -> int:
             self._set_workspace(workspace)
             self._refresh_tools()
             self.root.after(100, self._drain_events)
-            self.root.protocol("WM_DELETE_WINDOW", self._close)
+            if not self.embedded:
+                self.root.protocol("WM_DELETE_WINDOW", self._close)
 
         def _build_styles(self) -> None:
+            """Define only Polyglot-specific accents; the Reaper host owns global ttk styles."""
             style = ttk.Style(self.root)
-            try:
-                style.theme_use("clam")
-            except tk.TclError:
-                pass
-            style.configure("TFrame", background="#090909")
-            style.configure("TLabel", background="#090909", foreground="#f4f4f4")
-            style.configure("Title.TLabel", font=("Segoe UI Semibold", 17), foreground="#f5d800")
-            style.configure("Section.TLabel", font=("Segoe UI Semibold", 10), foreground="#f5d800")
-            style.configure("TButton", padding=(8, 6), background="#1b1b1b", foreground="#f5f5f5")
-            style.map("TButton", background=[("active", "#3a3400"), ("pressed", "#5b5000")])
-            style.configure("Treeview", background="#111111", fieldbackground="#111111", foreground="#e8e8e8", rowheight=25)
-            style.map("Treeview", background=[("selected", "#5a4e00")], foreground=[("selected", "#ffffff")])
-            style.configure("TNotebook", background="#090909", borderwidth=0)
-            style.configure("TNotebook.Tab", background="#171717", foreground="#eeeeee", padding=(10, 6))
-            style.map("TNotebook.Tab", background=[("selected", "#3b3300")], foreground=[("selected", "#ffffff")])
-            style.configure("Vertical.TScrollbar", background="#292929", troughcolor="#090909")
+            style.configure(
+                "Polyglot.Title.TLabel",
+                font=("Segoe UI Semibold", 17),
+                foreground="#f5d800",
+            )
+            style.configure(
+                "Polyglot.Section.TLabel",
+                font=("Segoe UI Semibold", 10),
+                foreground="#f5d800",
+            )
 
         def _panel(self, parent, title: str):
             outer = ttk.Frame(parent)
-            label = ttk.Label(outer, text=title, style="Section.TLabel")
+            label = ttk.Label(outer, text=title, style="Polyglot.Section.TLabel")
             label.pack(anchor="w", padx=8, pady=(7, 4))
             return outer
 
@@ -596,9 +603,9 @@ def launch_gui(workspace: Path | None = None) -> int:
             return ttk.Button(parent, **options)
 
         def _build_header(self) -> None:
-            header = ttk.Frame(self.root)
+            header = ttk.Frame(self.container)
             header.pack(fill="x", padx=10, pady=(8, 4))
-            ttk.Label(header, text="VHS POLYGLOT STUDIO", style="Title.TLabel").pack(side="left")
+            ttk.Label(header, text="VHS POLYGLOT STUDIO", style="Polyglot.Title.TLabel").pack(side="left")
             ttk.Label(header, text="  ONE WORKSPACE  /  MANY NATIVE TOOLCHAINS  /  SHARED CONTROL PLANE").pack(side="left", padx=14)
             self.workspace_label = ttk.Label(header, text="NO WORKSPACE")
             self.workspace_label.pack(side="right")
@@ -624,7 +631,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                 ("Push", lambda: self.git_action("push")), ("Clone fleet", self.clone_fleet),
                 ("Fetch fleet", self.sync_fleet),
             ]
-            toolbar = ttk.Frame(self.root)
+            toolbar = ttk.Frame(self.container)
             toolbar.pack(fill="x", padx=8, pady=3)
             for column in range(12):
                 toolbar.columnconfigure(column, weight=1, uniform="primary-actions")
@@ -668,7 +675,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                 ("Stop Debug", self.stop_dap),
                 ("Debug State", self.show_debug_stack),
             )
-            engine_bar = ttk.Frame(self.root)
+            engine_bar = ttk.Frame(self.container)
             engine_bar.pack(fill="x", padx=8, pady=(0, 4))
             for column in range(13):
                 engine_bar.columnconfigure(column, weight=1, uniform="engine-actions")
@@ -679,7 +686,7 @@ def launch_gui(workspace: Path | None = None) -> int:
                 )
 
         def _build_main(self) -> None:
-            split = ttk.Panedwindow(self.root, orient="horizontal")
+            split = ttk.Panedwindow(self.container, orient="horizontal")
             split.pack(fill="both", expand=True, padx=8, pady=5)
             left = ttk.Frame(split, width=270)
             center = ttk.Frame(split)
@@ -776,7 +783,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             right_tabs.add(task_page, text="Context")
 
         def _output_tab(self, title: str) -> tk.Frame:
-            frame = ttk.Frame(self.output_tabs if hasattr(self, "output_tabs") else self.root)
+            frame = ttk.Frame(self.output_tabs if hasattr(self, "output_tabs") else self.container)
             text = tk.Text(frame, height=9, wrap="word", background="#101010", foreground="#e8e8e8",
                            insertbackground="#f5d800", borderwidth=0, font=("Cascadia Code", 9))
             scroll = ttk.Scrollbar(frame, command=text.yview)
@@ -787,7 +794,7 @@ def launch_gui(workspace: Path | None = None) -> int:
             return frame
 
         def _build_status(self) -> None:
-            bar = ttk.Frame(self.root)
+            bar = ttk.Frame(self.container)
             bar.pack(fill="x", padx=10, pady=(2, 8))
             ttk.Label(bar, textvariable=self.status_label).pack(side="left")
             ttk.Label(bar, text=f"{len(FLEET)} repositories · {len(LANGUAGES)} language profiles · local-first").pack(side="right")
@@ -2061,72 +2068,12 @@ def launch_gui(workspace: Path | None = None) -> int:
             self.output_tabs.select(self.problems)
 
         def command_palette(self) -> None:
-            dialog = tk.Toplevel(self.root)
-            dialog.title("Command palette")
-            dialog.geometry("560x520")
-            dialog.transient(self.root)
-            query = tk.StringVar()
-            entry = ttk.Entry(dialog, textvariable=query)
-            entry.pack(fill="x", padx=10, pady=10)
-            listing = tk.Listbox(dialog, background="#111111", foreground="#f4f4f4",
-                                 selectbackground="#5a4e00", font=("Segoe UI", 10))
-            listing.pack(fill="both", expand=True, padx=10, pady=(0, 10))
-            actions = [
-                ("Open workspace", self.choose_workspace), ("Open file", self.open_file),
-                ("New file", self.new_file), ("Save", self.save_current), ("Save all", self.save_all),
-                ("Find in workspace", self.find_in_workspace), ("Project federation map", self.show_project_index),
-                ("Workspace health", self.show_health), ("Dependency graph", self.show_dependencies),
-                ("Fleet status", self.show_fleet_status), ("Fleet check", lambda: self.run_fleet_task("check")),
-                ("Fleet build", lambda: self.run_fleet_task("build")), ("Fleet test", lambda: self.run_fleet_task("test")),
-                ("Refresh explorer", self.refresh_all), ("Command reference", self.show_command_reference),
-                ("Check", lambda: self.run_task("check")), ("Build", lambda: self.run_task("build")),
-                ("Run", lambda: self.run_task("run")), ("Test", lambda: self.run_task("test")),
-                ("Lint", lambda: self.run_task("lint")), ("Analyze", lambda: self.run_task("analyze")),
-                ("Format current file", self.format_current), ("Clean generated build outputs", lambda: self.run_task("clean")),
-                ("Package project", lambda: self.run_task("package")), ("Coverage", lambda: self.run_task("coverage")),
-                ("Security audit", lambda: self.run_task("security")), ("Build documentation", lambda: self.run_task("docs")),
-                ("Profile source", lambda: self.run_task("profile")), ("Benchmark", lambda: self.run_task("benchmark")),
-                ("LSP start", self.start_lsp), ("LSP stop current project", self.stop_lsp),
-                ("LSP completion", self.lsp_completion),
-                ("LSP hover", self.lsp_hover), ("LSP definition", self.lsp_definition),
-                ("LSP references", self.lsp_references), ("LSP diagnostics", self.show_lsp_diagnostics),
-                ("LSP document symbols", self.lsp_document_symbols),
-                ("LSP workspace symbols", self.lsp_workspace_symbols),
-                ("LSP code actions preview", self.lsp_code_actions),
-                ("LSP rename preview", self.lsp_rename),
-                ("LSP semantic tokens", self.lsp_semantic_tokens),
-                ("LSP formatting preview", self.lsp_format_preview),
-                ("DAP connect", self.connect_dap), ("Toggle breakpoint", self.toggle_breakpoint),
-                ("DAP continue", lambda: self.dap_control("continue")), ("DAP step", lambda: self.dap_control("next")),
-                ("DAP step in", lambda: self.dap_control("step-in")), ("DAP step out", lambda: self.dap_control("step-out")),
-                ("DAP pause", lambda: self.dap_control("pause")), ("DAP stop", self.stop_dap),
-                ("DAP inspect stack and locals", self.show_debug_stack),
-                ("Git status", lambda: self.git_action("status")), ("Git diff", lambda: self.git_action("diff")),
-                ("Git log", lambda: self.git_action("log")), ("Git branch", lambda: self.git_action("branch")),
-                ("Stage current file", self.stage_current), ("Commit staged", self.commit),
-                ("Fetch", lambda: self.git_action("fetch")), ("Pull fast-forward only", lambda: self.git_action("pull")),
-                ("Push", lambda: self.git_action("push")), ("Clone all fleet repositories", self.clone_fleet),
-                ("Fetch local fleet", self.sync_fleet),
-                ("Language matrix", self.show_language_matrix), ("Toolchain refresh", self._refresh_tools),
-            ]
-            def refill(*_args) -> None:
-                listing.delete(0, "end")
-                needle = query.get().casefold()
-                for label, _command in actions:
-                    if needle in label.casefold():
-                        listing.insert("end", label)
-            def execute(_event=None) -> None:
-                selection = listing.curselection()
-                if not selection:
-                    return
-                label = listing.get(selection[0])
-                dialog.destroy()
-                next(command for title, command in actions if title == label)()
-            query.trace_add("write", refill)
-            listing.bind("<Double-1>", execute)
-            entry.bind("<Return>", execute)
-            refill()
-            entry.focus_set()
+            """Use the application's global command palette; never create a second window."""
+            callback = getattr(self.host, "show_command_palette", None)
+            if callable(callback):
+                callback()
+            else:
+                self.log("Command palette is available in the Reaper Studio host.", pane=self.problems)
 
         def refresh_all(self) -> None:
             self.refresh_tree()
@@ -2134,26 +2081,57 @@ def launch_gui(workspace: Path | None = None) -> int:
             self._refresh_engine_tree()
             self.log("Workspace explorer, toolchain inventory and engine sessions refreshed.")
 
-        def _close(self) -> None:
-            self._closing = True
+        def confirm_close(self) -> bool:
+            """Preflight unsaved fleet buffers without stopping LSP/DAP sessions."""
             for key in tuple(self.dirty):
                 editor = self.open_buffers.get(key)
-                if editor and key in self.dirty:
-                    if not messagebox.askyesno(APP_TITLE, f"Discard unsaved changes in {key}?"):
-                        self._closing = False
-                        return
+                if editor is not None and key in self.dirty:
+                    if not messagebox.askyesno(
+                        APP_TITLE, f"Discard unsaved changes in {key}?", parent=self.root
+                    ):
+                        return False
+            return True
+
+        def close_for_host_shutdown(self, *, confirmed: bool = False) -> bool:
+            """Release fleet sessions only after the host confirms every page can close."""
+            if self._closing:
+                return True
+            if not confirmed and not self.confirm_close():
+                return False
+            self._closing = True
             for session in tuple(self.lsp_sessions.values()):
                 session.channel.stop()
             self.lsp_sessions.clear()
             if self.dap_session is not None:
                 self.dap_session.channel.stop()
                 self.dap_session = None
-            self.root.destroy()
+            try:
+                if self.embedded:
+                    self.container.destroy()
+                else:
+                    self.root.destroy()
+            except tk.TclError:
+                pass
+            return True
 
-    root = tk.Tk()
-    PolyglotWindow(root)
-    root.mainloop()
-    return 0
+        def _close(self) -> bool:
+            if not self.confirm_close():
+                return False
+            result = self.close_for_host_shutdown(confirmed=True)
+            if result and self.embedded:
+                callback = getattr(self.host, "show_ide", None)
+                if callable(callback):
+                    callback()
+            return result
+
+    if parent is None:
+        from reaper.desktop import ReaperStudio
+
+        root = ReaperStudio()
+        root.after_idle(lambda: root.show_polyglot_studio(workspace))
+        root.mainloop()
+        return 0
+    return PolyglotWindow(host or parent, parent=parent, host=host)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

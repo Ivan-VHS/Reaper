@@ -1,0 +1,170 @@
+# VentuSample audio quality advisor v1.
+# Reaper validates measured Ventu/Pytyliki summaries and returns bounded advice.
+# It never reads audio buffers, alters samples, runs DSP or writes export files.
+
+import "../../stdlib/audio_loudness.rpr" as loudness
+
+export make AUDIO_QUALITY_SCHEMA := "ventusample.audio-quality-summary.v1"
+export make AUDIO_QUALITY_POLICY_SCHEMA := "ventusample.audio-quality-policy.v1"
+
+craft quality_number_between(value, minimum, maximum) {
+    yield kind(value) == "number" and value == value and
+        value >= minimum and value <= maximum
+}
+
+craft quality_integer_between(value, minimum, maximum) {
+    yield quality_number_between(value, minimum, maximum) and value % 1 == 0
+}
+
+craft quality_absolute(value) {
+    when value < 0 { yield 0.0 - value }
+    yield value
+}
+
+export craft audio_quality_summary_valid(summary) {
+    when kind(summary) != "map" or size(summary) != 12 { yield false }
+    when not (
+        ("schema" in summary) and
+        ("sample_rate" in summary) and
+        ("channels" in summary) and
+        ("frames" in summary) and
+        ("sample_peak" in summary) and
+        ("crest_db" in summary) and
+        ("dc_offset" in summary) and
+        ("clipped_samples" in summary) and
+        ("true_peak_dbtp" in summary) and
+        ("stereo_correlation_valid" in summary) and
+        ("stereo_correlation" in summary) and
+        ("loudness_report" in summary)
+    ) { yield false }
+    when summary.schema != AUDIO_QUALITY_SCHEMA { yield false }
+    when not contains([22050, 44100, 48000, 88200, 96000, 192000], summary.sample_rate) { yield false }
+    when not contains([1, 2], summary.channels) { yield false }
+    when not quality_integer_between(summary.frames, 1, 20000000) { yield false }
+    when not quality_number_between(summary.sample_peak, 0.0, 4.0) { yield false }
+    when not quality_number_between(summary.crest_db, 0.0, 100.0) { yield false }
+    when not quality_number_between(summary.dc_offset, -1.0, 1.0) { yield false }
+    when not quality_integer_between(
+        summary.clipped_samples, 0, summary.frames * summary.channels
+    ) { yield false }
+    when not quality_number_between(summary.true_peak_dbtp, -240.0, 24.0) { yield false }
+    when kind(summary.stereo_correlation_valid) != "boolean" { yield false }
+    when not quality_number_between(summary.stereo_correlation, -1.0, 1.0) { yield false }
+    when summary.stereo_correlation_valid and summary.channels != 2 { yield false }
+    when summary.loudness_report != nothing {
+        when not loudness["audio_loudness_report_valid"](summary.loudness_report) { yield false }
+        when summary.loudness_report.sample_rate != summary.sample_rate or
+             summary.loudness_report.channels != summary.channels or
+             summary.loudness_report.frames != summary.frames { yield false }
+    }
+    yield true
+}
+
+export craft audio_quality_policy_valid(policy) {
+    when kind(policy) != "map" or size(policy) != 9 { yield false }
+    when not (
+        ("schema" in policy) and
+        ("maximum_peak" in policy) and
+        ("maximum_abs_dc_offset" in policy) and
+        ("maximum_clipped_samples" in policy) and
+        ("true_peak_ceiling_dbtp" in policy) and
+        ("target_lufs_milli" in policy) and
+        ("minimum_crest_db" in policy) and
+        ("maximum_crest_db" in policy) and
+        ("minimum_stereo_correlation" in policy)
+    ) { yield false }
+    when policy.schema != AUDIO_QUALITY_POLICY_SCHEMA { yield false }
+    when not quality_number_between(policy.maximum_peak, 0.0, 4.0) { yield false }
+    when not quality_number_between(policy.maximum_abs_dc_offset, 0.0, 1.0) { yield false }
+    when not quality_integer_between(policy.maximum_clipped_samples, 0, 40000000) { yield false }
+    when not quality_number_between(policy.true_peak_ceiling_dbtp, -12.0, -0.1) { yield false }
+    when not quality_integer_between(policy.target_lufs_milli, -36000, 0) { yield false }
+    when not quality_number_between(policy.minimum_crest_db, 0.0, 60.0) { yield false }
+    when not quality_number_between(policy.maximum_crest_db, 0.0, 60.0) { yield false }
+    when policy.minimum_crest_db > policy.maximum_crest_db { yield false }
+    when not quality_number_between(policy.minimum_stereo_correlation, -1.0, 1.0) { yield false }
+    yield true
+}
+
+# Returns [status, hard_pass, findings, gain_plan, execution_policy].
+# The gain plan is millidecibels and remains advisory until a new render is
+# measured again. It is bounded by the current measured true-peak headroom.
+export craft audio_quality_assess(summary, policy) {
+    when not audio_quality_summary_valid(summary) {
+        yield ["ERR", "AUDIO-QUALITY-E001: invalid or mismatched measured summary"]
+    }
+    when not audio_quality_policy_valid(policy) {
+        yield ["ERR", "AUDIO-QUALITY-E002: invalid target or quality policy"]
+    }
+
+    vary hard_pass := true
+    vary findings := []
+    vary gain_plan := [false, "LOUDNESS_REPORT_UNAVAILABLE", 0, "NO_AUTOMATIC_GAIN"]
+
+    when summary.sample_peak > policy.maximum_peak {
+        change hard_pass := false
+        change findings := push(findings, "sample-peak-over-policy")
+    }
+    when summary.clipped_samples > policy.maximum_clipped_samples {
+        change hard_pass := false
+        change findings := push(findings, "clipped-samples-detected")
+    }
+    when quality_absolute(summary.dc_offset) > policy.maximum_abs_dc_offset {
+        change hard_pass := false
+        change findings := push(findings, "dc-offset-over-policy")
+    }
+    when summary.true_peak_dbtp > policy.true_peak_ceiling_dbtp {
+        change hard_pass := false
+        change findings := push(findings, "true-peak-over-ceiling")
+    }
+    when summary.crest_db < policy.minimum_crest_db {
+        change findings := push(findings, "crest-below-user-target-preserve-transients")
+    }
+    when summary.crest_db > policy.maximum_crest_db {
+        change findings := push(findings, "crest-above-user-target-review-level-control")
+    }
+    when summary.stereo_correlation_valid and
+         summary.stereo_correlation < policy.minimum_stereo_correlation {
+        change findings := push(findings, "stereo-phase-risk-review-before-width-processing")
+    }
+
+    when summary.loudness_report != nothing {
+        make loudness_plan := loudness["audio_loudness_gain_plan"](
+            summary.loudness_report,
+            policy.target_lufs_milli
+        )
+        when loudness_plan[0] {
+            make requested_gain_milli := loudness_plan[2]
+            make measured_headroom_milli :=
+                (policy.true_peak_ceiling_dbtp - summary.true_peak_dbtp) * 1000.0
+            vary suggested_gain_milli := requested_gain_milli
+            when requested_gain_milli > measured_headroom_milli {
+                change suggested_gain_milli := measured_headroom_milli
+            }
+            make gain_status := "GAIN_ESTIMATE_ONLY"
+            when requested_gain_milli > measured_headroom_milli {
+                change gain_status := "HEADROOM_LIMITED_REMEASURE_REQUIRED"
+            }
+            change gain_plan := [
+                true,
+                gain_status,
+                suggested_gain_milli,
+                "ADVISORY_ONLY_RENDER_AGAIN_AND_REMEASURE"
+            ]
+            when requested_gain_milli != 0 {
+                change findings := push(findings, "integrated-loudness-target-offset")
+            }
+        }
+        when not loudness_plan[0] {
+            change gain_plan := [
+                false,
+                loudness_plan[1],
+                0,
+                "NO_AUTOMATIC_GAIN"
+            ]
+            change findings := push(findings, "integrated-loudness-unavailable")
+        }
+    }
+
+    yield ["OK", hard_pass, findings, gain_plan, "ADVISORY_ONLY"]
+}

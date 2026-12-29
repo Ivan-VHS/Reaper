@@ -219,3 +219,27 @@
     border-color: currentColor;
   }
 }
+
+
+/* Semantic metadata emitted by the native-scene adapter. */
+[data-rpr-region="topbar"],
+[data-rpr-region="toolbar"],
+[data-rpr-region="dock"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rpr-gap, 0.5rem);
+}
+[data-rpr-region="navigation"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rpr-gap, 0.25rem);
+}
+[data-rpr-region="content"] {
+  min-width: 0;
+  width: 100%;
+}
+[data-rpr-region="primary"],
+[data-rpr-region="secondary"] {
+  min-width: 0;
+}

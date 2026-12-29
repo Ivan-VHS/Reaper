@@ -1,0 +1,47 @@
+name: Reaper native UI cutover
+
+on:
+  pull_request:
+    paths:
+      - "frameworks/reaper_native_ui_portfolio_v1.rpr"
+      - "applications/native_ui_cutover/**"
+      - ".github/workflows/native-ui-cutover.yml"
+  push:
+    branches: [main]
+    paths:
+      - "frameworks/reaper_native_ui_portfolio_v1.rpr"
+      - "applications/native_ui_cutover/**"
+      - ".github/workflows/native-ui-cutover.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portfolio-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check report and registry
+        run: |
+          python -m reaper --check applications/native_ui_cutover/main.rpr
+          python -m reaper --check applications/native_ui_cutover/checks.rpr
+      - name: Execute portfolio conformance
+        run: |
+          python -m reaper applications/native_ui_cutover/main.rpr | tee native-ui-portfolio.txt
+          grep -qx "REAPER NATIVE UI PORTFOLIO V1" native-ui-portfolio.txt
+          grep -qx "HTML routes mapped to Reaper scenes: 69 / 69" native-ui-portfolio.txt
+          grep -qx "CSS/JS behavior parity: NOT VERIFIED" native-ui-portfolio.txt
+          grep -qx "Native platform renderer parity: NOT VERIFIED" native-ui-portfolio.txt
+          grep -qx "Legacy compatibility surfaces: RETAINED" native-ui-portfolio.txt
+          python -m reaper applications/native_ui_cutover/checks.rpr | tee native-ui-checks.txt
+          grep -qx "REAPER_NATIVE_UI_PORTFOLIO_CHECKS_OK" native-ui-checks.txt
+      - name: Execute portfolio conformance on bytecode VM
+        run: |
+          python -m reaper --engine vm applications/native_ui_cutover/checks.rpr | tee native-ui-checks-vm.txt
+          grep -qx "REAPER_NATIVE_UI_PORTFOLIO_CHECKS_OK" native-ui-checks-vm.txt

@@ -3,7 +3,17 @@ name: Cross-platform launch check
 on:
   push:
     branches: [main, "feat/**"]
+    paths:
+      - "reaper/**"
+      - "scripts/ivhs_platform_launchcheck.py"
+      - "pyproject.toml"
+      - "examples/flow.rpr"
   pull_request:
+    paths:
+      - "reaper/**"
+      - "scripts/ivhs_platform_launchcheck.py"
+      - "pyproject.toml"
+      - "examples/flow.rpr"
   workflow_dispatch:
 
 permissions:
@@ -15,20 +25,14 @@ concurrency:
 
 jobs:
   launch:
-    name: ${{ matrix.label }} launch and runtime checks
+    name: ${{ matrix.os }} launch and runtime checks
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        include:
-          - os: ubuntu-latest
-            label: Linux
-          - os: windows-latest
-            label: Windows
-          - os: macos-latest
-            label: macOS
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -81,7 +85,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ivhs-launchcheck-${{ matrix.label }}-${{ github.run_attempt }}
+          name: ivhs-launchcheck-${{ matrix.os }}-${{ github.run_attempt }}
           path: .ivhs-launchcheck-report.json
           if-no-files-found: warn
           retention-days: 30

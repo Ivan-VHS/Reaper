@@ -3,9 +3,24 @@ name: ecosystem-single-pass
 on:
   pull_request:
     branches: [main]
+    paths:
+      - ".architecture/**"
+      - ".vhs/**"
+      - ".sam-control-plane/**"
+      - "ecosystem/**"
+      - "federation/**"
+      - "project-contract.json"
   push:
     branches: [main]
+    paths:
+      - ".architecture/**"
+      - ".vhs/**"
+      - ".sam-control-plane/**"
+      - "ecosystem/**"
+      - "federation/**"
+      - "project-contract.json"
   workflow_dispatch:
+
 
 permissions:
   contents: read

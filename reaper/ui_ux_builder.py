@@ -204,13 +204,14 @@ def _generate_reaper_source(document: dict[str, Any], target_path: Path) -> str:
     )
 
 
-class UIUXBuilderWindow(tk.Toplevel):
+class UIUXBuilderWindow(tk.Frame):
     """Canvas, component tree and inspector backed by the Reaper UI/UX domain."""
 
-    def __init__(self, master: tk.Misc) -> None:
+    def __init__(self, master: tk.Misc, *, host: tk.Misc | None = None) -> None:
         super().__init__(master)
-        self.master = master
+        self.host = host or master
         self.document = _default_document()
+        self._saved_document = copy.deepcopy(self.document)
         self.current_path: Path | None = None
         self.selected_id = "root"
         self.zoom = 1.0
@@ -219,8 +220,8 @@ class UIUXBuilderWindow(tk.Toplevel):
         self._drag_id: str | None = None
         self._drag_origin: tuple[float, float, dict[str, Any]] | None = None
         self._inspector_after: str | None = None
-        inherited = dict(getattr(master, "_dak_palette", {}))
-        selected_theme = getattr(master, "_dak_theme", "dark")
+        inherited = dict(getattr(self.host, "_dak_palette", {}))
+        selected_theme = getattr(self.host, "_dak_theme", "dark")
         self.palette = dict(PALETTES.get(selected_theme, PALETTES["dark"]))
         self.palette.update({
             "canvas": inherited.get("bg", self.palette["canvas"]),
@@ -235,16 +236,12 @@ class UIUXBuilderWindow(tk.Toplevel):
         })
         self._module_rows = _read_module_catalog()
 
-        self.title("Reaper UI/UX Builder")
-        self.geometry("1440x920")
-        self.minsize(1080, 700)
         self.configure(background=self.palette.get("bg", self.palette["canvas"]))
         self._build_styles()
         self._build_toolbar()
         self._build_workspace()
         self._build_statusbar()
         self._refresh_everything()
-        self.protocol("WM_DELETE_WINDOW", self._close)
 
     def _build_styles(self) -> None:
         style = ttk.Style(self)
@@ -454,7 +451,6 @@ class UIUXBuilderWindow(tk.Toplevel):
         self._refresh_source()
         self.theme_var.set(self.document["theme"])
         self.revision_var.set(f"Revision {self.document['revision']}")
-        self.title(f"Reaper UI/UX Builder — {self.document['title']}")
 
     def _refresh_layers(self) -> None:
         for item in self.layers_tree.get_children(""):
@@ -803,6 +799,7 @@ class UIUXBuilderWindow(tk.Toplevel):
         if self._undo and not messagebox.askyesno("New project", "Create a new project and discard the current unsaved history?", parent=self):
             return
         self.document = _default_document()
+        self._saved_document = copy.deepcopy(self.document)
         self.current_path = None
         self.selected_id = "root"
         self._undo.clear()
@@ -834,6 +831,7 @@ class UIUXBuilderWindow(tk.Toplevel):
             messagebox.showerror("Cannot open project", str(error), parent=self)
             return
         self.document = candidate
+        self._saved_document = copy.deepcopy(candidate)
         self.current_path = path
         self.selected_id = "root"
         self._undo.clear()
@@ -843,19 +841,19 @@ class UIUXBuilderWindow(tk.Toplevel):
         self._show_validation(report)
         self.status_var.set(f"Opened {path.name} · Reaper validated")
 
-    def save_project(self) -> None:
+    def save_project(self) -> bool:
         if self.current_path is None:
             filename = filedialog.asksaveasfilename(
                 parent=self, title="Save UI/UX project", defaultextension=".uix.json",
                 filetypes=(("Reaper UI project", "*.uix.json"), ("JSON files", "*.json")),
             )
             if not filename:
-                return
+                return False
             self.current_path = Path(filename)
         valid, report = _validate_with_reaper(self.document)
         if not valid:
             messagebox.showerror("Project rejected by Reaper", report, parent=self)
-            return
+            return False
         target = self.current_path
         payload = json.dumps(self.document, ensure_ascii=False, indent=2) + "\n"
         temporary: Path | None = None
@@ -872,9 +870,11 @@ class UIUXBuilderWindow(tk.Toplevel):
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
             messagebox.showerror("Cannot save project", str(error), parent=self)
-            return
+            return False
+        self._saved_document = copy.deepcopy(self.document)
         self.status_var.set(f"Saved {target.name} · Reaper validated")
         self._show_validation(report)
+        return True
 
     def export_reaper(self) -> None:
         filename = filedialog.asksaveasfilename(
@@ -928,5 +928,21 @@ class UIUXBuilderWindow(tk.Toplevel):
         self.validation_view.insert("1.0", ("FAILED\n" if failed else "PASSED\n") + report)
         self.validation_view.configure(state="disabled")
 
+    def confirm_close(self) -> bool:
+        if self.document == self._saved_document:
+            return True
+        choice = messagebox.askyesnocancel(
+            "Unsaved UI/UX project",
+            "Save changes before closing Reaper Studio?",
+            parent=self,
+        )
+        if choice is None:
+            return False
+        if choice:
+            return self.save_project()
+        return True
+
     def _close(self) -> None:
-        self.destroy()
+        callback = getattr(self.host, "show_ide", None)
+        if callable(callback):
+            callback()

@@ -1,0 +1,45 @@
+{
+  "schema": "polyglot-nexus.project.v1",
+  "version": 1,
+  "project": {
+    "id": "reaper",
+    "repository": "Ivan-VHS/Reaper"
+  },
+  "role": "canonical language, compiler, semantic core and hosted runtime owner",
+  "execution_boundary": "hosted-user-space; native FFI remains explicit and opt-in",
+  "supervisor": "Ivan-VHS/DAK/tools/polyglot_nexus.py",
+  "source_container": ".pnx",
+  "transport": "polyglot-nexus.json.v1",
+  "languages": [
+    {
+      "id": "reaper",
+      "maturity": "confirmed",
+      "adapter": "nexus.reaper.v1",
+      "evidence": "The .rpr language, reference runtime and module execution path are project-owned."
+    },
+    {
+      "id": "python3",
+      "maturity": "confirmed",
+      "adapter": "nexus.python3.v1",
+      "evidence": "The Python reference runtime and developer tooling are part of the toolchain."
+    },
+    {
+      "id": "c17",
+      "maturity": "partial",
+      "adapter": "nexus.c17.v1",
+      "evidence": "Native C17 AOT lowering is explicitly a partial backend, not full language parity."
+    }
+  ],
+  "integration_status": "manifest-declared; native build graphs remain project-owned",
+  "policy": {
+    "kernel_execution": false,
+    "implicit_ffi": false,
+    "network_access": "host-policy",
+    "max_parallel_cells": 4
+  },
+  "notes": [
+    "The maturity value records evidence in this repository and is not a claim of universal compiler/runtime availability.",
+    "A language adapter must be installed and discoverable on the host before its cells can execute.",
+    "Nexus is an outer orchestration/container layer. It does not add foreign grammars to Reaper or replace the existing Polyglot Capability Layer."
+  ]
+}

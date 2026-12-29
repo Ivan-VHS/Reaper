@@ -69,3 +69,23 @@ cmake -S . -B build -DREAPER_BUILD_TESTS=ON
 cmake --build build --target reaper-ui-migration-tests
 ctest --test-dir build -R native-ui-migration-evidence --output-on-failure
 ```
+
+
+## Inventory completeness checkpoint — 2026-12-25
+
+The tracked-tree audit now inventories every application-facing HTML, CSS and JavaScript file in this repository, instead of only the Control Center and Kontexa groups:
+
+| Kind | Tracked sources |
+|---|---:|
+| HTML | 9 |
+| CSS | 24 |
+| JavaScript | 9 |
+| **Total** | **42** |
+
+Forty files are existing authored legacy sources. The two files under `runtime/web/` are generated-browser-host compatibility templates and are tracked separately. Reaper Studio's four existing Python/Tk UI modules remain in the migration inventory as a separate desktop compatibility surface; they are not counted as HTML/CSS/JS assets.
+
+The authoritative Reaper-side inventory is `web-surfaces/frontend-assets.rpr`. Its executable contract test is `tests/frontend_asset_inventory.rpr`; `tests/test_frontend_asset_inventory.py` runs that contract through the reference runtime. The application migration check also asserts the 42/9/24/9 totals. The PR migration gate compares the inventory against `git ls-files`, including documentation HTML/CSS pages, so adding a tracked frontend file without an inventory entry fails closed.
+
+The C17 retirement API now includes a batch check: a group of legacy surfaces can be retired only when every surface independently satisfies all eleven evidence requirements. The batch operation validates every evidence mask before writing any output and supports overlapping input/output storage deterministically.
+
+**This checkpoint closes source-accounting gaps only. It does not complete the frontend replacement.** No legacy source is deleted. The typed UI IR, Reaper function-to-handler execution ABI, fully qualified native renderer, full token/layout parity, accessibility and interaction parity, target builds, browser/native differential tests and rollback receipts remain required before any legacy surface can be retired.

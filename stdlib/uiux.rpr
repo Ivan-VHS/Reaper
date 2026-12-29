@@ -1,3 +1,5 @@
+import "../frameworks/ui_spatial_v1.rpr" as spatial
+
 # Reaper-native UI/UX contract helpers.
 # The host renderer owns window creation and platform effects; this module
 # validates portable screen/component declarations only.
@@ -53,6 +55,56 @@ export craft application_valid(application) {
         when not screen_valid(screen) {
             yield false
         }
+    }
+    yield true
+}
+
+
+# Spatial UI language surface. The host owns GPU objects and admission.
+export make UIUX_SPATIAL_SCHEMA := "reaper.ui-spatial.v1"
+
+export craft spatial_material_valid(material) {
+    yield spatial.spatial_ui_material_valid(material)
+}
+export craft spatial_light_valid(light) {
+    yield spatial.spatial_ui_light_valid(light)
+}
+export craft spatial_environment_valid(environment) {
+    yield spatial.spatial_ui_environment_valid(environment)
+}
+export craft spatial_geometry_valid(width, height, depth, corner_radius, bevel, segments) {
+    yield spatial.spatial_ui_geometry_valid(width, height, depth, corner_radius, bevel, segments)
+}
+export craft spatial_button_state(state, reduced_motion) {
+    yield spatial.spatial_ui_button_state(state, reduced_motion)
+}
+export craft spatial_render_plan(vulkan_13, descriptor_indexing, ibl,
+                                 ray_tracing, vsm, pcf, msdf, sdf,
+                                 compute_animation, hdr_composite) {
+    yield spatial.spatial_ui_render_plan(vulkan_13, descriptor_indexing, ibl,
+                                         ray_tracing, vsm, pcf, msdf, sdf,
+                                         compute_animation, hdr_composite)
+}
+export craft spatial_scene_valid(scene) {
+    when kind(scene) != "list" or size(scene) != 4 { yield false }
+    when scene[0] != UIUX_SPATIAL_SCHEMA or
+         kind(scene[1]) != "list" or kind(scene[2]) != "list" or
+         kind(scene[3]) != "list" { yield false }
+    when size(scene[1]) < 1 or size(scene[1]) > 64 or
+         size(scene[2]) < 1 or size(scene[2]) > 16 or
+         size(scene[3]) > 8 { yield false }
+    each geometry in scene[1] {
+        when kind(geometry) != "list" or size(geometry) != 6 { yield false }
+        when not spatial_geometry_valid(geometry[0], geometry[1], geometry[2],
+                                        geometry[3], geometry[4], geometry[5]) {
+            yield false
+        }
+    }
+    each material in scene[2] {
+        when not spatial_material_valid(material) { yield false }
+    }
+    each light in scene[3] {
+        when not spatial_light_valid(light) { yield false }
     }
     yield true
 }

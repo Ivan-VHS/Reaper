@@ -1,0 +1,30 @@
+{
+  "schema": "ecosystem.subsystem-import-receipt.v1",
+  "batch_id": "2026-12-28-reaper-subsystem-import",
+  "destination": "Ivan-VHS/Reaper",
+  "archive_sha256": "9e9f4b26d586e307a5bfdef743486474f88b2f39ec8047ac0198a89a85a0d400",
+  "source_groups": [
+    {
+      "id": "source-science-02",
+      "content_class": "SI quantities and statistical mechanics",
+      "source_file_hashes": [
+        "quantity-runtime:sha256:a39ac1eb8af3e4e10f8a1ef7e0c4c69e5bc02dc78dacd61da082799aedf27f29",
+        "scientific-runtime:sha256:25f10d1690aa0fcee07531567af517f70ce067cb0e80354ffd9016705e7a6ad5",
+        "language-guide:sha256:d8137f0ebe69ebd707c59c9057da45e7a458191a1ee16ff8498f0823bc0391a3"
+      ],
+      "license": "MIT",
+      "disposition": "translated-to-reaper-standard-library"
+    }
+  ],
+  "new_files": [
+    "stdlib/physical_quantities.rpr",
+    "stdlib/statistical_mechanics.rpr",
+    "tests/physical_quantities_contract.rpr",
+    "tests/statistical_mechanics_contract.rpr"
+  ],
+  "validation": {
+    "static_paths": "passed",
+    "numerical_reference_values": "checked independently",
+    "reaper_runtime": "not executed in preparation environment"
+  }
+}

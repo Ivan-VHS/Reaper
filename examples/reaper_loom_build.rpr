@@ -1,0 +1,20 @@
+# Reaper Loom workspace-atlas builder.
+# Run from the repository root with the Reaper CLI.
+import "../domains/loom/atlas.rpr" as loom
+
+make workspace := read_json("examples/reaper_loom_workspace.json")
+make result := loom["loom_workspace_report"](workspace)
+assert(result[0], "Reaper Loom workspace contract rejected the declared atlas")
+
+make report := result[1]
+assert(loom["loom_report_valid"](report), "Reaper Loom produced an invalid graph report")
+make saved := write_json("reaper-loom-report.json", report)
+
+emit "REAPER_LOOM_V1:PASS"
+emit "Workspace: " ++ report["workspace"]
+emit "Projects: " ++ text(report["summary"]["project_count"])
+emit ".rpr modules: " ++ text(report["summary"]["module_count"])
+emit "Dependency edges: " ++ text(report["summary"]["edge_count"])
+emit "Entrypoints: " ++ text(report["summary"]["entrypoint_count"])
+emit "Graph validation: " ++ report["graph_validation"]
+emit "Report: reaper-loom-report.json"

@@ -1,6 +1,6 @@
 # Semantic Obligations v1
 
-**Status:** implemented verifier slice; compiler metadata integration and CFG-wide ownership proof remain future gates.
+**Status:** Python verifier slice implemented; legacy linear traces and an explicit CFG-aware ownership path are available. Automatic lowering from every compiler/backend and native C17 CFG parity remain future gates.
 
 ## Purpose
 
@@ -9,9 +9,9 @@ Semantic Obligations v1 adds a shared admission contract for four compiler/runti
 1. transitive effect inference over a function call graph;
 2. declaration and capability checks for the inferred effect closure;
 3. target ABI shape and static resource-budget admission;
-4. memory-region ancestry and linear ownership-event verification.
+4. memory-region ancestry and ownership verification, using either a linear event trace or a bounded control-flow graph (CFG).
 
-The contract is deliberately independent of source syntax. A frontend or lowering pass supplies resolved function identifiers, call edges, effects, target metadata, resource regions and a linearized ownership trace. Unknown effects, unknown callees, missing declarations, ungranted effects and malformed resource transitions fail closed.
+The contract is deliberately independent of source syntax. A frontend or lowering pass supplies resolved function identifiers, call edges, effects, target metadata and resource regions, plus exactly one ownership representation: a linear event trace for compatibility or an explicit CFG for branch-aware checking. Unknown effects, unknown callees, missing declarations, ungranted effects and malformed resource transitions fail closed.
 
 ## Effect closure
 
@@ -33,13 +33,15 @@ The verifier applies explicit v1 admission bounds before graph traversal: at mos
 
 The budget contains ceilings and caller-supplied static estimates for steps, memory bytes, wall-time milliseconds and child-process count. Exact-boundary values pass; an estimate above any ceiling fails. These estimates are not runtime measurements or worst-case execution-time proofs.
 
-## Regions and ownership trace
+## Regions, linear trace and CFG ownership
 
 Regions form a forest. A borrow's region must be the resource region itself or one of its descendants. The verifier rejects unknown parents, cycles, duplicate identifiers and escaping borrow scopes.
 
 Owned resources can be moved or dropped once. Borrowed resources cannot be moved or dropped. A borrowed resource carries an explicit `mutable_access` permission: shared borrowed resources cannot be written or mutably reborrowed, while mutable borrowed resources may be mutably reborrowed. Shared borrows permit reads but prohibit writes; a mutable borrow is exclusive and permits both reads and writes through that borrow. Owner writes are blocked while any borrow is active, and owner reads are blocked during a mutable borrow. Every borrow must end, identifiers cannot be reused, and an owned resource marked `must_consume` must be moved or dropped exactly once.
 
-**Important proof boundary:** ownership input is an ordered event trace. This verifies that trace's state transitions; it does not prove all paths of a control-flow graph, model alias sets beyond the supplied resource identifiers, insert cleanup paths, or establish a global affine/linear type system. A future CFG pass must generate or verify traces across every reachable exit before stronger borrow-checker claims are made.
+**Linear-trace proof boundary:** the legacy trace API verifies only the supplied ordered event sequence; it cannot prove branch or loop behavior.
+
+**CFG proof boundary:** `reaper/ownership_cfg.py` propagates ownership state through all reachable blocks and edges, requires identical states at joins, checks back-edges and validates every declared exit. A path-dependent join is rejected; explicit ownership phi nodes are not implemented. The CFG is supplied by the caller: automatic extraction from the current Reaper AST/VHS-IR, exception and async-cancellation edges, destructor insertion, alias analysis beyond supplied resource IDs and C17 parity are not yet implemented. This is a verifier for the explicit contract, not yet a whole-language affine/linear type system.
 
 ## Interfaces
 
@@ -48,6 +50,9 @@ Python reference API:
 - `SemanticObligationContract`
 - `analyze_semantic_obligations(contract)`
 - `verify_semantic_obligations(contract)`
+- `verify_ownership_cfg(regions, resources, cfg)`
+- `verify_ownership_cfg_document(document)` for the portable `vhs.ownership-cfg.v1` contract in `language-fabric/v2/ownership-cfg.v1.schema.json`
+- `analyze_semantic_obligations(contract, ownership_cfg=cfg)` to select CFG ownership while preserving the legacy trace as the default
 
 Native C17 API:
 
@@ -69,6 +74,7 @@ The C API returns one inferred effect bitmask per function in input order. Pytho
 | `RPR-SEM-0007` | Static estimate exceeds a resource ceiling |
 | `RPR-SEM-0008` | Invalid or cyclic memory-region hierarchy |
 | `RPR-SEM-0009` | Invalid ownership transition or borrow lifetime |
+| `RPR-SEM-0010` | Invalid CFG ownership state, path join or function exit |
 
 The C API uses `ReaperSemanticErrorCode` categories rather than embedding these textual identifiers in the ABI; the Python reference raises `SemanticObligationError` with the stable `RPR-SEM-*` code and field path.
 
@@ -76,4 +82,4 @@ The C API uses `ReaperSemanticErrorCode` categories rather than embedding these 
 
 The Python and C regression suites cover positive recursive-effect closure, missing declarations, denied capabilities, unknown effects/callees, ABI mismatch, budget boundaries, shared/mutable borrow permissions, use-after-move, borrowed-resource move rejection, unbalanced/reused borrows, region escape/cycles and unconsumed owned resources.
 
-The C17 implementation is a static validator, not an executor or OS privilege boundary. Neither API claims native backend parity, measured resource use, CFG-wide borrow safety or physical memory protection.
+The C17 implementation remains a static validator for the legacy linear contract; the CFG-aware implementation is currently Python-only. Both are static validators, not executors or OS privilege boundaries. The new CFG pass does not establish native backend parity, measured resource use, a source-language-wide borrow checker or physical memory protection.

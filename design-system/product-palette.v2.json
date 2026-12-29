@@ -1,0 +1,61 @@
+{
+  "schema": "ivhs.product-palette.v2",
+  "version": "2.0.0",
+  "product": "Reaper",
+  "product_id": "reaper",
+  "direction": "Ghost Cable",
+  "default_appearance": "dark",
+  "semantic": {
+    "dark": {
+      "page": "#0A1017",
+      "surface": "#111B25",
+      "elevated": "#192633",
+      "text": "#EDF2F6",
+      "secondary": "#C6D1D9",
+      "muted": "#9BAAB5",
+      "border": "#344652",
+      "accent": "#66B9EC",
+      "accentHover": "#91D0F3",
+      "onAccent": "#071725",
+      "selection": "#244B65",
+      "focus": "#A5D9F1",
+      "success": "#79C59B",
+      "warning": "#F0C16D",
+      "danger": "#F08A83",
+      "info": "#8FCBF0"
+    },
+    "light": {
+      "page": "#E9EEF1",
+      "surface": "#F8FAFB",
+      "elevated": "#FFFFFF",
+      "text": "#172630",
+      "secondary": "#344B59",
+      "muted": "#506673",
+      "border": "#BAC8D0",
+      "accent": "#175D86",
+      "accentHover": "#0E4C71",
+      "onAccent": "#FFFFFF",
+      "selection": "#C7DFED",
+      "focus": "#165E89",
+      "success": "#236A45",
+      "warning": "#79500B",
+      "danger": "#9A3034",
+      "info": "#175D86"
+    }
+  },
+  "geometry": {
+    "space_unit_px": 4,
+    "minimum_target_px": 48,
+    "focus_ring_px": 2,
+    "radius_control_px": 8,
+    "radius_card_px": 12,
+    "radius_panel_px": 16,
+    "radius_window_px": 18
+  },
+  "rules": [
+    "Use Ghost Cable blue as the product action accent; reserve amber for secondary callouts.",
+    "Keep editor syntax colors semantic and independent from product chrome.",
+    "Do not recolor diagnostics, measured data or imported content.",
+    "Pair all status colors with text or symbols."
+  ]
+}

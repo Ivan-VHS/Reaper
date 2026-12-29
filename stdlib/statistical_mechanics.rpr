@@ -1,0 +1,160 @@
+# Reaper statistical-mechanics substrate v1.
+# Requires physical_quantities.rpr in the same standard-library directory.
+# Deterministic numerical reference layer; not a validated continuum solver.
+
+import "physical_quantities.rpr" as physical
+
+export make STATISTICAL_MECHANICS_SCHEMA := "reaper.statistical-mechanics.v1"
+export make BOLTZMANN_CONSTANT := 1.380649e-23
+export make PLANCK_CONSTANT := 6.62607015e-34
+export make REDUCED_PLANCK_CONSTANT := 1.054571817e-34
+export make AVOGADRO_CONSTANT := 6.02214076e23
+export make GAS_CONSTANT := 8.31446261815324
+export make PI_APPROX := 3.141592653589793
+export make LN_TWO_APPROX := 0.6931471805599453
+
+export craft positive_temperature_valid(temperature) {
+    when not physical.quantity_valid(temperature) { yield false }
+    when not physical.dimensions_equal(temperature.dimensions, [0, 0, 0, 1, 0]) { yield false }
+    yield temperature.value > 0
+}
+export craft energy_quantity_valid(energy) {
+    when not physical.quantity_valid(energy) { yield false }
+    yield physical.dimensions_equal(energy.dimensions, physical.PHYSICAL_ENERGY)
+}
+export craft mass_quantity_valid(mass) {
+    when not physical.quantity_valid(mass) { yield false }
+    when not physical.dimensions_equal(mass.dimensions, [1, 0, 0, 0, 0]) { yield false }
+    yield mass.value > 0
+}
+
+export craft exp_negative(value) {
+    assert(physical.physical_number_valid(value) and value >= 0, "SM-E001: exponent magnitude must be finite and non-negative")
+    when value > 745 { yield 0 }
+    make reduced := value / 128.0
+    vary term := 1.0
+    vary total := 1.0
+    vary index := 1
+    loop while index <= 96 {
+        change term := (0 - term * reduced) / index
+        change total := total + term
+        change index := index + 1
+    }
+    vary square_step := 0
+    loop while square_step < 7 {
+        change total := total * total
+        change square_step := square_step + 1
+    }
+    when total < 0 { yield 0 }
+    yield total
+}
+
+export craft ln_positive(value) {
+    assert(physical.physical_number_valid(value) and value > 0, "SM-E002: logarithm requires a finite positive value")
+    vary normalized := value
+    vary exponent_two := 0
+    vary steps := 0
+    loop while normalized < 0.75 and steps < 1100 {
+        change normalized := normalized * 2
+        change exponent_two := exponent_two - 1
+        change steps := steps + 1
+    }
+    loop while normalized >= 1.5 and steps < 2200 {
+        change normalized := normalized / 2
+        change exponent_two := exponent_two + 1
+        change steps := steps + 1
+    }
+    assert(normalized >= 0.75 and normalized < 1.5, "SM-E003: logarithm range reduction exceeded its bound")
+    make z := (normalized - 1) / (normalized + 1)
+    make z_squared := z * z
+    vary term := z
+    vary denominator := 1
+    vary total := 0.0
+    vary index := 0
+    loop while index < 64 {
+        change total := total + term / denominator
+        change term := term * z_squared
+        change denominator := denominator + 2
+        change index := index + 1
+    }
+    yield 2 * total + exponent_two * LN_TWO_APPROX
+}
+
+export craft thermal_energy(temperature, degrees_of_freedom) {
+    assert(positive_temperature_valid(temperature), "SM-E004: temperature must be a positive kelvin quantity")
+    assert(physical.physical_number_valid(degrees_of_freedom) and degrees_of_freedom > 0 and degrees_of_freedom <= 32,
+        "SM-E005: degrees of freedom must be positive and bounded")
+    make boltzmann_per_kelvin := physical.quantity_make(BOLTZMANN_CONSTANT, [1, 2, -2, -1, 0])
+    make thermal_scale := physical.quantity_multiply(boltzmann_per_kelvin, temperature)
+    yield physical.quantity_scale(thermal_scale, degrees_of_freedom / 2)
+}
+
+export craft maxwell_velocity_scales(temperature, particle_mass) {
+    assert(positive_temperature_valid(temperature), "SM-E006: temperature must be a positive kelvin quantity")
+    assert(mass_quantity_valid(particle_mass), "SM-E007: particle mass must be a positive mass quantity")
+    make boltzmann_per_kelvin := physical.quantity_make(BOLTZMANN_CONSTANT, [1, 2, -2, -1, 0])
+    make thermal_scale := physical.quantity_multiply(boltzmann_per_kelvin, temperature)
+    make velocity_squared := physical.quantity_divide(thermal_scale, particle_mass)
+    make most_probable := physical.quantity_sqrt(physical.quantity_scale(velocity_squared, 2))
+    make mean_speed := physical.quantity_sqrt(physical.quantity_scale(velocity_squared, 8 / PI_APPROX))
+    make root_mean_square := physical.quantity_sqrt(physical.quantity_scale(velocity_squared, 3))
+    make component_sigma := physical.quantity_sqrt(velocity_squared)
+    yield {"schema": STATISTICAL_MECHANICS_SCHEMA, "most_probable": most_probable,
+        "mean": mean_speed, "rms": root_mean_square, "component_sigma": component_sigma}
+}
+
+export craft boltzmann_weight(energy, temperature) {
+    assert(energy_quantity_valid(energy) and energy.value >= 0, "SM-E008: energy must be a non-negative energy quantity")
+    assert(positive_temperature_valid(temperature), "SM-E009: temperature must be a positive kelvin quantity")
+    make boltzmann_per_kelvin := physical.quantity_make(BOLTZMANN_CONSTANT, [1, 2, -2, -1, 0])
+    make thermal_scale := physical.quantity_multiply(boltzmann_per_kelvin, temperature)
+    make dimensionless_ratio := physical.quantity_divide(energy, thermal_scale)
+    yield exp_negative(dimensionless_ratio.value)
+}
+export craft partition_function(energy_levels, temperature) {
+    assert(kind(energy_levels) == "list" and size(energy_levels) <= 100000, "SM-E010: energy levels must be a bounded list")
+    assert(positive_temperature_valid(temperature), "SM-E011: temperature must be a positive kelvin quantity")
+    vary total := 0.0
+    each level in energy_levels {
+        assert(energy_quantity_valid(level) and level.value >= 0, "SM-E012: partition energies must be non-negative")
+        change total := total + boltzmann_weight(level, temperature)
+    }
+    yield total
+}
+
+export craft entropy_nats(probabilities) {
+    assert(kind(probabilities) == "list" and size(probabilities) > 0 and size(probabilities) <= 100000,
+        "SM-E013: entropy requires a non-empty bounded probability list")
+    vary total_probability := 0.0
+    each probability in probabilities {
+        assert(physical.physical_number_valid(probability) and probability >= 0 and probability <= 1,
+            "SM-E014: probabilities must be finite values in [0, 1]")
+        change total_probability := total_probability + probability
+    }
+    assert(total_probability >= 0.999999999 and total_probability <= 1.000000001, "SM-E015: probabilities must sum to one")
+    vary entropy := 0.0
+    each probability in probabilities {
+        when probability > 0 { change entropy := entropy - probability * ln_positive(probability) }
+    }
+    yield entropy
+}
+export craft mean_numeric(values) {
+    assert(kind(values) == "list" and size(values) > 0 and size(values) <= 100000, "SM-E016: mean requires a bounded non-empty list")
+    vary total := 0.0
+    each value in values {
+        assert(physical.physical_number_valid(value), "SM-E017: mean values must be finite")
+        change total := total + value
+    }
+    yield total / size(values)
+}
+export craft sample_variance_numeric(values) {
+    assert(kind(values) == "list" and size(values) >= 2 and size(values) <= 100000, "SM-E018: sample variance requires at least two bounded values")
+    make average := mean_numeric(values)
+    vary squared_error := 0.0
+    each value in values {
+        assert(physical.physical_number_valid(value), "SM-E019: variance values must be finite")
+        make delta := value - average
+        change squared_error := squared_error + delta * delta
+    }
+    yield squared_error / (size(values) - 1)
+}
