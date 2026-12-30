@@ -1,4 +1,4 @@
-"""ChatGPT-facing MCP adapter for the Reaper Pro Workbench.
+"""VHS Agent-facing MCP adapter for the Reaper Pro Workbench.
 
 The Reaper source registry is canonical for tool identity. This Python reference
 adapter supplies the current MCP transport and deterministic local handlers.
@@ -87,7 +87,7 @@ if len(CATALOG["tools"]) != 50:
 
 
 def main() -> None:
-    """Run the ChatGPT-compatible Streamable HTTP MCP endpoint."""
+    """Run the VHS Agent-compatible Streamable HTTP MCP endpoint."""
     mcp.run(transport="streamable-http")
 
 
