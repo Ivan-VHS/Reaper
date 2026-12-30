@@ -1,6 +1,6 @@
 # Typed compiler pipeline v1
 
-**Status: partial foundation with a separate native executable vertical slice.** This milestone adds Reaper-written canonical typed IR, source provenance, generic/interface contracts, a bounded HIR/MIR/LIR pass chain and aggregate ABI planning. The Reaper-authored selfhost object pipeline remains incomplete. Separately, `reaper_native_compile_expression_elf64` connects the C17 native expression frontend through verified HIR/MIR/LIR, Canonical Typed IR v1, direct x86-64 code emission, ELF64 ET_REL and the in-tree static linker to a runnable Linux x86-64 ELF64 ET_EXEC. That route is limited to signed-i64 expressions and does not establish full-language AOT or direct PE/COFF parity.
+**Status: partial foundation with a separate native executable vertical slice.** This milestone adds Reaper-written canonical typed IR, source provenance, generic/interface contracts, a bounded HIR/MIR/LIR pass chain and aggregate ABI planning. The Reaper-authored selfhost object pipeline remains incomplete. Separately, `reaper_native_compile_expression_elf64` connects the C17 native expression frontend through verified HIR/MIR/LIR, Canonical Typed IR v1, verified target-specific x86-64 Machine IR v1, instruction encoding, ELF64 ET_REL and the in-tree static linker to a runnable Linux x86-64 ELF64 ET_EXEC. That route is limited to signed-i64 expressions and does not establish full-language AOT, target-neutral Machine IR or direct PE/COFF parity.
 
 ## 1. Canonical Typed IR, Span and SourceMap
 
