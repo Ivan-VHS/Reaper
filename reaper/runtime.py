@@ -62,6 +62,7 @@ from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
 from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
 from .functionalitet import FunctionalitetRegistry
+from .neuro456 import Neuro456
 
 
 def _is_register_number(value: Any) -> bool:
