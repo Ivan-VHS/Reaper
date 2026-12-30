@@ -274,12 +274,13 @@ ReaperWin32FabricStatus reaper_win32_igg_topological_order(
             set_error(error, result, nodes[i].id, "node has invalid intent or dependency storage");
             goto cleanup;
         }
-        total_edges += nodes[i].dependency_count;
-        if (total_edges > node_count * (size_t)UINT16_MAX) {
+        if ((size_t)nodes[i].dependency_count >
+            (size_t)REAPER_WIN32_FABRIC_MAX_GRAPH_EDGES - total_edges) {
             result = REAPER_WIN32_FABRIC_INVALID_ARGUMENT;
-            set_error(error, result, nodes[i].id, "graph dependency count exceeds bounded representation");
+            set_error(error, result, nodes[i].id, "graph exceeds the 65,536-edge safety bound");
             goto cleanup;
         }
+        total_edges += nodes[i].dependency_count;
     }
 
     qsort(ids, node_count, sizeof *ids, id_entry_compare);
