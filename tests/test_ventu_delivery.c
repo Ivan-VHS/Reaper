@@ -245,6 +245,13 @@ static void test_clean_pack_passes_and_writes_receipt(void)
     assert(strstr(receipt, "\"true_peak_standard\":\"ITU-R BS.1770-6 Annex 2\"") != NULL);
     assert(strstr(receipt, "\"signature_status\":\"unsigned_not_implemented\"") != NULL);
     assert(strstr(receipt, "kick-001") != NULL);
+    {
+        FILE *fixture = fopen("ventusample-quality-receipt.fixture.json", "wb");
+        require(fixture != NULL, "receipt fixture output should be created");
+        require(fwrite(receipt, 1u, written, fixture) == written,
+                "complete generated receipt should be written to the CTest directory");
+        require(fclose(fixture) == 0, "generated receipt fixture should close cleanly");
+    }
 
     assert(!reaper_ventu_write_receipt_json(
         &profile, &pack, &report, &review, &metadata,
