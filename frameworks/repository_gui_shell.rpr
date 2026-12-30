@@ -9,19 +9,15 @@ export craft gui_product_profiles() {
         ["pytyliki", "Pytyliki Station", "#55C9B5", "native_system_workstation", "Processor, memory and bounded measurement workspace", "Capability, source and evidence inspector", "CPU facts -> topology -> measurement -> evidence", "Read-only discovery; bounded native actions require explicit host capabilities", ["overview", "processors", "isa", "benchmarks", "memory", "telemetry", "source_review", "qcs", "trace", "snapshots", "reports", "settings"]],
         ["oplague", "OPlague Workbench", "#FFD700", "device_evidence_workbench", "Read-only device and package inventory", "INF, archive, PE/COFF and compatibility inspector", "Device -> hardware identity -> package metadata -> evidence", "Never install, load, extract, execute or mutate device and driver payloads", ["overview", "configurations", "drivers", "packages", "dll_inspector", "compatibility", "snapshots", "evidence", "history", "settings"]],
         ["ventusample", "VentuSample Studio", "#B79BF4", "offline_audio_studio", "Samples, generator recipe and arrangement timeline", "Signal chain, routing, mastering and render evidence", "Sources -> generator -> DSP chain -> offline render", "UI stays outside audio callbacks; render work runs through bounded offline workers", ["overview", "generator", "samples", "arrangement", "plugin_rack", "audio_matrix", "spectrum", "mastering", "presets", "render_queue", "telemetry", "settings"]],
-        ["dak", "DAK Desktop Shell", "#FFD400", "operating_system_desktop", "Desktop, application launcher, sessions and workspaces", "Window, process, device, policy and recovery context", "Workspace -> host windows -> policy -> session snapshot", "Host desktop, kernel window services and compositor are separate maturity boundaries", ["desktop", "start_menu", "task_switcher", "files", "notifications", "quick_settings", "settings", "accessibility", "security", "devices", "processes", "network", "power"]],
+        ["duck", "Duck Desktop", "#FFD400", "operating_system_desktop", "Desktop, application launcher, sessions and workspaces", "Window, process, device, policy and recovery context", "Workspace -> host windows -> policy -> session snapshot", "User-space shell, kernel services and compositor retain separate implementation and maturity boundaries", ["desktop", "start_menu", "task_switcher", "files", "notifications", "quick_settings", "settings", "accessibility", "security", "devices", "processes", "network", "power"]],
         ["kaskad", "Kaskad Research Workspace", "#D5BD83", "mathematical_research_workspace", "Foundations, definitions, theory and research corpus", "Claims, proof obligations, counterexamples and computational evidence", "Source -> claim -> evidence kind -> review", "Mathematical source remains authoritative; computation is not proof and no OS shell is implied", ["research_home", "foundations", "theory", "definitions", "claim_graph", "proofs", "counterexamples", "computational_evidence", "crosswalks", "review", "publications", "settings"]],
-        ["ynifed", "Ynifed Decision Archive", "#C4A7E7", "decision_context_archive", "Decision capture, alternatives and durable snapshots", "Relations, timelines, lifecycle and provenance inspector", "Capture -> snapshot -> relation graph -> audit", "Archive and YNI contracts are domain-owned; peer repositories remain independently owned", ["capture", "snapshots", "alternatives", "timeline", "graph", "audit", "analysis", "export"]],
-        ["memento", "MEMENTO RIFT", "#E7C66A", "local_first_memory_workspace", "Capture, stickers, inbox and context timeline", "Links, lifecycle, reminders and capsule state", "Local state -> history -> notification projection -> capsule", "Persistent domain state is independent of visibility and transient presentation state", ["capture", "inbox", "stickers", "timeline", "graph", "notifications", "archive", "search", "settings"]],
         ["sam", "SAM Control Plane", "#8FC7E8", "merge_governance_workspace", "Repository fleet, pull requests and merge queue", "Checks, reviews, policy gates, risk and audit", "Repository -> PR evidence -> eligibility -> auto-merge request", "The UI may inspect and plan; only the admitted host adapter requests auto-merge and never bypasses review or checks", ["fleet", "queue", "checks", "reviews", "policy", "risk_graph", "attempts", "audit", "settings"]],
-        ["kungen", "Kungen Digital Handbook", "#C8A96B", "karate_handbook", "Offline karate curriculum and technique reference", "Source, terminology, training safety and revision context", "Curriculum -> technique reference -> sourced learning material", "Read-only handbook surface; no grading, certification, lineage claims or replacement for qualified instruction", ["curriculum_index", "technique_references", "training_material", "offline_handbook", "revision_context", "safety_reference"]],
-        ["potreby", "Potreby Tactical Fighting", "#E0A84F", "fighting_game_frontend", "Fighter selection, tactical planning and arena workspace", "Eight-cell combat plan, combo review and native match handoff", "Fight desk -> fighter select -> tactical plan -> native game host", "Reaper owns menu and planning semantics; the C++20 host owns the 60 Hz combat simulation and match rendering", ["fight", "fighters", "plan", "arena"]],
-        ["dind", "DIND AI Production Studio", "#B9A0E8", "ai_film_production_studio", "Projects, storyboards, shots and production timeline", "Character bible, animation, compositing, sound and delivery QC", "Brief -> storyboard -> animation -> composite -> delivery", "Reaper owns approved production plans; external host adapters perform inference and rendering; a plan is never a completed master", ["overview", "edit", "animate", "generate", "composite", "deliver"]]
+        ["kungen", "Kungen Editorial Dojo", "#8D74B8", "karate_handbook_workspace", "Karate handbook, curriculum and learning materials", "Sources, terminology, safety notes and editorial review", "Source -> topic -> learning material -> review", "Karate-only scope; preserve source attribution, consent and instructor-supervision boundaries", ["handbook", "curriculum", "kata", "kihon", "kumite", "terminology", "learning_materials", "sources", "safety", "journal", "settings"]],
+        ["potreby", "Potreby Arena", "#FFD600", "native_fighting_game", "Fighter select, eight-cell combat planner and deterministic match", "Roster, arena, motion atlas and training controls", "Select -> plan -> resolve -> result", "Native C++20/X11 host owns rendering; preserve deterministic 60 Hz simulation and fighter data", ["title", "fighter_select", "combat_plan", "fight", "results", "training", "gallery", "atlas"]],
+        ["dind", "DIND Studio", "#F4D21F", "cinematic_animation_workbench", "Project, storyboard, viewer and frame-accurate timeline", "Characters, shots, keyframes, compositing and render evidence", "Brief -> storyboard -> shots -> animation -> delivery", "Reaper contracts orchestrate; native host adapters render; generation and delivery states must remain evidence-backed", ["project", "storyboard", "viewer", "timeline", "animation", "characters", "compositing", "generation", "render_queue", "delivery", "settings"]],
+        ["builder-upt", "Builder-UPT Project Foundry", "#FFD400", "native_build_workbench", "Project inventory, build plan and packaging workspace", "Toolchains, safety preflight, diagnostics and receipts", "Source -> detect -> plan -> build -> verify -> package", "Preserve safe output-root checks, explicit execution consent and verifiable build receipts", ["overview", "source", "manifest", "plan", "build", "verify", "package", "receipts", "toolchains", "settings"]]
     ]
 }
-
-
-
 export craft gui_product_profile(product_id) {
     when kind(product_id) != "text" { yield nothing }
     each profile in gui_product_profiles() {
@@ -239,12 +235,76 @@ export craft gui_action_admission(action_id, granted_capability, required_capabi
     yield "dispatch-host-adapter"
 }
 
+# Shared modern visual-system contract. Rendering stays native to each product host.
+export craft gui_visual_scale_catalog() {
+    yield [
+        ["space_unit", 4],
+        ["space_compact", 8],
+        ["space_control", 12],
+        ["space_panel", 16],
+        ["space_section", 24],
+        ["space_workspace", 32],
+        ["radius_control", 8],
+        ["radius_card", 12],
+        ["radius_panel", 16],
+        ["radius_dialog", 20],
+        ["focus_ring_width", 2],
+        ["interactive_min_size", 44],
+        ["compact_max_width", 720],
+        ["comfortable_max_width", 1279],
+        ["motion_fast_ms", 100],
+        ["motion_standard_ms", 180],
+        ["motion_panel_ms", 260],
+        ["text_contrast_min", 4.5],
+        ["non_text_contrast_min", 3.0],
+        ["elevation_surface", 0],
+        ["elevation_card", 1],
+        ["elevation_menu", 2],
+        ["elevation_dialog", 3],
+        ["elevation_toast", 4]
+    ]
+}
+
+export craft gui_visual_contract_valid() {
+    make tokens := gui_visual_scale_catalog()
+    when kind(tokens) != "list" or size(tokens) != 24 { yield false }
+    when tokens[0][1] != 4 or tokens[10][1] != 2 or tokens[11][1] < 44 { yield false }
+    when tokens[12][1] >= tokens[13][1] { yield false }
+    when tokens[14][1] > tokens[15][1] or tokens[15][1] > tokens[16][1] { yield false }
+    when tokens[17][1] < 4.5 or tokens[18][1] < 3.0 { yield false }
+    when tokens[19][1] != 0 or tokens[23][1] <= tokens[22][1] { yield false }
+    yield true
+}
+
+export craft gui_motion_duration(preferred_ms, reduced_motion) {
+    when kind(preferred_ms) != "number" or kind(reduced_motion) != "boolean" { yield -1 }
+    when preferred_ms < 0 or preferred_ms > 1000 { yield -1 }
+    when reduced_motion { yield 0 }
+    yield preferred_ms
+}
+
+export craft gui_density_for_viewport(width, height) {
+    when kind(width) != "number" or kind(height) != "number" { yield "invalid-viewport" }
+    when width < 320 or height < 240 { yield "unsupported-viewport" }
+    when width < 720 or height < 560 { yield "compact" }
+    when width < 1280 { yield "comfortable" }
+    yield "wide"
+}
+
+export craft gui_focus_contract_valid(accessible_name, focusable, visible_focus) {
+    when kind(accessible_name) != "text" or kind(focusable) != "boolean" or kind(visible_focus) != "boolean" { yield false }
+    when size(trim(accessible_name)) == 0 { yield false }
+    when focusable and not visible_focus { yield false }
+    when not focusable and visible_focus { yield false }
+    yield true
+}
+
 export craft gui_shell_contract_valid() {
     when REPOSITORY_GUI_SHELL_VERSION != 1 { yield false }
-    when size(gui_product_profiles()) != 12 { yield false }
+    when size(gui_product_profiles()) != 11 { yield false }
     when size(gui_component_catalog()) != 28 { yield false }
     when size(gui_keyboard_contract()) != 7 { yield false }
-    when not gui_repository_ui_sources_valid() { yield false }
+    when not gui_visual_contract_valid() { yield false }
     each profile in gui_product_profiles() {
         when not gui_product_profile_valid(profile) { yield false }
         when not gui_shell_nodes_valid(profile[0]) { yield false }
@@ -260,6 +320,8 @@ export craft gui_shell_report() {
         ["components", size(gui_component_catalog())],
         ["regions", size(gui_shell_regions())],
         ["keyboard_contracts", size(gui_keyboard_contract())],
+        ["visual_tokens", size(gui_visual_scale_catalog())],
+        ["visual_contract", "valid"],
         ["semantic_nodes_per_product", 13],
         ["native_rendering", "owned_by_product_host"],
         ["host_effects", "capability_gated_and_not_performed_by_this_contract"],

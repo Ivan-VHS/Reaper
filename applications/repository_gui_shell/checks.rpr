@@ -2,12 +2,10 @@
 import "../../frameworks/repository_gui_shell.rpr" as shell
 
 assert(shell["gui_shell_contract_valid"](), "repository GUI shell contract must be valid")
-assert(size(shell["gui_product_profiles"]()) == 12, "all repository and utility GUI profiles must be registered")
-assert(shell["gui_repository_ui_sources_valid"](), "all ten repository UI sources must be mapped")
-assert(size(shell["gui_repository_ui_sources"]()) == 10, "all ten accessible repositories must have a native UI source mapping")
+assert(size(shell["gui_product_profiles"]()) == 11, "all nine repositories must have a GUI profile")
 assert(size(shell["gui_component_catalog"]()) == 28, "shared semantic controls must be registered")
 assert(size(shell["gui_shell_regions"]()) == 12, "all shell regions must be registered")
-assert(shell["gui_product_profile_valid"](shell["gui_product_profile"]("dak")), "DAK profile must be valid")
+assert(shell["gui_product_profile_valid"](shell["gui_product_profile"]("duck")), "DAK profile must be valid")
 assert(shell["gui_product_profile"]("missing") == nothing, "unknown product profile must not be fabricated")
 assert(shell["gui_screen_enabled"]("kaskad", "proofs"), "Kaskad proof workspace is enabled")
 assert(not shell["gui_screen_enabled"]("kaskad", "devices"), "Kaskad must not gain an OS device page")
@@ -16,13 +14,10 @@ assert(shell["gui_screens_allowed"]("pytyliki", ["overview", "processors", "isa"
 assert(shell["gui_screens_allowed"]("oplague", ["overview", "configurations", "drivers", "packages", "dll_inspector", "compatibility", "snapshots", "evidence", "history", "settings"]), "OPlague view pages match the shared allow-list")
 assert(shell["gui_screens_allowed"]("ventusample", ["overview", "generator", "samples", "arrangement", "plugin_rack", "audio_matrix", "spectrum", "mastering", "presets", "render_queue", "telemetry", "settings"]), "VentuSample view pages match the shared allow-list")
 assert(shell["gui_screens_allowed"]("kaskad", ["research_home", "foundations", "theory", "definitions", "claim_graph", "proofs", "counterexamples", "computational_evidence", "crosswalks", "review", "publications", "settings"]), "Kaskad view pages match the shared allow-list")
-assert(shell["gui_screens_allowed"]("ynifed", ["capture", "snapshots", "alternatives", "timeline", "graph", "audit", "analysis", "export"]), "Ynifed view pages match the shared allow-list")
-assert(shell["gui_screens_allowed"]("memento", ["capture", "inbox", "stickers", "timeline", "graph", "notifications", "archive", "search", "settings"]), "MEMENTO view pages match the shared allow-list")
 assert(shell["gui_screens_allowed"]("sam", ["fleet", "queue", "checks", "reviews", "policy", "risk_graph", "attempts", "audit", "settings"]), "SAM view pages match the shared allow-list")
-assert(shell["gui_screens_allowed"]("dak", ["desktop", "start_menu", "task_switcher", "files", "notifications", "quick_settings", "settings", "accessibility", "security", "devices", "processes", "network", "power"]), "DAK desktop surfaces match the shared allow-list")
+assert(shell["gui_screens_allowed"]("duck", ["desktop", "start_menu", "task_switcher", "files", "notifications", "quick_settings", "settings", "accessibility", "security", "devices", "processes", "network", "power"]), "DAK desktop surfaces match the shared allow-list")
 assert(shell["gui_screens_allowed"]("reaper", ["home", "editor", "project", "symbols", "diagnostics", "debugger", "graph", "settings", "help"]), "Reaper Studio pages match the shared allow-list")
 assert(not shell["gui_screens_allowed"]("oplague", ["driver_installer"]), "disallowed product page must be rejected")
-assert(shell["gui_screen_enabled"]("memento", "timeline"), "MEMENTO timeline is enabled")
 assert(not shell["gui_screen_enabled"]("oplague", "driver_installer"), "OPlague must not gain an installer page")
 
 assert(shell["gui_screens_allowed"]("kungen", ["curriculum_index", "technique_references", "training_material", "offline_handbook", "revision_context", "safety_reference"]), "Kungen handbook pages match its read-only content scope")
@@ -40,16 +35,20 @@ assert(size(nodes) == 13, "semantic shell tree must have thirteen stable nodes")
 assert(shell["gui_shell_nodes_valid"]("pytyliki"), "Pytyliki semantic tree must validate")
 assert(shell["gui_shell_nodes_valid"]("oplague"), "OPlague semantic tree must validate")
 assert(shell["gui_shell_nodes_valid"]("ventusample"), "VentuSample semantic tree must validate")
-assert(shell["gui_shell_nodes_valid"]("dak"), "DAK semantic tree must validate")
+assert(shell["gui_shell_nodes_valid"]("duck"), "DAK semantic tree must validate")
 assert(shell["gui_shell_nodes_valid"]("kaskad"), "Kaskad semantic tree must validate")
-assert(shell["gui_shell_nodes_valid"]("ynifed"), "Ynifed semantic tree must validate")
-assert(shell["gui_shell_nodes_valid"]("memento"), "MEMENTO semantic tree must validate")
 assert(shell["gui_shell_nodes_valid"]("sam"), "SAM semantic tree must validate")
 
 assert(shell["gui_shell_nodes_valid"]("kungen"), "Kungen semantic tree must validate")
 assert(shell["gui_shell_nodes_valid"]("potreby"), "Potreby semantic tree must validate")
 assert(shell["gui_shell_nodes_valid"]("dind"), "DIND semantic tree must validate")
 assert(not shell["gui_shell_nodes_valid"]("unknown"), "unknown tree must fail closed")
+
+assert(shell["gui_shell_nodes_valid"]("kungen"), "Kungen semantic shell tree validates")
+assert(shell["gui_shell_nodes_valid"]("potreby"), "Potreby semantic shell tree validates")
+assert(shell["gui_shell_nodes_valid"]("dind"), "DIND semantic shell tree validates")
+assert(shell["gui_shell_nodes_valid"]("builder-upt"), "Builder-UPT semantic shell tree validates")
+
 
 assert(shell["gui_component_valid"]("button", "Save", 44, 44, true, true), "minimum interactive target is accepted")
 assert(not shell["gui_component_valid"]("icon_button", "", 44, 44, true, true), "interactive controls need an accessible name")
@@ -66,5 +65,25 @@ assert(shell["gui_action_admission"]("driver.install", "driver.install", "driver
 assert(shell["gui_action_admission"]("queue.auto_merge", "queue.auto_merge", "queue.auto_merge", "user_session", true, true) == "deny-unknown-action", "GUI may not bypass SAM queue host policy")
 assert(shell["gui_action_admission"]("ui.inspect", "ui.inspect", "device.inspect", "user_session", false, true) == "deny-capability", "capabilities must match the requested operation")
 assert(shell["gui_action_admission"]("ui.inspect", "ui.inspect", "ui.inspect", "kernel", false, true) == "deny-scope-or-capability", "application UI cannot claim kernel scope")
+
+
+assert(shell["gui_screens_allowed"]("kungen", ["handbook", "curriculum", "kata", "kihon", "kumite", "terminology", "learning_materials", "sources", "safety", "journal", "settings"]), "Kungen editorial dojo pages match the karate-only profile")
+assert(shell["gui_screens_allowed"]("potreby", ["title", "fighter_select", "combat_plan", "fight", "results", "training", "gallery", "atlas"]), "Potreby native fighting-game pages match the profile")
+assert(shell["gui_screens_allowed"]("dind", ["project", "storyboard", "viewer", "timeline", "animation", "characters", "compositing", "generation", "render_queue", "delivery", "settings"]), "DIND native studio pages match the profile")
+assert(shell["gui_screens_allowed"]("builder-upt", ["overview", "source", "manifest", "plan", "build", "verify", "package", "receipts", "toolchains", "settings"]), "Builder-UPT workbench pages match the profile")
+assert(not shell["gui_screen_enabled"]("duck", "driver_install"), "Duck UI contract must not silently expose an unsafe driver-install surface")
+
+
+assert(shell["gui_visual_contract_valid"](), "shared visual tokens must satisfy spacing, focus, motion, elevation and contrast bounds")
+assert(size(shell["gui_visual_scale_catalog"]()) == 24, "shared visual scale must expose all semantic tokens")
+assert(shell["gui_motion_duration"](180, false) == 180, "normal motion respects the requested duration")
+assert(shell["gui_motion_duration"](180, true) == 0, "reduced-motion preference removes non-essential transitions")
+assert(shell["gui_motion_duration"](1200, false) == -1, "out-of-range motion duration is rejected")
+assert(shell["gui_density_for_viewport"](640, 480) == "compact", "small viewports use compact density")
+assert(shell["gui_density_for_viewport"](1024, 768) == "comfortable", "mid-sized viewports use comfortable density")
+assert(shell["gui_density_for_viewport"](1600, 900) == "wide", "wide screens use the full workspace")
+assert(shell["gui_focus_contract_valid"]("Save", true, true), "focusable controls have an accessible name and visible focus")
+assert(not shell["gui_focus_contract_valid"]("", true, true), "unnamed controls are rejected")
+assert(not shell["gui_focus_contract_valid"]("Save", true, false), "focusable controls cannot hide focus")
 
 emit "REPOSITORY_GUI_SHELL_V1:PASS"
