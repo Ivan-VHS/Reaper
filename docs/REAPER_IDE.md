@@ -42,7 +42,7 @@ Both services use Content-Length framed JSON-RPC over stdin/stdout. Stdout is re
 
 The VS Code extension under `editors/vscode/` registers `.gen` with the distinct `genreflow` language id and a dedicated TextMate grammar. It highlights genre/composition declarations, timing units, musical roles, mode names, seeds and stream operators. The existing Reaper/MOST contribution retains `.rpr` and `.most`; no extension ownership is changed. This first integration is syntax-only: the current Reaper LSP/DAP services remain Reaper-language services and do not yet provide GENREFLOW-aware semantic completion, diagnostics, navigation or debugging.
 
-## Reaper Studio editor integration
+## Clo Reaper Studio editor integration
 
 The Windows Studio editor also reuses the canonical `LanguageService` directly:
 
@@ -82,9 +82,9 @@ LSP advertises only implemented handlers. Document edits use UTF-16 positions an
 - A capability is shipped only when its handler and regression tests exist.
 
 
-## Reaper Studio visual UI Builder
+## Clo Reaper Studio visual UI Builder
 
-Reaper Studio includes an AST-backed visual Builder for declarative screen descriptions stored in an ordinary `.rpr` file. Open it from **UI/UX Builder** or press **Ctrl+Shift+B**. Its component tree, canvas selection, basic property inspector and add/reorder/delete actions edit a top-level `make ui := { ... }` declaration; a validated edit updates only that source range in the editor buffer. The main IDE remains responsible for saving the file.
+Clo Reaper Studio includes an AST-backed visual Builder for declarative screen descriptions stored in an ordinary `.rpr` file. Open it from **UI/UX Builder** or press **Ctrl+Shift+B**. Its component tree, canvas selection, basic property inspector and add/reorder/delete actions edit a top-level `make ui := { ... }` declaration; a validated edit updates only that source range in the editor buffer. The main IDE remains responsible for saving the file.
 
 The v1 model and schema are documented in [REAPER_UI_BUILDER_V1.md](REAPER_UI_BUILDER_V1.md). The Builder currently supports containers, text, buttons, inputs, checkboxes, sliders and spacers. The preview offers nominal desktop/tablet/mobile widths but is a Tk canvas approximation, not a production layout engine. Code-to-canvas refresh is explicit rather than live. UI controls are design data and do not yet execute application actions.
 
@@ -94,7 +94,7 @@ The related **RGUI Studio** designer is a separate, project-oriented surface bac
 
 ## Systems and hardware workspace roadmap
 
-Reaper Studio is being reoriented around firmware and systems projects. The existing editor, command palette, LSP and DAP remain the current desktop foundation. A Systems / Hardware menu and command-palette action now show the bundled MCU profiles and the exact hardware-access boundary; the deeper hardware panels below remain roadmap capabilities unless explicitly marked otherwise.
+Clo Reaper Studio is being reoriented around firmware and systems projects. The existing editor, command palette, LSP and DAP remain the current desktop foundation. A Systems / Hardware menu and command-palette action now show the bundled MCU profiles and the exact hardware-access boundary; the deeper hardware panels below remain roadmap capabilities unless explicitly marked otherwise.
 
 | Workspace area | Intended behavior | Maturity |
 |---|---|---|
@@ -120,7 +120,7 @@ The implementation is intentionally not a privileged adapter: it does not map ph
 
 ## Cross-platform desktop windowing
 
-Reaper Studio keeps the existing Python/Tkinter desktop shell. The UI layer does not depend on Win32, SWELL or a second native window toolkit.
+Clo Reaper Studio keeps the existing Python/Tkinter desktop shell. The UI layer does not depend on Win32, SWELL or a second native window toolkit.
 
 - Popup placement is computed by the pure geometry contract in `reaper/windowing.py`; it flips and clamps windows against Tk's virtual desktop bounds, including negative monitor origins.
 - The command palette uses that contract and restores editor focus after releasing only its own modal grab.
