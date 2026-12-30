@@ -458,7 +458,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "manifest": str(Path(manifest_path).expanduser().resolve()),
         "ok": not errors,
         "entrypoints": entry_reports,
-        "modules": module_summaries,
+        "modules": graph_payload["modules"],
         "module_count": module_count,
         "total_source_bytes": total_source_bytes,
         "effect_closure": effect_closure,

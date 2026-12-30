@@ -39,7 +39,9 @@ imageforge = [
 [project.scripts]
 reaper-compatibility = "reaper.compatibility:main"
 reaper = "reaper.cli:main"
-reaper-evolve-agent = "reaper.evolution_agent:main"
+reaper-loom = "reaper.loom:main"
+reaper-neural = "reaper.neural:main"
+reaper-neural-teacher = "reaper.neural_teacher:main"
 reaper-os = "reaper.os_toolchain:main"
 reaper-lsp = "reaper.lsp:serve"
 reaper-dap = "reaper.dap:serve"

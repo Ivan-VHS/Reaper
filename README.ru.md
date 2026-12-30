@@ -23,9 +23,10 @@
 
 Требуется Python 3.10 или новее. Выполняйте команды из корня репозитория:
 
-~~~bash
-python -m reaper --version
-python -m reaper --repl
+~~~sh
+python -m pip install -e .
+python -m reaper --check examples/flow.rpr
+python -m reaper loom path/to/reaper.project.json
 ~~~
 
 Проверить файл без его выполнения:
@@ -34,4 +35,4 @@ python -m reaper --repl
 python -m reaper --check path/to/program.rpr
 ~~~
 
-**Подробнее:** [Reaper Project Hub](docs/REAPER_PROJECT_HUB_V1.md) · [Обзор языка](LANGUAGE.md) · [Архитектура](ARCHITECTURE.md) · [Начало работы](GETTING_STARTED.md) · [Релизы](https://github.com/Ivan-VHS/Reaper/releases) · [Лицензия](LICENSE)
+**Подробнее:** [Reaper Loom](docs/REAPER_LOOM_V1.md) · [Обзор языка](LANGUAGE.md) · [Архитектура](ARCHITECTURE.md) · [Начало работы](GETTING_STARTED.md) · [Релизы](https://github.com/Ivan-VHS/Reaper/releases) · [Лицензия](LICENSE)

@@ -1,65 +1,46 @@
 # Reaper Loom v1
 
-**Status:** first integrated project-atlas implementation  
-**Owner:** Reaper project/toolchain  
-**Source of truth:** the existing \`reaper.project/v1\` manifest  
-**Generated artifact:** self-contained \`reaper-loom.html\`
+**Artifact:** `reaper.loom-artifact/v1`  
+**Input:** `reaper.project/v1`, `reaper.project.v2` or `reaper.studio-project.v1` manifest  
+**Output:** one self-contained HTML workspace atlas  
+**Status:** implemented as a local, read-only project view
 
-## Purpose
+## Why Loom exists
 
-Reaper Loom turns a multi-file Reaper project into one navigable, portable view. It exposes the relationships between \`.rpr\` entrypoints and imported modules, inferred local effects, validation findings, source hashes and a project integrity fingerprint.
+A Reaper workspace is more than a folder of `.rpr` files. Entry points, transitive imports, type diagnostics, effect requirements and source identity are related parts of one program. Loom makes those relations visible in one portable artifact while reusing the existing project checker and module loader.
 
-Loom is an integration surface, not a second language service. It reuses the existing project checker and \`ModuleLoader.scan_contracts\`; it does not add another lexer, parser, type checker, module registry or project manifest.
+Loom does not introduce a second parser, a new source grammar, or a second permission model. The project checker remains authoritative for manifest validation, import confinement, static analysis and effect policy.
 
-## User workflow
+## Build an atlas
 
-From the project root:
+```sh
+python -m reaper loom path/to/reaper.project.json
+```
 
-~~~sh
-python -m reaper project check reaper.project.json
-python -m reaper project loom reaper.project.json
-~~~
+The default output is `reaper.loom.html` beside the manifest. Loom detects the manifest schema and supports the static project-check contract (`reaper.project/v1`), the Language Platform v2 workspace contract (`reaper.project.v2`) and Reaper Studio project manifests (`reaper.studio-project.v1`). No manifest migration is needed. Choose another HTML destination with `--output`:
 
-The second command writes:
+```sh
+python -m reaper loom path/to/reaper.project.json --output build/workspace.html
+python -m reaper loom path/to/reaper.project.json --json
+```
 
-~~~text
-build/reaper-loom.html
-~~~
+The generated page works offline. It contains project status, entry points, import closures, per-module source fingerprints, local effect summaries and any static-check issues. The module list can be filtered in the browser and each module expands to show its imports and details.
 
-Choose another destination with \`--output PATH\`, or use \`--json\` to print a machine-readable generation envelope while still writing the HTML artifact.
+## Data and safety contract
 
-The HTML is self-contained and works offline. Its module filter and dependency links are local interactions; it does not load third-party scripts, stylesheets, fonts, images or telemetry.
+For `reaper.project/v1`, the project-check report exposes its already-computed module records, including import paths, source hashes, byte sizes, local effects, diagnostics and analysis status. For Language Platform v2 and Studio projects, Loom uses the versioned workspace configuration and the same root-confined import scanner, then checks each discovered source through the v2 compiler/type/effect pipeline. Project-wide effects are reconciled against the workspace grants. The graph digest is deterministic for the analyzed source snapshot.
 
-## What the atlas contains
+Loom is a presentation layer over that report. It does not execute `.rpr` code, invoke a compiler, install dependencies, access the network, or grant runtime capabilities. HTML output is written through a temporary sibling file and an atomic replace. The output must use an `.html` or `.htm` extension and cannot overwrite the manifest or an indexed project source file. User-controlled labels and diagnostics are HTML-escaped; the page has no external assets or network requests.
 
-- Project and entrypoint summary.
-- Normalized module inventory, including project modules and imported Reaper standard-library modules.
-- Directed import relationships, navigable between module cards.
-- Per-module source SHA-256, byte size, local inferred effects and parser/type-check status.
-- Project effect closure and denied-effect policy findings.
-- A portable Loom fingerprint derived from normalized relative module paths, source hashes, imports, effects, entrypoint status and policy.
+A `REVIEW` atlas is still generated when static checking finds project errors, so the developer can inspect the partial graph and attention points. The CLI exits non-zero when static checking fails.
 
-## Integrity semantics
+## Verification
 
-The existing \`graph_sha256\` field remains unchanged for compatibility with earlier project-check consumers.
+```sh
+python -m unittest tests.test_loom tests.test_project_cli -v
+python -m compileall -q reaper/loom.py reaper/project_cli.py tests/test_loom.py
+```
 
-The new \`loom_sha256\` field is calculated from the normalized, path-independent atlas payload. Repeated inspection of the same project content and policy yields the same fingerprint when the checkout is moved to another directory.
+## Deliberate limits
 
-The fingerprint is an integrity identifier for comparison and change detection. It is **not** a digital signature, provenance certificate, attestation or proof that a build was executed.
-
-## Safety and maturity boundary
-
-Loom calls the existing non-executing project checker. It parses and statically checks the source graph; it does not execute \`.rpr\` programs, run tests, invoke a native compiler, link binaries or grant capabilities.
-
-A green atlas therefore means that the configured project graph passed the current static project checks. It does not mean that every module is supported by every VM/native backend or that a packaged application is release-ready.
-
-The existing \`reaper.project/v1\` manifest remains authoritative. Its path confinement, source-size limits, import-depth limits, module limits and denied-effect checks continue to apply.
-
-## Acceptance tests
-
-~~~sh
-python -m unittest tests.test_project_cli -v
-python -m reaper project check examples/flow.rpr
-~~~
-
-The project tests cover normalized graph records, import links, deterministic HTML, metadata escaping, visible policy failures and fingerprint stability across checkout roots.
+Loom is a source-workspace atlas, not a build orchestrator, debugger, package registry, or replacement for Reaper Studio. It displays the static import graph and analysis results available from the current checker; it does not claim compiler or runtime readiness based on a successful static project check.
