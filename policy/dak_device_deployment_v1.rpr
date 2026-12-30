@@ -1,0 +1,18 @@
+make deployment_contract := "dak.device-distribution.targets.v1"
+make canonical_os_name := "DAK"
+make canonical_mobile_shell_name := "DAK ANTHEM"
+make release_repository_allowlist := ["Ivan-VHS/DAK"]
+make supported_delivery_channels := ["x86_64-pc-iso", "installable-pwa", "android-apk-preview"]
+make release_digest_required := true
+make release_download_transport := "https-only-github-release-assets"
+make max_artifact_bytes := 8589934592
+make boot_image_target := "pc-x86_64"
+make android_minimum_api := 26
+make android_abis := ["arm64-v8a", "x86_64"]
+make pwa_requires_secure_context := true
+make execute_downloaded_payload := false
+make write_removable_media_automatically := false
+make unlock_bootloader_automatically := false
+make flash_unqualified_device := false
+make claim_universal_device_support := false
+emit deployment_contract
