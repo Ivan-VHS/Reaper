@@ -19,6 +19,15 @@ export craft kernel_run(source, source_id, max_steps, max_outputs) {
     yield ["OK", ["reaper.execution-result.v2", compiled[1], executed[1]]]
 }
 
+export craft kernel_run_with_limits(source, source_id, limits) {
+    make compiled := compiler["compile_source"](source, source_id)
+    when compiled[0] != "OK" { yield compiled }
+    make module := compiled[1][8]
+    make executed := vm["vm_execute_with_limits"](module, size(source), limits)
+    when executed[0] != "OK" { yield executed }
+    yield ["OK", ["reaper.execution-result.v2", compiled[1], executed[1]]]
+}
+
 export craft kernel_emit_native(source, source_id) {
     make compiled := compiler["compile_source"](source, source_id)
     when compiled[0] != "OK" { yield compiled }
