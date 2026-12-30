@@ -668,6 +668,30 @@ else()
     target_compile_options(reaper_typed_ir_v2 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Direct machine-code emission from verified Canonical Typed IR.
+# The serializer and x86-64 target backend are independent static leaves.
+add_library(reaper_elf64_writer STATIC src/elf64.c)
+target_include_directories(reaper_elf64_writer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_elf64_writer PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_elf64_writer PRIVATE /W4)
+else()
+    target_compile_options(reaper_elf64_writer PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+add_library(reaper_native_x86_64_backend STATIC src/native_x86_64_backend.c)
+target_include_directories(reaper_native_x86_64_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_native_x86_64_backend PUBLIC
+    reaper_typed_ir
+    reaper_elf64_writer
+)
+set_target_properties(reaper_native_x86_64_backend PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_native_x86_64_backend PRIVATE /W4)
+else()
+    target_compile_options(reaper_native_x86_64_backend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Independent v1 semantic admission verifier for effects, ownership and budgets.
 add_library(reaper_semantic_obligations STATIC src/semantic_obligations.c)
 target_include_directories(reaper_semantic_obligations PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -945,6 +969,36 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
+
+ # The object writer emits an x86-64 ELF fixture on any build host.
+ # Execution of that fixture is qualified only on native Linux x86-64.
+ set(REAPER_NATIVE_X64_FIXTURE_DIR "${CMAKE_CURRENT_BINARY_DIR}/native-x86-64-fixtures")
+ file(MAKE_DIRECTORY "${REAPER_NATIVE_X64_FIXTURE_DIR}")
+ add_executable(reaper-native-x86-64-backend-tests tests/test_native_x86_64_backend.c)
+ target_link_libraries(reaper-native-x86-64-backend-tests PRIVATE reaper_native_x86_64_backend)
+ target_compile_definitions(reaper-native-x86-64-backend-tests PRIVATE
+  REAPER_NATIVE_X64_FIXTURE_DIR=\"${REAPER_NATIVE_X64_FIXTURE_DIR}\"
+ )
+ reaper_enable_native_test_assertions(reaper-native-x86-64-backend-tests)
+ add_test(NAME native-reaper-x86-64-typed-ir-elf64
+  COMMAND reaper-native-x86-64-backend-tests)
+ set_tests_properties(native-reaper-x86-64-typed-ir-elf64
+  PROPERTIES FIXTURES_SETUP reaper_native_x64_objects)
+
+ if(CMAKE_SYSTEM_NAME STREQUAL "Linux"
+    AND NOT CMAKE_CROSSCOMPILING
+    AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+  find_package(Python3 COMPONENTS Interpreter QUIET)
+  if(Python3_Interpreter_FOUND)
+   add_test(NAME native-reaper-x86-64-emitted-object-execution
+    COMMAND ${Python3_EXECUTABLE}
+     "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_x86_64_backend.py"
+     "${CMAKE_C_COMPILER}"
+     "${REAPER_NATIVE_X64_FIXTURE_DIR}")
+   set_tests_properties(native-reaper-x86-64-emitted-object-execution
+    PROPERTIES FIXTURES_REQUIRED reaper_native_x64_objects)
+  endif()
+ endif()
 
     add_executable(reaper2-catalog-tests tests/test_reaper2_catalog.c)
     target_link_libraries(reaper2-catalog-tests PRIVATE reaper2_catalog)
