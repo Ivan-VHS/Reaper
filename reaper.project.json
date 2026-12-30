@@ -1,0 +1,24 @@
+{
+  "schema": "reaper.project/v1",
+  "name": "Reaper Self-Hosted Compiler Pipeline",
+  "entrypoints": [
+    "selfhost/compiler_authority.rpr",
+    "selfhost/execution_kernel.rpr"
+  ],
+  "policy": {
+    "deny_effects": [
+      "network",
+      "process",
+      "device",
+      "native",
+      "unsafe"
+    ]
+  },
+  "limits": {
+    "max_entrypoints": 32,
+    "max_modules": 256,
+    "max_source_bytes": 2000000,
+    "max_total_source_bytes": 16000000,
+    "max_import_depth": 64
+  }
+}

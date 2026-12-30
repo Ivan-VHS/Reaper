@@ -291,7 +291,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
                 "size_bytes": size_bytes,
                 "local_effects": module["local_effects"],
                 "imports": module["imports"],
-                "diagnostics": module["diagnostics"],
+                "exports": module.get("exports", []),
+                "diagnostics": module.get("diagnostics", []),
                 "ok": module["ok"],
             }
             for diagnostic in module["diagnostics"]:
@@ -382,35 +383,40 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         ).encode("utf-8")
     ).hexdigest()
 
-    def module_id(filename: str) -> str:
-        path = Path(filename)
-        if _inside(path, root):
-            return path.relative_to(root).as_posix()
-        return "reaper-stdlib/" + path.relative_to(package_stdlib).as_posix()
+    def _display_path(filename: str | Path) -> str:
+        canonical = Path(filename).resolve()
+        if _inside(canonical, root):
+            return canonical.relative_to(root).as_posix()
+        if _inside(canonical, package_stdlib):
+            return "reaper-stdlib/" + canonical.relative_to(package_stdlib).as_posix()
+        return "outside-allowed-root"
 
-    module_ids = {filename: module_id(filename) for filename in all_modules}
-    modules = []
-    edges = []
+    module_rows: list[dict[str, Any]] = []
+    edge_rows: set[tuple[str, str]] = set()
     for filename, record in sorted(all_modules.items()):
-        identifier = module_ids[filename]
-        imports = [
-            module_ids[target]
-            for target in record["imports"]
-            if target in module_ids
-        ]
-        modules.append({
-            "path": identifier,
+        source_name = _display_path(filename)
+        imports = sorted({_display_path(item) for item in record["imports"]})
+        module_rows.append({
+            "path": source_name,
             "source_sha256": record["source_sha256"],
             "size_bytes": record["size_bytes"],
             "local_effects": sorted(record["local_effects"]),
-            "imports": sorted(imports),
-            "diagnostics": record["diagnostics"],
-            "ok": record["ok"],
+            "imports": imports,
+            "exports": [
+                item.get("name", "")
+                for item in record.get("exports", [])
+                if isinstance(item, dict) and isinstance(item.get("name"), str)
+            ],
+            "diagnostics": record.get("diagnostics", []),
+            "ok": bool(record["ok"]),
         })
-        edges.extend(
-            {"from": identifier, "to": target}
-            for target in imports
-        )
+        for imported in imports:
+            edge_rows.add((source_name, imported))
+
+    edges = [
+        {"from": source_name, "to": imported}
+        for source_name, imported in sorted(edge_rows)
+    ]
 
     return {
         "schema": REPORT_SCHEMA,
@@ -423,8 +429,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
-        "modules": modules,
-        "edges": sorted(edges, key=lambda edge: (edge["from"], edge["to"])),
+        "modules": module_rows,
+        "edges": edges,
         "errors": errors,
     }
 
@@ -445,27 +451,36 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
-    hub = commands.add_parser(
-        "hub", help="create a unified project overview and offline HTML dashboard"
+    atlas = commands.add_parser(
+        "atlas", help="generate an offline visual graph and inventory for a Reaper project"
     )
-    hub.add_argument("path", nargs="?", type=Path, default=Path("."))
-    hub.add_argument("--json", action="store_true", help="emit the complete Project Hub report")
-    hub.add_argument(
-        "--html", nargs="?", const="",
-        help="write an offline HTML dashboard (default: .reaper/project-hub.html)",
-    )
+    atlas.add_argument("manifest", type=Path, help="path to reaper.project.json")
+    atlas.add_argument("--output", type=Path, help="HTML output path (default: project/reaper-project-atlas.html)")
+    atlas.add_argument("--json-output", type=Path, help="optional machine-readable report path")
     args = parser.parse_args(argv)
 
-    if args.command == "hub":
-        from .project_hub import main as hub_main
-        forwarded = [str(args.path)]
-        if args.json:
-            forwarded.append("--json")
-        if args.html is not None:
-            forwarded.append("--html")
-            if args.html:
-                forwarded.append(args.html)
-        return hub_main(forwarded)
+    if args.command == "atlas":
+        try:
+            from .project_atlas import write_project_atlas
+
+            result = write_project_atlas(args.manifest, args.output, args.json_output)
+        except (ProjectCheckError, OSError, UnicodeError, ValueError) as error:
+            print(f"reaper project atlas: {error}")
+            return 2
+        report = result["report"]
+        print(f"Project Atlas: {result['html_path']}")
+        if result["json_path"]:
+            print(f"Project report: {result['json_path']}")
+        print(
+            f"{report.get('module_count', 0)} module(s) · "
+            f"{len(report.get('edges', []))} import link(s) · "
+            f"{report.get('total_source_bytes', 0)} source byte(s)"
+        )
+        for error in report.get("errors", []):
+            print("ERROR: " + error)
+        state = "PASS" if report["ok"] else "FAIL"
+        print(f"REAPER_PROJECT_ATLAS_V1:{state}")
+        return 0 if report["ok"] else 1
 
     try:
         report = check_project(args.manifest)

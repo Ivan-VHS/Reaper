@@ -1,56 +1,51 @@
 # Reaper Project Atlas v1
 
-**Schema:** reaper.project-atlas/v1  
-**Input:** reaper.project/v1  
-**Checker:** reaper.project-check-report/v1  
-**Implementation:** reaper/project_atlas.py  
-**Command:** python -m reaper project atlas
+**Command:** `python -m reaper project atlas`  
+**Input contract:** `reaper.project/v1`  
+**Evidence source:** `reaper.project-check-report/v1`  
+**Output:** one self-contained, offline HTML atlas; an optional JSON sidecar  
+**Status:** implemented read-only project visualization
 
 ## Purpose
 
-Project Atlas gives a Reaper project one visible, deterministic identity. It joins the existing project manifest, parser-derived import closure, static type-check result, inferred effect perimeter, exported symbols and file-format metadata into one read-only project artifact.
+Reaper already has a source-level editor and a static multi-module project checker. Project Atlas joins those layers into one visible artifact without adding a second parser, an invented project DSL, or a separate compiler implementation.
 
-It is an integration layer, not a second parser or compiler. It reuses the existing project checker and file-format registry. It introduces no new source syntax, runtime behavior, build claim or capability grant.
+The atlas is built from the same `check_project()` result that powers `reaper project check`. It presents the entrypoint set, the actual transitive `.rpr` import graph, source hashes, module sizes, exports, inferred local effects, diagnostics, and the project-level effect closure.
 
-## Generate the artifact
+## Usage
 
-From the repository root:
+~~~sh
+python -m reaper project check path/to/reaper.project.json
+python -m reaper project atlas path/to/reaper.project.json
+python -m reaper project atlas path/to/reaper.project.json --output build/project-atlas.html
+python -m reaper project atlas path/to/reaper.project.json --output build/project-atlas.html --json-output build/project-atlas.json
+~~~
 
-    python -m reaper project atlas path/to/reaper.project.json
-    python -m reaper project atlas path/to/reaper.project.json --output build/project-atlas.html
-    python -m reaper project atlas path/to/reaper.project.json --format json --output build/project-atlas.json
+The default output is `reaper-project-atlas.html` beside the manifest. The HTML is a self-contained file: no development server, CDN, JavaScript package, remote font, or network connection is required. The optional JSON sidecar carries the same report for CI, tooling, or later integrations.
 
-The default artifact is build/project-atlas.html. It is a single offline HTML file with a module inventory, dependency edges, project status, entrypoints, effects, exported symbols and source hashes. Its module table has a local search filter and uses no remote scripts, stylesheets, fonts or services.
+The command writes the visual artifact even when static analysis finds compiler or policy errors, so the failing nodes and findings remain inspectable. It exits non-zero when the project does not pass. A malformed or unsafe manifest is rejected before an artifact is written.
 
-The JSON form is the machine-readable reaper.project-atlas/v1 envelope. Both forms are deterministic for unchanged manifest and source content. There is no generated timestamp in the identity.
+## Graph semantics
 
-## What is combined
+- A node represents a module actually discovered by the existing bounded project import scan.
+- A directed edge represents a source import recorded by the canonical module loader.
+- Entrypoint nodes are marked separately. Imported Reaper standard-library modules are displayed under the stable `reaper-stdlib/` prefix.
+- Node state comes from the existing parser/type-checker result. An unavailable or incomplete graph is not presented as a verified graph.
+- The graph digest is carried through from the project checker; source hashes remain available per module.
 
-| Existing source of truth | Atlas projection |
-|---|---|
-| reaper.project.json | Project identity, manifest digest and entrypoints |
-| Reaper parser / ModuleLoader | Directed module dependency edges |
-| Static TypeChecker | Module status and diagnostic records |
-| Effect analysis | Local and transitive effects, denied effects |
-| Export analysis | Public symbol names and signatures |
-| reaper.file_formats | Candidate format, family, kind and backend |
-| SHA-256 source records | Stable per-module and graph identity |
+The inventory supports path filtering and status filtering. Selecting a node shows its imports, exports, local effects, diagnostics, size and SHA-256. The header summarizes module count, entrypoints, import links, source footprint and the union of inferred effects.
 
-Every .rpr module is identified by its project-relative path. Packaged standard-library modules use the explicit reaper-stdlib/ prefix. Absolute workstation paths are not stored in the Atlas document.
+## Trust and compatibility boundaries
 
-## Trust and maturity
+Project Atlas is read-only. Opening or generating an atlas does not execute Reaper source, invoke a native compiler, grant runtime capabilities, install packages, access devices, or change project files. It does not infer control-flow edges from arbitrary source text; the graph is strictly the import graph returned by the canonical loader.
 
-Project Atlas is non-executing. It parses, checks and describes files; it does not run Reaper code, invoke a native toolchain, build an executable, discover or run tests, or authorize host effects. A file-format descriptor identifies a candidate format handler, not verified content validity.
+The HTML escapes the project title and embeds report data with script-safe JSON encoding. Output files are written through a temporary file followed by an atomic replace. The manifest and every project source module are protected from both HTML and JSON output paths; output suffixes are checked, and symlinked output targets are rejected.
 
-A blocked project still produces an Atlas when the manifest and source graph can be inspected. Diagnostics and denied effects remain visible, and the command exits with a failing status. A malformed or unsafe manifest fails closed before writing an artifact.
-
-The artifact writer refuses symbolic-link destinations and refuses to overwrite the project manifest or any discovered source module. Output is written atomically in the destination directory.
+No grammar, Semantic Core, Typed AST, FlowIR, runtime, or `.rpr` syntax changes are introduced by this feature.
 
 ## Verification
 
-Run the focused checks:
-
-    python -m unittest tests.test_project_cli tests.test_project_atlas -v
-    python -m compileall -q reaper/project_cli.py reaper/project_atlas.py tests/test_project_atlas.py
-
-Project Atlas does not replace the Reaper Studio editor, Studio backend, or project check command. It makes their existing language and project facts visible as one portable project map. Studio rendering can consume this versioned envelope in a later host integration without changing the project manifest or language grammar.
+~~~sh
+python -m unittest tests.test_project_cli tests.test_project_atlas -v
+python -m compileall -q reaper/project_cli.py reaper/project_atlas.py tests/test_project_atlas.py
+~~~
