@@ -10,8 +10,8 @@ LOUDNESS_V5_V6_SOURCE = r'''
 import "../stdlib/audio_loudness.rpr" as loudness
 import "../reaper/stdlib/json.rpr" as jsonlib
 
-make v5 := jsonlib["decode_json"]("{\\"schema\\":\\"pytyliki.audio-loudness.v1\\",\\"algorithm\\":\\"itu-r.bs.1770-5\\",\\"mode\\":\\"ebu-r128\\",\\"sample_rate\\":48000,\\"channels\\":2,\\"frames\\":48000,\\"momentary_valid\\":true,\\"momentary_lufs_milli\\":-23000,\\"short_term_valid\\":false,\\"short_term_lufs_milli\\":0,\\"integrated_valid\\":false,\\"integrated_lufs_milli\\":0,\\"integrated_blocks_total\\":0,\\"integrated_blocks_used\\":0}")
-make v6 := jsonlib["decode_json"]("{\\"schema\\":\\"pytyliki.audio-loudness.v1\\",\\"algorithm\\":\\"itu-r.bs.1770-6\\",\\"mode\\":\\"ebu-r128\\",\\"sample_rate\\":48000,\\"channels\\":2,\\"frames\\":48000,\\"momentary_valid\\":true,\\"momentary_lufs_milli\\":-23000,\\"short_term_valid\\":false,\\"short_term_lufs_milli\\":0,\\"integrated_valid\\":false,\\"integrated_lufs_milli\\":0,\\"integrated_blocks_total\\":0,\\"integrated_blocks_used\\":0}")
+make v5 := jsonlib["decode_json"]("{\"schema\":\"pytyliki.audio-loudness.v1\",\"algorithm\":\"itu-r.bs.1770-5\",\"mode\":\"ebu-r128\",\"sample_rate\":48000,\"channels\":2,\"frames\":48000,\"momentary_valid\":true,\"momentary_lufs_milli\":-23000,\"short_term_valid\":false,\"short_term_lufs_milli\":0,\"integrated_valid\":false,\"integrated_lufs_milli\":0,\"integrated_blocks_total\":0,\"integrated_blocks_used\":0}")
+make v6 := jsonlib["decode_json"]("{\"schema\":\"pytyliki.audio-loudness.v1\",\"algorithm\":\"itu-r.bs.1770-6\",\"mode\":\"ebu-r128\",\"sample_rate\":48000,\"channels\":2,\"frames\":48000,\"momentary_valid\":true,\"momentary_lufs_milli\":-23000,\"short_term_valid\":false,\"short_term_lufs_milli\":0,\"integrated_valid\":false,\"integrated_lufs_milli\":0,\"integrated_blocks_total\":0,\"integrated_blocks_used\":0}")
 assert(loudness["audio_loudness_report_valid"](v5), "legacy BS.1770-5 evidence stays compatible")
 assert(loudness["audio_loudness_report_valid"](v6), "new BS.1770-6 evidence is accepted")
 emit "REAPER_AUDIO_LOUDNESS_V5_V6:PASS"
