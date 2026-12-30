@@ -50,6 +50,15 @@ public sealed record SpitApiSnapshot(
             throw new InvalidDataException("Unsupported SPIT API snapshot format version.");
         if (snapshot.Members is null || snapshot.Diagnostics is null || snapshot.TargetFrameworks is null)
             throw new InvalidDataException("SPIT API baseline is missing required collections.");
+        if (string.IsNullOrWhiteSpace(snapshot.ProjectFile) ||
+            string.IsNullOrWhiteSpace(snapshot.SourceDigest) ||
+            string.IsNullOrWhiteSpace(snapshot.Digest) ||
+            snapshot.TargetFrameworks.Any(string.IsNullOrWhiteSpace) ||
+            snapshot.Members.Any(member => member is null || string.IsNullOrWhiteSpace(member.Id) ||
+                string.IsNullOrWhiteSpace(member.Kind) || member.Signature is null || member.SourcePath is null) ||
+            snapshot.Diagnostics.Any(item => item is null || string.IsNullOrWhiteSpace(item.Code) ||
+                item.Message is null || item.SourcePath is null))
+            throw new InvalidDataException("SPIT API baseline contains missing or invalid fields.");
         if (snapshot.Members.GroupBy(member => member.Id, StringComparer.Ordinal).Any(group => group.Count() > 1))
             throw new InvalidDataException("SPIT API baseline contains duplicate member identities.");
         if (!string.Equals(snapshot.ComputeDigest(), snapshot.Digest, StringComparison.Ordinal))
