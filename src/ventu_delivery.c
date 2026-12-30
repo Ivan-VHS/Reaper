@@ -695,6 +695,9 @@ bool reaper_ventu_build_policy_evidence(
         if (!asset_peak_valid) true_peak = false;
 
         asset_format_valid =
+            asset->wav_file_reopened &&
+            asset->manifest_byte_size == asset->reopened_file_byte_size &&
+            asset->manifest_frames == asset->reopened_file_frames &&
             asset->decoded_metadata_matches_manifest &&
             asset->sample_rate_hz == profile->required_sample_rate_hz &&
             asset->channels == profile->required_channels &&
