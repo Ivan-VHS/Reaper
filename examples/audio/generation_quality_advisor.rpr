@@ -97,8 +97,8 @@ export craft quality_grade(flags) {
     make score := quality_readiness_score(flags)
     when score < 0 { yield ["invalid", -1] }
     when score >= 90 { yield ["clean", score] }
-    when score >= 75 { yield ["review", score] }
-    yield ["rework", score]
+    when score >= 90 { yield ["PASS", score] }
+    yield ["BLOCKED", score]
 }
 
 export craft assess_generation_quality(metrics, profile) {
