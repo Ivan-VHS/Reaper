@@ -1,0 +1,131 @@
+# Reaper media rendering contracts v1.
+# Reaper owns portable validation and quality policy; trusted host providers own GPU effects.
+export make REAPER_MEDIA_RENDER_SCHEMA := "reaper.media-render/v1"
+export make REAPER_MEDIA_HDR_SCHEMA := "reaper.media-hdr-metadata/v1"
+export make REAPER_MEDIA_OUTPUT_SCHEMA := "reaper.media-output-profile/v1"
+export make REAPER_MEDIA_POST_SCHEMA := "reaper.media-post-process/v1"
+export make REAPER_MEDIA_TELEMETRY_SCHEMA := "reaper.media-frame-telemetry/v1"
+export make REAPER_MEDIA_MAX_DIMENSION := 16384
+export make REAPER_MEDIA_MAX_NITS := 10000
+export make REAPER_MEDIA_QUALITY_TIERS := ["ultra", "high", "medium", "low", "cpu-reference"]
+
+export craft media_number_between(value, minimum, maximum) {
+    when kind(value) != "number" or value != value or
+         value < minimum or value > maximum { yield false }
+    yield true
+}
+
+export craft media_integer_between(value, minimum, maximum) {
+    when not media_number_between(value, minimum, maximum) or value % 1 != 0 { yield false }
+    yield true
+}
+
+export craft media_hdr_metadata_valid(metadata) {
+    when kind(metadata) != "map" or size(metadata) != 7 { yield false }
+    when not ("schema" in metadata) or metadata.schema != REAPER_MEDIA_HDR_SCHEMA { yield false }
+    when not contains(["pq", "hlg"], metadata.transfer) or metadata.color_space != "bt2020" { yield false }
+    when not media_number_between(metadata.mastering_max_nits, 1, REAPER_MEDIA_MAX_NITS) { yield false }
+    when not media_number_between(metadata.max_cll_nits, 0, REAPER_MEDIA_MAX_NITS) { yield false }
+    when not media_number_between(metadata.max_fall_nits, 0, REAPER_MEDIA_MAX_NITS) { yield false }
+    when metadata.max_fall_nits > metadata.max_cll_nits { yield false }
+    when not media_number_between(metadata.reference_white_nits, 40, 500) { yield false }
+    when metadata.reference_white_nits > metadata.mastering_max_nits { yield false }
+    yield true
+}
+
+export craft media_output_profile_valid(profile) {
+    when kind(profile) != "map" or size(profile) != 8 { yield false }
+    when not ("schema" in profile) or profile.schema != REAPER_MEDIA_OUTPUT_SCHEMA { yield false }
+    when not media_integer_between(profile.width, 1, REAPER_MEDIA_MAX_DIMENSION) or
+         not media_integer_between(profile.height, 1, REAPER_MEDIA_MAX_DIMENSION) { yield false }
+    when not contains(["rgba8", "rgba16f", "rgb10a2"], profile.pixel_format) { yield false }
+    when not contains(["bt709", "bt2020", "p3d65"], profile.color_space) { yield false }
+    when not contains(["srgb", "gamma24", "linear", "pq", "hlg"], profile.transfer) { yield false }
+    when not media_number_between(profile.max_luminance_nits, 1, REAPER_MEDIA_MAX_NITS) { yield false }
+    when not media_number_between(profile.reference_white_nits, 40, 500) { yield false }
+    when profile.reference_white_nits > profile.max_luminance_nits { yield false }
+    when contains(["pq", "hlg"], profile.transfer) and
+         (profile.pixel_format == "rgba8" or profile.color_space != "bt2020") { yield false }
+    yield true
+}
+
+export craft media_hdr_output_supported(metadata, output_profile, host_capabilities) {
+    when not media_hdr_metadata_valid(metadata) or
+         not media_output_profile_valid(output_profile) or
+         kind(host_capabilities) != "list" { yield false }
+    when output_profile.transfer != metadata.transfer or
+         output_profile.color_space != "bt2020" { yield false }
+    when output_profile.max_luminance_nits < metadata.reference_white_nits { yield false }
+    yield contains(host_capabilities, "desktop.output.enumerate") and
+        contains(host_capabilities, "desktop.surface.commit") and
+        contains(host_capabilities, "gpu.command.submit") and
+        contains(host_capabilities, "gpu.fence.wait")
+}
+
+export craft media_post_process_valid(profile) {
+    when kind(profile) != "map" or size(profile) != 6 { yield false }
+    when not ("schema" in profile) or profile.schema != REAPER_MEDIA_POST_SCHEMA { yield false }
+    when not media_number_between(profile.grain_intensity, 0, 0.15) { yield false }
+    when not media_number_between(profile.chromatic_aberration_px, 0, 3) { yield false }
+    when not media_number_between(profile.vignette_strength, 0, 1) { yield false }
+    when not media_number_between(profile.exposure_ev, -8, 8) { yield false }
+    when not media_number_between(profile.contrast, 0, 2) { yield false }
+    yield true
+}
+
+export craft media_frame_telemetry_valid(sample) {
+    when kind(sample) != "map" or size(sample) != 7 { yield false }
+    when not ("schema" in sample) or sample.schema != REAPER_MEDIA_TELEMETRY_SCHEMA { yield false }
+    when not media_integer_between(sample.frame_id, 0, 9223372036854775807) { yield false }
+    when not media_number_between(sample.cpu_ms, 0, 1000) { yield false }
+    when kind(sample.gpu_valid) != "boolean" or kind(sample.present_valid) != "boolean" { yield false }
+    when sample.gpu_valid {
+        when not media_number_between(sample.gpu_ms, 0, 1000) { yield false }
+    } otherwise {
+        when sample.gpu_ms != nothing { yield false }
+    }
+    when sample.present_valid {
+        when not media_number_between(sample.present_ms, 0, 1000) { yield false }
+    } otherwise {
+        when sample.present_ms != nothing { yield false }
+    }
+    yield true
+}
+
+export craft media_quality_decision(current_tier, p95_gpu_ms, target_fps, stable_frames) {
+    when not contains(REAPER_MEDIA_QUALITY_TIERS, current_tier) or
+         not media_number_between(target_fps, 1, 1000) or
+         not media_integer_between(stable_frames, 0, 600) {
+        yield ["ERR", "RMR-001", "quality policy input is invalid"]
+    }
+    # Missing GPU timestamps are not estimated from CPU wall time.
+    when p95_gpu_ms == nothing {
+        yield ["HOLD", current_tier, stable_frames, "gpu-timing-unavailable"]
+    }
+    when not media_number_between(p95_gpu_ms, 0, 1000) {
+        yield ["ERR", "RMR-002", "GPU percentile is invalid"]
+    }
+    make frame_budget_ms := 1000 / target_fps
+    make tier_index := index_of(REAPER_MEDIA_QUALITY_TIERS, current_tier)
+    when p95_gpu_ms > frame_budget_ms * 0.95 and tier_index < 4 {
+        yield ["DOWNGRADE", REAPER_MEDIA_QUALITY_TIERS[tier_index + 1], 0, "p95-over-budget"]
+    }
+    when p95_gpu_ms <= frame_budget_ms * 0.80 and stable_frames >= 120 and tier_index > 0 {
+        yield ["UPGRADE", REAPER_MEDIA_QUALITY_TIERS[tier_index - 1], 0, "stable-headroom"]
+    }
+    yield ["HOLD", current_tier, min(stable_frames + 1, 600), "within-hysteresis-band"]
+}
+
+export craft media_gpu_system_requirements(hdr_requested) {
+    when kind(hdr_requested) != "boolean" { yield ["ERR", "RMR-003", "HDR request flag is invalid"] }
+    vary required := [
+        "gpu.device.enumerate",
+        "gpu.resource.create",
+        "gpu.resource.destroy",
+        "gpu.command.submit",
+        "gpu.fence.wait",
+        "desktop.surface.commit"
+    ]
+    when hdr_requested { change required := push(required, "desktop.output.enumerate") }
+    yield ["OK", required]
+}
