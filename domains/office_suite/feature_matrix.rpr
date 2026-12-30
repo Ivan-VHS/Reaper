@@ -1,0 +1,64 @@
+# Stable office feature IDs and owner domains.
+# Feature presence in this matrix means "required", never "implemented".
+import "domains/office_suite/contract.rpr" as office
+import "domains/content_suite/backend_records.rpr" as common
+
+export make OFFICE_FEATURE_MATRIX_SCHEMA := "reaper.office-feature-matrix/v1"
+export make OFFICE_FEATURE_MATRIX := [
+    ["writer", ["document-create", "text-edit", "paragraph-styles", "character-styles", "section-layout", "headers-footers", "tables", "footnotes-endnotes", "citations-bibliography", "tracked-changes", "comments", "table-of-contents", "docx-import-export", "odt-import-export", "pdf-export"]],
+    ["sheets", ["workbook-create", "cell-edit", "formula-parser", "formula-recalc", "named-ranges", "multi-sheet", "tables-filters", "data-validation", "conditional-formatting", "charts", "pivot-tables", "csv-import-export", "xlsx-import-export", "formula-error-tracing"]],
+    ["slides", ["deck-create", "slide-layouts", "slide-masters", "theme-tokens", "speaker-notes", "presenter-view", "transitions", "embedded-media", "pptx-import-export", "pdf-export"]],
+    ["pdf", ["pdf-view", "text-search", "annotations", "form-fill", "form-authoring", "digital-signatures", "signature-validation", "verified-redaction", "metadata-cleanup", "pdf-2.0", "pdf-a"]],
+    ["forms", ["form-builder", "typed-fields", "required-field-rules", "conditional-logic", "accessible-fields", "offline-collection", "csv-export", "response-review"]],
+    ["notes", ["markdown-edit", "wiki-links", "backlinks", "tag-index", "full-text-search", "attachment-store", "vault-export", "daily-notes"]],
+    ["automation", ["template-engine", "mail-merge", "batch-conversion", "repeatable-jobs", "dry-run", "undo-rollback", "reaper-workflows", "audit-events"]],
+    ["collaboration", ["inline-comments", "suggestion-mode", "coauthor-presence", "concurrent-editing", "version-history", "offline-conflicts", "identity-federation", "end-to-end-encryption"]]
+]
+
+export craft office_feature_record_valid(record) {
+    when kind(record) != "list" or size(record) != 2 {
+        yield false
+    }
+    when not contains(office.OFFICE_SUITE_MODULE_IDS, record[0]) or
+         kind(record[1]) != "list" or size(record[1]) < 1 or size(record[1]) > 32 {
+        yield false
+    }
+    each feature_id in record[1] {
+        when not common.content_text_valid(feature_id, 96) {
+            yield false
+        }
+    }
+    yield size(unique(record[1])) == size(record[1])
+}
+
+export craft office_feature_matrix_valid() {
+    when kind(OFFICE_FEATURE_MATRIX) != "list" or size(OFFICE_FEATURE_MATRIX) != office.OFFICE_SUITE_MODULE_COUNT {
+        yield false
+    }
+    vary module_ids := []
+    each record in OFFICE_FEATURE_MATRIX {
+        when not office_feature_record_valid(record) {
+            yield false
+        }
+        change module_ids := push(module_ids, record[0])
+    }
+    yield size(unique(module_ids)) == office.OFFICE_SUITE_MODULE_COUNT
+}
+
+export craft office_feature_count(module_id) {
+    each record in OFFICE_FEATURE_MATRIX {
+        when record[0] == module_id {
+            yield size(record[1])
+        }
+    }
+    yield 0
+}
+
+export craft office_feature_supported(module_id, feature_id) {
+    each record in OFFICE_FEATURE_MATRIX {
+        when record[0] == module_id {
+            yield contains(record[1], feature_id)
+        }
+    }
+    yield false
+}
