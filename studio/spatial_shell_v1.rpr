@@ -68,17 +68,20 @@ export craft spatial_shell_motion_profile(reduced_motion) {
     }
     make hover := spatial.spatial_ui_button_state("hover", reduced_motion)
     make pressed := spatial.spatial_ui_button_state("pressed", reduced_motion)
-    make spring := spatial.spatial_ui_spring_valid(1, 260, 28, 0.016)
+    make spring := spatial.spatial_ui_spring_valid(scene["HOVER_SPRING_MASS"], scene["HOVER_SPRING_STIFFNESS"], scene["HOVER_SPRING_DAMPING"], 0.016)
     when hover[0] != "OK" or pressed[0] != "OK" or not spring {
         yield ["ERR", "CLO-SPUI-E002", "motion profile failed its spatial contract"]
     }
     yield ["OK", {
         "hover_depth_scale": hover[1][0],
-        "hover_emission": hover[1][1],
+        "hover_emission": scene["HOVER_EMISSION"],
+        "hover_spring_mass": scene["HOVER_SPRING_MASS"],
+        "hover_spring_stiffness": scene["HOVER_SPRING_STIFFNESS"],
+        "hover_spring_damping": scene["HOVER_SPRING_DAMPING"],
         "hover_duration_ms": hover[1][2],
         "pressed_depth_scale": pressed[1][0],
         "pressed_duration_ms": pressed[1][2],
-        "spring": [1, 260, 28],
+        "spring": [scene["HOVER_SPRING_MASS"], scene["HOVER_SPRING_STIFFNESS"], scene["HOVER_SPRING_DAMPING"]],
         "pointer_parallax": not reduced_motion,
         "ambient_bloom_pulse": not reduced_motion,
         "continuous_background_motion": false,
