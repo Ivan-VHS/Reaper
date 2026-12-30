@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-five-domain-native-codegen-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["reaper", "c", "python"],
+  "rationale": "Reaper owns the source-level domain contracts and compiler path; the existing C17 Typed IR to x86-64 ELF64 backend is integrated and tested as a bounded native target, while Reaper-authored conformance exercises every first-class domain through the shared lowering and machine-byte emitter."
+}
