@@ -1548,6 +1548,20 @@ class Interpreter:
             source = sequence(values)
             return self._keep(source, callback, function)
 
+        def filter_entries(mapping: Any, function: Any) -> dict[Any, Any]:
+            source = record_fields(mapping)
+            if len(source) > self.max_collection_items:
+                raise ValueError(
+                    f"collection item limit ({self.max_collection_items}) exceeded"
+                )
+            callback(function)
+            token = Token("BUILTIN", "filter_entries", 1, 1)
+            return {
+                key: item
+                for key, item in source.items()
+                if self._truthy(self._call(function, [key, item], token))
+            }
+
         def fold_values(values: Any, initial: Any, function: Any) -> Any:
             callback(function)
             token = Token("BUILTIN", "fold", 1, 1)
