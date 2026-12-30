@@ -4,13 +4,21 @@
 
 **Maintainer namespace:** [Ivan-VHS on GitHub](https://github.com/Ivan-VHS)  
 **Programming language:** [Reaper](https://github.com/Ivan-VHS/Reaper)  
-**Operating-system project:** [Duck](https://github.com/Ivan-VHS/DAK)
+**Operating-system product:** [Duck](https://github.com/Ivan-VHS/DAK) · **Repository slug:** `DAK`
+
+## Portfolio design system
+
+The shared portfolio direction is **Quiet Technical Editorial**: common interaction, accessibility, typography and semantic-token rules with distinct product identities.
+
+- [IVHS Visual Convergence 2027](PORTFOLIO_DESIGN_CONVERGENCE_2027.md) — shared design grammar, product adapters and adoption gates.
+- [Product Naming Standard](PRODUCT_NAMING_STANDARD.md) — canonical names and compatibility boundaries.
+- [UTS-30 typography](../design-system/TYPOGRAPHY_SYSTEM_V1.md) and [IVHS Triad 22 colors](../design-system/IVHS_COLOR_SYSTEM_V1.md) — shared tokens where adopted.
 
 ## Project map
 
 | Project | Scope | Canonical entry point |
 |---|---|---|
-| [Duck](https://github.com/Ivan-VHS/DAK) | Experimental x86_64 operating-system foundation, native platform contracts, host desktop and mobile shell. Kernel, host desktop and browser/PWA surfaces are distinct layers. | [README](https://github.com/Ivan-VHS/DAK#readme) · [Architecture](https://github.com/Ivan-VHS/DAK/blob/main/ARCHITECTURE.md) |
+| [Duck](https://github.com/Ivan-VHS/DAK) | Experimental x86_64 Duck operating-system foundation, native platform contracts, host desktop and mobile shell. Kernel, host desktop and browser/PWA surfaces are distinct layers. | [README](https://github.com/Ivan-VHS/DAK#readme) · [Architecture](https://github.com/Ivan-VHS/DAK/blob/main/ARCHITECTURE.md) |
 | [Reaper](https://github.com/Ivan-VHS/Reaper) | Flow-first programming language, semantic front end, Python reference runtime, Studio and a partial native C17 toolchain. | [README](https://github.com/Ivan-VHS/Reaper#readme) · [Language guide](https://github.com/Ivan-VHS/Reaper/blob/main/LANGUAGE.md) |
 | [Pytyliki](https://github.com/Ivan-VHS/Pytyliki) | C11 processor and hardware diagnostics, bounded measurements, evidence reports and Workbench. The Pytyliki Core frontend is a bootstrap parser/type checker, not a completed native compiler/runtime. | [README](https://github.com/Ivan-VHS/Pytyliki#readme) · [Features](https://github.com/Ivan-VHS/Pytyliki/blob/main/docs/FEATURES.md) |
 | [OPlague](https://github.com/Ivan-VHS/OPlague) | Read-only Windows device inventory, driver-package inspection, signature and compatibility evidence, and non-mutating review plans. It does not change devices or drivers. | [README](https://github.com/Ivan-VHS/OPlague#readme) · [Makefile](https://github.com/Ivan-VHS/OPlague/blob/main/Makefile) |
@@ -43,7 +51,7 @@ For the exact supported targets and optional dependencies, follow the repository
 ## Cross-repository architecture
 
 - **Reaper is the language/toolchain project.** Other repositories may carry Reaper integration contracts or examples, but their own native components retain their declared implementation language and ownership.
-- **Duck is the operating-system project.** Kernel foundation, native contracts, host desktop, browser shell and mobile PWA are separate execution surfaces. A host application or static preview is not evidence of kernel functionality.
+- **Duck is the operating-system product; `DAK` is its repository slug.** Kernel foundation, native contracts, host desktop, browser shell and mobile PWA are separate execution surfaces. A host application or static preview is not evidence of kernel functionality.
 - **Pytyliki and OPlague cover different hardware concerns.** Pytyliki focuses on processor/system diagnostics and bounded measurement; OPlague focuses on device and driver inventory with a separately controlled Windows lifecycle path.
 - **VentuSample owns audio production functionality.** Audio generation, rendering, device playback and optional plug-in hosting must be documented according to their own verified targets.
 - **Kaskad, Ynifed and MEMENTO own distinct data models.** Mathematical claims, engineering decisions and task/context state must not be conflated or presented as one storage/runtime layer.
@@ -58,7 +66,7 @@ For the exact supported targets and optional dependencies, follow the repository
 4. Commands must be copied from current manifests, scripts or workflows. Label optional dependencies and host-specific requirements.
 5. Distinguish implemented and tested behavior from partial implementations, prototypes, examples, research, proposals and roadmap items.
 6. Never claim that a release, CI job, platform or hardware path is verified unless the corresponding artifact or successful run is available.
-7. Use the canonical name **Duck** for the operating-system project and **Reaper** for the programming language.
+7. Use the canonical names **Duck** for the operating-system product and **Reaper** for the programming language. Keep `DAK` only as the repository slug and technical compatibility identifier.
 
 ## Component README catalog
 

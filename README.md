@@ -12,6 +12,8 @@
 
 > **Portfolio design:** [IVHS Modern 2027 — shared visual and interaction standard](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVHS_PORTFOLIO_DESIGN_SYSTEM_2027.md). Product-specific identity and domain semantics remain authoritative.
 
+> **Design convergence:** [IVHS Visual Convergence 2027](https://github.com/Ivan-VHS/Reaper/blob/main/docs/PORTFOLIO_DESIGN_CONVERGENCE_2027.md) · [Product naming](https://github.com/Ivan-VHS/Reaper/blob/main/docs/PRODUCT_NAMING_STANDARD.md)
+
 > **Product system:** [PRODUCT_SYSTEM.md](PRODUCT_SYSTEM.md)
 
 **Главный центр приложения:** [Control Center](control-center/) · [Карта системы](CONTROL_CENTER.md).
@@ -68,7 +70,7 @@ The first-party application installer discovers versioned releases, verifies SHA
 - [IVHS-Installer architecture, trust model and platform matrix](docs/IVHS_INSTALLER_V1.md)
 - Standalone coordinator: `python tools/build_ivhs_installer_zipapp.py --output dist/ivhs-installer.pyz`
 - Portable commands: `host`, `catalog`, `plan`, `install`, `list`, `rollback`
-- Default install backend: Duck `dak-app` + C11 `dak_app_install_policy` + GitHub CLI `gh`
+- Default install backend: Duck host broker (`dak-app`) + C11 `dak_app_install_policy` + GitHub CLI `gh`
 
 Windows x64, Linux x86_64 and macOS arm64 package selectors are registered. A project/target is supported only after its release build, smoke test and GitHub artifact attestation pass; macOS notarization is a separate publisher requirement.
 
