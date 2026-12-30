@@ -77,6 +77,18 @@ ReaperDabiStatus reaper_dabi_program_execute(
     ReaperDabiValue *result,
     ReaperDabiProgramError *error
 );
+/*
+ * Executes with caller-owned value slots. workspace_capacity must cover
+ * program->slot_count. The workspace is borrowed for the duration of the call.
+ */
+ReaperDabiStatus reaper_dabi_program_execute_with_workspace(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiProgram *program,
+    ReaperDabiValue *result,
+    ReaperDabiProgramError *error,
+    ReaperDabiValue *workspace,
+    uint64_t workspace_capacity
+);
 
 const char *reaper_dabi_program_opcode_name(ReaperDabiProgramOpcode opcode);
 
