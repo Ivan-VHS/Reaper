@@ -9,6 +9,7 @@
  */
 #include "reaper/ast.h"
 #include "reaper/compiler_pipeline.h"
+#include "reaper/compiler_runtime.h"
 #include "reaper/facade.h"
 #include "reaper/memory.h"
 #include "reaper/strict_types_v1.h"
