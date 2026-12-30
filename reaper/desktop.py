@@ -607,17 +607,29 @@ class ReaperStudio(tk.Tk):
         menu.add_cascade(label="Рабочая область", menu=workspace_menu)
 
         tools_menu = tk.Menu(menu, tearoff=False)
-        tools_menu.add_command(label="Адаптеры", command=self.show_studio_adapters)
-        tools_menu.add_command(label="ImageForge Studio", command=self.show_imageforge_studio)
-        tools_menu.add_command(label="Внутренние продукты", command=self.show_plugins)
-        tools_menu.add_command(label="VHS-66", command=self.show_vhs66)
-        tools_menu.add_command(label="Настройки движения", command=self.show_motion_settings)
-        tools_menu.add_command(label="Профили встроенной C", command=self.embedded_show_targets)
-        tools_menu.add_command(label="Инспекция C", command=self.embedded_inspect_project)
-        tools_menu.add_command(label="План сборки C", command=self.embedded_build)
-        tools_menu.add_command(label="Kaskad Workbench", command=self.open_kaskad_workspace)
+        tools_menu.add_command(
+            label="Reaper Chat — ИИ-помощник по коду…",
+            command=self.open_chat_assistant,
+            accelerator="Ctrl+Alt+I",
+        )
+        tools_menu.add_separator()
+        tools_menu.add_command(
+            label="Визуальный GUI Builder…",
+            command=self.open_gui_builder,
+            accelerator="Ctrl+Shift+G",
+        )
+        tools_menu.add_separator()
+        tools_menu.add_command(
+            label="Палитра команд…",
+            command=self.show_command_palette,
+            accelerator="Ctrl+K",
+        )
+        tools_menu.add_command(
+            label="Открыть Kaskad Research Workbench…",
+            command=self.open_kaskad_workspace,
+        )
         menu.add_cascade(label="Инструменты", menu=tools_menu)
-
+        menu.add_cascade(label="Математические исследования", menu=research_menu)
         view_menu = tk.Menu(menu, tearoff=False)
         for mode, label in (
             ("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная"),
@@ -904,24 +916,279 @@ class ReaperStudio(tk.Tk):
         self.show_command_palette()
         return "break"
 
+    def show_command_palette(self) -> None:
+        """Open a searchable, keyboard-first palette for frequent Studio actions."""
+        existing = getattr(self, "_command_palette", None)
+        if existing is not None and existing.winfo_exists():
+            existing.lift()
+            existing.focus_force()
+            return
+        window = tk.Toplevel(self)
+        self._command_palette = window
+        window.title("Палитра команд · Reaper Studio")
+        window.transient(self)
+        window.resizable(False, False)
+        frame = ttk.Frame(window, padding=14)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Быстрые команды", style="PaneTitle.TLabel").pack(anchor="w", pady=(0, 8))
+        query_var = tk.StringVar()
+        search = ttk.Entry(frame, textvariable=query_var, width=62)
+        search.pack(fill="x", pady=(0, 8))
+        results = tk.Listbox(frame, height=10, activestyle="none", exportselection=False)
+        results.pack(fill="both", expand=True)
+        empty = ttk.Label(frame, text="Команды не найдены. Измените поисковый запрос.")
+        empty.pack(anchor="w", pady=(6, 0))
+        commands = [
+            ("Создать файл", self.new_file),
+            ("Открыть файл", self.open_file),
+            ("Открыть папку проекта", self.open_folder),
+            ("Сохранить файл", self.save_file),
+            ("Проверить исходный код", self.check_source),
+            ("Инспекция AST", self.inspect_ast),
+            ("Запустить программу", self.run_source),
+            ("Запустить отладку", self.debug_source),
+            ("Reaper Chat — ИИ пишет код по запросу", self.open_chat_assistant),
+            ("Увеличить текст редактора", lambda: self.adjust_editor_font(1)),
+            ("Уменьшить текст редактора", lambda: self.adjust_editor_font(-1)),
+            ("Сбросить размер текста", self.reset_editor_font),
+            ("Профили встроенной C", self.embedded_show_targets),
+            ("Открыть Kaskad Research Workbench", self.open_kaskad_workspace),
+            ("Профили встроенной C", self.embedded_show_targets),
+            ("Проверить профиль MCU", self.embedded_inspect_project),
+            ("Менеджер плагинов", self.show_plugins),
+            ("UI/UX Builder", self.show_uiux_builder),
+            ("Настройки движения", self.show_motion_settings),
+            ("Переключить атмосферу", self.toggle_ui_theme),
+        ]
+        visible: list[tuple[str, Any]] = []
+
+        def refresh(*_args: object) -> None:
+            query = query_var.get().strip().casefold()
+            visible.clear()
+            visible.extend(item for item in commands if not query or query in item[0].casefold())
+            results.delete(0, "end")
+            for label, _action in visible:
+                results.insert("end", label)
+            if visible:
+                results.selection_set(0)
+                results.activate(0)
+            empty.configure(text="" if visible else "Команды не найдены. Измените поисковый запрос.")
+
+        def close() -> None:
+            if window.winfo_exists():
+                window.destroy()
+            self._command_palette = None
+            try:
+                self.editor.focus_set()
+            except tk.TclError:
+                pass
+
+        def execute(_event: tk.Event | None = None) -> str:
+            selection = results.curselection()
+            if not selection or selection[0] >= len(visible):
+                return "break"
+            action = visible[selection[0]][1]
+            close()
+            self.after_idle(action)
+            return "break"
+
+        def move_selection(delta: int) -> str:
+            if not visible:
+                return "break"
+            current = results.curselection()
+            index = current[0] if current else 0
+            next_index = max(0, min(len(visible) - 1, index + delta))
+            results.selection_clear(0, "end")
+            results.selection_set(next_index)
+            results.activate(next_index)
+            results.see(next_index)
+            return "break"
+
+        query_var.trace_add("write", refresh)
+        results.bind("<Double-Button-1>", execute)
+        search.bind("<Return>", execute)
+        results.bind("<Return>", execute)
+        search.bind("<Down>", lambda _event: move_selection(1))
+        search.bind("<Up>", lambda _event: move_selection(-1))
+        results.bind("<Up>", lambda _event: move_selection(-1))
+        results.bind("<Down>", lambda _event: move_selection(1))
+        window.bind("<Escape>", lambda _event: (close(), "break")[1])
+        window.protocol("WM_DELETE_WINDOW", close)
+        refresh()
+        window.update_idletasks()
+        width, height = 560, 390
+        x = self.winfo_rootx() + max(20, (self.winfo_width() - width) // 2)
+        y = self.winfo_rooty() + 70
+        window.geometry(f"{width}x{height}+{x}+{y}")
+        window.grab_set()
+        search.focus_set()
+
+    def show_motion_settings(self) -> None:
+        """Configure motion intensity, spring response and accessible fallbacks."""
+        window = tk.Toplevel(self)
+        window.title("Настройки движения интерфейса")
+        window.resizable(False, False)
+        window.transient(self)
+        current = self._motion.preferences
+        reduce_var = tk.BooleanVar(value=current.reduce_motion)
+        eco_var = tk.BooleanVar(value=current.eco_visuals)
+        mode_var = tk.StringVar(value=current.motion_mode)
+        stiffness_var = tk.IntVar(value=current.stiffness)
+        damping_var = tk.IntVar(value=current.damping)
+        stagger_var = tk.IntVar(value=current.stagger_ms)
+
+        frame = ttk.Frame(window, padding=16)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Кинетика интерфейса · Motion 2026", style="PaneTitle.TLabel").pack(anchor="w", pady=(0, 8))
+        ttk.Label(frame, text="Интенсивность движения").pack(anchor="w")
+        mode_box = ttk.Combobox(
+            frame, textvariable=mode_var,
+            values=("normal", "expressive", "reduced"),
+            state="readonly",
+        )
+        mode_box.pack(fill="x", pady=(3, 7))
+
+        def select_motion_preset(_event: object = None) -> None:
+            selected = mode_var.get()
+            if selected == "expressive":
+                stiffness_var.set(340)
+                damping_var.set(14)
+                stagger_var.set(75)
+                reduce_var.set(False)
+            elif selected == "reduced":
+                stiffness_var.set(460)
+                damping_var.set(42)
+                stagger_var.set(0)
+                reduce_var.set(True)
+            else:
+                stiffness_var.set(240)
+                damping_var.set(22)
+                stagger_var.set(55)
+                reduce_var.set(False)
+
+        mode_box.bind("<<ComboboxSelected>>", select_motion_preset)
+
+        def add_scale(label: str, variable: tk.IntVar, low: int, high: int) -> None:
+            row = ttk.Frame(frame)
+            row.pack(fill="x", pady=3)
+            ttk.Label(row, text=label, width=24).pack(side="left")
+            tk.Scale(
+                row, from_=low, to=high, orient="horizontal",
+                variable=variable, showvalue=True, resolution=1,
+                length=250, highlightthickness=0,
+            ).pack(side="right", fill="x", expand=True)
+
+        add_scale("Stiffness", stiffness_var, 80, 520)
+        add_scale("Damping", damping_var, 6, 50)
+        add_scale("Stagger (ms)", stagger_var, 0, 180)
+        ttk.Checkbutton(frame, text="Reduce Motion — убрать пространственное движение", variable=reduce_var).pack(anchor="w", pady=(7, 2))
+        ttk.Checkbutton(frame, text="Eco / Low-CPU Visuals — отключить необязательные эффекты", variable=eco_var).pack(anchor="w", pady=2)
+        ttk.Checkbutton(frame, text="Sync to Transport / BPM", state="disabled").pack(anchor="w", pady=2)
+        ttk.Label(frame, text="REAPER Studio не содержит аудиотранспорта или мастер-BPM; синхронизация останется отключённой до появления реального transport API.", wraplength=480).pack(anchor="w", pady=(4, 10))
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x")
+
+        def apply() -> None:
+            preferences = MotionPreferences(reduce_var.get(), eco_var.get(), False, expressive_var.get())
+            self._motion.update_preferences(preferences)
+            self._drapery_accent.set_preferences(preferences)
+            window.destroy()
+
+        ttk.Button(buttons, text="Сохранить", style="Primary.TButton", command=apply).pack(side="right")
+        ttk.Button(buttons, text="Отмена", command=window.destroy).pack(side="right", padx=(0, 8))
+        window.grab_set()
+        window.update_idletasks()
+        window.geometry(f"+{self.winfo_rootx() + 120}+{self.winfo_rooty() + 100}")
+
+    def open_chat_assistant(self) -> None:
+        """Open the local-only Reaper Chat code assistant."""
+        existing = getattr(self, "_chat_window", None)
+        if existing is not None:
+            try:
+                if existing.window.winfo_exists():
+                    existing.window.lift()
+                    existing.window.focus_force()
+                    return
+            except tk.TclError:
+                self._chat_window = None
+        try:
+            from reaper.chat_assistant_ui import ReaperChatWindow
+            self._chat_window = ReaperChatWindow(self)
+        except (ImportError, tk.TclError) as error:
+            messagebox.showerror(
+                "Reaper Chat",
+                f"Не удалось открыть ИИ-помощник: {error}",
+                parent=self,
+            )
+
+    def open_gui_builder(self) -> None:
+        """Open the visual RGUI designer without interrupting the code editor."""
+        existing = getattr(self, "_gui_builder_window", None)
+        if existing is not None:
+            try:
+                if existing.winfo_exists():
+                    existing.lift()
+                    existing.focus_force()
+                    return
+            except tk.TclError:
+                self._gui_builder_window = None
+        try:
+            from reaper.gui_builder_studio import RguiDesignerWindow
+            self._gui_builder_window = RguiDesignerWindow(self)
+        except (ImportError, tk.TclError) as error:
+            messagebox.showerror(
+                "RGUI Studio",
+                f"Cannot open the visual GUI Builder: {error}",
+                parent=self,
+            )
+
+    def show_plugins(self) -> None:
+        """Manage and run built-in plugins provided by the REAPER host."""
+        window = tk.Toplevel(self)
+        window.title("REAPER — внутренние продукты")
+        window.geometry("820x560")
+        window.minsize(640, 420)
+        window.transient(self)
+        frame = ttk.Frame(window, padding=12)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Внутренние продукты REAPER", style="PaneTitle.TLabel").pack(anchor="w")
+        ttk.Label(frame, text="Единая среда · общие API · отдельные зоны ответственности").pack(anchor="w", pady=(2, 10))
+        table = ttk.Treeview(frame, columns=("domain", "purpose", "service"), show="tree headings")
+        table.heading("#0", text="Продукт")
+        table.heading("domain", text="Направление")
+        table.heading("purpose", text="Назначение")
+        table.heading("service", text="Основная операция")
+        table.column("#0", width=130, stretch=False)
+        table.column("domain", width=150, stretch=False)
+        table.column("purpose", width=330, stretch=True)
+        table.column("service", width=170, stretch=False)
+        for item in list_products():
+            table.insert("", "end", text=item["name"], values=(item["domain"], item["purpose"], item["primary_service"]))
+        table.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Сервисы работают в Python reference runtime; нативная C17-паритетность не заявляется.").pack(anchor="w", pady=(8, 0))
+
     def _build_toolbar(self) -> None:
         """Create a quiet command deck with one tactile primary action."""
         bar = ttk.Frame(self, style="Studio.Command.TFrame", padding=(12, 7))
         bar.pack(fill="x")
-        for label, command in (("New", self.new_file), ("Open", self.open_file), ("Folder", self.open_folder), ("Save", self.save_file)):
-            ttk.Button(bar, text=label, command=command, style="Studio.Toolbar.TButton").pack(side="left", padx=(0, 5))
-        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8, pady=4)
-        ttk.Button(bar, text="UI Builder", command=self.open_gui_builder, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        ttk.Button(bar, text="RPR Editor", command=self.open_rpr_editor, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        ttk.Button(bar, text="Workbench", command=self.show_native_workbench, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        ttk.Button(bar, text="Adapters", command=self.show_studio_adapters, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        ttk.Button(bar, text="Plugins", command=self.show_plugins, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        ttk.Button(bar, text="Embedded build", command=self.embedded_build, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        self.run_button = HardwareButton(bar, text="Run  F5", command=self.run_source, palette=self._studio_palette, width=100, height=46, variant="primary")
-        self.run_button.pack(side="left", padx=(12, 5))
-        ttk.Button(bar, text="Check", command=self.check_source, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        ttk.Button(bar, text="Debug", command=self.debug_source, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        ttk.Button(bar, text="Break", command=self.toggle_breakpoint, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
+        for label, command in (
+            ("Создать", self.new_file), ("Открыть", self.open_file),
+            ("GUI Builder", self.open_gui_builder), ("Папка", self.open_folder),
+            ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
+            ("Reaper Chat", self.open_chat_assistant),
+        ):
+            ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
+        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
+        ttk.Button(bar, text="Проверить", command=self.check_source, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="AST", command=self.inspect_ast, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="▶ Запустить", command=self.run_source, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="JS Run", command=self.run_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="JS Check", command=self.check_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="JS Debug", command=lambda: self.run_node_source(inspect=True), style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="JS Stop", command=self.stop_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="Отладка", command=self.debug_source, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="Точка останова", command=self.toggle_breakpoint, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="Атмосфера", command=self.toggle_ui_theme, style="Toolbar.TButton").pack(side="left", padx=3)
         self.file_label = tk.StringVar(value="Untitled.rpr")
         ttk.Label(bar, textvariable=self.file_label, style="Studio.Meta.TLabel").pack(side="right", padx=(10, 7))
         ttk.Button(bar, text="⌕", command=self.show_command_palette, style="Studio.Toolbar.TButton", width=3).pack(side="right", padx=3)
@@ -1132,6 +1399,7 @@ class ReaperStudio(tk.Tk):
             "<Control-minus>": lambda: self.adjust_editor_font(-1),
             "<Control-0>": self.reset_editor_font,
             "<Control-comma>": self.show_motion_settings,
+            "<Control-Alt-i>": self.open_chat_assistant,
         }
         for sequence, callback in bindings.items():
             self.bind_all(sequence, lambda _event, fn=callback: (fn(), "break")[1])

@@ -1,0 +1,113 @@
+# Reaper-native contract for the local RVoid decoder-only Transformer runtime.
+# Tensor execution, backpropagation and checkpoint I/O are implemented by the
+# offline Python host runtime. This module validates model identity and budgets.
+
+export make RVOID_TRANSFORMER_RUNTIME_SCHEMA := "rvoid.transformer-runtime.v1"
+export make RVOID_TRANSFORMER_TOKENIZER_SCHEMA := "rvoid.byte-fallback.v1"
+export make RVOID_TRANSFORMER_MAX_LAYERS := 6
+export make RVOID_TRANSFORMER_MAX_CONTEXT := 512
+export make RVOID_TRANSFORMER_MAX_PARAMETERS := 2000000
+export make RVOID_TRANSFORMER_MAX_DOCUMENTS := 20000
+export make RVOID_TRANSFORMER_MAX_CORPUS_BYTES := 67108864
+export make RVOID_TRANSFORMER_MAX_STEPS := 20000
+export make RVOID_TRANSFORMER_MAX_GENERATION_BYTES := 8192
+
+# Descriptor fields:
+# [schema, model_id, tokenizer_id, architecture, d_model, layers, query_heads,
+#  kv_heads, d_ff, context, lifecycle, local_only, artifact_sha256]
+export craft transformer_descriptor(model_id, tokenizer_id, architecture,
+                                     d_model, layers, query_heads, kv_heads,
+                                     d_ff, context, lifecycle, local_only,
+                                     artifact_sha256) {
+    yield [
+        RVOID_TRANSFORMER_RUNTIME_SCHEMA, model_id, tokenizer_id, architecture,
+        d_model, layers, query_heads, kv_heads, d_ff, context, lifecycle,
+        local_only, artifact_sha256
+    ]
+}
+
+craft _rvoid_transformer_text(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+craft _rvoid_transformer_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+craft _rvoid_transformer_digest(value) {
+    yield kind(value) == "text" and size(value) == 64
+}
+
+export craft validate_transformer_descriptor(config) {
+    when kind(config) != "list" or size(config) != 13 {
+        yield "RVOID-TRANSFORMER-RUNTIME-0001: descriptor must contain 13 fields"
+    }
+    when config[0] != RVOID_TRANSFORMER_RUNTIME_SCHEMA {
+        yield "RVOID-TRANSFORMER-RUNTIME-0002: unsupported runtime schema"
+    }
+    when not _rvoid_transformer_text(config[1], 128) or
+        config[2] != RVOID_TRANSFORMER_TOKENIZER_SCHEMA {
+        yield "RVOID-TRANSFORMER-RUNTIME-0003: model identity or tokenizer is invalid"
+    }
+    when config[3] != "decoder_only_transformer" {
+        yield "RVOID-TRANSFORMER-RUNTIME-0004: runtime requires a decoder-only Transformer"
+    }
+    when not _rvoid_transformer_integer(config[4], 16, 256) or
+        not _rvoid_transformer_integer(config[5], 1, RVOID_TRANSFORMER_MAX_LAYERS) or
+        not _rvoid_transformer_integer(config[6], 1, 8) or
+        not _rvoid_transformer_integer(config[7], 1, 8) {
+        yield "RVOID-TRANSFORMER-RUNTIME-0005: Transformer dimensions are outside the supported bounds"
+    }
+    when config[4] % config[6] != 0 or
+        config[6] % config[7] != 0 or
+        config[4] / config[6] < 4 {
+        yield "RVOID-TRANSFORMER-RUNTIME-0006: GQA head dimensions are incompatible"
+    }
+    when not _rvoid_transformer_integer(config[8], config[4], config[4] * 8) or
+        not _rvoid_transformer_integer(config[9], 16, RVOID_TRANSFORMER_MAX_CONTEXT) {
+        yield "RVOID-TRANSFORMER-RUNTIME-0007: feed-forward or context budget is invalid"
+    }
+    when not contains(["initialized", "trained", "bound", "disabled"], config[10]) {
+        yield "RVOID-TRANSFORMER-RUNTIME-0008: lifecycle state is invalid"
+    }
+    when kind(config[11]) != "boolean" or not config[11] {
+        yield "RVOID-TRANSFORMER-RUNTIME-0009: runtime must remain local-only"
+    }
+    when kind(config[12]) != "text" or
+        (config[10] == "bound" and not _rvoid_transformer_digest(config[12])) {
+        yield "RVOID-TRANSFORMER-RUNTIME-0010: checkpoint digest is invalid"
+    }
+    when config[10] != "bound" and config[12] != "" and
+        not _rvoid_transformer_digest(config[12]) {
+        yield "RVOID-TRANSFORMER-RUNTIME-0011: optional checkpoint digest has invalid shape"
+    }
+    yield ""
+}
+
+export craft transformer_training_admit(local_only, documents, corpus_bytes, steps) {
+    when kind(local_only) != "boolean" or not local_only {
+        yield ["deny", "RVOID-TRANSFORMER-RUNTIME-0012: training corpus must remain local"]
+    }
+    when not _rvoid_transformer_integer(documents, 1, RVOID_TRANSFORMER_MAX_DOCUMENTS) or
+        not _rvoid_transformer_integer(corpus_bytes, 1, RVOID_TRANSFORMER_MAX_CORPUS_BYTES) or
+        not _rvoid_transformer_integer(steps, 1, RVOID_TRANSFORMER_MAX_STEPS) {
+        yield ["deny", "RVOID-TRANSFORMER-RUNTIME-0013: training budget is outside supported bounds"]
+    }
+    yield ["admit", documents, corpus_bytes, steps, "local_backprop_adamw"]
+}
+
+export craft transformer_generation_admit(config, input_tokens, output_tokens) {
+    make problem := validate_transformer_descriptor(config)
+    when problem != "" {
+        yield ["deny", problem]
+    }
+    when config[10] != "bound" and config[10] != "trained" {
+        yield ["deny", "RVOID-TRANSFORMER-RUNTIME-0014: untrained model cannot generate programs"]
+    }
+    when not _rvoid_transformer_integer(input_tokens, 1, config[9]) or
+        not _rvoid_transformer_integer(output_tokens, 1, RVOID_TRANSFORMER_MAX_GENERATION_BYTES) {
+        yield ["deny", "RVOID-TRANSFORMER-RUNTIME-0015: generation budget is invalid"]
+    }
+    yield ["admit", config[1], input_tokens, output_tokens, "causal_local_inference"]
+}

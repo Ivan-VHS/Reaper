@@ -1,0 +1,84 @@
+# RVoid Code Runtime Contract v1 conformance fixture.
+import "../stdlib/rvoid_code_runtime.rpr" as code
+
+make local_seed := code["code_model"](
+    "rvoid.code.small.v1",
+    "rvoid.lexical-tokenizer.v1",
+    "lexical_ngram",
+    8,
+    4096,
+    12000,
+    18,
+    1200,
+    "",
+    "seeded",
+    true
+)
+assert(code["validate_code_model"](local_seed) == "",
+    "local seeded RVoid Code model must pass its metadata contract")
+
+make admitted := code["code_model_admit"](local_seed, 2048, 128)
+assert(admitted[0] == "admit" and admitted[5] == "local_only",
+    "local model request must be admitted within budgets")
+
+make remote_model := code["code_model"](
+    "rvoid.code.invalid.v1",
+    "rvoid.lexical-tokenizer.v1",
+    "lexical_ngram",
+    8,
+    4096,
+    12000,
+    18,
+    1200,
+    "",
+    "seeded",
+    false
+)
+assert(code["validate_code_model"](remote_model) != "",
+    "non-local model descriptor must fail closed")
+
+make invalid_order := code["code_model"](
+    "rvoid.code.invalid-order.v1",
+    "rvoid.lexical-tokenizer.v1",
+    "lexical_ngram",
+    9,
+    4096,
+    12000,
+    18,
+    1200,
+    "",
+    "seeded",
+    true
+)
+assert(code["validate_code_model"](invalid_order) != "",
+    "context order above eight must fail")
+
+make trained_model := code["code_model"](
+    "rvoid.code.project.v1",
+    "rvoid.lexical-tokenizer.v1",
+    "lexical_ngram",
+    8,
+    4096,
+    12000,
+    18,
+    1200,
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bound",
+    true
+)
+assert(code["validate_code_model"](trained_model) == "",
+    "bound model with digest must pass")
+assert(code["code_model_admit"](trained_model, 8000, 1024)[0] == "deny",
+    "input plus output above context limit must fail closed")
+
+make training := code["code_training_admit"](true, 40, 1048576, 200000)
+assert(training[0] == "admit", "bounded local training must be admitted")
+assert(code["code_training_admit"](false, 40, 1048576, 200000)[0] == "deny",
+    "non-local training must be denied")
+
+make artifact := code["code_artifact_admit"](1024, true, true)
+assert(artifact[0] == "admit", "verified local artifact must be admitted")
+assert(code["code_artifact_admit"](1024, false, true)[0] == "deny",
+    "invalid model digest must deny artifact loading")
+
+emit "REAPER_RVOID_CODE_RUNTIME:PASS"

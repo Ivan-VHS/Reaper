@@ -1,0 +1,29 @@
+use "../stdlib/rvoid_transformer_runtime.rpr"
+
+make descriptor := transformer_descriptor(
+    "rvoid.reaper.decoder.v1",
+    "rvoid.byte-fallback.v1",
+    "decoder_only_transformer",
+    32,
+    2,
+    4,
+    2,
+    64,
+    256,
+    "bound",
+    true,
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+)
+make problem := validate_transformer_descriptor(descriptor)
+when problem != "" {
+    emit problem
+    emit "REAPER_RVOID_TRANSFORMER_RUNTIME:FAIL"
+} else {
+    make training := transformer_training_admit(true, 18, 65536, 100)
+    make generation := transformer_generation_admit(descriptor, 128, 4096)
+    when training[0] != "admit" or generation[0] != "admit" {
+        emit "REAPER_RVOID_TRANSFORMER_RUNTIME:FAIL"
+    } else {
+        emit "REAPER_RVOID_TRANSFORMER_RUNTIME:PASS"
+    }
+}

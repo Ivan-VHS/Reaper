@@ -53,9 +53,7 @@ The root [README](../README.md) describes the language, current implementation m
 
 The Python tree-walk runtime is a temporary compatibility implementation and differential oracle. It is not the semantic authority. Native C17, typed IR, VM and self-hosting milestones remain independently gated.
 
-## Workframe composition and recovery
-
-- [Workframe rollback log v1](WORKFRAME_ROLLBACK_LOG_V1.md) — durable level-3 compensation records, digest-bound replay, reverse-topology ordering, isolation boundaries, quarantine and fault-injection CI.
+- [RVoid Code Runtime v1](../domains/rvoid/docs/RVOID_CODE_RUNTIME_V1.md) — offline trainable source-token model, local project training, verified model artifacts and Reaper-native admission contract.
 
 ## Compiler and runtime
 
