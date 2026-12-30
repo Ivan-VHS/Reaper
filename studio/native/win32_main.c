@@ -21,7 +21,7 @@
 #include <wchar.h>
 
 #define APP_CLASS_NAME L"ReaperStudioNativeShell"
-#define APP_TITLE L"Reaper Studio - Native"
+#define APP_TITLE L"Clo Reaper Studio - Native"
 #define APP_MAX_PATH 32768u
 #define APP_MAX_SOURCE_BYTES (16u * 1024u * 1024u)
 #define APP_MAX_OUTPUT_BYTES (2u * 1024u * 1024u)
