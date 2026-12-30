@@ -23,6 +23,7 @@
 - Command-line workflows and a desktop Studio environment.
 - **Reaper Nexus:** one project view for `.rpr` sources, module connections, static analysis and provenance. Reaper Studio can generate and open the same dashboard directly from its Nexus controls.
 - Shared contracts and integrations across the Ivan-VHS project family.
+- **Reaper Loom:** a self-contained offline atlas for `.rpr` import graphs, module effects, static findings and project integrity fingerprints.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
 - **Visual Intelligence:** structured creative briefs, deterministic prompt compilation, visual QC, bounded repair planning and curated feedback events.
 

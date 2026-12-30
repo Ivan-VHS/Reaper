@@ -1,130 +1,65 @@
-# Reaper Loom v1 — Workspace Atlas
+# Reaper Loom v1
 
-**Workspace schema:** reaper.loom-workspace.v1  
-**Report schema:** reaper.loom-report.v1  
-**Canonical policy:** domains/loom/atlas.rpr  
-**Native graph dependency:** frameworks/Shinnn/src/graph.rpr  
-**Build entrypoint:** examples/reaper_loom_build.rpr  
-**Offline dashboard:** tools/reaper-loom-dashboard.html
+**Status:** first integrated project-atlas implementation  
+**Owner:** Reaper project/toolchain  
+**Source of truth:** the existing \`reaper.project/v1\` manifest  
+**Generated artifact:** self-contained \`reaper-loom.html\`
 
 ## Purpose
 
-Reaper Loom gives a multi-module Reaper workspace one visible, inspectable identity. It brings the declared project registry, .rpr module catalogue, entrypoints and import relationships together as a single graph report. The graph can be explored as a local HTML dashboard, while the report remains ordinary JSON that other Reaper tools can consume.
+Reaper Loom turns a multi-file Reaper project into one navigable, portable view. It exposes the relationships between \`.rpr\` entrypoints and imported modules, inferred local effects, validation findings, source hashes and a project integrity fingerprint.
 
-Loom is deliberately implemented in Reaper. It reuses the existing Shinnn graph contract for duplicate/endpoint/cycle validation and dependency-first ordering. There is no second graph engine and no new Python implementation.
+Loom is an integration surface, not a second language service. It reuses the existing project checker and \`ModuleLoader.scan_contracts\`; it does not add another lexer, parser, type checker, module registry or project manifest.
 
-## What is part of v1
+## User workflow
 
-- A versioned workspace JSON schema and Reaper-native domain validator.
-- Explicit project and .rpr module records with declared entrypoints, project dependencies, module imports and roles.
-- Bounded graph composition with duplicate, missing-reference, path-shape, cycle and resource-limit rejection.
-- A deterministic dependency-first node order.
-- A JSON report with project/module records, typed edge kinds, graph nodes, dependency order and summary counters.
-- A self-contained offline dashboard with a dependency map, search, project registry, node inspector and dependency-order view.
-- Positive and negative conformance cases authored in .rpr.
-
-## Workspace descriptor
-
-The starter workspace lives at examples/reaper_loom_workspace.json:
-
-~~~json
-{
-  "schema": "reaper.loom-workspace.v1",
-  "name": "Reaper Language Workbench",
-  "projects": [
-    {
-      "id": "reaper-foundation",
-      "name": "Reaper Language & Studio",
-      "depends_on": [],
-      "entrypoints": ["loom-atlas", "studio-backend"],
-      "modules": [
-        {
-          "id": "loom-atlas",
-          "path": "domains/loom/atlas.rpr",
-          "role": "workspace-domain",
-          "imports": ["shinnn-graph"]
-        },
-        {
-          "id": "shinnn-graph",
-          "path": "frameworks/Shinnn/src/graph.rpr",
-          "role": "dependency-graph",
-          "imports": []
-        }
-      ]
-    }
-  ]
-}
-~~~
-
-The real example contains two projects and a broader set of existing modules. Each project record contains:
-
-| Field | Meaning |
-|---|---|
-| id | Stable workspace-local project identifier |
-| name | Human-readable project name |
-| depends_on | Other project IDs required by this project |
-| entrypoints | Module IDs exposed as project entrypoints |
-| modules | Explicit .rpr module inventory |
-
-Each module contains an identifier, workspace-relative .rpr path, responsibility/role and direct imported module IDs. An import must refer to another module declared in the same project. Project dependencies must refer to another declared project.
-
-Optional workspace budgets are max_projects, max_modules and max_edges. Defaults are 16, 192 and 1,024; hard ceilings are 32 projects, 224 modules and 2,048 edges. The schema is published in schemas/reaper-loom-workspace.v1.schema.json.
-
-## Generate the JSON report
-
-From the repository root, run the existing Reaper CLI against the builder script:
+From the project root:
 
 ~~~sh
-reaper examples/reaper_loom_build.rpr
+python -m reaper project check reaper.project.json
+python -m reaper project loom reaper.project.json
 ~~~
 
-The script reads examples/reaper_loom_workspace.json, calls loom_workspace_report, checks the returned report contract, and writes:
+The second command writes:
 
 ~~~text
-reaper-loom-report.json
+build/reaper-loom.html
 ~~~
 
-The report contains:
+Choose another destination with \`--output PATH\`, or use \`--json\` to print a machine-readable generation envelope while still writing the HTML artifact.
 
-- projects — declared projects, entrypoints, module counts and project dependencies;
-- modules — module IDs, project IDs, declared paths, roles, entrypoint flags and imported module IDs;
-- nodes — canonical project/module graph identities;
-- edges — directed import, entrypoint and project-dependency relationships;
-- dependency_order — deterministic dependency-first node ordering;
-- summary — project, module, edge and entrypoint counts;
-- graph_validation — must be passed for a report produced by the successful builder.
+The HTML is self-contained and works offline. Its module filter and dependency links are local interactions; it does not load third-party scripts, stylesheets, fonts, images or telemetry.
 
-The graph convention is consumer → prerequisite. Therefore prerequisites appear before consumers in dependency_order.
+## What the atlas contains
 
-## Open the visual atlas
+- Project and entrypoint summary.
+- Normalized module inventory, including project modules and imported Reaper standard-library modules.
+- Directed import relationships, navigable between module cards.
+- Per-module source SHA-256, byte size, local inferred effects and parser/type-check status.
+- Project effect closure and denied-effect policy findings.
+- A portable Loom fingerprint derived from normalized relative module paths, source hashes, imports, effects, entrypoint status and policy.
 
-Open tools/reaper-loom-dashboard.html in a browser. Choose **Load report JSON** and select reaper-loom-report.json, or drag the report file onto the dashboard.
+## Integrity semantics
 
-The dashboard runs locally. It has no CDN, web font dependency, remote API or network request. It uses browser-side JSON parsing and DOM text nodes to display the supplied report. The source files are not changed.
+The existing \`graph_sha256\` field remains unchanged for compatibility with earlier project-check consumers.
 
-## Conformance
+The new \`loom_sha256\` field is calculated from the normalized, path-independent atlas payload. Repeated inspection of the same project content and policy yields the same fingerprint when the checkout is moved to another directory.
 
-Run the Reaper-native fixture from the repository root:
+The fingerprint is an integrity identifier for comparison and change detection. It is **not** a digital signature, provenance certificate, attestation or proof that a build was executed.
+
+## Safety and maturity boundary
+
+Loom calls the existing non-executing project checker. It parses and statically checks the source graph; it does not execute \`.rpr\` programs, run tests, invoke a native compiler, link binaries or grant capabilities.
+
+A green atlas therefore means that the configured project graph passed the current static project checks. It does not mean that every module is supported by every VM/native backend or that a packaged application is release-ready.
+
+The existing \`reaper.project/v1\` manifest remains authoritative. Its path confinement, source-size limits, import-depth limits, module limits and denied-effect checks continue to apply.
+
+## Acceptance tests
 
 ~~~sh
-reaper tests/loom_conformance.rpr
+python -m unittest tests.test_project_cli -v
+python -m reaper project check examples/flow.rpr
 ~~~
 
-The fixture covers a valid workspace, exact graph counts, dependency-first order, cycles, missing imports, parent path traversal, duplicate module/project IDs, missing project dependencies, resource budgets and invalid report states.
-
-## Explicit v1 boundary
-
-**Loom v1 is a declared registry and graph composer, not an automatic source crawler.**
-
-It validates the structure and relationships supplied by reaper_loom_workspace.json. It does not:
-
-- walk the repository or automatically discover .rpr files;
-- check that every declared path exists on disk;
-- parse a module's source to discover imports or verify that declared imports match its import statements;
-- compile, type-check, run or test the listed modules;
-- prove that a module is implemented or runtime-ready;
-- create or modify projects, source files or build outputs (other than the JSON report).
-
-The dashboard shows the declared architecture, not a verified build or runtime health status. Keep the workspace descriptor aligned with actual source changes. The next meaningful expansion is a Reaper-native, bounded source import-index capability that can compare declared edges with parsed .rpr imports. It should reuse the canonical lexer/parser and preserve capability boundaries; this v1 does not simulate that functionality.
-
-Loom does not replace existing project manifests, Studio services, the compiler, LSP/DAP or the test system. It supplies the missing shared map over those separately owned components.
+The project tests cover normalized graph records, import links, deterministic HTML, metadata escaping, visible policy failures and fingerprint stability across checkout roots.

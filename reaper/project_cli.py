@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
 import json
 import sys
 from pathlib import Path, PurePosixPath
@@ -291,7 +292,6 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
                 "size_bytes": size_bytes,
                 "local_effects": module["local_effects"],
                 "imports": module["imports"],
-                "exports": module["exports"],
                 "diagnostics": module["diagnostics"],
                 "ok": module["ok"],
             }
@@ -335,65 +335,91 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         for report in entry_reports
         for effect in report["effect_closure"]
     })
-    def portable_module_id(filename: str) -> str | None:
+    display_paths: dict[str, str] = {}
+    for filename in sorted(all_modules):
         path = Path(filename).resolve()
         if _inside(path, root):
-            return path.relative_to(root).as_posix()
-        if _inside(path, package_stdlib):
-            return "@stdlib/" + path.relative_to(package_stdlib).as_posix()
-        return None
+            display_paths[filename] = path.relative_to(root).as_posix()
+        elif _inside(path, package_stdlib):
+            display_paths[filename] = (
+                "reaper-stdlib/" + path.relative_to(package_stdlib).as_posix()
+            )
+        else:
+            # The bounded loader should make this unreachable; avoid exposing
+            # host-specific absolute paths in generated project artifacts.
+            display_paths[filename] = "external/" + path.name
 
-    def portable_text(value: Any) -> Any:
-        if isinstance(value, str):
-            return value.replace(str(root), ".").replace(str(package_stdlib), "@stdlib")
-        if isinstance(value, list):
-            return [portable_text(item) for item in value]
-        if isinstance(value, dict):
-            return {key: portable_text(item) for key, item in value.items()}
-        return value
-
-    module_ids = {
-        filename: portable_module_id(filename)
-        for filename in all_modules
-    }
-    portable_modules: dict[str, dict[str, Any]] = {}
-    for filename, record in sorted(all_modules.items()):
-        module_id = module_ids.get(filename)
-        if module_id is None:
-            continue
-        imports = sorted({
-            module_ids.get(str(Path(item).resolve()))
-            for item in record["imports"]
-        } - {None})
-        portable_modules[module_id] = portable_text({
-            **record,
-            "kind": "stdlib" if module_id.startswith("@stdlib/") else "project",
-            "imports": imports,
+    module_summaries: list[dict[str, Any]] = []
+    for filename in sorted(all_modules, key=lambda item: display_paths[item]):
+        record = all_modules[filename]
+        module_summaries.append({
+            "path": display_paths[filename],
+            "origin": (
+                "project" if _inside(Path(filename).resolve(), root)
+                else "standard-library"
+            ),
+            "source_sha256": record["source_sha256"],
+            "size_bytes": record["size_bytes"],
+            "local_effects": sorted(record["local_effects"]),
+            "imports": sorted(
+                display_paths.get(imported, "unresolved/" + Path(imported).name)
+                for imported in record["imports"]
+            ),
+            "ok": bool(record["ok"]),
+            "diagnostics": [
+                {
+                    "code": item.get("code"),
+                    "severity": item.get("severity"),
+                    "line": item.get("line"),
+                    "column": item.get("column"),
+                    "message": item.get("message"),
+                }
+                for item in record.get("diagnostics", [])
+            ],
         })
 
-    edges = [
-        {"from": module_id, "to": dependency}
-        for module_id, record in sorted(portable_modules.items())
-        for dependency in record["imports"]
-    ]
+    loom_payload = {
+        "schema": "reaper.project-loom-graph/v1",
+        "project": document["_resolved_name"],
+        "entrypoints": [
+            {
+                "entrypoint": item["entrypoint"],
+                "ok": item["ok"],
+                "effect_closure": item["effect_closure"],
+            }
+            for item in entry_reports
+        ],
+        "denied_effects": sorted(denied_effects),
+        "limits": document["_resolved_limits"],
+        "effect_closure": effect_closure,
+        "modules": module_summaries,
+    }
+    loom_complete = bool(entry_reports) and all(
+        item.get("graph_sha256") for item in entry_reports
+    )
+    loom_sha256 = (
+        hashlib.sha256(
+            json.dumps(
+                loom_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+        ).hexdigest()
+        if loom_complete else None
+    )
 
-    portable_entry_reports = [
-        {
-            "entrypoint": item["entrypoint"],
-            "ok": item["ok"],
-            "error": portable_text(item.get("error")),
-            "effect_closure": item["effect_closure"],
-            "module_count": item["module_count"],
-            "errors": portable_text(item.get("errors", [])),
-        }
-        for item in entry_reports
-    ]
     graph_payload = {
         "schema": REPORT_SCHEMA,
-        "entrypoints": portable_entry_reports,
-        "effect_closure": effect_closure,
-        "denied_effects": sorted(denied_effects),
-        "modules": portable_modules,
+        "entrypoints": entry_reports,
+        "modules": {
+            (
+                Path(filename).relative_to(root).as_posix()
+                if _inside(Path(filename), root)
+                else "reaper-stdlib/" + Path(filename).relative_to(package_stdlib).as_posix()
+            ): {
+                key: record[key]
+                for key in ("source_sha256", "size_bytes", "local_effects", "imports", "ok")
+            }
+            for filename, record in sorted(all_modules.items())
+        },
     }
     graph_sha256 = hashlib.sha256(
         json.dumps(
@@ -432,15 +458,233 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "manifest": str(Path(manifest_path).expanduser().resolve()),
         "ok": not errors,
         "entrypoints": entry_reports,
+        "modules": module_summaries,
         "module_count": module_count,
         "total_source_bytes": total_source_bytes,
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
-        "modules": portable_modules,
-        "edges": edges,
-        "errors": portable_text(errors),
+        "loom_sha256": loom_sha256,
+        "errors": errors,
     }
+
+
+def render_project_atlas(report: dict[str, Any]) -> str:
+    """Render a deterministic, self-contained HTML map of a checked project."""
+    project = html.escape(str(report.get("project", "Unnamed Reaper project")), quote=True)
+    manifest = html.escape(str(report.get("manifest", "unavailable")), quote=True)
+    modules = report.get("modules", [])
+    if not isinstance(modules, list):
+        modules = []
+
+    entrypoints = {
+        str(item.get("entrypoint"))
+        for item in report.get("entrypoints", [])
+        if isinstance(item, dict) and item.get("entrypoint")
+    }
+    anchors = {
+        str(module.get("path")): "module-" + hashlib.sha256(
+            str(module.get("path", "")).encode("utf-8")
+        ).hexdigest()[:12]
+        for module in modules
+        if isinstance(module, dict)
+    }
+
+    cards: list[str] = []
+    for module in modules:
+        if not isinstance(module, dict):
+            continue
+        path = str(module.get("path", "unknown"))
+        source_hash = str(module.get("source_sha256", ""))
+        effects = module.get("local_effects", [])
+        imports = module.get("imports", [])
+        diagnostics = module.get("diagnostics", [])
+        module_ok = bool(module.get("ok"))
+        anchor = anchors.get(path, "")
+        role = "ENTRY" if path in entrypoints else str(module.get("origin", "module")).upper()
+        effect_chips = "".join(
+            '<span class="chip">' + html.escape(str(effect), quote=True) + "</span>"
+            for effect in effects
+        ) or '<span class="quiet">PURE / NO INFERRED EFFECTS</span>'
+        dependency_chips = []
+        for dependency in imports:
+            dependency_text = str(dependency)
+            dependency_id = anchors.get(dependency_text)
+            label = html.escape(dependency_text, quote=True)
+            if dependency_id:
+                dependency_chips.append(
+                    '<a class="dependency" href="#' + dependency_id + '">' + label + "</a>"
+                )
+            else:
+                dependency_chips.append('<span class="dependency missing">' + label + "</span>")
+        dependency_html = "".join(dependency_chips) or '<span class="quiet">No imports</span>'
+        diagnostic_html = "".join(
+            '<li><strong>' + html.escape(str(item.get("code") or "DIAGNOSTIC"), quote=True)
+            + "</strong> " + html.escape(str(item.get("message") or "Static check issue"), quote=True)
+            + "</li>"
+            for item in diagnostics
+            if isinstance(item, dict)
+        )
+        status = "PARSED" if module_ok else "REVIEW"
+        search_text = html.escape(
+            " ".join([path, role, " ".join(str(x) for x in effects), " ".join(str(x) for x in imports)]),
+            quote=True,
+        )
+        cards.append(
+            '<article class="module-card" id="' + anchor + '" data-module data-search="' + search_text + '">'
+            '<div class="module-top"><span class="role">' + html.escape(role, quote=True) + '</span>'
+            '<span class="module-status ' + ("good" if module_ok else "warn") + '">' + status + "</span></div>"
+            '<h3>' + html.escape(path, quote=True) + "</h3>"
+            '<div class="module-meta"><span>' + str(int(module.get("size_bytes", 0))) + " bytes</span>"
+            '<span>SHA-256 ' + html.escape(source_hash[:16], quote=True) + "</span></div>"
+            '<div class="subhead">LOCAL EFFECTS</div><div class="chips">' + effect_chips + "</div>"
+            '<div class="subhead">IMPORTS</div><div class="dependencies">' + dependency_html + "</div>"
+            + ('<ul class="diagnostics">' + diagnostic_html + "</ul>" if diagnostic_html else "")
+            + "</article>"
+        )
+
+    if cards:
+        cards_html = "\n".join(cards)
+    else:
+        cards_html = (
+            '<div class="empty"><strong>No module graph available.</strong>'
+            '<p>Check the manifest and source paths. The report below contains the blocker.</p></div>'
+        )
+
+    errors = report.get("errors", [])
+    if not isinstance(errors, list):
+        errors = []
+    errors_html = "".join(
+        '<li>' + html.escape(str(error), quote=True) + "</li>" for error in errors
+    )
+    if not errors_html:
+        errors_html = '<li class="quiet">No blocking static-analysis findings.</li>'
+
+    overall_ok = bool(report.get("ok"))
+    state = "COHERENT" if overall_ok else "NEEDS ATTENTION"
+    state_class = "good" if overall_ok else "warn"
+    graph_hash = html.escape(str(report.get("loom_sha256") or "unavailable — at least one import graph could not be scanned"), quote=True)
+    effect_list = report.get("effect_closure", [])
+    effects_html = "".join(
+        '<span class="chip">' + html.escape(str(effect), quote=True) + "</span>"
+        for effect in effect_list
+    ) or '<span class="quiet">No inferred effects</span>'
+    module_count = int(report.get("module_count", len(modules)) or 0)
+    source_bytes = int(report.get("total_source_bytes", 0) or 0)
+    entry_count = len(report.get("entrypoints", [])) if isinstance(report.get("entrypoints", []), list) else 0
+
+    template = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Reaper Loom — __PROJECT__</title>
+<style>
+:root{color-scheme:dark;--bg:#090a0c;--panel:#131519;--panel2:#191c21;--line:#2b2f36;--ink:#f5f4ee;--muted:#a2a6ae;--yellow:#f1d52b;--green:#a7e0a0;--red:#ff9b91}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 12% -10%,#282713 0,transparent 37%),var(--bg);color:var(--ink);font:15px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--yellow);text-decoration:none}a:hover{text-decoration:underline}
+.shell{max-width:1440px;margin:0 auto;padding:36px clamp(18px,4vw,56px) 64px}
+header{display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid var(--line);padding-bottom:24px}
+.brand{display:flex;align-items:center;gap:14px}.mark{width:42px;height:42px;border:1px solid var(--yellow);display:grid;place-items:center;color:var(--yellow);font-weight:900;font-size:21px;transform:rotate(-3deg)}
+.eyebrow,.subhead,.role,.module-status,.metric-label{font:700 10px/1.3 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.13em}
+.eyebrow{color:var(--yellow)}h1{font-size:clamp(28px,4vw,48px);line-height:1.03;letter-spacing:-.055em;margin:6px 0 0}
+.header-note{color:var(--muted);font-size:12px;text-align:right;max-width:280px}
+.hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(240px,.6fr);gap:28px;align-items:end;padding:42px 0 30px}
+.hero p{max-width:720px;color:var(--muted);margin:12px 0 0}
+.state{border:1px solid var(--line);border-left:3px solid var(--yellow);background:var(--panel);padding:16px 18px}
+.state strong{display:block;color:var(--yellow);font:800 13px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.1em}
+.state.good{border-left-color:var(--green)}.state.good strong{color:var(--green)}.state.warn{border-left-color:var(--red)}.state.warn strong{color:var(--red)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 28px}
+.metric{background:var(--panel);border:1px solid var(--line);padding:16px 18px;min-height:92px}
+.metric-value{font-size:26px;font-weight:750;letter-spacing:-.04em}.metric-label{display:block;color:var(--muted);margin-top:3px}
+.pipeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:15px 0 25px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.step{border:1px solid var(--line);background:var(--panel);padding:7px 10px;font:700 10px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.06em}
+.arrow{color:var(--yellow);font-size:13px}
+.content-head{display:flex;align-items:end;justify-content:space-between;gap:18px;margin:34px 0 14px}
+h2{font-size:21px;letter-spacing:-.03em;margin:0}.muted{color:var(--muted);font-size:12px}
+input{width:min(360px,100%);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:11px 13px;color:var(--ink);font:inherit;outline:none}
+input:focus{border-color:var(--yellow);box-shadow:0 0 0 2px #f1d52b22}
+.modules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
+.module-card{background:linear-gradient(155deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:12px;padding:17px;min-width:0;scroll-margin-top:16px}
+.module-card:target{border-color:var(--yellow);box-shadow:0 0 0 1px #f1d52b55}
+.module-top{display:flex;justify-content:space-between;gap:12px}.role{color:var(--yellow)}.module-status{color:var(--green)}.module-status.warn{color:var(--red)}
+h3{font-size:16px;line-height:1.3;overflow-wrap:anywhere;margin:12px 0 8px}
+.module-meta{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font:11px ui-monospace,SFMono-Regular,Consolas,monospace}
+.subhead{color:var(--muted);margin:17px 0 7px}.chips,.dependencies{display:flex;flex-wrap:wrap;gap:6px}
+.chip,.dependency{display:inline-flex;border:1px solid var(--line);border-radius:6px;padding:3px 7px;background:#0d0f12;font:11px ui-monospace,SFMono-Regular,Consolas,monospace}
+.dependency{color:var(--ink);border-color:#55502b}.dependency:hover{border-color:var(--yellow);text-decoration:none}
+.dependency.missing{color:var(--red);border-color:#673c3a}.quiet{color:var(--muted);font-size:12px}
+.diagnostics{color:var(--red);font-size:12px;padding-left:18px;margin-bottom:0}
+.issues{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:17px 20px;margin-top:20px}
+.issues h2{font-size:16px}.issues ul{padding-left:20px;margin-bottom:0;color:var(--red);font-size:13px}
+.fingerprint{margin-top:18px;border:1px solid var(--line);background:#0b0d10;padding:16px;border-radius:10px}
+.fingerprint code{display:block;overflow-wrap:anywhere;color:var(--yellow);font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;margin-top:7px}
+footer{border-top:1px solid var(--line);margin-top:32px;padding-top:18px;color:var(--muted);font-size:11px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:25px;color:var(--muted)}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.header-note{display:none}.content-head{align-items:stretch;flex-direction:column}}
+@media(prefers-reduced-motion:no-preference){.module-card{transition:border-color .15s ease,transform .15s ease}.module-card:hover{transform:translateY(-2px);border-color:#70662b}}
+</style>
+</head>
+<body>
+<main class="shell">
+<header>
+<div class="brand"><div class="mark">R</div><div><div class="eyebrow">REAPER · PROJECT FABRIC</div><h1>LOOM<span style="color:var(--yellow)">.</span></h1></div></div>
+<div class="header-note">A connected view of source, dependencies and static evidence.<br>One project. One map. No hidden execution.</div>
+</header>
+<section class="hero">
+<div><div class="eyebrow">PROJECT ATLAS / __ENTRY_COUNT__ ENTRYPOINTS</div><h1>__PROJECT__</h1><p>Every discovered source module, its imports, local effects and validation state — woven into one portable view.</p></div>
+<div class="state __STATE_CLASS__"><strong>__STATE__</strong><span class="muted">Static project inspection · no program execution</span></div>
+</section>
+<section class="metrics">
+<div class="metric"><div class="metric-value">__MODULE_COUNT__</div><span class="metric-label">DISCOVERED MODULES</span></div>
+<div class="metric"><div class="metric-value">__ENTRY_COUNT__</div><span class="metric-label">ENTRYPOINTS</span></div>
+<div class="metric"><div class="metric-value">__SOURCE_BYTES__</div><span class="metric-label">SOURCE BYTES</span></div>
+<div class="metric"><div class="metric-value">__EFFECT_COUNT__</div><span class="metric-label">INFERRED EFFECTS</span></div>
+</section>
+<section class="pipeline" aria-label="Static validation pipeline">
+<span class="step">.RPR SOURCES</span><span class="arrow">→</span><span class="step">IMPORT GRAPH</span><span class="arrow">→</span><span class="step">PARSE + TYPE CHECK</span><span class="arrow">→</span><span class="step">EFFECT GATE</span><span class="arrow">→</span><span class="step">GRAPH FINGERPRINT</span>
+</section>
+<div class="content-head"><div><h2>Module constellation</h2><div class="muted">Select an import reference to jump to the connected module.</div></div><input id="module-filter" type="search" placeholder="Filter modules, paths or effects" aria-label="Filter modules"></div>
+<section class="modules" id="modules">__MODULE_CARDS__</section>
+<section class="issues"><h2>Validation findings</h2><ul>__ERRORS__</ul></section>
+<section class="issues"><h2>Effect closure</h2><div class="chips">__EFFECTS__</div></section>
+<section class="fingerprint"><div class="eyebrow">INTEGRITY FINGERPRINT · SHA-256</div><code>__GRAPH_HASH__</code><div class="muted">Derived from the checked dependency graph and source evidence. It is an integrity identifier, not a signature or trust certificate.</div></section>
+<footer><span>REAPER LOOM v1 · SELF-CONTAINED HTML · OFFLINE</span><span>Manifest: __MANIFEST__</span></footer>
+</main>
+<script>
+(() => {
+  const field = document.getElementById("module-filter");
+  const cards = Array.from(document.querySelectorAll("[data-module]"));
+  field.addEventListener("input", () => {
+    const needle = field.value.trim().toLowerCase();
+    for (const card of cards) {
+      card.hidden = needle !== "" && !card.dataset.search.toLowerCase().includes(needle);
+    }
+  });
+})();
+</script>
+</body>
+</html>
+"""
+    replacements = {
+        "__PROJECT__": project,
+        "__MANIFEST__": manifest,
+        "__ENTRY_COUNT__": str(entry_count),
+        "__STATE_CLASS__": state_class,
+        "__STATE__": state,
+        "__MODULE_COUNT__": str(module_count),
+        "__SOURCE_BYTES__": f"{source_bytes:,}",
+        "__EFFECT_COUNT__": str(len(effect_list)),
+        "__MODULE_CARDS__": cards_html,
+        "__ERRORS__": errors_html,
+        "__EFFECTS__": effects_html,
+        "__GRAPH_HASH__": graph_hash,
+    }
+    for placeholder, value in replacements.items():
+        template = template.replace(placeholder, value)
+    return template
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -459,14 +703,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
-    atlas = commands.add_parser(
-        "atlas", help="generate a self-contained visual map of a Reaper project"
+    loom = commands.add_parser(
+        "loom", help="generate a self-contained visual atlas from the checked project graph"
     )
-    atlas.add_argument("manifest", type=Path, help="path to reaper.project.json")
-    atlas.add_argument(
-        "--output", type=Path, default=Path("build/reaper-atlas.html"),
-        help="HTML artifact destination (default: build/reaper-atlas.html)",
-    )
+    loom.add_argument("manifest", type=Path, help="path to reaper.project.json")
+    loom.add_argument("--output", type=Path, help="HTML output path (default: PROJECT/build/reaper-loom.html)")
+    loom.add_argument("--json", action="store_true", help="emit the generation result as JSON")
     args = parser.parse_args(argv)
 
     if args.command == "atlas":
@@ -492,50 +734,57 @@ def main(argv: list[str] | None = None) -> int:
         report = {
             "schema": REPORT_SCHEMA,
             "project": args.manifest.parent.name,
+            "manifest": str(args.manifest.expanduser()),
             "ok": False,
             "entrypoints": [],
             "modules": [],
+            "module_count": 0,
+            "total_source_bytes": 0,
             "effect_closure": [],
-            "denied_effects": [],
             "errors": [str(error)],
         }
     except (OSError, UnicodeError, ValueError) as error:
         report = {
             "schema": REPORT_SCHEMA,
             "project": args.manifest.parent.name,
+            "manifest": str(args.manifest.expanduser()),
             "ok": False,
             "entrypoints": [],
             "modules": [],
+            "module_count": 0,
+            "total_source_bytes": 0,
             "effect_closure": [],
-            "denied_effects": [],
             "errors": [f"{type(error).__name__}: {error}"],
         }
 
-    if args.command == "atlas":
-        from .project_atlas import write_project_atlas
-
-        destination = args.output or (args.manifest.parent / ".reaper" / "atlas")
+    if args.command == "loom":
+        output = args.output or args.manifest.parent / "build" / "reaper-loom.html"
+        output = output.expanduser()
         try:
-            outputs = write_project_atlas(report, destination)
-        except (OSError, UnicodeError, ValueError) as error:
-            print(f"reaper project atlas: {type(error).__name__}: {error}", file=sys.stderr)
+            output.parent.mkdir(parents=True, exist_ok=True)
+            temporary = output.with_name(output.name + ".tmp")
+            temporary.write_text(render_project_atlas(report), encoding="utf-8", newline="\n")
+            temporary.replace(output)
+        except OSError as error:
+            print(f"reaper project loom: cannot write {output}: {error}")
             return 2
-        state = "READY" if report.get("ok") else "ATTENTION"
         result = {
-            "schema": "reaper.project-atlas-result.v1",
-            "state": state,
-            "project": report.get("project", args.manifest.parent.name),
-            "outputs": outputs,
-            "errors": report.get("errors", []),
+            "schema": "reaper.project-loom-output/v1",
+            "output": str(output.resolve()),
+            "ok": bool(report.get("ok")),
+            "report": report,
         }
         if args.json:
             print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         else:
-            print(f"{result['project']}: Atlas {state}")
-            print(f"HTML: {outputs['html']}")
-            print(f"JSON: {outputs['json']}")
-            for error in result["errors"]:
-                print("ERROR: " + error)
+            state = "COHERENT" if report.get("ok") else "NEEDS_ATTENTION"
+            print(f"Reaper Loom: {output}")
+            print(
+                f"{report.get('project', args.manifest.parent.name)}: "
+                f"{report.get('module_count', 0)} module(s), "
+                f"{report.get('total_source_bytes', 0)} source byte(s)"
+            )
+            print(f"REAPER_LOOM_V1:{state}")
         return 0 if report.get("ok") else 1
 
     if args.json:

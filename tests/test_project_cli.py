@@ -3,10 +3,11 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
-from reaper.project_atlas import render_atlas
-from reaper.project_cli import ProjectCheckError, check_project, main as project_main
+from reaper.project_cli import ProjectCheckError, check_project, main as project_main, render_project_atlas
 
 
 class ReaperProjectCheckTests(unittest.TestCase):
@@ -245,6 +246,87 @@ class ReaperProjectCheckTests(unittest.TestCase):
             report = check_project(manifest)
             self.assertFalse(report["ok"])
             self.assertTrue(any("source closure" in error for error in report["errors"]))
+
+
+    def test_report_exposes_normalized_module_graph(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = self._project(Path(temp) / "loom")
+            report = check_project(manifest)
+            modules = {item["path"]: item for item in report["modules"]}
+            self.assertEqual(set(modules), {"main.rpr", "policy.rpr"})
+            self.assertEqual(modules["main.rpr"]["imports"], ["policy.rpr"])
+            self.assertEqual(len(modules["main.rpr"]["source_sha256"]), 64)
+            self.assertFalse(Path(modules["main.rpr"]["path"]).is_absolute())
+
+    def test_loom_fingerprint_is_stable_across_checkout_roots(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            first_manifest = self._project(Path(temp) / "checkout-a")
+            second_manifest = self._project(Path(temp) / "checkout-b")
+            first = check_project(first_manifest)
+            second = check_project(second_manifest)
+            self.assertEqual(first["loom_sha256"], second["loom_sha256"])
+            self.assertEqual(len(first["loom_sha256"]), 64)
+
+    def test_loom_html_is_self_contained_and_deterministic(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = self._project(Path(temp) / "loom")
+            report = check_project(manifest)
+            first = render_project_atlas(report)
+            second = render_project_atlas(report)
+            self.assertEqual(first, second)
+            self.assertIn("<!doctype html>", first)
+            self.assertIn("LOOM", first)
+            self.assertIn("main.rpr", first)
+            self.assertIn("policy.rpr", first)
+            self.assertIn("no program execution", first)
+            self.assertNotIn("script src=", first)
+            self.assertNotIn("https://", first)
+
+    def test_loom_cli_writes_html_to_requested_path(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = self._project(Path(temp) / "loom")
+            output = Path(temp) / "artifacts" / "atlas.html"
+            stdout = StringIO()
+            with redirect_stdout(stdout):
+                status = project_main([
+                    "loom", str(manifest), "--output", str(output)
+                ])
+            self.assertEqual(status, 0)
+            self.assertTrue(output.is_file())
+            self.assertIn("Offline Fixture", output.read_text(encoding="utf-8"))
+            self.assertIn("REAPER_LOOM_V1:COHERENT", stdout.getvalue())
+
+    def test_loom_escapes_untrusted_project_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = self._project(Path(temp) / "loom")
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data["name"] = '</title><script>alert("loom")</script>'
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            report = check_project(manifest)
+            page = render_project_atlas(report)
+            self.assertNotIn('<script>alert("loom")</script>', page)
+            self.assertIn("&lt;script&gt;", page)
+
+    def test_loom_keeps_policy_failures_visible(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = self._project(
+                Path(temp) / "loom",
+                denied_effects=["console"],
+            )
+            source = manifest.parent / "policy.rpr"
+            source.write_text(
+                "export craft policy_ready() {\n"
+                "    say(\"blocked\")\n"
+                "    yield true\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            report = check_project(manifest)
+            page = render_project_atlas(report)
+            self.assertFalse(report["ok"])
+            self.assertIn("NEEDS ATTENTION", page)
+            self.assertIn("forbidden effect", page)
+
 
 
 if __name__ == "__main__":
