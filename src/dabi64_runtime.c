@@ -507,6 +507,43 @@ ReaperDabiStatus reaper_dabi_file_read(
     return status;
 }
 
+ReaperDabiStatus reaper_dabi_file_write(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiValue *handle,
+    const ReaperDabiValue *bytes,
+    uint64_t *written
+) {
+    ReaperDabiObject *handle_object;
+    ReaperDabiObject *bytes_object;
+    ReaperDabiFileSlot *slot;
+    const uint8_t *view = NULL;
+    uint64_t length = 0U;
+    ReaperDabiStatus status;
+
+    if (!runtime_valid(runtime) || handle == NULL || bytes == NULL ||
+        written == NULL || handle == bytes)
+        return REAPER_DABI_INVALID_ARGUMENT;
+    *written = 0U;
+    status = object_status(handle, REAPER_DABI_OBJECT_FILE_HANDLE,
+        &handle_object);
+    if (status != REAPER_DABI_OK) return status;
+    if (handle_object->owner != runtime) return REAPER_DABI_INVALID_VALUE;
+    slot = file_slot_find(runtime, handle_object->data.file_token);
+    if (slot == NULL) return REAPER_DABI_INVALID_VALUE;
+
+    status = object_status(bytes, REAPER_DABI_OBJECT_STRING, &bytes_object);
+    if (status != REAPER_DABI_OK) return status;
+    if (bytes_object->owner != runtime) return REAPER_DABI_INVALID_VALUE;
+    status = reaper_dabi_string_view(bytes, &view, &length);
+    if (status != REAPER_DABI_OK) return status;
+    if (length > INT64_MAX) return REAPER_DABI_RANGE_ERROR;
+
+    status = write_all_to_descriptor(runtime, slot->descriptor, view, length);
+    if (status != REAPER_DABI_OK) return status;
+    *written = length;
+    return REAPER_DABI_OK;
+}
+
 ReaperDabiStatus reaper_dabi_file_close(
     ReaperDabiRuntime *runtime,
     const ReaperDabiValue *handle
@@ -773,8 +810,9 @@ ReaperDabiStatus reaper_dabi_iterator_next(
     return REAPER_DABI_OK;
 }
 
-static ReaperDabiStatus write_all(
+static ReaperDabiStatus write_all_to_descriptor(
     ReaperDabiRuntime *runtime,
+    int64_t descriptor,
     const uint8_t *bytes,
     uint64_t length
 ) {
@@ -783,13 +821,22 @@ static ReaperDabiStatus write_all(
     while (offset < length) {
         uint64_t written = 0U;
         const uint64_t remaining = length - offset;
-        if (runtime->host.write(runtime->host.context, REAPER_DABI_EMIT_FD,
+        if (runtime->host.write(runtime->host.context, descriptor,
                 bytes + (size_t)offset, remaining, &written) != 0 ||
             written == 0U || written > remaining)
             return REAPER_DABI_IO_ERROR;
         offset += written;
     }
     return REAPER_DABI_OK;
+}
+
+static ReaperDabiStatus write_all(
+    ReaperDabiRuntime *runtime,
+    const uint8_t *bytes,
+    uint64_t length
+) {
+    return write_all_to_descriptor(runtime, REAPER_DABI_EMIT_FD,
+        bytes, length);
 }
 
 ReaperDabiStatus reaper_dabi_emit(
@@ -850,7 +897,8 @@ static const ReaperDabiCallDescriptor call_descriptors[] = {
     {REAPER_DABI_CALL_EMIT, "emit", 1U, 1U},
     {REAPER_DABI_CALL_FILE_OPEN, "file.open", 2U, 2U},
     {REAPER_DABI_CALL_FILE_READ, "file.read", 2U, 2U},
-    {REAPER_DABI_CALL_FILE_CLOSE, "file.close", 1U, 1U}
+    {REAPER_DABI_CALL_FILE_CLOSE, "file.close", 1U, 1U},
+    {REAPER_DABI_CALL_FILE_WRITE, "file.write", 2U, 2U}
 };
 
 const ReaperDabiCallDescriptor *reaper_dabi_call_table(uint64_t *count) {
@@ -956,6 +1004,14 @@ ReaperDabiStatus reaper_dabi_dispatch(
     }
     case REAPER_DABI_CALL_FILE_CLOSE:
         return reaper_dabi_file_close(runtime, &arguments[0]);
+    case REAPER_DABI_CALL_FILE_WRITE: {
+        uint64_t written = 0U;
+        status = reaper_dabi_file_write(runtime, &arguments[0],
+            &arguments[1], &written);
+        if (status != REAPER_DABI_OK) return status;
+        *result = reaper_dabi_i64((int64_t)written);
+        return REAPER_DABI_OK;
+    }
     default:
         return REAPER_DABI_UNSUPPORTED;
     }
