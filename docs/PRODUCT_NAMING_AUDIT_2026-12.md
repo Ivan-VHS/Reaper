@@ -11,7 +11,7 @@ The following project identities were confirmed from repository names and README
 | Repository | README identity | Canonical display identity | Decision |
 |---|---|---|---|
 | `Ivan-VHS/DAK` | `DAK` | **DAK** | Retain |
-| `Ivan-VHS/Reaper` | `Reaper` | **Reaper** | Retain |
+| `Ivan-VHS/Reaper` | `Clo Reaper` | **Clo Reaper** | Adopt platform brand; preserve Reaper as the language identity |
 | `Ivan-VHS/Pytyliki` | `Pytyliki` | **Pytyliki** | Retain |
 | `Ivan-VHS/OPlague` | `OPlague` | **OPlague** | Retain |
 | `Ivan-VHS/VentuSample` | `VentuSample` | **VentuSample** | Retain |
@@ -30,13 +30,13 @@ The A/B/C review below follows the repository's Infernal Style naming procedure.
 | Existing forms | A — Minimalist | B — Infernal | C — Domain | Selected |
 |---|---|---|---|---|
 | `DAK`, `Dak`, `Duck`, `Dac` for the OS | **DAK** | DAK Sovereign | Operating System | **DAK** |
-| `Reaper`, `RIPER`, `REAPER` for the language | **Reaper** | Reaper Forge | Systems Programming Language | **Reaper** |
+| `Reaper`, `RIPER`, `REAPER` for the language | **Reaper** | Reaper Forge | Systems Programming Language | **Reaper** |\n| `Reaper Ω` platform label | Reaper | Reaper Omega | **Clo Reaper** | **Clo Reaper** |
 | `MEMENTO` / `Memento` | **MEMENTO** | MEMENTO Vault | Local-First Workspace | **MEMENTO** |
 | `KUNGEN` / `Kungen` | **KUNGEN** | KUNGEN Dojo | Karate Learning Archive | **KUNGEN** |
 
 **Rationale:** the registered product identity is the clearest, shortest stable name. Category descriptors belong beside the brand, not inside a replacement brand. The uppercase identity of MEMENTO, KUNGEN and SAM is deliberate; a universal Title Case conversion would damage their chosen identity rather than improve consistency.
 
-The remaining portfolio brands — Pytyliki, Reaper, OPlague, VentuSample, Kaskad and Ynifed — already had stable, recognizable casing in their README titles and are retained.
+The remaining portfolio brands — Pytyliki, Clo Reaper, OPlague, VentuSample, Kaskad and Ynifed — retain their canonical display identities. Reaper remains the programming-language name inside the Clo Reaper platform.
 
 ## 3. DAK operating-system identity
 
@@ -61,7 +61,16 @@ The remaining portfolio brands — Pytyliki, Reaper, OPlague, VentuSample, Kaska
 - The extension pack explicitly states that its `|>` and `??` forms are extension-profile material; it does not override the canonical `::` operator or the normative Reaper grammar.
 - The language's category descriptor should be “Reaper programming language” or “Reaper systems language” in first-contact material.
 
-## 5. Compatibility exceptions — intentionally not renamed
+## 5. Clo Reaper platform identity
+
+**Clo Reaper** is the canonical display name for the integrated language platform previously referred to in working material as “Reaper Ω”.
+
+- Product-facing platform titles, README headings, edition labels and Studio UI copy use **Clo Reaper**.
+- **Reaper** remains the programming language name; language grammar, diagnostics, source syntax, compiler internals and language documentation continue to use Reaper where that is the technical subject.
+- The existing GitHub repository slug `Ivan-VHS/Reaper`, `reaper/` source paths, package names, ABI symbols and serialized identifiers are preserved unless a separately versioned technical migration is approved.
+- The version marker `Ω-1.0` is not part of the brand name and remains a specification/version identifier.
+
+## 6. Compatibility exceptions — intentionally not renamed
 
 | Existing identifier | Why it remains |
 |---|---|
@@ -73,9 +82,9 @@ The remaining portfolio brands — Pytyliki, Reaper, OPlague, VentuSample, Kaska
 
 Do not run a global text replacement over the word “duck”. It would corrupt legitimate technical terminology and compatibility identifiers.
 
-## 6. First-pass cleanup applied on this branch
+## 7. First-pass cleanup applied on this branch
 
-1. Added the canonical product registry and naming rules in `docs/PRODUCT_NAMING_STANDARD.md`.
+1. Added the canonical product registry and naming rules in `docs/PRODUCT_NAMING_STANDARD.md`.\n2. Adopted **Clo Reaper** as the integrated platform brand while retaining **Reaper** as the programming-language name; updated English, Ukrainian, Russian and Chinese README entry points.
 2. Added the standard link to all 10 accessible repository README entry points.
 3. Replaced the conflicting OS naming canon with a DAK-only canon.
 4. Corrected Reaper architecture and continuity wording that called the OS “Duck”.
@@ -84,7 +93,7 @@ Do not run a global text replacement over the word “duck”. It would corrupt 
 7. Corrected the catalytic extension pack's displayed language name and metadata to Reaper, while preserving its old document path as a compatibility link.
 8. Clarified that Anatidae is optional presentation vocabulary and does not control product identity.
 
-## 7. Verification and remaining scope
+## 8. Verification and remaining scope
 
 **Verified in this pass:**
 - The README in each of the 10 accessible repositories contains a link to the portfolio naming standard.
