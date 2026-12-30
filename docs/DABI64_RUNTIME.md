@@ -91,6 +91,28 @@ executor. The native test suite registers:
 The module ABI implementation in src/dabi64.c remains independently built
 as reaper_dabi64_module_abi.
 
+## Verified HIR/MIR/LIR module execution
+
+The additive `reaper.dabi64-lir/v1` module runtime now lowers the existing
+verified LIR function/CFG model into one bounded DABI64 execution module.
+It covers the declared i64/bool/UTF-8 text/array profile, direct functions,
+static built-ins, local slots, list indexing, iterators, emit, conditional
+branches and return. See [DABI64_LIR_RUNTIME_V1.md](DABI64_LIR_RUNTIME_V1.md)
+for the precise value, ownership, limits and fail-closed contracts.
+
+The native source command is:
+
+```sh
+./build/reaper-c --run-dabi64-program examples/path/to/program.rpr
+```
+
+This is a new native C17 route, not a Python launcher or fallback. Unsupported
+types and dynamically resolved calls are rejected. Function frames retain
+owned values and drop them deterministically on return and runtime error.
+The runtime still uses bounded heap objects for strings, arrays and iterators;
+the workspace API above only removes frame-slot heap allocation from scalar
+DABI64 program execution.
+
 ## ABI boundary that is still open
 
 The repository currently contains three different value/calling conventions:
