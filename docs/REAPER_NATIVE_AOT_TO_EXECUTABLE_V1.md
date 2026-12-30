@@ -26,7 +26,8 @@ The engineering standard is evidence-led: deterministic builds, checked arithmet
   -> target-bound LIR
   -> LIR-to-Canonical-Typed-IR-v1 adapter
   -> Canonical Typed IR verification
-  -> direct x86-64 instruction encoding
+  -> verified target-specific x86-64 Machine IR v1
+  -> x86-64 instruction encoding
   -> ELF64 ET_REL object
   -> startup object + relocation records
   -> in-tree ELF64 static linker
@@ -42,7 +43,7 @@ The route is implemented in:
 - `tests/test_native_expression_elf64.c`
 - `tests/run_native_expression_elf64.py`
 
-It does not invoke a C compiler, textual assembler, external linker or dynamic interpreter for this executable route. The source frontend and typed stages run first; the target backend directly emits x86-64 bytes, which are serialized and linked by Reaper's native ELF components.
+It does not invoke a C compiler, textual assembler, external linker or dynamic interpreter for this executable route. The source frontend and typed stages run first; a verified target-specific x86-64 Machine IR normalizes scalar operations and source provenance before the encoder emits bytes that Reaper serializes and links into the process image.
 
 ## Exact source subset
 
@@ -86,7 +87,7 @@ The five-domain Reaper-authored canaries and native ELF fixtures verify that dom
 
 ## What is not yet complete
 
-- A separately specified target-neutral Machine IR with explicit instruction constraints, register classes, flags, call sequences, relocations and provenance. The current slice goes from verified Typed IR to a bounded x86-64 emitter.
+- A general-purpose target-neutral Machine IR with register classes, flags, scheduling constraints, calls, relocations and target-independent verification. The current x86-64 Machine IR v1 is target-specific and limited to scalar stack-slot operations.
 - Full `.rpr` program lowering: statements, declarations, functions, calls, scopes, modules, collections, effectful operations and multi-block control flow.
 - CFG/SSA construction and verification, dominator integration, phi resolution, optimization legality, ownership/lifetime dataflow and compiler-inserted drops.
 - General liveness, physical register allocation, callee-save handling, spills, stack-frame layout and complete function ABI lowering.
