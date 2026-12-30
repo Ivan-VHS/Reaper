@@ -25,18 +25,18 @@ EXCLUDED_PARTS = {
 # endorsements or the repository's product identity. Keep scanning README and
 # other presentation surfaces while allowing exact upstream API terminology.
 PROVIDER_INTEGRATION_ROOTS = (
-    ROOT / "integrations" / "chatgpt",
+    ROOT / "integrations" / "vhs_agent",
     ROOT / "integrations" / "openai-tools",
-    ROOT / "applications" / "chatgpt_code_helper",
+    ROOT / "applications" / "vhs_agent_code_helper",
 )
 # These checked-in fixtures exercise provider interoperability. Their exact API
 # identifiers are technical protocol text, not public brand marks or endorsements.
 PROVIDER_INTEGRATION_FILES = frozenset({
     "CodeMentor_v2.rpr",
     "tests/openai_plugin_fabric_smoke.rpr",
-    "tests/chatgpt_github_fabric.rpr",
+    "tests/vhs_agent_github_fabric.rpr",
     "integrations/openai_plugin_fabric.rpr",
-    "integrations/chatgpt_github_fabric.rpr",
+    "integrations/vhs-agent_github_fabric.rpr",
     "applications/lolo/threads.checks.rpr",
 })
 
