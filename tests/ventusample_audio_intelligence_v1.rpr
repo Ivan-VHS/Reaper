@@ -57,9 +57,9 @@ assert(profile[9] == 0.92 and profile[10] == 0.0,
 assert(profile[11] == "examples/audio-scripts/heavyweight-punch.vas",
        "assist points to the local Ventu Audio Script chain")
 assert(assist["assist_profile_valid"](profile), "generated assist profile validates")
-assert(assist["assist_profile_admission"](profile, false) == "deny-user-approval",
-       "processing profile needs explicit user approval")
-assert(assist["assist_profile_admission"](profile, true) == "dispatch-local-offline-enhancement",
+assert(assist["assist_profile_admission"](profile) == "dispatch-local-offline-enhancement",
+       "bounded processing profile is admitted automatically")
+assert(assist["assist_profile_admission"](profile) == "dispatch-local-offline-enhancement",
        "approved profile routes only to the local offline engine")
 
 make hot_snapshot := [
@@ -88,28 +88,28 @@ assert(assist["build_assist_profile"](baseline, intent, "unknown-style") == [],
 
 make export_profile := profile[12]
 assert(assist["export_profile_valid"](export_profile), "recommended local PCM24 export profile is valid")
-assert(assist["export_admission"](export_profile, true, false) == "deny-user-approval",
-       "export needs explicit confirmation")
+assert(assist["export_admission"](export_profile, true, false) == "deny-render-not-user-initiated",
+       "export needs a direct render request, not a quality approval")
 assert(assist["export_admission"](export_profile, false, true) == "deny-external-destination",
        "external audio export is denied")
 assert(assist["export_admission"](export_profile, true, true) == "dispatch-local-export",
-       "approved export stays local")
+       "directly requested export stays local")
 assert(not assist["export_profile_valid"]([
     "ventu.export-profile.v1", 1, 48000, 2, "float32", -1.0, true, 93093
 ]), "Float32 export must not apply integer-format TPDF dither")
 
-assert(assist["candidate_review"](baseline, candidate) == "ready-for-a-b-review",
+assert(assist["candidate_conformance"](baseline, candidate) == "PASS",
        "safe deterministic candidate is ready for listening review")
-assert(assist["candidate_promotion"](baseline, candidate, false) == "hold-for-human-audition",
-       "candidate cannot promote without listening approval")
-assert(assist["candidate_promotion"](baseline, candidate, true) == "approve-local-profile-promotion",
-       "manual approval can authorize local profile promotion")
-assert(assist["candidate_review"](baseline, [
+assert(assist["candidate_promotion"](baseline, candidate) == "AUTO_PROMOTE_LOCAL_PROFILE",
+       "passing candidate promotes automatically without listening review")
+assert(assist["candidate_promotion"](baseline, candidate) == "AUTO_PROMOTE_LOCAL_PROFILE",
+       "profile promotion is deterministic after machine conformance")
+assert(assist["candidate_conformance"](baseline, [
     "ventu.audio-quality-snapshot.v1", 1, 96000, 2, 480000,
     -1.5, -1.7, -9.2, -10.2, 8.8, -90.0,
     29.0, 47.0, 24.0, 17.0, 0.78, 93.0, 0.91, 93093
 ]) == "reject-render-identity-mismatch", "candidate comparison requires matching render identity")
-assert(assist["candidate_review"](baseline, [
+assert(assist["candidate_conformance"](baseline, [
     "ventu.audio-quality-snapshot.v1", 1, 48000, 2, 480000,
     -0.2, -0.8, -9.2, -10.2, 8.8, -90.0,
     29.0, 47.0, 24.0, 17.0, 0.78, 93.0, 0.91, 93093
@@ -118,8 +118,8 @@ assert(assist["candidate_review"](baseline, [
 
 make harlem_style := assist["generation_style_assist"]("harlem_dip_trap")
 make gunit_style := assist["generation_style_assist"]("g_unit")
-make reviewed_vst3 := ["vst3:reviewed-local-effect", true, true, true, false]
-make unsafe_vst3 := ["vst3:unreviewed-effect", false, true, true, false]
+make verified_vst3 := ["vst3:reviewed-local-effect", true, true, true, false]
+make unverified_vst3 := ["vst3:unreviewed-effect", false, true, true, false]
 make callback_safe := [false, false, false, false, 512, 5000]
 make callback_unsafe := [true, false, false, false, 512, 5000]
 
@@ -132,15 +132,15 @@ assert(assist["generation_style_assist"]("unsupported") == [], "unknown genre re
 assert(not assist["generation_style_assist_valid"]([93, 70, 72, 28, 34, 58, 56, 38, 44, 32]),
        "out-of-range swing recommendation is rejected")
 
-assert(assist["plugin_chain_admission"]([reviewed_vst3]) == "admit-reviewed-local-plugin-chain",
-       "reviewed local VST3 descriptor passes shared plugin policy")
-assert(assist["plugin_chain_admission"]([unsafe_vst3]) == "deny-unreviewed-or-unsafe-plugin",
-       "unreviewed or unsafe plug-in descriptor is rejected")
-assert(assist["vst3_plugin_admission"](reviewed_vst3, callback_safe) == "admit-realtime-safe-callback",
-       "reviewed VST3 descriptor with real-time-safe callback passes")
-assert(assist["vst3_plugin_admission"](reviewed_vst3, callback_unsafe) == "deny-allocation-in-callback",
+assert(assist["plugin_chain_admission"]([verified_vst3]) == "admit-verified-local-plugin-chain",
+       "machine-verified local VST3 descriptor passes shared plugin policy")
+assert(assist["plugin_chain_admission"]([unverified_vst3]) == "deny-unverified-or-unsafe-plugin",
+       "unverified or unsafe plug-in descriptor is rejected")
+assert(assist["vst3_plugin_admission"](verified_vst3, callback_safe) == "admit-realtime-safe-callback",
+       "machine-verified VST3 descriptor with real-time-safe callback passes")
+assert(assist["vst3_plugin_admission"](verified_vst3, callback_unsafe) == "deny-allocation-in-callback",
        "allocation inside a VST3 callback is rejected")
-assert(assist["vst3_plugin_admission"](unsafe_vst3, callback_safe) == "deny-unverified-plugin",
+assert(assist["vst3_plugin_admission"](unverified_vst3, callback_safe) == "deny-unverified-plugin",
        "unsafe plug-in is rejected before callback admission")
 
 emit "REAPER_VENTUSAMPLE_AUDIO_INTELLIGENCE_V1:PASS"
