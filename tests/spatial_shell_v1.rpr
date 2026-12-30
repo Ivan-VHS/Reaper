@@ -1,4 +1,5 @@
 import "../studio/spatial_shell_v1.rpr" as shell
+import "../studio/visual_shell_v1.rpr" as visual
 import "../frameworks/ui_spatial_v1.rpr" as spatial
 import "../studio/spatial_shell_scene_v1.rpr" as scene
 
@@ -11,6 +12,10 @@ assert(scene["BLOOM_STRENGTH"] == 0.42, "bloom intensity is authored in Reaper")
 assert(scene["PARALLAX_PIXELS"] == 2.7, "pointer parallax is authored in Reaper")
 assert(spatial["spatial_ui_material_valid"](shell["spatial_shell_materials"]()[3]["pbr"]),
        "runtime manifest gold material passes the Reaper PBR contract")
+assert(visual["frame_budget"](50000, 20)[1] == "native-spatial-software",
+       "20 Hz software renderer is accepted at its frame budget")
+assert(visual["frame_budget"](50001, 20)[1] == "degrade-lod",
+       "software renderer signals LOD degradation above its frame budget")
 
 make profile := shell["spatial_shell_profile"]()
 assert(profile["product"] == "Clo Reaper Studio", "platform product identity")
