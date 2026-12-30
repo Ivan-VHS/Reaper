@@ -14,6 +14,10 @@ else()
 endif()
 
 if(REAPER_BUILD_TESTS)
+    add_executable(reaper-studio-theme-tests ../../tests/test_studio_theme.c)
+    target_include_directories(reaper-studio-theme-tests PRIVATE ${PROJECT_SOURCE_DIR}/include)
+    add_test(NAME native-studio-theme-contract COMMAND reaper-studio-theme-tests)
+
     add_executable(reaper-studio-shell-tests ../../tests/test_studio_shell.c)
     target_link_libraries(reaper-studio-shell-tests PRIVATE reaper_studio_native)
     if(MSVC)
