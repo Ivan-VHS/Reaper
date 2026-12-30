@@ -37,7 +37,7 @@ static int test_manifest_parser_is_bounded_and_failure_atomic(const char *path,
                                                                 ReaperStudioSpatialManifest *manifest) {
     static const char duplicate[] =
         "export make SCHEMA_VERSION := 1\n"
-        "export make SCHEMA_VERSION := 1\\n";
+        "export make SCHEMA_VERSION := 1\n";
     ReaperStudioSpatialManifest preserved;
     reaper_studio_spatial_manifest_default(&preserved);
     assert(load_scene_manifest(path, manifest));
