@@ -2,10 +2,57 @@
 
 #include <assert.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
-static void test_renderer_emits_a_spatial_frame(void) {
+static int load_scene_manifest(const char *path, ReaperStudioSpatialManifest *manifest) {
+    FILE *file;
+    char *source;
+    long file_size;
+    size_t bytes_read;
+    int valid;
+    if (path == NULL || manifest == NULL) return 0;
+    file = fopen(path, "rb");
+    if (file == NULL) return 0;
+    if (fseek(file, 0L, SEEK_END) != 0) { fclose(file); return 0; }
+    file_size = ftell(file);
+    if (file_size <= 0L || file_size > 65536L) { fclose(file); return 0; }
+    if (fseek(file, 0L, SEEK_SET) != 0) { fclose(file); return 0; }
+    source = (char *)malloc((size_t)file_size);
+    if (source == NULL) { fclose(file); return 0; }
+    bytes_read = fread(source, 1u, (size_t)file_size, file);
+    if (ferror(file) != 0 || bytes_read != (size_t)file_size) {
+        free(source);
+        fclose(file);
+        return 0;
+    }
+    fclose(file);
+    valid = reaper_studio_spatial_manifest_parse(source, bytes_read, manifest);
+    free(source);
+    return valid;
+}
+
+static int test_manifest_parser_is_bounded_and_failure_atomic(const char *path,
+                                                                ReaperStudioSpatialManifest *manifest) {
+    static const char duplicate[] =
+        "export make SCHEMA_VERSION := 1\\n"
+        "export make SCHEMA_VERSION := 1\\n";
+    ReaperStudioSpatialManifest preserved;
+    reaper_studio_spatial_manifest_default(&preserved);
+    assert(load_scene_manifest(path, manifest));
+    assert(reaper_studio_spatial_manifest_validate(manifest));
+    assert(manifest->schema_version == 1u);
+    assert(manifest->camera_skew == 0.22f);
+    assert(manifest->bloom_strength == 0.42f);
+    assert(manifest->materials[REAPER_STUDIO_SPATIAL_MATERIAL_GOLD].metallic == 0.88f);
+    assert(!reaper_studio_spatial_manifest_parse(duplicate, sizeof duplicate - 1u, &preserved));
+    assert(reaper_studio_spatial_manifest_validate(&preserved));
+    assert(reaper_studio_spatial_manifest_parse(NULL, 1u, &preserved) == 0);
+    return 1;
+}
+
+static void test_renderer_emits_a_spatial_frame(const ReaperStudioSpatialManifest *manifest) {
     ReaperStudioSpatialRenderer *renderer = NULL;
     ReaperStudioSpatialFrame frame = {1.25, 0.50, 0.50, 1, 0};
     const uint32_t *pixels;
@@ -16,6 +63,8 @@ static void test_renderer_emits_a_spatial_frame(void) {
     assert(reaper_studio_spatial_renderer_create(320u, 180u, &renderer) ==
            REAPER_STUDIO_SPATIAL_RENDER_OK);
     assert(renderer != NULL);
+    assert(reaper_studio_spatial_renderer_set_manifest(renderer, manifest) ==
+           REAPER_STUDIO_SPATIAL_RENDER_OK);
     assert(reaper_studio_spatial_renderer_render(renderer, &frame) ==
            REAPER_STUDIO_SPATIAL_RENDER_OK);
     pixels = reaper_studio_spatial_renderer_pixels(renderer);
@@ -93,8 +142,11 @@ static void test_resize_and_fail_closed_inputs(void) {
     reaper_studio_spatial_renderer_destroy(renderer);
 }
 
-int main(void) {
-    test_renderer_emits_a_spatial_frame();
+int main(int argc, char **argv) {
+    ReaperStudioSpatialManifest manifest;
+    assert(argc == 2);
+    assert(test_manifest_parser_is_bounded_and_failure_atomic(argv[1], &manifest), "manifest test helper");
+    test_renderer_emits_a_spatial_frame(&manifest);
     test_pointer_parallax_changes_the_frame();
     test_reduced_motion_removes_ambient_motion();
     test_resize_and_fail_closed_inputs();
