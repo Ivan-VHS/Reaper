@@ -54,7 +54,11 @@ endif()
 
 if(WIN32)
     add_executable(reaper-studio-native WIN32 win32_main.c)
-    target_sources(reaper-studio-native PRIVATE spatial_shell_resources.rc)
+    file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../spatial_shell_scene_v1.rpr" SPATIAL_SCENE_FILE)
+    configure_file(spatial_shell_resources.rc.in
+        "${CMAKE_CURRENT_BINARY_DIR}/spatial_shell_resources.rc" @ONLY)
+    target_sources(reaper-studio-native PRIVATE
+        "${CMAKE_CURRENT_BINARY_DIR}/spatial_shell_resources.rc")
     target_link_libraries(reaper-studio-native PRIVATE
         reaper_studio_native
         comctl32
