@@ -1,0 +1,18 @@
+# Pytyliki Control Center — Reaper-authored product surface.
+import "../../stdlib/ivhs_control_center.rpr" as shell
+
+export make compiled_plan := shell["build_control_center"](
+    "pytyliki.control-center",
+    "Pytyliki",
+    "NATIVE TOOLCHAIN · DIAGNOSTICS WORKBENCH",
+    "A front door for the Pytyliki native utility suite, diagnostics, reproducible builds and self-tests. System calls and Windows integration remain behind Pytyliki's native adapters.",
+    [
+        ["diagnostics", "Diagnostics", "open_diagnostics", "Inspect diagnostic reports produced by the native Pytyliki tooling."],
+        ["utilities", "System utilities", "open_system_utilities", "Browse the installed native command-line and desktop utilities."],
+        ["workbench", "Native Workbench", "open_native_workbench", "Launch the Pytyliki desktop workbench through the platform host."],
+        ["selftest", "Self-test suite", "run_selftest_suite", "Request the repository-owned conformance and self-test suite."],
+        ["releases", "Release builder", "open_release_builder", "Inspect reproducible release profiles and build artifacts."]
+    ]
+)
+assert(compiled_plan[0], "Pytyliki control center compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Pytyliki render-plan schema is canonical")

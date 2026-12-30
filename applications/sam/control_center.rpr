@@ -1,0 +1,18 @@
+# SAM Control Center — Reaper-authored product surface.
+import "../../stdlib/ivhs_control_center.rpr" as shell
+
+export make compiled_plan := shell["build_control_center"](
+    "sam.control-center",
+    "SAM",
+    "REPOSITORY ORCHESTRATION · MERGE CONTROL ROOM",
+    "A control surface for repository health, merge queues, CI evidence and release compatibility. SAM retains ownership of orchestration policy and transaction execution.",
+    [
+        ["repositories", "Repository health", "open_repository_health", "Review repository readiness and health indicators."],
+        ["merge", "Merge queue", "open_merge_queue", "Inspect proposed merge order and transaction readiness."],
+        ["ci", "CI diagnostics", "open_ci_diagnostics", "Review continuous-integration status and failure evidence."],
+        ["releases", "Release matrix", "open_release_matrix", "Compare release compatibility across repositories and targets."],
+        ["policy", "Merge policy", "open_merge_policy", "Inspect branch, review and merge authorization policies."]
+    ]
+)
+assert(compiled_plan[0], "SAM control center compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "SAM render-plan schema is canonical")

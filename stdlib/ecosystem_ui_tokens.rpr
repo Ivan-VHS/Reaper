@@ -1,0 +1,183 @@
+# Reaper-owned IVHS visual and interaction token contract v1.
+# Values are semantic data. The native host resolves them to platform drawing APIs.
+# Fonts are host-installed fallback stacks only; no remote fonts or font binaries.
+
+export make IVHS_UI_TOKEN_SCHEMA := "ivhs.ui.tokens.v1"
+export make IVHS_UI_TOKEN_VERSION := 1
+export make IVHS_UI_SPACING_UNIT := 4
+export make IVHS_UI_TARGET_MINIMUM := 44
+export make IVHS_UI_FOCUS_WIDTH := 2
+export make IVHS_UI_MOTION_FAST_MS := 120
+export make IVHS_UI_MOTION_STANDARD_MS := 180
+export make IVHS_UI_MOTION_SPATIAL_MS := 260
+export make IVHS_UI_ECO_MOTION_MAX_MS := 80
+
+export craft ivhs_ui_palette_catalog() {
+    yield [
+        ["porcelain", "#F8F7F2"], ["warm_mist", "#F0EEE7"],
+        ["soft_sand", "#E4E0D6"], ["stone", "#D3CEC2"],
+        ["taupe", "#B8B2A5"], ["warm_gray", "#8F897E"],
+        ["graphite_gray", "#66645D"], ["charcoal", "#3F4140"],
+        ["ink", "#252827"], ["night", "#151918"],
+        ["pure_white", "#FFFFFF"], ["deep_black", "#0B0D0C"],
+        ["vanilla", "#FFF4C2"], ["soft_lemon", "#FFE58A"],
+        ["golden_light", "#FFD34E"], ["signal_yellow", "#FFC928"],
+        ["rich_gold", "#F4B900"], ["amber_gold", "#DDA000"],
+        ["antique_gold", "#B88200"], ["deep_ochre", "#8F6500"],
+        ["dark_gold", "#5F4700"], ["cream_peach", "#FFF0E3"],
+        ["soft_apricot", "#FFD9B8"], ["peach", "#FFBE8A"],
+        ["tangerine_light", "#FFA15C"], ["warm_orange", "#F4863D"],
+        ["action_orange", "#E96B2C"], ["burnt_orange", "#C6531F"],
+        ["copper", "#963D1B"], ["dark_copper", "#622B19"],
+        ["rose_cream", "#FFE9E5"], ["blush", "#FFC9C0"],
+        ["soft_coral", "#FFA79B"], ["coral", "#F78375"],
+        ["living_red", "#E9635B"], ["crimson_coral", "#D84A45"],
+        ["rich_red", "#B83236"], ["deep_crimson", "#8F252F"],
+        ["burgundy", "#5A1C28"], ["mint_white", "#EAF3E9"],
+        ["pale_sage", "#CDE4CC"], ["soft_green", "#A9D2A9"],
+        ["fresh_green", "#7FB987"], ["natural_green", "#5E9C6A"],
+        ["growth_green", "#438253"], ["forest", "#2F6843"],
+        ["deep_forest", "#214D35"], ["dark_emerald", "#153629"],
+        ["ice_blue", "#E8F1FA"], ["cloud_blue", "#C9DDF1"],
+        ["soft_sky", "#A7C8E6"], ["clear_blue", "#7EACD5"],
+        ["ocean_blue", "#588FC1"], ["trust_blue", "#3975A8"],
+        ["royal_blue", "#285B87"], ["deep_navy", "#1B4165"],
+        ["midnight_blue", "#122B45"], ["lilac_white", "#F0ECF9"],
+        ["mist_lavender", "#DCD3F0"], ["soft_lilac", "#C5B5E6"],
+        ["lavender", "#A993D7"], ["orchid", "#8E73C4"],
+        ["royal_violet", "#7359A8"], ["deep_violet", "#594387"],
+        ["dark_plum", "#40315F"], ["midnight_purple", "#2A2140"]
+    ]
+}
+
+export craft ivhs_ui_semantic_tokens(mode) {
+    when mode != "dark" and mode != "light" {
+        yield ["ERR", "theme mode must be dark or light"]
+    }
+    when mode == "dark" {
+        yield ["OK", [
+            ["page", "#0B0D0C"], ["surface", "#151918"],
+            ["surface_raised", "#252827"], ["surface_active", "#3F4140"],
+            ["text", "#FFFFFF"], ["text_secondary", "#E4E0D6"],
+            ["text_muted", "#B8B2A5"], ["border", "#66645D"], ["border_strong", "#8F897E"],
+            ["action", "#FFC928"], ["action_hover", "#DDA000"],
+            ["on_action", "#0B0D0C"], ["selection", "#3F4140"],
+            ["focus", "#FFF4C2"], ["warning", "#DDA000"],
+            ["success", "#438253"], ["danger", "#D84A45"],
+            ["info", "#3975A8"], ["identity", "#8E73C4"],
+            ["brand_signal", "#FFE600"]
+        ]]
+    }
+    yield ["OK", [
+        ["page", "#F8F7F2"], ["surface", "#FFFFFF"],
+        ["surface_raised", "#F0EEE7"], ["surface_active", "#FFE58A"],
+        ["text", "#0B0D0C"], ["text_secondary", "#3F4140"],
+        ["text_muted", "#66645D"], ["border", "#D3CEC2"], ["border_strong", "#A6A6A6"],
+        ["action", "#FFC928"], ["action_hover", "#DDA000"],
+        ["on_action", "#0B0D0C"], ["selection", "#FFE58A"],
+        ["focus", "#285B87"], ["warning", "#B88200"],
+        ["success", "#2F6843"], ["danger", "#8F252F"],
+        ["info", "#285B87"], ["identity", "#3975A8"],
+        ["brand_signal", "#FFE600"]
+    ]]
+}
+
+export craft ivhs_ui_color_rows_valid(rows, maximum) {
+    when kind(rows) != "list" or size(rows) < 1 or size(rows) > maximum {
+        yield false
+    }
+    vary ids := []
+    each row in rows {
+        when kind(row) != "list" or size(row) != 2 { yield false }
+        when kind(row[0]) != "text" or size(trim(row[0])) < 1 or size(row[0]) > 48 { yield false }
+        when kind(row[1]) != "text" or size(row[1]) != 7 { yield false }
+        when contains(ids, row[0]) { yield false }
+        change ids := push(ids, row[0])
+    }
+    yield true
+}
+
+export craft ivhs_ui_palette_valid() {
+    make palette := ivhs_ui_palette_catalog()
+    when size(palette) != 66 { yield false }
+    yield ivhs_ui_color_rows_valid(palette, 66)
+}
+
+export craft ivhs_ui_theme_valid(mode) {
+    make profile := ivhs_ui_semantic_tokens(mode)
+    when profile[0] != "OK" { yield false }
+    yield ivhs_ui_color_rows_valid(profile[1], 32)
+}
+
+# Font stacks refer only to fonts already installed on the host machine.
+# No remote import, font download or bundled font payload is part of this contract.
+export craft ivhs_ui_typography_roles() {
+    yield [
+        ["ui", ["Inter", "Noto Sans", "Segoe UI", "Arial", "sans-serif"]],
+        ["body", ["Source Sans 3", "Noto Sans", "Segoe UI", "Arial", "sans-serif"]],
+        ["engineering", ["IBM Plex Sans", "Inter", "Noto Sans", "Segoe UI", "sans-serif"]],
+        ["display", ["Archivo Black", "Russo One", "Inter", "Noto Sans", "sans-serif"]],
+        ["editorial", ["Literata", "PT Serif", "Lora", "Georgia", "serif"]],
+        ["code", ["JetBrains Mono", "IBM Plex Mono", "Fira Code", "Consolas", "monospace"]],
+        ["data", ["IBM Plex Mono", "PT Mono", "Noto Sans Mono", "Consolas", "monospace"]],
+        ["handwritten", ["Caveat", "Marck Script", "Bad Script", "Noto Sans", "cursive"]]
+    ]
+}
+
+export craft ivhs_ui_metrics() {
+    yield [
+        ["spacing_unit", IVHS_UI_SPACING_UNIT],
+        ["radius_control", 6],
+        ["radius_card", 10],
+        ["radius_panel", 14],
+        ["radius_window", 16],
+        ["focus_width", IVHS_UI_FOCUS_WIDTH],
+        ["minimum_target", IVHS_UI_TARGET_MINIMUM],
+        ["motion_fast_ms", IVHS_UI_MOTION_FAST_MS],
+        ["motion_standard_ms", IVHS_UI_MOTION_STANDARD_MS],
+        ["motion_spatial_ms", IVHS_UI_MOTION_SPATIAL_MS],
+        ["eco_motion_max_ms", IVHS_UI_ECO_MOTION_MAX_MS]
+    ]
+}
+
+export craft ivhs_ui_motion_resolve(duration_ms, reduce_motion, eco_visuals) {
+    when kind(duration_ms) != "number" or duration_ms < 0 or duration_ms > 5000 or duration_ms % 1 != 0 {
+        yield ["ERR", "motion duration must be a bounded integer"]
+    }
+    when kind(reduce_motion) != "boolean" or kind(eco_visuals) != "boolean" {
+        yield ["ERR", "motion preferences must be explicit booleans"]
+    }
+    vary resolved := duration_ms
+    when reduce_motion { change resolved := 0 }
+    when eco_visuals and resolved > IVHS_UI_ECO_MOTION_MAX_MS {
+        change resolved := IVHS_UI_ECO_MOTION_MAX_MS
+    }
+    yield ["OK", [duration_ms, resolved, reduce_motion, eco_visuals]]
+}
+
+export craft ivhs_ui_visual_policy() {
+    yield [
+        ["neon_palette", false],
+        ["neon_glow", false],
+        ["decorative_3d", false],
+        ["semantic_depth", true],
+        ["visible_control_boundaries", true],
+        ["high_contrast_focus", true],
+        ["reduced_motion_supported", true],
+        ["host_installed_fonts_only", true]
+    ]
+}
+
+export craft ivhs_ui_token_contract_valid() {
+    when IVHS_UI_TOKEN_VERSION != 1 or not ivhs_ui_palette_valid() { yield false }
+    when not ivhs_ui_theme_valid("dark") or not ivhs_ui_theme_valid("light") { yield false }
+    make typography := ivhs_ui_typography_roles()
+    when size(typography) != 8 { yield false }
+    yield true
+}
+
+export craft ivhs_ui_token_report() {
+    yield [IVHS_UI_TOKEN_SCHEMA, IVHS_UI_TOKEN_VERSION,
+        size(ivhs_ui_palette_catalog()), size(ivhs_ui_typography_roles()),
+        "semantic_dark_light", "reaper_owned", "native_host_resolves_tokens"]
+}

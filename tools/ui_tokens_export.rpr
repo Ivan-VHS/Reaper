@@ -1,0 +1,10 @@
+# Reaper-only entry point for validating and inspecting the shared UI token catalogue.
+import "../stdlib/ecosystem_ui_tokens.rpr" as tokens
+
+make dark_profile := tokens["ivhs_ui_semantic_tokens"]("dark")
+make light_profile := tokens["ivhs_ui_semantic_tokens"]("light")
+make typography_roles := tokens["ivhs_ui_typography_roles"]()
+make layout_metrics := tokens["ivhs_ui_metrics"]()
+make visual_policy := tokens["ivhs_ui_visual_policy"]()
+make palette_catalog := tokens["ivhs_ui_palette_catalog"]()
+assert(tokens["ivhs_ui_token_contract_valid"](), "Reaper UI token contract validation failed")
