@@ -26,6 +26,7 @@ ReaperGraphicsBootstrapStatus reaper_graphics_bootstrap_init(
     ReaperGraphicsSurface surface = {0};
     ReaperGraphicsScratch scratch = {0};
     ReaperGraphicsColor clear_color = {0.0f, 0.0f, 0.0f, 0.0f};
+    ReaperArenaStats arena_stats;
     uint8_t *pixels = NULL;
     ReaperGraphicsEdge *edges = NULL;
     ReaperGraphicsIntersection *intersections = NULL;
@@ -88,9 +89,14 @@ ReaperGraphicsBootstrapStatus reaper_graphics_bootstrap_init(
             REAPER_GRAPHICS_BOOTSTRAP_RENDERER_FAILURE);
     }
 
+    if (reaper_arena_get_stats(arena, &arena_stats) != REAPER_MEMORY_OK) {
+        return rewind_failed_init(bootstrap, arena, mark,
+            REAPER_GRAPHICS_BOOTSTRAP_ARENA_FAILURE);
+    }
+
     bootstrap->arena = arena;
     bootstrap->allocation_mark = mark;
-    bootstrap->end_used = arena->used;
+    bootstrap->end_used = arena_stats.used;
     bootstrap->abi_version = REAPER_GRAPHICS_BOOTSTRAP_ABI_VERSION;
     return REAPER_GRAPHICS_BOOTSTRAP_OK;
 }
@@ -100,13 +106,18 @@ ReaperGraphicsBootstrapStatus reaper_graphics_bootstrap_destroy(
     int secure
 ) {
     ReaperMemoryStatus status;
+    ReaperArenaStats arena_stats;
 
     if (bootstrap == NULL ||
         bootstrap->abi_version != REAPER_GRAPHICS_BOOTSTRAP_ABI_VERSION ||
         bootstrap->arena == NULL) {
         return REAPER_GRAPHICS_BOOTSTRAP_INVALID_ARGUMENT;
     }
-    if (bootstrap->arena->used != bootstrap->end_used) {
+    if (reaper_arena_get_stats(bootstrap->arena, &arena_stats) !=
+        REAPER_MEMORY_OK) {
+        return REAPER_GRAPHICS_BOOTSTRAP_ARENA_FAILURE;
+    }
+    if (arena_stats.used != bootstrap->end_used) {
         return REAPER_GRAPHICS_BOOTSTRAP_BUSY;
     }
 
