@@ -107,7 +107,7 @@ export craft native_gpu_backend_rank(device, request) {
         when device[3] == "cpu_simd" { yield 5 }
         yield 999
     }
-    when device[3] == "cuda" { yield 0 }
+    when contains(["cuda", "hip"], device[3]) { yield 0 }
     when device[3] == "vulkan" and device[6] { yield 1 }
     when device[3] == "d3d12" and device[6] { yield 2 }
     when device[3] == "vulkan_cpu" { yield 3 }
