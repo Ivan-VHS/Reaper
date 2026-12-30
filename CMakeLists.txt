@@ -2033,6 +2033,7 @@ install(FILES include/reaper/compiler_runtime.h DESTINATION include/reaper)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_runtime ARCHIVE DESTINATION lib)
+install(TARGETS reaper_native_backend ARCHIVE DESTINATION lib)
 install(FILES
     include/reaper/dabi64_runtime.h
     include/reaper/dabi64_program.h
