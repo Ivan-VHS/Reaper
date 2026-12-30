@@ -56,7 +56,7 @@ Project Compass is deliberately read-only:
 - individual project and central package files are limited to 2 MB;
 - symlink workspace roots and project files are not followed;
 - traversal skips VCS metadata and generated/build folders;
-- the number of visited entries and discovered projects is bounded;
+- the number of visited entries, discovered projects and package references is bounded;
 - it does not evaluate imported MSBuild targets, conditions, property functions or arbitrary expressions;
 - it does not download packages, execute project code or mutate source files.
 
@@ -111,7 +111,19 @@ SpitDotnetToolchain supports restore, build, test, run and publish through Proce
 
 The process supervisor is not an operating-system sandbox. Untrusted project code must only run inside a separately configured OS isolation boundary with resource and network policy.
 
-## 7. Public API
+## 7. Public API and command line
+
+The same assembly is exposed through a small CLI client:
+
+~~~sh
+dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- doctor .
+dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- impact . src/Core/Core.csproj
+dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- plan .
+~~~
+
+`doctor` prints the workspace report, `impact` prints downstream consumers and dependency depth, and `plan` prints the digest-bound review actions. Exit codes are 0 for no warnings/errors, 1 when warnings exist, 2 for errors, and 64 for invalid command usage.
+
+## 8. Public API
 
 ~~~csharp
 using Reaper.SPIT;
@@ -145,6 +157,8 @@ From the repository root:
 ~~~sh
 dotnet build polyglot/csharp/spit/Reaper.SPIT.csproj --configuration Release
 dotnet run --project polyglot/csharp/spit-smoke/Reaper.SPIT.Smoke.csproj --configuration Release
+dotnet build polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj --configuration Release
+dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- doctor polyglot/csharp
 ~~~
 
 The package-free smoke suite covers deterministic graph identity, transaction conflicts and restoration, dependency impact depth, package-version drift, central package version lookup, static framework detection, DTD rejection, secret redaction, UI-tree validation, service lifecycle, SDK discovery and deny-by-default tool execution.

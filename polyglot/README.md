@@ -12,6 +12,7 @@ This is an additive kit. It does not rewrite existing code, replace the reposito
 - csharp/: .NET 10 / C# 14 P/Invoke consumer for the same native boundary.
 - csharp/spit/: the single-assembly `Reaper.SPIT` managed C# framework.
 - csharp/spit-smoke/: dependency-free executable conformance smoke checks for .SPIT.
+- csharp/spit-cli/: the `spit doctor`, `spit impact` and `spit plan` command-line client over the same assembly.
 - tests/: C and C++ positive, negative and layout checks.
 - .github/workflows/polyglot-contract.yml: C/C++/C# smoke matrix for Windows, Linux and macOS.
 
@@ -46,11 +47,13 @@ Project inspection treats `.csproj` as untrusted XML data (DTD disabled, resolve
 
 See [the .SPIT v1 specification](../docs/SPIT_V1.md).
 
-Build the framework and run its package-free smoke suite:
+Build the framework and CLI, run the package-free smoke suite, and inspect the C# workspace:
 
 ~~~sh
 dotnet build polyglot/csharp/spit/Reaper.SPIT.csproj --configuration Release
 dotnet run --project polyglot/csharp/spit-smoke/Reaper.SPIT.Smoke.csproj --configuration Release
+dotnet build polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj --configuration Release
+dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- doctor polyglot/csharp
 ~~~
 
 ## Build and test

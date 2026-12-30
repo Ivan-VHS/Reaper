@@ -265,10 +265,9 @@ internal static class Program
                 "The project and package graph must be acyclic.");
 
             var drift = report.Findings.FirstOrDefault(
-                finding => finding.Code == "SPIT-W2010");
+                finding => finding.Code == "SPIT-W2010")
+                ?? throw new InvalidOperationException("Project Compass must detect package version drift.");
 
-            Require(drift is not null,
-                "Project Compass must detect package version drift.");
             Require(drift.RelatedPaths.Count == 3,
                 "Package drift must identify every affected project.");
 

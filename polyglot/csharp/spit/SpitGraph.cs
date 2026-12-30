@@ -142,6 +142,47 @@ public sealed class SpitGraph
     public static SpitGraph Empty { get; } =
         new(new SortedDictionary<string, SpitNode>(StringComparer.Ordinal), []);
 
+    /// <summary>
+    /// Creates a graph in linear construction time without repeated immutable-copy steps.
+    /// Cycles are retained for callers to inspect through Validate().
+    /// </summary>
+    public static SpitGraph Create(
+        IEnumerable<SpitNode> nodes,
+        IEnumerable<SpitEdge>? edges = null)
+    {
+        ArgumentNullException.ThrowIfNull(nodes);
+
+        var indexedNodes = new SortedDictionary<string, SpitNode>(StringComparer.Ordinal);
+        foreach (var node in nodes)
+        {
+            ArgumentNullException.ThrowIfNull(node);
+
+            if (!indexedNodes.TryAdd(node.Id, node))
+                throw new InvalidOperationException($"Node already exists: {node.Id}");
+        }
+
+        var indexedEdges = new List<SpitEdge>();
+        var uniqueEdges = new HashSet<SpitEdge>();
+
+        foreach (var edge in edges ?? Array.Empty<SpitEdge>())
+        {
+            ArgumentNullException.ThrowIfNull(edge);
+
+            if (!indexedNodes.ContainsKey(edge.From) || !indexedNodes.ContainsKey(edge.To))
+                throw new ArgumentException("Every graph edge must reference nodes in the graph.", nameof(edges));
+
+            if (string.IsNullOrWhiteSpace(edge.Port) || edge.Port.Length > 64)
+                throw new ArgumentException("Edge ports must contain between 1 and 64 characters.", nameof(edges));
+
+            if (!uniqueEdges.Add(edge))
+                throw new InvalidOperationException($"Edge already exists: {edge.From} -> {edge.To} ({edge.Port})");
+
+            indexedEdges.Add(edge);
+        }
+
+        return new SpitGraph(indexedNodes, indexedEdges);
+    }
+
     public IReadOnlyCollection<SpitNode> Nodes => _nodes.Values;
     public IReadOnlyList<SpitEdge> Edges => Array.AsReadOnly(_edges);
     public string Digest { get; }

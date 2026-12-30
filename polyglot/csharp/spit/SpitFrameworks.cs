@@ -25,9 +25,14 @@ public sealed record SpitProjectDescriptor(
     string Sdk,
     IReadOnlyDictionary<string, string> Properties,
     IReadOnlyCollection<string> PackageReferences,
-    IReadOnlyList<string> TargetFrameworks,
-    IReadOnlyList<SpitPackageReference>? DetailedPackageReferences = null,
-    IReadOnlyList<SpitProjectReference>? ProjectReferences = null);
+    IReadOnlyList<string> TargetFrameworks)
+{
+    public IReadOnlyList<SpitPackageReference> DetailedPackageReferences { get; init; } =
+        Array.Empty<SpitPackageReference>();
+
+    public IReadOnlyList<SpitProjectReference> ProjectReferences { get; init; } =
+        Array.Empty<SpitProjectReference>();
+}
 
 /// <summary>
 /// The catalog identifies framework usage. It does not claim to implement those frameworks.
@@ -279,8 +284,10 @@ public static class SpitProjectInspector
             sdk,
             new ReadOnlyDictionary<string, string>(properties),
             Array.AsReadOnly(packageReferences),
-            targetFrameworks.Distinct(StringComparer.Ordinal).ToArray(),
-            Array.AsReadOnly(detailedPackages),
-            Array.AsReadOnly(projectReferences));
+            targetFrameworks.Distinct(StringComparer.Ordinal).ToArray())
+        {
+            DetailedPackageReferences = Array.AsReadOnly(detailedPackages),
+            ProjectReferences = Array.AsReadOnly(projectReferences)
+        };
     }
 }

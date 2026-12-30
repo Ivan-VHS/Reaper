@@ -16,6 +16,7 @@ public enum SpitCompassSeverity
 public sealed record SpitCompassOptions
 {
     public int MaximumProjects { get; init; } = 512;
+    public int MaximumPackageReferences { get; init; } = 10_000;
     public int MaximumVisitedEntries { get; init; } = 20_000;
     public bool IncludeHiddenDirectories { get; init; }
 }
@@ -407,6 +408,7 @@ public static class SpitCompass
         var findings = new List<SpitCompassFinding>();
         var projectFiles = DiscoverProjects(root, settings, findings);
         var drafts = new List<ProjectDraft>(projectFiles.Count);
+        var packageReferenceCount = 0;
         var centralCache = new Dictionary<string, IReadOnlyDictionary<string, string>>(
             SpitCompassReport.PathComparer);
 
@@ -423,6 +425,22 @@ public static class SpitCompass
                     findings);
 
                 var packages = BuildPackageUses(descriptor, centralVersions);
+                var remainingPackages = settings.MaximumPackageReferences - packageReferenceCount;
+
+                if (packages.Count > remainingPackages)
+                {
+                    packages = packages.Take(Math.Max(0, remainingPackages)).ToArray();
+                    findings.Add(new SpitCompassFinding(
+                        "SPIT-W2012",
+                        SpitCompassSeverity.Warning,
+                        "Package inspection limit reached",
+                        $"Package references were capped at {settings.MaximumPackageReferences} for this workspace.",
+                        relativePath,
+                        Array.Empty<string>(),
+                        "Narrow the workspace or explicitly increase MaximumPackageReferences before relying on package-drift findings."));
+                }
+
+                packageReferenceCount += packages.Count;
                 drafts.Add(new ProjectDraft(descriptor, relativePath, packages));
             }
             catch (Exception error) when (
@@ -509,6 +527,9 @@ public static class SpitCompass
     {
         if (options.MaximumProjects is < 1 or > 10_000)
             throw new ArgumentOutOfRangeException(nameof(options), "MaximumProjects must be between 1 and 10000.");
+
+        if (options.MaximumPackageReferences is < 1 or > 500_000)
+            throw new ArgumentOutOfRangeException(nameof(options), "MaximumPackageReferences must be between 1 and 500000.");
 
         if (options.MaximumVisitedEntries is < 1 or > 500_000)
             throw new ArgumentOutOfRangeException(nameof(options), "MaximumVisitedEntries must be between 1 and 500000.");
@@ -660,8 +681,9 @@ public static class SpitCompass
         SpitProjectDescriptor descriptor,
         IReadOnlyDictionary<string, string> centralVersions)
     {
-        var detailed = descriptor.DetailedPackageReferences ??
-            descriptor.PackageReferences
+        var detailed = descriptor.DetailedPackageReferences.Count > 0
+            ? descriptor.DetailedPackageReferences
+            : descriptor.PackageReferences
                 .Select(id => new SpitPackageReference(id, null, null, null))
                 .ToArray();
 
@@ -798,7 +820,7 @@ public static class SpitCompass
         List<SpitCompassFinding> findings)
     {
         var dependencies = new HashSet<string>(SpitCompassReport.PathComparer);
-        var references = draft.Descriptor.ProjectReferences ?? Array.Empty<SpitProjectReference>();
+        var references = draft.Descriptor.ProjectReferences;
 
         foreach (var reference in references)
         {
@@ -897,7 +919,7 @@ public static class SpitCompass
                     "SPIT-W2010",
                     SpitCompassSeverity.Warning,
                     "Package version drift",
-                    $"Package '{group.Key}' has multiple statically visible versions: {string.Join(", ", versions)}.",
+                    $"Package '{group.Key}' has multiple statically visible versions: {string.Join(", ", versions)}. Conditioned references are included together; mutually exclusive MSBuild conditions may make this intentional.",
                     string.Empty,
                     uses.Select(item => item.Project).Distinct(StringComparer.Ordinal).ToArray(),
                     "Choose a version compatible with every affected target, then align project references or the central PackageVersion entry. Project Compass does not guess which version is safe."));
@@ -962,17 +984,18 @@ public static class SpitCompass
 
     private static SpitGraph BuildGraph(IReadOnlyList<SpitWorkspaceProject> projects)
     {
-        var graph = SpitGraph.Empty;
+        var nodes = new List<SpitNode>();
+        var edges = new List<SpitEdge>();
         var projectNodeIds = new Dictionary<string, string>(SpitCompassReport.PathComparer);
-        var packageNodes = new HashSet<string>(StringComparer.Ordinal);
-        var connectedEdges = new HashSet<SpitEdge>();
+        var packageNodeIds = new HashSet<string>(StringComparer.Ordinal);
+        var uniqueEdges = new HashSet<SpitEdge>();
 
         foreach (var project in projects)
         {
             var nodeId = "project:" + Hash(project.RelativePath)[..24];
             projectNodeIds[project.RelativePath] = nodeId;
 
-            graph = graph.AddNode(SpitNode.Create(
+            nodes.Add(SpitNode.Create(
                 nodeId,
                 SpitNodeKind.Project,
                 "dotnet.project/v1",
@@ -994,20 +1017,19 @@ public static class SpitCompass
                     continue;
 
                 var edge = new SpitEdge(dependencyId, consumerId, "project-reference");
-                if (connectedEdges.Add(edge))
-                    graph = graph.Connect(edge.From, edge.To, edge.Port);
+                if (uniqueEdges.Add(edge))
+                    edges.Add(edge);
             }
 
             foreach (var package in project.Packages)
             {
                 var identity = package.Id.ToUpperInvariant() + "\n" +
-                               (package.Version ?? "unresolved") + "\n" +
-                               package.VersionSource;
+                               (package.Version ?? "unresolved");
                 var packageNodeId = "package:" + Hash(identity)[..24];
 
-                if (packageNodes.Add(packageNodeId))
+                if (packageNodeIds.Add(packageNodeId))
                 {
-                    graph = graph.AddNode(SpitNode.Create(
+                    nodes.Add(SpitNode.Create(
                         packageNodeId,
                         SpitNodeKind.Package,
                         "nuget.package/v1",
@@ -1015,17 +1037,17 @@ public static class SpitCompass
                         {
                             ["id"] = package.Id,
                             ["version"] = package.Version ?? string.Empty,
-                            ["version_source"] = package.VersionSource
+                            ["version_state"] = package.Version is null ? "unresolved" : "resolved"
                         }));
                 }
 
                 var edge = new SpitEdge(packageNodeId, consumerId, "nuget");
-                if (connectedEdges.Add(edge))
-                    graph = graph.Connect(edge.From, edge.To, edge.Port);
+                if (uniqueEdges.Add(edge))
+                    edges.Add(edge);
             }
         }
 
-        return graph;
+        return SpitGraph.Create(nodes, edges);
     }
 
     private static string NormalizeRelativePath(string root, string path) =>
