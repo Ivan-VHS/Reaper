@@ -1,0 +1,40 @@
+name: Reaper Software GPU Virtual VRAM Policy
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "backend/software_gpu_vram_policy.rpr"
+      - "examples/software_gpu_vram_policy.rpr"
+      - ".github/workflows/software-gpu-vram.yml"
+  pull_request:
+    paths:
+      - "backend/software_gpu_vram_policy.rpr"
+      - "examples/software_gpu_vram_policy.rpr"
+      - ".github/workflows/software-gpu-vram.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  policy-conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check Reaper policy module and fixture
+        run: |
+          python -m reaper --check backend/software_gpu_vram_policy.rpr
+          python -m reaper --check examples/software_gpu_vram_policy.rpr
+      - name: Execute policy fixture with tree-walk runtime
+        run: |
+          python -m reaper examples/software_gpu_vram_policy.rpr | tee softgpu-policy-treewalk.txt
+          grep -qx "REAPER_SOFTGPU_VRAM_POLICY:PASS" softgpu-policy-treewalk.txt
+      - name: Execute policy fixture with bytecode VM
+        run: |
+          python -m reaper --engine vm examples/software_gpu_vram_policy.rpr | tee softgpu-policy-vm.txt
+          grep -qx "REAPER_SOFTGPU_VRAM_POLICY:PASS" softgpu-policy-vm.txt
