@@ -8,10 +8,12 @@ proposed ~850-symbol surface is already live.
 
 The first conformance slice covers two caller-owned resources:
 
-1. The arena_forge, arena_alloc, arena_reset, and arena_reap operations are
-   backed by ReaperArena in include/reaper/memory.h and src/memory.c. The
-   conformance test uses reaper_arena_init and caller-owned storage, so this
-   path does not allocate from the host heap.
+1. The arena_forge, arena_alloc, and arena_reset operations are represented by
+   ReaperArena in include/reaper/memory.h and src/memory.c. The conformance
+   test uses reaper_arena_init and caller-owned storage, so this path does
+   not allocate from the host heap. Secure teardown is available through
+   reaper_arena_destroy_secure; it wipes the used range but does not return
+   caller-owned pages to the OS.
 2. The bootstrap drawing path is backed by ReaperGraphicsRenderer in
    include/reaper/graphics_renderer.h and src/graphics_renderer.c. The
    renderer receives a caller-owned pixel surface and scratch buffers,
@@ -27,7 +29,7 @@ and securely resets the arena.
 
 | Proposed family | Current Reaper boundary | Current status |
 |---|---|---|
-| arena_* | ReaperArena explicit bounded allocator | Implemented; covered by native tests |
+| arena_* | ReaperArena explicit bounded allocator | Implemented as an arena primitive; purge/OS page release is not a one-to-one mapping |
 | mem_forge / raw page permissions | No Reaper-owned OS page mapper | Requires a platform/OS adapter |
 | mem_seal, mem_unseal, mem_probe | Read-only memory views are available; page protection is not | Not equivalent; do not claim implemented |
 | ui_* | CPU ReaperGraphicsRenderer plus retained ReaperUiScene | Native rendering/layout primitives implemented; not the complete proposed immediate-mode context ABI |
