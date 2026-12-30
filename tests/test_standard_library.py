@@ -57,7 +57,7 @@ emit get(jsonlib["decode_json"](jsonlib["encode_json"]({"answer": 42})), "answer
 
 
     def test_arithmetic_module_executes_on_treewalk_and_vm(self) -> None:
-        source = """\\
+        source = """\
 import "stdlib/arithmetic.rpr" as arithmetic
 emit arithmetic.multiply(6, 7)
 emit arithmetic.product([2, 3, 4])
@@ -77,6 +77,17 @@ emit arithmetic.cartesianize(["a", "b"], [1, 2])
         for engine in ("treewalk", "vm"):
             with self.subTest(engine=engine):
                 self.assertEqual(self.run_source(source, engine=engine), expected)
+
+
+    def test_arithmetic_reaper_fixture_passes_on_both_engines(self) -> None:
+        fixture = Path(__file__).resolve().parent / "arithmetic_stdlib_v1.rpr"
+        source = fixture.read_text(encoding="utf-8")
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            runtime = Interpreter(output=output.append)
+            runtime.run(source, filename=str(fixture), engine=engine)
+            with self.subTest(engine=engine):
+                self.assertEqual(output, ["REAPER_STDLIB_ARITHMETIC_V1:PASS"])
 
     def test_io_module_uses_managed_handles_and_closes_resources(self) -> None:
         with tempfile.TemporaryDirectory(prefix="reaper-stdlib-") as folder:

@@ -51,7 +51,7 @@ from .lexer import Token
 from .parser import Node, parse
 from .morph import MorphConcept, MorphRoleError
 from .impact import catalog as impact_catalog, find_profile as impact_profile, rank_profiles as impact_rank, search_profiles as impact_search
-from . import arithmetic, duck as duck_profile, metric_space, native as pytyliki_native, result as result_profile
+from . import duck as duck_profile, metric_space, native as pytyliki_native, result as result_profile
 from pathlib import Path
 
 from .debugger import RuntimeDebugger
