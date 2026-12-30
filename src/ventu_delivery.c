@@ -77,6 +77,20 @@ bool reaper_ventu_valid_sha256(const char *value)
     return true;
 }
 
+bool reaper_ventu_sha256_buffer_matches(
+    const void *bytes,
+    size_t byte_count,
+    const char *expected_sha256)
+{
+    char actual[65];
+    if ((byte_count > 0u && bytes == NULL) ||
+        !reaper_ventu_valid_sha256(expected_sha256) ||
+        !reaper_sha256_buffer(bytes, byte_count, actual)) {
+        return false;
+    }
+    return strcmp(actual, expected_sha256) == 0;
+}
+
 static bool digest_equal(const char *left, const char *right)
 {
     size_t index;
