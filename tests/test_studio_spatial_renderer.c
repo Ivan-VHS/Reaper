@@ -36,7 +36,7 @@ static int load_scene_manifest(const char *path, ReaperStudioSpatialManifest *ma
 static int test_manifest_parser_is_bounded_and_failure_atomic(const char *path,
                                                                 ReaperStudioSpatialManifest *manifest) {
     static const char duplicate[] =
-        "export make SCHEMA_VERSION := 1\\n"
+        "export make SCHEMA_VERSION := 1\n"
         "export make SCHEMA_VERSION := 1\\n";
     ReaperStudioSpatialManifest preserved;
     reaper_studio_spatial_manifest_default(&preserved);
@@ -145,7 +145,7 @@ static void test_resize_and_fail_closed_inputs(void) {
 int main(int argc, char **argv) {
     ReaperStudioSpatialManifest manifest;
     assert(argc == 2);
-    assert(test_manifest_parser_is_bounded_and_failure_atomic(argv[1], &manifest), "manifest test helper");
+    assert(test_manifest_parser_is_bounded_and_failure_atomic(argv[1], &manifest));
     test_renderer_emits_a_spatial_frame(&manifest);
     test_pointer_parallax_changes_the_frame();
     test_reduced_motion_removes_ambient_motion();
