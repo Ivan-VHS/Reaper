@@ -283,7 +283,8 @@ static void test_five_domain_profiles_emit_native_objects(void) {
             7u, source_names[index], source_text, sizeof source_text - 1u, 1u
         };
         ReaperSpan span = {
-            3u, 7u, 0u, sizeof source_text - 1u, 1u, 1u, 1u, 8u
+            3u, 7u, 0u, sizeof source_text - 1u,
+            1u, 1u, 1u, (uint32_t)sizeof source_text
         };
         ReaperSourceMap source_map = {&source, 1u, &span, 1u};
         ReaperTypedIrValue values[] = {
