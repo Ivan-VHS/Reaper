@@ -64,3 +64,46 @@ Reaper is one compiler and language-toolchain product with one canonical compile
 - Retire legacy paths only after differential tests, diagnostics/API compatibility checks and deterministic artifact comparisons pass.
 
 A monolithization change is complete only when all compiler frontends and tools exercise the same semantic core and the supported target suites pass without a parallel implementation path.
+
+
+## Implementation map and verification evidence
+
+**Document status:** language/toolchain architecture reference. Reaper's grammar, semantic services, IR, backends and clients have separate maturity gates; one passing subsystem test must not be generalized to the complete compiler.
+
+| Concern | Implementation or contract | Verification source |
+|---|---|---|
+| Native compute boundary | [native/compute/src/reaper_compute.c](native/compute/src/reaper_compute.c), [native/compute/include/reaper_compute.h](native/compute/include/reaper_compute.h) | [native/compute/tests/test_compute.c](native/compute/tests/test_compute.c) |
+| Language bootstrap smoke path | [tests/bootstrap_smoke.rpr](tests/bootstrap_smoke.rpr) | [tests/README.md](tests/README.md) |
+| Port and adapter conformance | [ecosystem/ports/v1](ecosystem/ports/v1/) | [ecosystem/ports/v1/tests/ports_conformance.rpr](ecosystem/ports/v1/tests/ports_conformance.rpr) |
+| Reaper-native bridge contract | [native/embedded/ril/integration/reaper](native/embedded/ril/integration/reaper/) | [bridge_contract_test.c](native/embedded/ril/integration/reaper/bridge_contract_test.c), [smoke_test.c](native/embedded/ril/integration/reaper/smoke_test.c) |
+| Native build composition | [CMakeLists.txt](CMakeLists.txt), [Makefile](Makefile) | Repository test entry points listed in [tests/README.md](tests/README.md) |
+
+These links identify testable slices, not a claim that all language constructs, runtime modes or target backends are complete. The source tree and test paths were checked on 2026-12-30; this editorial change did not run the tests. A release statement must cite CI for the exact revision and the exact target profile.
+
+## Failure modes and boundary conditions
+
+| Condition | Required compiler/toolchain behavior |
+|---|---|
+| Invalid token or malformed syntax | Emit a source-located diagnostic; do not construct a successful typed program. |
+| Unresolved name, overload or type mismatch | Stop the affected semantic path and preserve a stable diagnostic code. |
+| Undeclared effect or missing capability | Reject the operation instead of granting ambient host authority. |
+| Invalid target or ABI profile | Reject lowering/package generation before writing an artifact. |
+| Backend or runtime not available | Report the missing target capability; do not silently substitute a different execution model. |
+| Partial or experimental backend | State the supported subset and keep its tests separate from claims about the full language. |
+
+The compiler decision path is:
+
+```mermaid
+flowchart TD
+    A[Reaper source] --> B[Lex and parse]
+    B -->|syntax valid| C[Resolve and type-check]
+    B -->|syntax error| X[Diagnostic]
+    C -->|semantics valid| D[Build typed FlowIR]
+    C -->|semantic error| X
+    D --> E[Verify effects, bounds and target]
+    E -->|verified| F[Lower and package for selected target]
+    E -->|rejected| X
+    F --> G[Run target-specific conformance tests]
+```
+
+A successful parse is not proof of executable semantics; a generated artifact is not proof that its target runtime or host integration is available. Preserve the exact language name **Reaper**, and keep application behavior, compiler semantics and host privileges under their respective owners.
