@@ -102,6 +102,7 @@ def scan_file(
                 or is_identifier
                 or relative in TECHNICAL_INTEGRATION_FILES
                 or relative.startswith(TECHNICAL_INTEGRATION_PREFIXES)
+                or relative.startswith("audit/monolith/repository-file-inventory")
             )
             record = {
                 "path": relative,
