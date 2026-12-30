@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "repository": "Ivan-VHS/Reaper",
   "product": "Reaper Studio",
-  "status": "existing-native-ui",
+  "status": "existing-native-ui-command-center-integrated",
   "primary_surface": "studio/native/win32_main.c",
   "renderer": {
     "framework": "Win32 native controls + RichEdit",
@@ -50,18 +50,20 @@
     "diagnostics",
     "debugger",
     "typed IR viewer",
-    "conformance workbench"
+    "conformance workbench",
+    "Native Studio Command Center (Ctrl+K)"
   ],
   "guardrails": [
     "Keep compiler and runtime independent of the renderer.",
     "All commands must pass capability and scope checks.",
     "Never display a build/run success without a completed engine receipt.",
-    "Preserve Reaper source and diagnostic contracts."
+    "Preserve Reaper source and diagnostic contracts.",
+    "The Ctrl+K Command Center only dispatches existing native shell commands; it does not implement a second command engine."
   ],
   "next_steps": [
-    "Refine native docking and pane persistence in Win32 without adding a web runtime.",
-    "Unify keyboard command routing with the Reaper-language shell policy.",
-    "Add high-DPI layout tests and accessible names to every toolbar action."
+    "Generate the command index from the canonical Reaper command/capability registry.",
+    "Add UI coverage tests comparing registered shell actions to the command index.",
+    "Keep compiler and runtime semantics independent of the Win32 renderer."
   ],
   "validation": [
     "Build the native Studio target with the repository's CMake presets.",

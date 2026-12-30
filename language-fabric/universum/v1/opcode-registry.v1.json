@@ -1,0 +1,309 @@
+{
+  "schema": "universum.opcode-registry.v1",
+  "version": "1.0.0",
+  "canonical_ir": "universum.ir.v1",
+  "status": "Normative closed operation registry for Universum IR v1; runtime and backend support is profile-qualified.",
+  "invariants": [
+    "Scalar execution is one constrained profile of Universum IR, not the shape of the whole IR.",
+    "A registered operation is not executable until a verifier and selected backend explicitly qualify it.",
+    "Target layout is resolved per target profile and must not be guessed from host defaults.",
+    "An opcode is executable only when this registry and the selected verifier recognize it.",
+    "An effect declaration is not a host capability grant.",
+    "Memory-affecting instructions carry the required memory-token chain.",
+    "Opaque or unknown operations are not admitted to executable modules.",
+    "A backend advertises exact opcode, type, effect and ABI support."
+  ],
+  "families": [
+    {
+      "id": "const",
+      "ops": [
+        "const.int",
+        "const.float",
+        "const.bool",
+        "const.text",
+        "const.bytes"
+      ],
+      "note": "typed constants; exact width and representation are part of attrs"
+    },
+    {
+      "id": "value",
+      "ops": [
+        "value.copy",
+        "value.cast.checked",
+        "value.cast.bitcast"
+      ],
+      "note": "casts require explicit mode and target type"
+    },
+    {
+      "id": "arith",
+      "ops": [
+        "arith.add.checked",
+        "arith.sub.checked",
+        "arith.mul.checked",
+        "arith.div.checked",
+        "arith.add.wrap",
+        "arith.sub.wrap",
+        "arith.mul.wrap",
+        "arith.neg.checked"
+      ],
+      "note": "overflow and divide-by-zero semantics are explicit"
+    },
+    {
+      "id": "compare",
+      "ops": [
+        "compare.eq",
+        "compare.ne",
+        "compare.lt",
+        "compare.le",
+        "compare.gt",
+        "compare.ge"
+      ],
+      "note": "comparison semantics are defined by operand types, never guessed from source spelling"
+    },
+    {
+      "id": "call",
+      "ops": [
+        "call.direct",
+        "call.indirect",
+        "call.foreign"
+      ],
+      "note": "signature, calling convention, effects and ownership must match"
+    },
+    {
+      "id": "control",
+      "ops": [
+        "cf.branch",
+        "cf.conditional_branch",
+        "cf.switch",
+        "cf.return",
+        "cf.unreachable"
+      ],
+      "note": "terminators use block arguments and verified CFG edges"
+    },
+    {
+      "id": "memory",
+      "ops": [
+        "mem.allocate",
+        "mem.load",
+        "mem.store",
+        "mem.move",
+        "mem.borrow",
+        "mem.end_borrow",
+        "mem.retain",
+        "mem.release",
+        "mem.pin",
+        "mem.unpin",
+        "mem.bounds_check"
+      ],
+      "note": "lifetime, aliasing, regions and memory tokens are verified"
+    },
+    {
+      "id": "exceptions",
+      "ops": [
+        "exception.invoke",
+        "exception.raise",
+        "exception.resume",
+        "exception.trap"
+      ],
+      "note": "unwind and cleanup behavior are explicit"
+    },
+    {
+      "id": "async",
+      "ops": [
+        "async.create_task",
+        "async.await",
+        "async.suspend",
+        "async.resume",
+        "async.cancel"
+      ],
+      "note": "task frame and cancellation behavior are explicit"
+    },
+    {
+      "id": "concurrency",
+      "ops": [
+        "concurrency.spawn",
+        "concurrency.join",
+        "concurrency.channel_send",
+        "concurrency.channel_receive",
+        "concurrency.atomic_rmw",
+        "concurrency.fence"
+      ],
+      "note": "scheduler and memory-order profile is required"
+    },
+    {
+      "id": "actors",
+      "ops": [
+        "actor.send",
+        "actor.receive",
+        "actor.link",
+        "actor.monitor",
+        "actor.exit"
+      ],
+      "note": "mailbox ordering and failure isolation are explicit"
+    },
+    {
+      "id": "sql",
+      "ops": [
+        "sql.scan",
+        "sql.filter",
+        "sql.project",
+        "sql.join",
+        "sql.aggregate",
+        "sql.sort",
+        "sql.limit",
+        "sql.bind",
+        "sql.transaction_begin",
+        "sql.transaction_commit",
+        "sql.transaction_rollback"
+      ],
+      "note": "query semantics and database effects are explicit"
+    },
+    {
+      "id": "audio",
+      "ops": [
+        "audio.buffer.allocate",
+        "audio.buffer.read",
+        "audio.buffer.write",
+        "audio.graph.node",
+        "audio.graph.connect",
+        "audio.render.offline",
+        "audio.render.realtime"
+      ],
+      "note": "sample format, timebase, latency and real-time class are typed attrs"
+    },
+    {
+      "id": "host",
+      "ops": [
+        "host.clock_read",
+        "host.random_read",
+        "host.filesystem_read",
+        "host.filesystem_write",
+        "host.process_spawn",
+        "host.network_request",
+        "host.hardware_read",
+        "host.hardware_write"
+      ],
+      "note": "each operation requires explicit effect and supervisor-granted capability"
+    },
+    {
+      "id": "aggregate",
+      "ops": [
+        "aggregate.construct",
+        "aggregate.extract",
+        "aggregate.insert",
+        "aggregate.project"
+      ],
+      "note": "Typed records, tuples, variants and aggregate field operations; requires layout and ownership verification."
+    },
+    {
+      "id": "vector",
+      "ops": [
+        "vector.splat",
+        "vector.extract",
+        "vector.insert",
+        "vector.shuffle",
+        "vector.add",
+        "vector.mul",
+        "vector.reduce"
+      ],
+      "note": "Fixed-width SIMD vectors; lane count, element type and target legalization are explicit. Registered only, not in the initial scalar executor."
+    },
+    {
+      "id": "tensor",
+      "ops": [
+        "tensor.construct",
+        "tensor.reshape",
+        "tensor.transpose",
+        "tensor.contract",
+        "tensor.reduce"
+      ],
+      "note": "Ranked tensor/dataflow operations; shape and element-type constraints are explicit. Registered only."
+    },
+    {
+      "id": "geometry",
+      "ops": [
+        "geometry.point",
+        "geometry.vector",
+        "geometry.transform",
+        "geometry.intersect"
+      ],
+      "note": "Typed spatial values and transforms; coordinate frame and unit semantics are mandatory attributes. Registered only."
+    },
+    {
+      "id": "graphics",
+      "ops": [
+        "graphics.buffer.create",
+        "graphics.texture.create",
+        "graphics.resource.bind",
+        "graphics.draw",
+        "graphics.dispatch"
+      ],
+      "note": "GPU/graphics execution domain with explicit resource, synchronization and capability contracts. Registered only."
+    },
+    {
+      "id": "hardware",
+      "ops": [
+        "hardware.mmio.read",
+        "hardware.mmio.write",
+        "hardware.dma.submit",
+        "hardware.irq.bind",
+        "hardware.fence"
+      ],
+      "note": "Hardware operations require target-specific register maps, memory ordering, device authority and backend qualification. Registered only."
+    },
+    {
+      "id": "distributed",
+      "ops": [
+        "distributed.send",
+        "distributed.receive",
+        "distributed.broadcast",
+        "distributed.consensus"
+      ],
+      "note": "Distributed operations retain transport, ordering, failure and consistency semantics. Registered only."
+    }
+  ],
+  "requiredVerifierPasses": [
+    "identity",
+    "schema",
+    "type_graph",
+    "instruction_registry",
+    "ssa_definition",
+    "cfg_successors",
+    "dominance",
+    "block_argument_types",
+    "effect_subset",
+    "memory_token_chain",
+    "ownership_lifetime",
+    "exception_edges",
+    "async_state",
+    "target_abi",
+    "budget",
+    "semantic_profile",
+    "target_policy",
+    "target_layout_qualification",
+    "effect_token_chain",
+    "region_lifetime",
+    "cleanup_scope",
+    "domain_contract",
+    "extension_contract"
+  ],
+  "language_extension_policy": "Extensions require a reverse-DNS namespace, immutable contract digest, verifier implementation and backend allowlist. Unknown extensions fail closed.",
+  "scalar_profile": {
+    "id": "scalar.cfg.reference.v1",
+    "status": "partial",
+    "executable_opcodes": [
+      "const.int",
+      "const.bool",
+      "value.copy",
+      "arith.add.checked"
+    ],
+    "executable_terminators": [
+      "return",
+      "branch",
+      "conditional_branch",
+      "unreachable"
+    ],
+    "implementation": "reaper/universum_ir_v1.py -> reaper/vhs_ir_v2.py",
+    "note": "The adapter preserves the existing four-opcode reference executor. Registry membership alone does not expand this profile."
+  }
+}
