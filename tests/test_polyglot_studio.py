@@ -51,6 +51,10 @@ class LanguageDetectionTests(unittest.TestCase):
         languages = [adapter.name for adapter in LANGUAGES]
         self.assertEqual(len(names), 10)
         self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(set(names), {
+            "Reaper", "Pytyliki", "OPlague", "VentuSample", "DAK",
+            "Kaskad", "SAM", "Kungen", "Potreby", "DIND",
+        })
         self.assertGreaterEqual(len(languages), 25)
         self.assertEqual(len(languages), len(set(languages)))
         self.assertTrue(all(repo.url.startswith("https://github.com/Ivan-VHS/") for repo in FLEET))

@@ -68,10 +68,10 @@ FLEET = (
     Repository("VentuSample", "Deterministic audio generation and production engine", ("C", "C++", "Python"), "https://github.com/Ivan-VHS/VentuSample.git"),
     Repository("DAK", "Duck platform foundations, native contracts and desktop surfaces", ("C", "C++", "Python", "JavaScript", "HTML", "CSS"), "https://github.com/Ivan-VHS/DAK.git"),
     Repository("Kaskad", "K3 mathematical research, exact reference package and native tools", ("Python", "C", "HTML", "CSS"), "https://github.com/Ivan-VHS/Kaskad.git"),
-    Repository("Ynifed", "Decision archive, federation manifest and typed data/proof tools", ("Python", "C", "Reaper", "SQL"), "https://github.com/Ivan-VHS/Ynifed.git"),
-    Repository("MEMENTO", "Local-first task, memo and alert contracts", ("C", "Python", "C++", "Reaper"), "https://github.com/Ivan-VHS/MEMENTO.git"),
     Repository("SAM", "Polyglot policy and safe auto-merge control plane", ("C#", "TypeScript", "Go", "Rust", "Kotlin", "Swift", "PHP", "SQL", "Bash", "Lua", "Zig", "Haskell", "Erlang", "Reaper"), "https://github.com/Ivan-VHS/SAM.git"),
-    Repository("Kungen", "Karate-dō method, training catalogue and editorial system", ("Markdown", "JSON", "HTML", "CSS"), "https://github.com/Ivan-VHS/Kungen.git"),
+    Repository("Kungen", "Karate-dō method, training catalogue and editorial system", ("Markdown", "JSON", "HTML", "CSS", "Python"), "https://github.com/Ivan-VHS/Kungen.git"),
+    Repository("Potreby", "Game runtime, combat systems and gameplay integration archive", ("C++", "C", "Python", "C#", "Reaper"), "https://github.com/Ivan-VHS/Potreby.git"),
+    Repository("DIND", "Reaper-native animation, video, compositing and render studio", ("Reaper", "Python"), "https://github.com/Ivan-VHS/DIND.git"),
 )
 
 

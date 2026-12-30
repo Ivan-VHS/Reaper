@@ -1,74 +1,92 @@
 # VHS Polyglot Fabric v1
 
-**Canonical coordinator:** Reaper  
-**Canonical runner:** `.polyglot-fabric/runner.py`  
-**Repository contract:** `polyglot.fabric.json`  
-**Fleet index:** `.vhs/polyglot-fabric.v1.json`
+VHS Polyglot Fabric adds the orchestration layer above the repository's existing native ABIs and language toolchains.
 
-## Purpose
+It has three parts:
 
-Polyglot Fabric is a language-neutral execution and supervision layer for the Ivan-VHS repository fleet. It does not combine unrelated languages into one compiler or pretend every recognized file has a working frontend. Each language keeps its own compiler, interpreter, package manager, tests and semantic rules. Fabric joins their independent processes through one inventory, one manifest contract, one concurrent build graph and a unified CI entry point.
+1. **Language surfaces** — a project manifest records which languages belong to a repository, their real role and maturity, and which interop boundaries are actually present.
+2. **Parallel task graph** — independent build, test, lint and package tasks run concurrently. Dependencies determine order; tasks that share undeclared outputs are serialized. A failed task blocks only its dependants, not unrelated branches.
+3. **.loom source container** — one text file can contain multiple explicitly tagged source units. The container extracts each unit to its declared path and native extension. Each compiler still parses and compiles its own language.
 
-Reaper owns the canonical runner and reusable GitHub Actions workflow. Each repository owns its manifest and the actual commands that prove its build and tests. Existing language-specific CI remains authoritative for deeper runtime and platform evidence; Fabric provides a common fleet view and launches declared lanes.
+## Commands
 
-## Three concurrent execution modes
+From a Reaper checkout:
 
-### 1. Independent build graph
+~~~sh
+python -m reaper.polyglot_fabric plan --root .
+python -m reaper.polyglot_fabric run --root . --max-workers 8
+python -m reaper.polyglot_fabric extract app.loom ./generated
+~~~
 
-`python .polyglot-fabric/runner.py build default --workers 8` executes build steps concurrently when their dependencies are satisfied. `depends_on` defines barriers; a step only starts after all declared prerequisites succeed. A failed prerequisite blocks downstream work while unrelated steps are allowed to finish. Cycles and unresolved dependencies fail closed.
+The project contract lives at polyglot/project.v1.json. Add tasks to its tasks array:
 
-### 2. Mixed-language source blocks
+~~~json
+{
+  "id": "native-build",
+  "language": "c17",
+  "argv": ["cmake", "--build", "{workspace}/build/native", "--parallel"],
+  "cwd": ".",
+  "depends_on": ["native-configure"],
+  "outputs": ["build/native"],
+  "timeout_seconds": 900
+}
+~~~
 
-A `.poly` file can hold multiple explicit language blocks:
+Task fields are explicit: id, declared language, argv, optional relative cwd, depends_on, outputs and timeout_seconds. Commands are argument arrays, never shell strings; common shell -c / -Command forms are rejected. The runner uses shell=False, confines working directories to the selected repository, limits timeouts, validates the DAG and uses declared output paths as concurrency locks.
 
-```text
-%% python name=prepare
-print("python worker ready")
-%% end
+The argv array is executed as authored after the executable is resolved on PATH. Project tasks are trusted build instructions: review a manifest before running it. The runner does not interpolate shell syntax, install tools, download runtimes, access the network by itself or grant host capabilities.
 
-%% javascript name=frontend
-console.log("javascript worker ready")
-%% end
-```
+## Multi-repository fleet
 
-`python .polyglot-fabric/runner.py poly example.poly --workers 2` gives each block a temporary source file and invokes its own toolchain in parallel. The default adapter registry covers common runtimes such as Python, JavaScript/TypeScript, C/C++, Rust, Go, Swift, Java, Kotlin, Haskell, Erlang, Elixir, F#, OCaml, Scala, Clojure, Julia, R, Nim, Dart and Zig. A manifest can override or add runtime commands. A listed adapter still requires its compiler/interpreter to be installed; a missing runtime is a real failure, not a fake green status.
+The Reaper distribution includes \`polyglot/fleet.v1.json\`, an allow-listed set of sibling checkout directories. Each checkout contributes only its declared \`polyglot/project.v1.json\` tasks; task IDs are namespaced by repository and output locks are rooted under that repository path.
 
-### 3. Long-lived service supervision
+~~~sh
+python -m reaper.polyglot_fabric fleet-plan --workspace-root /work/ivan-vhs
+python -m reaper.polyglot_fabric fleet-run --workspace-root /work/ivan-vhs --max-workers 12
+~~~
 
-`python .polyglot-fabric/runner.py run` starts all explicitly declared `services` concurrently, streams their output and terminates the group when stopped or when a service fails. No services start implicitly: a project must opt in by declaring exact command, working directory and environment. This is for application workers and local daemons, not for keeping every compiler busy.
+The parent folder should contain the named repository checkouts (for example \`/work/ivan-vhs/Reaper\`, \`/work/ivan-vhs/Pytyliki\`, and so on). Missing or non-Git folders are reported as skipped repositories. The fleet runner does not clone, fetch, pull, merge or modify repository sources.
 
-## Repository manifest
+The project task arrays are intentionally empty until each native build/test command is verified and registered. Therefore the first fleet plan may contain zero runnable tasks; it reports the missing checkouts and the registered language surfaces rather than inventing build commands.
 
-Each `polyglot.fabric.json` declares:
+## .loom format
 
-- `project`: stable repository identity and description.
-- `discovery`: source extensions and explicit language aliases.
-- `interoperability`: allowed cross-process contract families and artifact root.
-- `runtimes`: custom per-language command or compile/run adapters.
-- `build.targets`: DAGs of argv-based commands, dependencies, working directories and timeouts.
-- `services`: explicitly opted-in long-lived processes.
+A .loom file begins with #!vhs-loom/1. Each source unit has a JSON header and its own ending marker:
 
-Commands are arrays of arguments, not shell strings. Build and service working directories must stay inside the repository root. Timeouts and separate process boundaries keep failures visible and bounded. Credentials should come from GitHub secrets or the runtime environment, never from committed manifests.
+~~~text
+#!vhs-loom/1
+%%vhs:unit {"id":"native","language":"c11","path":"src/native.c"}
+/* C source, compiled by the C toolchain */
+%%vhs:end
+%%vhs:unit {"id":"host","language":"python","path":"tools/host.py"}
+print("Python source, run by the Python host")
+%%vhs:end
+~~~
 
-## CI and continuous health
+The header must have exactly id, language and path. Unit IDs are unique; output paths must be normalized, repository-relative and have an extension registered for the declared language. Nested units, duplicate paths, path traversal, unknown languages, unclosed blocks and oversized containers are rejected. A literal line beginning with a reserved %%vhs: marker is escaped by prefixing it with a backslash.
 
-The shared reusable workflow is invoked by each repository's own `.github/workflows/polyglot-fabric.yml`. It checks out the calling repository plus the reviewed Reaper runner, validates the local manifest, inventories source languages, executes the selected build target using its parallel DAG, runs a Python/JavaScript concurrent smoke test, and uploads logs and inventory evidence.
+Extraction does not overwrite existing files unless --overwrite is explicitly supplied. Extracted units remain separate files so language servers, debuggers and compiler diagnostics retain each unit's native language and path.
 
-The workflow runs on pushes, pull requests, manual dispatch and a six-hour health schedule. This keeps every declared lane continuously represented in CI without pretending that a hosted CI worker is a permanent daemon. Persistent application services should instead be managed by the operating system's service supervisor or a repository-owned runtime manager.
+## Cross-language applications
 
-SAM already has an extensive independent polyglot conformance workflow. Fabric calls its fleet-audit manifest as the portfolio-level roll-up and does not create duplicate language builds.
+An application can combine multiple language units when the project declares how they are built and linked:
 
-## Interoperability boundary
+- Native in-process modules use the repository's already-qualified C ABI or a reviewed C-compatible shim. Exceptions, managed references and language-specific object layouts do not cross that boundary.
+- Managed/interpreted runtimes keep their own runtime and communicate through an explicitly declared process or JSON-RPC contract.
+- The final link/package task depends on each required language build task and names the actual output artifacts.
 
-Different runtimes communicate through versioned JSON, stdin/stdout, local IPC or native FFI only where an explicit contract exists. The C ABI, for example, must have its own ownership, layout, error and conformance tests. A successful build in two languages does not prove their values or memory models are interchangeable.
+A language being listed in a manifest is inventory, not proof that its compiler is installed or its adapter is verified. Missing toolchains are reported as blocked. The task graph is opt-in and on-demand; keeping every interpreter, compiler and application process permanently alive would waste resources and would not make an unsupported language executable.
 
-## Status semantics
+## Concurrency and safety
 
-| Result | Meaning |
-|---|---|
-| Passed | All commands in the lane completed successfully. |
-| Failed | A command failed, could not start or exceeded its timeout. |
-| Blocked | A prerequisite executable or declared dependency is unavailable. |
-| Skipped | A declared optional lane was not required for this run. |
+- Independent graph nodes are dispatched in parallel up to max_parallel_tasks (1–32).
+- Declared dependencies are honored; dependency failure skips downstream work while unrelated tasks continue.
+- Tasks that omit output declarations are serialized against all other tasks. Declared equal or nested output paths are also serialized; disjoint sibling outputs may run concurrently.
+- Each task has a bounded timeout. argv is passed directly to the executable with no shell.
+- Unknown languages, malformed paths, dependency cycles and unavailable executables fail closed.
+- The runner does not claim to sandbox in-process native code. Use isolated processes/containers for untrusted code and grant effects through the host's capability policy.
+- Existing repository language ownership and ABI v1/v2 contracts remain authoritative. This layer does not invent a universal compiler or merge incompatible language semantics.
 
-A detected source extension is only an inventory observation. Parser, semantic, compiler, runtime and ABI readiness are separate evidence levels. Fabric reports what each repository actually builds instead of upgrading a language's maturity based on its file extension.
+## Current maturity
+
+The Reaper implementation contains the .loom parser/extractor, task graph validation, bounded concurrent scheduler and regression tests. Peer repositories receive a common project manifest that describes their language surfaces and existing interop contract. Their own native toolchains remain authoritative; tasks are enabled only when explicitly declared and verified for that project.

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/polyglot/project.v1.schema.json",
+  "title": "VHS Polyglot Project v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "repository", "languages", "interop", "runtime", "tasks"],
+  "properties": {
+    "schema": {"const": "vhs.polyglot-project.v1"},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "repository": {"type": "string", "minLength": 3},
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "role", "maturity"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$"},
+          "role": {"type": "string", "minLength": 1},
+          "maturity": {"enum": ["implemented", "partial", "adapter", "specification", "documentation", "tooling-only", "archival", "observed"]},
+          "kind": {"type": "string"},
+          "extensions": {"type": "array", "items": {"type": "string"}},
+          "execution": {"type": "string"}
+        },
+        "additionalProperties": true
+      }
+    },
+    "interop": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "status", "purpose"],
+        "properties": {
+          "id": {"type": "string"},
+          "status": {"enum": ["implemented", "contracted", "planned", "metadata-only", "not-applicable"]},
+          "purpose": {"type": "string"},
+          "authority": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "required": ["execution", "max_parallel_tasks", "auto_install_toolchains", "always_on_processes", "shell", "unknown_toolchain"],
+      "properties": {
+        "execution": {"const": "on-demand"},
+        "max_parallel_tasks": {"type": "integer", "minimum": 1, "maximum": 32},
+        "auto_install_toolchains": {"const": false},
+        "always_on_processes": {"const": false},
+        "shell": {"const": false},
+        "unknown_toolchain": {"const": "blocked"},
+        "source_container": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "language", "argv"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$"},
+          "language": {"type": "string"},
+          "argv": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+          "cwd": {"type": "string", "default": "."},
+          "depends_on": {"type": "array", "items": {"type": "string"}},
+          "outputs": {"type": "array", "items": {"type": "string"}},
+          "timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 7200}
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

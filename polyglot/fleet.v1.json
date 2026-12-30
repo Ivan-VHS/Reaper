@@ -1,0 +1,57 @@
+{
+  "schema": "vhs.polyglot-fleet.v1",
+  "version": "1.0.0",
+  "max_parallel_tasks": 8,
+  "repositories": [
+    {
+      "id": "reaper",
+      "path": "Reaper",
+      "name": "Reaper"
+    },
+    {
+      "id": "pytyliki",
+      "path": "Pytyliki",
+      "name": "Pytyliki"
+    },
+    {
+      "id": "oplague",
+      "path": "OPlague",
+      "name": "OPlague"
+    },
+    {
+      "id": "ventusample",
+      "path": "VentuSample",
+      "name": "VentuSample"
+    },
+    {
+      "id": "dak",
+      "path": "DAK",
+      "name": "DAK"
+    },
+    {
+      "id": "kaskad",
+      "path": "Kaskad",
+      "name": "Kaskad"
+    },
+    {
+      "id": "sam",
+      "path": "SAM",
+      "name": "SAM"
+    },
+    {
+      "id": "kungen",
+      "path": "Kungen",
+      "name": "Kungen"
+    },
+    {
+      "id": "potreby",
+      "path": "Potreby",
+      "name": "Potreby"
+    },
+    {
+      "id": "dind",
+      "path": "DIND",
+      "name": "DIND"
+    }
+  ]
+}
