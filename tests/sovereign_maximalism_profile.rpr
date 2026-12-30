@@ -1,0 +1,24 @@
+# Sovereign Maximalism integration checks for the existing ImageForge v2 catalog.
+import "../reaper/generative/imageforge_pipeline_v2.rpr" as visual
+
+make contract := visual["imageforge_visual_pipeline_contract"]()
+make categories := visual["visual_catalog_category_ids"]()
+
+assert(contract["schema"] == "reaper.imageforge.visual_pipeline.v2", "the canonical ImageForge v2 contract must remain the owner")
+assert(contract["weights_policy"] == "operator_installed_local_assets_only", "visual generation must stay local-asset-only")
+assert(contract["execution_boundary"] == "qualified_local_host_adapter_required", "a planned render must not be reported as executed")
+assert(contract["stages"][8] == "pbr_and_color_finish", "material and color finishing must remain an explicit stage")
+assert(contract["stages"][9] == "quality_control", "quality control must precede provenance")
+assert(contract["stages"][10] == "provenance_commit", "provenance must be retained")
+
+assert(categories[4] == "pbr_render_and_color", "PBR and color work must remain discoverable")
+assert(categories[5] == "camera_and_composition", "camera and composition work must remain discoverable")
+assert(categories[6] == "visual_styles", "style direction must remain discoverable")
+assert(categories[7] == "traditional_art_and_craft", "traditional craft must remain discoverable")
+assert(categories[8] == "materials_and_surfaces", "material definition must remain discoverable")
+assert(categories[14] == "data_trust_and_provenance", "source and generation provenance must remain discoverable")
+
+make catalog := visual["visual_catalog_v2"]()
+assert(catalog["category_count"] == 16 and len(catalog["categories"]) == 16, "all 16 existing ImageForge catalog groups must remain available")
+
+emit "REAPER_SOVEREIGN_MAXIMALISM_IMAGEFORGE_PROFILE_OK"
