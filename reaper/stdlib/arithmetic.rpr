@@ -249,6 +249,11 @@ export craft couple(left, right) {
     yield result
 }
 
+craft absolute_value(value) {
+    when value < 0 { yield 0 - value }
+    yield value
+}
+
 export craft convolve(signal, kernel) {
     make values := checked_sequence(signal, "signal")
     make weights := checked_sequence(kernel, "kernel")
@@ -287,8 +292,7 @@ export craft convolve(signal, kernel) {
                 checked_values[input_index] * checked_weights[weight_index],
                 "convolution term")
             make next_total := total + term
-            when (total < 0 and 0 - total >= (term < 0 ? 0 - term : term)) or
-                 (total >= 0 and total >= (term < 0 ? 0 - term : term)) {
+            when absolute_value(total) >= absolute_value(term) {
                 change correction := correction + ((total - next_total) + term)
             } otherwise {
                 change correction := correction + ((term - next_total) + total)

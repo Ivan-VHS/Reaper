@@ -7,7 +7,6 @@ it intentionally contains no arithmetic policy or algorithms.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import Any
 
 
@@ -26,7 +25,11 @@ def _invoke(name: str, *arguments: Any) -> Any:
     from .lexer import Token
     from .runtime import Interpreter
 
-    interpreter = Interpreter(output=lambda _line: None)
+    interpreter = Interpreter(
+        output=lambda _line: None,
+        max_steps=10_000_000,
+        max_collection_items=1_000_000,
+    )
     exports = interpreter.module_loader.load("stdlib/arithmetic.rpr", "<memory>")
     try:
         return interpreter._call(
