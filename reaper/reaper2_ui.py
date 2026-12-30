@@ -112,7 +112,7 @@ class Reaper2Launcher(tk.Tk):
             foreground=PALETTE["muted"], font=studio_font(self, "ui", 8, "bold"),
         ).pack(anchor="w", padx=22, pady=(14, 5))
         tk.Button(
-            sidebar, text="Открыть Reaper Studio", command=self._launch_studio,
+            sidebar, text="Открыть Clo Reaper Studio", command=self._launch_studio,
             background=PALETTE["accent"], foreground=PALETTE["accent_text"],
             activebackground="#0F4FCC", activeforeground=PALETTE["accent_text"],
             relief="flat", bd=0, cursor="hand2", padx=12, pady=10,
@@ -407,7 +407,7 @@ class Reaper2Launcher(tk.Tk):
         try:
             installed = self.installer.installed()
             if "reaper-studio" not in installed:
-                self.status_text.set("Сначала подключите Reaper Studio в каталоге")
+                self.status_text.set("Сначала подключите Clo Reaper Studio в каталоге")
                 return
             subprocess.Popen([sys.executable, "-m", "reaper.desktop"])
         except OSError as error:
