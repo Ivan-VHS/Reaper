@@ -307,6 +307,19 @@ def _finite_number(value: Any, field: str, minimum: float, maximum: float) -> fl
     return result
 
 
+def snap_coordinate(value: int | float, step: int = 8) -> float:
+    """Snap a finite design coordinate to a symmetric nearest grid point."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("coordinate must be a finite number")
+    coordinate = float(value)
+    if not math.isfinite(coordinate):
+        raise ValueError("coordinate must be a finite number")
+    if isinstance(step, bool) or not isinstance(step, int) or not 1 <= step <= 256:
+        raise ValueError("snap step must be an integer from 1 to 256")
+    magnitude = math.floor(abs(coordinate) / step + 0.5) * step
+    return math.copysign(float(magnitude), coordinate)
+
+
 def _integer(value: Any, field: str, minimum: int, maximum: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
         raise GuiBuilderProjectError(f"{field} must be an integer from {minimum} to {maximum}")

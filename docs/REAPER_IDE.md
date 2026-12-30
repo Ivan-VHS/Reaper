@@ -90,15 +90,7 @@ The v1 model and schema are documented in [REAPER_UI_BUILDER_V1.md](REAPER_UI_BU
 
 ReaperUXFlow, ReaperDataUI and ReaperQualityForge are not represented as implemented services: route graphs, runtime data binding/offline simulation, automated contrast/touch/localization analysis and native rendering remain separate workstreams. The Builder must continue to report those gaps rather than presenting visual controls as working features.
 
-## Reaper Chat integration
-
-Reaper Chat is a Studio window opened from **Инструменты → Reaper Chat** or **Ctrl+Alt+I**. It is local-only: no provider endpoint, HTTP client, API key, external model or internet permission is present in the feature.
-
-The local pipeline routes the request by deterministic intent rules, optionally analyzes the current editor selection (or document) through the existing language service, and uses the canonical Reaper parser, type checker, symbol index and formatter. A small set of versioned source recipes can generate supported Reaper functions; every generated fragment is parsed and type-checked before it appears in the code preview. The user can insert it into the selected editor range, replace the full buffer after confirmation, or save it as a new file.
-
-This is a bounded local coding workbench with an embedded RVoid Code v1 model. RVoid has a lossless source tokenizer, a trainable three-token-context next-token model, a local Naive Bayes intent classifier, bounded local project training and SHA-256-verified JSON model artifacts. The user can train it from the Studio chat and use it to continue a source prefix; the completed text is validated by Parser and TypeChecker before preview.
-
-RVoid Code v1 is a statistical source model, not a decoder-only Transformer. The repository still lacks full Transformer tensor execution, trained neural Transformer weights, production tokenizer and robust natural-language-to-arbitrary-code synthesis. Reaper AI Primitives v1 and Neural Systems v1 provide deterministic numerical primitives and dense-network inference/training, but this repository does not yet ship trained RVoid Code weights, a production tokenizer, Transformer tensor runtime or autoregressive decoder. Unsupported requests are surfaced as unsupported rather than answered with fake implementations. The assistant does not execute generated code. See [Reaper Chat mode v1](REAPER_CHAT_MODE_V1.md).
+The related **RGUI Studio** designer is a separate, project-oriented surface backed by the bounded RGUI model and native host. It can import/export data-only RGUI declarations from `.rpr`, load the bundled Studio / VentuSample / Potreby layouts, snap geometry to a configurable grid and preview the generated `.rpr`, C17 source and RGUI JSON. See [RGUI Builder v2](REAPER_GUI_BUILDER_V2_RU.md). This does not extend the simpler `make ui` AST editor's component grammar or make arbitrary UI callback names executable.
 
 ## Systems and hardware workspace roadmap
 

@@ -32,7 +32,7 @@ Reaper Studio exposes the same action through **File → Project Atlas…** and 
 - Diagnostics and conformance tests for language behavior.
 - **Project Loom:** one source-backed view of `.rpr` imports, static checks, package-lock integrity and delivery evidence, with JSON and standalone HTML reports.
 - Command-line workflows and a desktop Studio environment.
-- **Reaper Nexus:** one project view for `.rpr` sources, module connections, static analysis and provenance. Reaper Studio can generate and open the same dashboard directly from its Nexus controls.
+- **RGUI Studio:** visual component designer, bounded C17 layout core, native host contract, `.rpr` import/export and three ready-to-open Stand v4 presets.
 - Shared contracts and integrations across the Ivan-VHS project family.
 - **Reaper Loom:** a self-contained offline atlas for `.rpr` import graphs, module effects, static findings and project integrity fingerprints.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
@@ -68,7 +68,7 @@ python -m reaper loom graph examples/flow.rpr --output flow.loom.graph.json
 python -m reaper --check path/to/program.rpr
 ~~~
 
-**Explore:** [UI/UX Builder](docs/UI_UX_BUILDER_V1_RU.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
+**Explore:** [RGUI Builder v2 (RU)](docs/REAPER_GUI_BUILDER_V2_RU.md) · [RGUI Builder architecture](docs/REAPER_GUI_BUILDER_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
 
 ## Repository Intelligence v1
 

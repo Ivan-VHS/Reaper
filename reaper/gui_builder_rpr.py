@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import argparse
 import math
+import unicodedata
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +63,14 @@ def _literal_value(node: Any, *, depth: int = 0, budget: list[int] | None = None
             _literal_value(child, depth=depth + 1, budget=budget)
             for child in (node.children or [])
         ]
+    if node.kind == "unary":
+        children = node.children or []
+        if node.value not in {"-", "MINUS"} or len(children) != 1:
+            raise GuiBuilderRprError("only unary minus over a numeric literal is supported")
+        operand = _literal_value(children[0], depth=depth + 1, budget=budget)
+        if isinstance(operand, bool) or not isinstance(operand, (int, float)):
+            raise GuiBuilderRprError("negative literal values must be numeric")
+        return -operand
     raise GuiBuilderRprError(
         f"executable or unresolved expression is not allowed: {node.kind}"
     )
@@ -188,6 +199,164 @@ def load_rpr_project(
     except (OSError, UnicodeError) as exc:
         raise GuiBuilderRprError(f"cannot read {source_path}: {exc}") from exc
     return project_from_rpr_source(source, declaration, str(source_path))
+
+
+def _format_reaper_literal(value: Any, depth: int = 0) -> str:
+    """Format the bounded scalar/list subset accepted by the importer."""
+    if depth > MAX_LITERAL_DEPTH + 4:
+        raise GuiBuilderRprError("serialized RGUI value exceeds the nesting limit")
+    if value is None:
+        return "nothing"
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise GuiBuilderRprError("RGUI source strings must be valid UTF-8") from exc
+        escaped: list[str] = ['"']
+        for character in value:
+            if character == '"':
+                escaped.append('\\"')
+            elif character == "\\":
+                escaped.append("\\\\")
+            elif character == "\n":
+                escaped.append("\\n")
+            elif character == "\r":
+                escaped.append("\\r")
+            elif character == "\t":
+                escaped.append("\\t")
+            elif unicodedata.category(character) == "Cc":
+                raise GuiBuilderRprError(
+                    "RGUI source strings cannot contain unsupported control characters"
+                )
+            else:
+                escaped.append(character)
+        escaped.append('"')
+        return "".join(escaped)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise GuiBuilderRprError("RGUI source numbers must be finite")
+        return repr(value)
+    if isinstance(value, (list, tuple)):
+        if not value:
+            return "[]"
+        indentation = "    " * depth
+        rows = [
+            "    " * (depth + 1) + _format_reaper_literal(item, depth + 1)
+            for item in value
+        ]
+        return "[\n" + ",\n".join(rows) + "\n" + indentation + "]"
+    raise GuiBuilderRprError(
+        f"unsupported RGUI source literal type: {type(value).__name__}"
+    )
+
+
+def project_to_payload(project: dict[str, Any]) -> list[Any]:
+    """Convert a validated RGUI project into the stable v1 Reaper source envelope."""
+    try:
+        validate_project(project)
+        resolve_project_layout(project)
+    except (GuiBuilderProjectError, TypeError, ValueError) as exc:
+        raise GuiBuilderRprError(f"invalid RGUI project: {exc}") from exc
+
+    nodes: list[list[Any]] = []
+    for index, node in enumerate(project["nodes"]):
+        try:
+            text_bytes = node.get("text", "").encode("utf-8")
+            message_bytes = node.get("event_message", "").encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise GuiBuilderRprError(
+                f"node {index} contains text that is not valid UTF-8"
+            ) from exc
+        if len(text_bytes) > 127:
+            raise GuiBuilderRprError(
+                f"node {index} text exceeds the 127-byte native UTF-8 capacity"
+            )
+        if len(message_bytes) > 512:
+            raise GuiBuilderRprError(
+                f"node {index} event message exceeds the 512-byte native UTF-8 capacity"
+            )
+        frame = node["frame"]
+        row = [
+            node["id"], node["parent_id"], node["component"], node["layout"],
+            frame["x"], frame["y"], frame["width"], frame["height"],
+            node["min_width"], node["min_height"],
+            node["max_width"], node["max_height"],
+            node.get("gap", 0), node.get("grid_columns", 0),
+            node.get("dock_edge", "none"),
+            node.get("visible", True), node.get("enabled", True),
+            node.get("text", ""), node.get("on_click", ""),
+            node.get("event_message", ""),
+        ]
+        nodes.append(row)
+
+    metadata = project.get("metadata", {})
+    theme = project.get("theme", {})
+    return [
+        SOURCE_SCHEMA,
+        project["document_id"],
+        project["root_id"],
+        [project["viewport"]["width"], project["viewport"]["height"]],
+        nodes,
+        [
+            metadata.get("title", ""),
+            metadata.get("description", ""),
+            metadata.get("locale", "en"),
+            metadata.get("theme", "custom"),
+            metadata.get("version", "1.0.0"),
+        ],
+        [theme[field] for field in THEME_FIELDS],
+    ]
+
+
+def serialize_rpr_project(
+    project: dict[str, Any], declaration: str = "layout"
+) -> str:
+    """Serialize a project as one immutable, canonical .rpr make declaration."""
+    if (
+        not isinstance(declaration, str)
+        or not declaration.isascii()
+        or not declaration.isidentifier()
+    ):
+        raise GuiBuilderRprError("declaration name must be an ASCII Reaper identifier")
+    payload = project_to_payload(project)
+    literal = _format_reaper_literal(payload)
+    return f"make {declaration} := {literal}\n"
+
+
+def save_rpr_project(
+    project: dict[str, Any],
+    path: str | Path,
+    declaration: str = "layout",
+) -> Path:
+    """Atomically save a project as an editable .rpr data declaration."""
+    destination = Path(path)
+    source = serialize_rpr_project(project, declaration)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary_name: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", newline="\n", dir=destination.parent,
+            prefix=f".{destination.name}.", suffix=".tmp", delete=False,
+        ) as stream:
+            temporary_name = stream.name
+            stream.write(source)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_name, destination)
+    except OSError:
+        if temporary_name:
+            try:
+                os.unlink(temporary_name)
+            except OSError:
+                pass
+        raise
+    return destination
 
 
 def main(argv: list[str] | None = None) -> int:
