@@ -33,7 +33,7 @@ The current Reaper policy accepts a 14-field list:
 
 ## Evidence record layout
 
-The 27-field evidence record is intentionally explicit and versioned. It carries the asset kind, decoded format, frame count, sample peak, true peak and measurement method, DC offset, clipped-sample count, hash/metadata results, rights and provenance declarations, loop-grid/stem-alignment results, loudness mode, mono fold-down evidence, listening-review state and destination.
+The 28-field evidence record is intentionally explicit and versioned. It carries the asset kind, decoded format, frame count, sample peak, true peak and measurement method, DC offset, clipped-sample count, hash/metadata results, rights and provenance declarations, loop-grid/stem-alignment results, loudness mode, mono fold-down evidence, listening-review state and destination.
 
 Unknown or structurally invalid evidence fails closed. A true-peak estimate is not treated as a qualified measurement. Rights are accepted only when marked `original`, `licensed` or `public_domain` and both redistribution and derivative permissions are true.
 
