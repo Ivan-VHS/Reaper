@@ -1,0 +1,262 @@
+# Reaper Creative Platform v1.
+# One bounded capability registry for visual design, games, audio federation,
+# interop and governed local learning. This module validates contracts only:
+# it never opens devices, runs a GPU command, edits audio or changes source code.
+
+export make CREATIVE_PLATFORM_SCHEMA := "reaper.creative-platform/v1"
+export make CREATIVE_PLATFORM_COUNT := 10
+export make CREATIVE_PLATFORM_STATES := ["implemented", "partial", "specified", "delegated", "external"]
+export make CREATIVE_PLATFORM_OWNERS := ["reaper", "hyr", "duck", "pytyliki", "ventusample"]
+
+export craft creative_platform_catalog() {
+    yield [
+        ["RPR-CP-001", "creative.visual.scene", "visual", "Retained UI and vector scene",
+         "reaper", "reaper", "reaper", "partial",
+         "One bounded semantic scene owns identity, layout, accessibility and deterministic paint order. The C17 core and SVG reference renderer exist; the SVG path is not a native GPU backend.",
+         [], ["visual.scene.compose", "visual.scene.export"],
+         ["docs/REAPER_UI_RUNTIME_V1.md", "include/reaper/ui_runtime.h", "src/ui_runtime.c"]],
+        ["RPR-CP-002", "creative.visual.native_render", "visual", "Advanced native rendering providers",
+         "reaper", "reaper", "pytyliki", "delegated",
+         "Clipping, scrolling, text shaping, vector paths, gradients, filters, raster decoding, GPU submission, window surfaces and frame pacing require implemented and target-qualified providers. A descriptor is not a rendered frame.",
+         ["creative.visual.scene"], ["visual.backend.qualify", "visual.frame.submit", "visual.frame.present"],
+         ["docs/REAPER_UI_RUNTIME_V1.md", "docs/HOPE_YOU_RISE_TECHNOLOGY_ROADMAP_V1.md"]],
+        ["RPR-CP-003", "creative.game.policy", "game", "Deterministic game-domain policy",
+         "reaper", "reaper", "reaper", "partial",
+         "Reaper source owns fixed-step, collision, combat, animation, replay, rollback and bounded AI policy. Each algorithm remains limited to its documented shape and conformance evidence.",
+         [], ["game.policy.evaluate", "game.replay.validate"],
+         ["docs/REAPER_GAME_ENGINE_LOGIC_V1.md", "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md", "docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-CP-004", "creative.game.runtime", "game", "HYR game execution runtime",
+         "reaper", "hyr", "hyr", "partial",
+         "HYR supplies the standalone C17 game runtime and CPU reference presentation path. Production rendering, assets, advanced physics, editor and target providers remain separate qualification gates.",
+         ["creative.game.policy"], ["game.runtime.advance", "game.render.snapshot"],
+         ["docs/HYR_ENGINE_V1.md", "hyr/docs/ARCHITECTURE_V1.md"]],
+        ["RPR-CP-005", "creative.platform.host", "platform", "Duck host and device services",
+         "reaper", "duck", "duck", "delegated",
+         "Duck host services own windows, input, device/session rights and platform presentation. Reaper requests only explicitly granted versioned operations.",
+         ["creative.game.runtime", "creative.visual.native_render"], ["platform.window.request", "platform.input.read", "platform.surface.present"],
+         ["docs/HYR_ENGINE_V1.md", "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"]],
+        ["RPR-CP-006", "creative.audio.engine", "audio", "VentuSample audio workstation and DSP",
+         "reaper", "ventusample", "ventusample", "external",
+         "VentuSample is the sole owner of audio generation, editing, DAW graph, DSP, codecs, recording, playback and audio device runtime. Reaper must not duplicate those engines.",
+         [], ["audio.project.edit", "audio.dsp.process", "audio.session.record", "audio.session.render", "audio.asset.export"],
+         ["https://github.com/Ivan-VHS/VentuSample", "docs/REAPER_CREATIVE_PLATFORM_V1.md"]],
+        ["RPR-CP-007", "creative.audio.bridge", "audio", "Versioned Reaper to VentuSample handoff",
+         "reaper", "ventusample", "ventusample", "specified",
+         "The intended bridge passes project, automation and asset references through a versioned, capability-gated adapter. Reaper does not process sample buffers or run real-time audio callbacks; a concrete bridge is not yet qualified.",
+         ["creative.audio.engine", "creative.interop.abi"], ["audio.project.request", "audio.asset.exchange"],
+         ["docs/REAPER_CREATIVE_PLATFORM_V1.md", "https://github.com/Ivan-VHS/VentuSample"]],
+        ["RPR-CP-008", "creative.interop.abi", "interop", "Cross-project ABI and resource exchange",
+         "reaper", "reaper", "reaper", "specified",
+         "Versioned schemas, ownership, generation-qualified handles, bounded payloads, digests and explicit effects connect Reaper to native providers without copying foreign runtime internals.",
+         [], ["interop.request.validate", "interop.resource.exchange"],
+         ["ARCHITECTURE.md", "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"]],
+        ["RPR-CP-009", "creative.learning.local", "learning", "Local neural evaluation and learning",
+         "reaper", "reaper", "reaper", "partial",
+         "The CPU reference neural framework and AutoTeacher train only on explicitly supplied local datasets. Native, GPU, .rpr and Studio integration are not yet implemented.",
+         [], ["learning.train.local", "learning.evaluate.local"],
+         ["docs/NEURAL_FRAMEWORKS_V1.md", "docs/NEURAL_AUTO_TEACHER_V1.md"]],
+        ["RPR-CP-010", "creative.learning.governance", "learning", "Evidence-gated self-improvement",
+         "reaper", "reaper", "reaper", "specified",
+         "Learning may produce bounded proposals and measured test candidates. Compiler, runtime, policy and repository changes require baseline identity, regression tests, rollback data and explicit human approval.",
+         ["creative.learning.local", "creative.interop.abi"], ["learning.proposal.validate", "learning.candidate.verify"],
+         ["docs/REAPER_CREATIVE_PLATFORM_V1.md", "ARCHITECTURE.md"]]
+    ]
+}
+
+export craft creative_platform_find_in(rows, key) {
+    when kind(rows) != "list" { yield nothing }
+    each row in rows {
+        when kind(row) == "list" and size(row) == 12 {
+            when row[0] == key or row[1] == key { yield row }
+        }
+    }
+    yield nothing
+}
+
+export craft creative_platform_dependency_order(rows) {
+    when kind(rows) != "list" { yield [] }
+
+    vary pending := []
+    each row in rows {
+        when kind(row) == "list" and size(row) == 12 {
+            change pending := push(pending, row[1])
+        }
+    }
+
+    vary ordered := []
+    loop while size(pending) > 0 {
+        vary remaining := []
+        vary progressed := false
+
+        each module_name in pending {
+            make row := creative_platform_find_in(rows, module_name)
+            vary ready := row != nothing
+
+            when row != nothing {
+                when kind(row[9]) == "list" {
+                    each dependency in row[9] {
+                        when not contains(ordered, dependency) { change ready := false }
+                    }
+                } otherwise {
+                    change ready := false
+                }
+            }
+
+            when ready {
+                when not contains(ordered, module_name) {
+                    change ordered := push(ordered, module_name)
+                    change progressed := true
+                }
+            } otherwise {
+                change remaining := push(remaining, module_name)
+            }
+        }
+
+        when not progressed { yield [] }
+        change pending := remaining
+    }
+
+    yield ordered
+}
+
+export craft creative_platform_validate_catalog(rows) {
+    when kind(rows) != "list" or size(rows) == 0 { yield false }
+
+    vary ids := []
+    vary modules := []
+    vary valid := true
+
+    each row in rows {
+        when kind(row) != "list" {
+            change valid := false
+        } otherwise {
+            when size(row) != 12 {
+                change valid := false
+            } otherwise {
+                when kind(row[0]) != "text" or size(row[0]) == 0 { change valid := false }
+                when kind(row[1]) != "text" or size(row[1]) == 0 { change valid := false }
+                when not contains(["visual", "game", "platform", "audio", "interop", "learning"], row[2]) { change valid := false }
+                when kind(row[3]) != "text" or size(row[3]) == 0 { change valid := false }
+                when row[4] != "reaper" { change valid := false }
+                when not contains(CREATIVE_PLATFORM_OWNERS, row[5]) or
+                     not contains(CREATIVE_PLATFORM_OWNERS, row[6]) { change valid := false }
+                when not contains(CREATIVE_PLATFORM_STATES, row[7]) { change valid := false }
+                when kind(row[8]) != "text" or size(row[8]) == 0 { change valid := false }
+                when kind(row[9]) != "list" or kind(row[10]) != "list" or kind(row[11]) != "list" { change valid := false }
+
+                # Audio engines are federated: their owner and execution mechanism
+                # must remain VentuSample, never a Reaper-local DSP implementation.
+                when row[2] == "audio" and (row[5] != "ventusample" or row[6] != "ventusample") {
+                    change valid := false
+                }
+
+                change ids := push(ids, row[0])
+                change modules := push(modules, row[1])
+
+                when kind(row[9]) == "list" {
+                    when size(unique(row[9])) != size(row[9]) { change valid := false }
+                    each dependency in row[9] {
+                        when kind(dependency) != "text" or size(dependency) == 0 or dependency == row[1] {
+                            change valid := false
+                        }
+                    }
+                }
+
+                when kind(row[10]) == "list" {
+                    when size(row[10]) == 0 or size(unique(row[10])) != size(row[10]) { change valid := false }
+                    each effect in row[10] {
+                        when kind(effect) != "text" or size(effect) == 0 { change valid := false }
+                    }
+                }
+
+                when kind(row[11]) == "list" {
+                    when size(row[11]) == 0 or size(unique(row[11])) != size(row[11]) { change valid := false }
+                    each evidence in row[11] {
+                        when kind(evidence) != "text" or size(evidence) == 0 { change valid := false }
+                    }
+                }
+            }
+        }
+    }
+
+    when size(unique(ids)) != size(ids) or size(unique(modules)) != size(modules) {
+        change valid := false
+    }
+
+    each row in rows {
+        when kind(row) == "list" and size(row) == 12 and kind(row[9]) == "list" {
+            each dependency in row[9] {
+                when creative_platform_find_in(rows, dependency) == nothing {
+                    change valid := false
+                }
+            }
+        }
+    }
+
+    when valid {
+        when size(creative_platform_dependency_order(rows)) != size(rows) {
+            change valid := false
+        }
+    }
+
+    yield valid
+}
+
+export craft creative_platform_validate() {
+    make rows := creative_platform_catalog()
+    make audio := creative_platform_find_in(rows, "creative.audio.engine")
+    yield size(rows) == CREATIVE_PLATFORM_COUNT and
+        creative_platform_validate_catalog(rows) and
+        audio != nothing and audio[5] == "ventusample" and audio[6] == "ventusample"
+}
+
+export craft creative_platform_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Request shape:
+# [schema, request_id, capability_id, effect, budget_units, human_approved]
+# This validates a request envelope only; it never dispatches the operation.
+export craft creative_platform_request_valid(request, granted_effects, rows) {
+    when kind(request) != "list" or size(request) != 6 or kind(granted_effects) != "list" {
+        yield false
+    }
+    when request[0] != "reaper.creative-request/v1" or
+         kind(request[1]) != "text" or size(request[1]) == 0 or
+         kind(request[2]) != "text" or kind(request[3]) != "text" {
+        yield false
+    }
+    when not creative_platform_integer_between(request[4], 1, 1000000) or request[5] != true {
+        yield false
+    }
+    make capability := creative_platform_find_in(rows, request[2])
+    when capability == nothing { yield false }
+    yield contains(capability[10], request[3]) and contains(granted_effects, request[3])
+}
+
+# Proposal shape:
+# [schema, proposal_id, target_module, baseline_sha256, objective,
+#  test_ids, rollback_sha256, max_epochs, human_approved]
+# Approval gates proposal admission; no source mutation or auto-merge occurs here.
+export craft creative_platform_improvement_proposal_valid(proposal, rows) {
+    when kind(proposal) != "list" or size(proposal) != 9 { yield false }
+    when proposal[0] != "reaper.improvement-proposal/v1" or
+         kind(proposal[1]) != "text" or size(proposal[1]) == 0 or
+         kind(proposal[2]) != "text" or
+         kind(proposal[3]) != "text" or size(proposal[3]) != 64 or
+         kind(proposal[4]) != "text" or size(proposal[4]) == 0 or
+         kind(proposal[6]) != "text" or size(proposal[6]) != 64 {
+        yield false
+    }
+    when creative_platform_find_in(rows, proposal[2]) == nothing { yield false }
+    when kind(proposal[5]) != "list" or size(proposal[5]) == 0 or
+         size(unique(proposal[5])) != size(proposal[5]) { yield false }
+    each test_id in proposal[5] {
+        when kind(test_id) != "text" or size(test_id) == 0 { yield false }
+    }
+    when not creative_platform_integer_between(proposal[7], 1, 10000) or proposal[8] != true {
+        yield false
+    }
+    yield true
+}
