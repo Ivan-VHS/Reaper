@@ -3,6 +3,7 @@
 # No HTML, CSS, JavaScript, browser host or DOM is part of the application shell.
 
 import "../frameworks/ui_spatial_v1.rpr" as spatial
+import "spatial_shell_scene_v1.rpr" as scene
 import "visual_shell_v1.rpr" as visual
 
 export make SPATIAL_STUDIO_SHELL_SCHEMA := "clo-reaper.studio-spatial-shell.v1"
@@ -12,27 +13,27 @@ export craft spatial_shell_materials() {
     yield [
         {
             "id": "obsidian-shell",
-            "pbr": [[0.010, 0.013, 0.016], 0.42, 0.31, 0.98, [0.004, 0.0025, 0.0002]],
+            "pbr": scene["MATERIAL_OBSIDIAN"],
             "role": "deep chassis, low-reflection outer shell"
         },
         {
             "id": "graphite-metal",
-            "pbr": [[0.024, 0.029, 0.034], 0.34, 0.28, 0.94, [0.009, 0.006, 0.0005]],
+            "pbr": scene["MATERIAL_GRAPHITE"],
             "role": "raised workspace decks and structural panels"
         },
         {
             "id": "smoked-glass",
-            "pbr": [[0.040, 0.046, 0.050], 0.22, 0.19, 0.90, [0.012, 0.009, 0.001]],
+            "pbr": scene["MATERIAL_GLASS"],
             "role": "translucent-look overlays and floating inspectors"
         },
         {
             "id": "signal-gold",
-            "pbr": [[0.68, 0.48, 0.075], 0.88, 0.20, 0.96, [0.11, 0.054, 0.002]],
+            "pbr": scene["MATERIAL_GOLD"],
             "role": "Clo Reaper action metal and emissive edge"
         },
         {
             "id": "ivory-edge",
-            "pbr": [[0.58, 0.59, 0.57], 0.30, 0.27, 0.93, [0.014, 0.012, 0.008]],
+            "pbr": scene["MATERIAL_IVORY"],
             "role": "restrained bright trim and focus-safe edge"
         }
     ]
@@ -55,9 +56,9 @@ export craft spatial_shell_geometry() {
 
 export craft spatial_shell_lights() {
     yield [
-        ["directional", [-0.31, -0.43, 0.85], [1.0, 0.83, 0.48], 1.65, "variance-shadow-map"],
-        ["directional", [0.51, 0.24, 0.82], [0.72, 0.78, 0.84], 0.42, "percentage-closer-filtering"],
-        ["directional", [0.02, 0.90, 0.44], [1.0, 0.72, 0.20], 0.32, "none"]
+        ["directional", scene["KEY_DIRECTION"], scene["KEY_COLOR"], scene["KEY_INTENSITY"], "variance-shadow-map"],
+        ["directional", scene["FILL_DIRECTION"], scene["FILL_COLOR"], scene["FILL_INTENSITY"], "percentage-closer-filtering"],
+        ["directional", [0.02, 0.90, 0.44], scene["RIM_COLOR"], scene["RIM_INTENSITY"], "none"]
     ]
 }
 
@@ -156,6 +157,8 @@ export craft spatial_shell_profile() {
     yield {
         "schema": SPATIAL_STUDIO_SHELL_SCHEMA,
         "version": SPATIAL_STUDIO_SHELL_VERSION,
+        "runtime_manifest": "studio/spatial_shell_scene_v1.rpr",
+        "scene_constants": scene["SCHEMA_VERSION"],
         "product": "Clo Reaper Studio",
         "language": "Reaper",
         "scene_owner": "Reaper .rpr",
