@@ -1,4 +1,4 @@
-# Reaper Studio Backend v1
+# Clo Reaper Studio Backend v1
 
 **Schema:** reaper.studio-backend.v1  
 **Project manifest:** reaper.studio-project.v1  
@@ -10,13 +10,13 @@
 
 ## Purpose and ownership
 
-Reaper Studio needs a service layer between the desktop presentation and language/runtime/host effects. This increment establishes that seam without turning the existing local HTTP runtime into a second product API.
+Clo Reaper Studio needs a service layer between the desktop presentation and language/runtime/host effects. This increment establishes that seam without turning the existing local HTTP runtime into a second product API.
 
 - **Reaper source** owns Studio domain schemas, project-relative path checks, operation policy, page/action validation, capability admission, asynchronous job transitions, stale-result rejection, session shape and evidence requirements. The Python adapter includes each document-relative path in a versioned operation request and evaluates `studio_operation_decision()` through the Reaper reference runtime before each document/check/run host operation; a policy load/runtime failure denies the operation.
 - **Python reference host adapter** temporarily supplies bounded local project/document filesystem operations and delegates check/restricted-run work to the existing Reaper BackendService. It does not create an independent permission model: operation admission is dispatched into `applications/studio_experience/backend.rpr` and the existing shell policy. The adapter remains compatibility infrastructure, not new product-language authority.
 - **Native host** remains responsible for windowing, display, input, durable desktop sessions, compiler process integration and target-specific services. The relevant DABI64 contract/catalogue is not equivalent to a live host service.
 
-The existing reaper.backend / reaper-backend HTTP service is deliberately unchanged. It remains opt-in, loopback-only, and focused on parser/type-check/restricted execution requests. Reaper Studio does not start it automatically.
+The existing reaper.backend / reaper-backend HTTP service is deliberately unchanged. It remains opt-in, loopback-only, and focused on parser/type-check/restricted execution requests. Clo Reaper Studio does not start it automatically.
 
 ## Reaper-native domain contract
 
