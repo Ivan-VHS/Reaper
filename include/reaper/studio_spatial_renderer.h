@@ -1,6 +1,9 @@
 #ifndef REAPER_STUDIO_SPATIAL_RENDERER_H
 #define REAPER_STUDIO_SPATIAL_RENDERER_H
 
+#include "reaper/ui_spatial.h"
+
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -9,6 +12,37 @@ extern "C" {
 
 #define REAPER_STUDIO_SPATIAL_RENDERER_MAX_EDGE 2048u
 #define REAPER_STUDIO_SPATIAL_RENDERER_ABI_V1 1u
+
+#define REAPER_STUDIO_SPATIAL_MATERIAL_COUNT 5u
+
+typedef enum {
+    REAPER_STUDIO_SPATIAL_MATERIAL_OBSIDIAN = 0,
+    REAPER_STUDIO_SPATIAL_MATERIAL_GRAPHITE,
+    REAPER_STUDIO_SPATIAL_MATERIAL_GLASS,
+    REAPER_STUDIO_SPATIAL_MATERIAL_GOLD,
+    REAPER_STUDIO_SPATIAL_MATERIAL_IVORY
+} ReaperStudioSpatialMaterialId;
+
+typedef struct {
+    uint32_t schema_version;
+    float camera_skew;
+    float camera_lift;
+    float parallax_pixels;
+    float pulse_rate;
+    float bloom_strength;
+    float hover_lift;
+    float hover_shadow;
+    float idle_shadow;
+    float key_direction[3];
+    float key_color[3];
+    float key_intensity;
+    float fill_direction[3];
+    float fill_color[3];
+    float fill_intensity;
+    float rim_color[3];
+    float rim_intensity;
+    ReaperUiSpatialMaterial materials[REAPER_STUDIO_SPATIAL_MATERIAL_COUNT];
+} ReaperStudioSpatialManifest;
 
 typedef struct ReaperStudioSpatialRenderer ReaperStudioSpatialRenderer;
 
@@ -27,12 +61,21 @@ typedef enum {
     REAPER_STUDIO_SPATIAL_RENDER_MESH_FAILED
 } ReaperStudioSpatialRenderResult;
 
+/* A deliberately small data-only Reaper source subset is read from the embedded
+ * .rpr manifest. Parsing is strict, bounded and failure-atomic. */
+void reaper_studio_spatial_manifest_default(ReaperStudioSpatialManifest *manifest);
+int reaper_studio_spatial_manifest_validate(const ReaperStudioSpatialManifest *manifest);
+int reaper_studio_spatial_manifest_parse(const char *source, size_t source_length,
+                                          ReaperStudioSpatialManifest *out_manifest);
+
 /* The renderer is a bounded C17 software rasterizer. It creates real extruded
  * meshes through the shared Reaper spatial geometry core and shades them into
  * a caller-independent BGRA-compatible pixel surface. */
 ReaperStudioSpatialRenderResult reaper_studio_spatial_renderer_create(
     uint32_t width, uint32_t height, ReaperStudioSpatialRenderer **out_renderer);
 void reaper_studio_spatial_renderer_destroy(ReaperStudioSpatialRenderer *renderer);
+ReaperStudioSpatialRenderResult reaper_studio_spatial_renderer_set_manifest(
+    ReaperStudioSpatialRenderer *renderer, const ReaperStudioSpatialManifest *manifest);
 ReaperStudioSpatialRenderResult reaper_studio_spatial_renderer_resize(
     ReaperStudioSpatialRenderer *renderer, uint32_t width, uint32_t height);
 ReaperStudioSpatialRenderResult reaper_studio_spatial_renderer_render(
