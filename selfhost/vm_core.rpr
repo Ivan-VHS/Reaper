@@ -47,8 +47,8 @@ craft vm_function_find(module, name) {
     yield ["ERR", "RPR-VM-FUNCTION", "unknown craft function: " ++ name]
 }
 
-craft vm_run_function(module, function_name, arguments, source_length, max_steps, max_outputs, inherited_outputs, inherited_steps, depth) {
-    when depth > 64 {
+craft vm_run_function_with_limits(module, function_name, arguments, source_length, max_steps, max_outputs, inherited_outputs, inherited_steps, depth, max_call_depth, max_collection_items) {
+    when depth >= max_call_depth {
         yield ["ERR", "RPR-VM-DEPTH", "maximum craft call depth exceeded"]
     }
     make function_found := vm_function_find(module, function_name)
@@ -133,6 +133,9 @@ craft vm_run_function(module, function_name, arguments, source_length, max_steps
         }
 
         when opcode == "array" {
+            when size(operands) > max_collection_items {
+                yield ["ERR", "RPR-VM-COLLECTION-LIMIT", "VM array item limit exceeded"]
+            }
             vary items := []
             each item_name in operands {
                 make item := vm_table_get(values, item_name)
@@ -169,9 +172,10 @@ craft vm_run_function(module, function_name, arguments, source_length, max_steps
                 when argument_value[0] != "OK" { yield argument_value }
                 change call_arguments := push(call_arguments, argument_value[1])
             }
-            make called := vm_run_function(
+            make called := vm_run_function_with_limits(
                 module, operands[0], call_arguments, source_length,
-                max_steps, max_outputs, outputs, steps, depth + 1
+                max_steps, max_outputs, outputs, steps, depth + 1,
+                max_call_depth, max_collection_items
             )
             when called[0] != "OK" {
                 yield ["ERR", called[1], called[2]]
@@ -264,26 +268,47 @@ craft vm_run_function(module, function_name, arguments, source_length, max_steps
     yield ["OK", result, outputs, steps]
 }
 
-export craft vm_execute(module, source_length, max_steps, max_outputs) {
-    when max_steps < 1 or max_outputs < 0 {
-        yield ["ERR", "RPR-VM-LIMIT", "max_steps must be positive and max_outputs must be non-negative"]
-    }
+export craft vm_run_function(module, function_name, arguments, source_length, max_steps, max_outputs, inherited_outputs, inherited_steps, depth) {
+    # Compatibility entry point for callers using the original v2 signature.
+    yield vm_run_function_with_limits(
+        module, function_name, arguments, source_length, max_steps, max_outputs,
+        inherited_outputs, inherited_steps, depth, 64, 4096
+    )
+}
+
+export craft vm_execute_with_limits(module, source_length, limits) {
+    make checked_limits := runtime["runtime_limits_validate"](limits)
+    when checked_limits[0] != "OK" { yield checked_limits }
+
+    make max_steps := limits[1]
+    make max_outputs := limits[2]
+    make max_call_depth := limits[3]
+    make max_collection_items := limits[4]
 
     make verified := ir["ir_module_validate"](module, source_length)
     when verified[0] != "OK" {
         yield ["ERR", "RPR-VM-IR", "VM refused unverified IR", verified]
     }
 
-    make executed := vm_run_function(
+    make executed := vm_run_function_with_limits(
         module, module[1], [], source_length,
-        max_steps, max_outputs, [], 0, 0
+        max_steps, max_outputs, [], 0, 0,
+        max_call_depth, max_collection_items
     )
     when executed[0] != "OK" { yield executed }
     yield ["OK", ["reaper.vm-result.v2", executed[2], executed[1], executed[3]]]
+}
+
+export craft vm_execute(module, source_length, max_steps, max_outputs) {
+    # Keep the original public API and its result envelope stable.
+    make limits := runtime["runtime_limits_v1"](max_steps, max_outputs, 64, 4096)
+    yield vm_execute_with_limits(module, source_length, limits)
 }
 
 export vm_table_get
 export vm_table_set
 export vm_function_find
 export vm_run_function
+export vm_run_function_with_limits
 export vm_execute
+export vm_execute_with_limits
