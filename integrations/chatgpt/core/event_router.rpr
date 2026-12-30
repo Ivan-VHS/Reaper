@@ -1,12 +1,12 @@
-# Event routing policy for the ChatGPT and GitHub bridge.
-craft chatgpt_supported_events() {
+# Event routing policy for the VHS Agent and GitHub bridge.
+craft vhs_agent_supported_events() {
     yield ["issues.opened", "issues.reopened", "pull_request.opened", "pull_request.reopened", "pull_request.ready_for_review", "issue_comment.created", "workflow_dispatch"]
 }
 
-craft chatgpt_mention_gate_events() {
+craft vhs_agent_mention_gate_events() {
     yield ["issue_comment.created"]
 }
 
-craft chatgpt_default_response_mode() {
+craft vhs_agent_default_response_mode() {
     yield "read_only_analysis"
 }
