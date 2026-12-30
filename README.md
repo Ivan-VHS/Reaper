@@ -104,3 +104,8 @@ Repository owner / maintainer handle: `Ivan-VHS`. No personal GPG fingerprint is
 ---
 
 <p align="center"><sub>Cold clarity. Explicit boundaries. Verifiable claims. No decorative promises.</sub></p>
+
+
+## Search visibility and project growth
+
+See the [Reaper growth and search-visibility playbook](docs/GROWTH_VISIBILITY_PLAYBOOK_2026.md), [offline HTML visibility audit](growth/search_visibility_audit.py) and [Google Sheets measurement workbook](growth/google_sheets_dashboard.gs). The playbook distinguishes implemented runtime capabilities from evolving native work.
