@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>Reaper.SPIT.Roslyn</AssemblyName>
+    <RootNamespace>Reaper.SPIT.Roslyn</RootNamespace>
+    <Version>0.2.0</Version>
+    <PackageId>Reaper.SPIT.Roslyn</PackageId>
+    <Title>.SPIT Roslyn API Radar</Title>
+    <Authors>Ivan-VHS</Authors>
+    <Description>Bounded C# public API snapshots and deterministic compatibility reports for Reaper SPIT.</Description>
+    <PackageTags>reaper;spit;dotnet;csharp;roslyn;api-compatibility;breaking-changes;architecture</PackageTags>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Ivan-VHS/Reaper/tree/main/polyglot/csharp</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Ivan-VHS/Reaper</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>Roslyn source-level public API snapshots and breaking-change detection.</PackageReleaseNotes>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../spit/Reaper.SPIT.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
+    <None Include="../../docs/SPIT_NUGET_README.md" Pack="true" PackagePath="README.md" />
+  </ItemGroup>
+</Project>
