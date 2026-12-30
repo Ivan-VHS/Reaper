@@ -50,6 +50,7 @@ BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "has_key": (2, 2), "get": (2, 3), "set_path": (3, 3), "list_set": (3, 3),
     "range": (1, 3), "push": (2, 2), "first": (1, 1), "rest": (1, 1),
     "sum": (1, 1), "min": (1, 1), "max": (1, 1),
+    "filter_entries": (2, 2),
     "abs": (1, 1), "floor": (1, 1), "sqrt": (1, 1),
     "sorted": (1, 3), "sort": (1, 3), "sort_by": (2, 3),
     "program_args": (0, 0), "args": (0, 0),
