@@ -12,6 +12,7 @@ Reaper 是语言基础设施，将人工编写的源代码转换为结构化、�
 CLI 和 Studio 在本地运行，但当前工具链需要文档规定的 Python 包/运行时。ImageForge 是可选本地服务，不附带基础模型权重。不宣称零依赖或完全自托管编译。
 
 - **.SPIT：** 统一的 C# 14 / .NET 10 程序集，核心功能为 **Project Compass & Impact Radar**。它静态绘制 .NET 工作区的项目/包依赖图，追踪直接与传递影响范围，发现 NuGet 版本漂移、缺失的项目引用和依赖环，并生成绑定工作区摘要的审查计划。提供 `spit doctor`、`spit impact` 和 `spit plan` 命令。分析为只读操作：不会执行项目代码，也不会修改文件。[规范](docs/SPIT_V1.md)。
+- **NuGet 分发：** 已准备 `Reaper.SPIT`（C# 库）和 `Reaper.SPIT.Tool`（全局 `spit` 命令）两个包。公开发布还需要经过审查的版本、可用的包 ID，以及 GitHub Actions 中的 `NUGET_API_KEY` 密钥。[发布说明](docs/SPIT_NUGET.md)。
 
 ## 3. 🩸 血契规范
 
