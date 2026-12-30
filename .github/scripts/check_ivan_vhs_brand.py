@@ -1,26 +1,26 @@
 from __future__ import annotaTECHNICAL_INTEGRATION_FILES = frozenset({
     "CodeMentor_v2.rpr",
-    ".github/workflows/chatgpt-github-fabric.yml",
-    ".github/workflows/chatgpt-github-fabric-events.yml",
-    ".github/workflows/chatgpt-github-assistant.yml",
-    ".github/workflows/chatgpt-command-gateway.yml",
-    ".github/workflows/chatgpt-code-helper.yml",
+    ".github/workflows/vhs-agent-github-fabric.yml",
+    ".github/workflows/vhs-agent-github-fabric-events.yml",
+    ".github/workflows/vhs-agent-github-assistant.yml",
+    ".github/workflows/vhs-agent-command-gateway.yml",
+    ".github/workflows/vhs-agent-code-helper.yml",
     "tests/openai_plugin_fabric_smoke.rpr",
-    "tests/chatgpt_github_fabric.rpr",
+    "tests/vhs_agent_github_fabric.rpr",
     "tests/test_kontexa.py",
     "scripts/verify_ivhs_brand.py",
     "integrations/openai_plugin_fabric.rpr",
-    "integrations/chatgpt_github_fabric.rpr",
+    "integrations/vhs-agent_github_fabric.rpr",
     "integrations/openai-tools/server.rpr",
-    "docs/CHATGPT_GITHUB_FABRIC_V1.md",
+    "docs/VHS_AGENT_GITHUB_FABRIC_V1.md",
     "docs/OPENAI_PLUGIN_CAPABILITY_FABRIC_V1.md",
     "docs/IVAN_VHS_README_CATALOG.md",
-    "schemas/chatgpt-github-profile.v1.schema.json",
+    "schemas/vhs-agent-github-profile.v1.schema.json",
 })
 TECHNICAL_INTEGRATION_PREFIXES = (
-    "integrations/chatgpt/",
+    "integrations/vhs-agent/",
     "integrations/openai-tools/",
-    "applications/chatgpt_code_helper/",
+    "applications/vhs_agent_code_helper/",
 )
 
 
@@ -46,17 +46,17 @@ VISIBLE_BRAND_CONTEXT = re.compile(
 )
 VISIBLE_BRAND_PATH = re.compile(r"logo|wordmark|brand|lockup|sponsor|identity", re.IGNORECASE)
 TECHNICAL_INTEGRATION_FILES = frozenset({
-    "CodeMentor_v2.rpr", ".github/workflows/chatgpt-github-fabric.yml",
-    ".github/workflows/chatgpt-github-fabric-events.yml", ".github/workflows/chatgpt-github-assistant.yml",
-    ".github/workflows/chatgpt-command-gateway.yml", ".github/workflows/chatgpt-code-helper.yml",
-    "tests/openai_plugin_fabric_smoke.rpr", "tests/chatgpt_github_fabric.rpr", "tests/test_kontexa.py",
+    "CodeMentor_v2.rpr", ".github/workflows/vhs-agent-github-fabric.yml",
+    ".github/workflows/vhs-agent-github-fabric-events.yml", ".github/workflows/vhs-agent-github-assistant.yml",
+    ".github/workflows/vhs-agent-command-gateway.yml", ".github/workflows/vhs-agent-code-helper.yml",
+    "tests/openai_plugin_fabric_smoke.rpr", "tests/vhs_agent_github_fabric.rpr", "tests/test_kontexa.py",
     "scripts/verify_ivhs_brand.py", "integrations/openai_plugin_fabric.rpr",
-    "integrations/chatgpt_github_fabric.rpr", "integrations/openai-tools/server.rpr",
-    "docs/CHATGPT_GITHUB_FABRIC_V1.md", "docs/OPENAI_PLUGIN_CAPABILITY_FABRIC_V1.md",
-    "docs/IVAN_VHS_README_CATALOG.md", "schemas/chatgpt-github-profile.v1.schema.json",
+    "integrations/vhs-agent_github_fabric.rpr", "integrations/openai-tools/server.rpr",
+    "docs/VHS_AGENT_GITHUB_FABRIC_V1.md", "docs/OPENAI_PLUGIN_CAPABILITY_FABRIC_V1.md",
+    "docs/IVAN_VHS_README_CATALOG.md", "schemas/vhs-agent-github-profile.v1.schema.json",
 })
 TECHNICAL_INTEGRATION_PREFIXES = (
-    "integrations/chatgpt/", "integrations/openai-tools/", "applications/chatgpt_code_helper/",
+    "integrations/vhs-agent/", "integrations/openai-tools/", "applications/vhs_agent_code_helper/",
 )
 
 SKIP_DIRS = {
