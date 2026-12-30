@@ -27,14 +27,14 @@ Source → Tokens → Syntax → Resolved Model → Typed FlowIR
 - **Reaper owns** the language grammar, type system, standard library, IR, diagnostics, compiler, debugger protocols and language package formats.
 - **Pytyliki owns** live host characterization. Reaper may consume a validated `hardware-profile.v1` as optional compilation input; it must not duplicate processor probing or benchmark collection.
 - **DAK owns** kernel and OS policy. Reaper owns the DAK target backend and DABI64 code-generation contract, but not the kernel implementation.
-- **VentuSample owns** DSP and audio runtime. Reaper may provide an expression or automation language integration; it must not grow a second audio engine.
+- **VentuSample owns** offline DSP authoring, music/SFX generation, loudness and content packs. The narrow HopeYouRise `hyr_audio` game-playback mixer is an application-scoped runtime exception, not a general Reaper audio engine. The physical device and callback remain host-owned.
 - **Ynifed owns** decision/archive semantics and domain query meaning. Reaper may compile its declared language profile, but Ynifed-specific business rules stay in Ynifed.
 
 Backends consume validated target facts and use only declared ISA/ABI capabilities; runtime hardware discovery belongs to Pytyliki. AOT is the default. Any future JIT is a separate sandboxed mode with explicit policy and measurement. HopeYouRise owns game-domain content and orchestration as an application; rendering, windows, input and GPU calls are provided through explicit native backend adapters and versioned contracts.
 
 ## Ownership and product
 
-Reaper owns grammar, type system, standard library, IR, diagnostics, compiler, debugger protocols and language package formats. Pytyliki owns live host characterization; DAK owns kernel/OS policy and DABI64 implementation; VentuSample owns audio/DSP; OPlague owns supported driver lifecycle; Ynifed owns decision/archive semantics. Reaper can provide their language/tooling integration without absorbing their domain engines.
+Reaper owns grammar, type system, standard library, IR, diagnostics, compiler, debugger protocols and language package formats. Pytyliki owns live host characterization; DAK owns kernel/OS policy and DABI64 implementation; VentuSample owns offline audio authoring/DSP; HopeYouRise HYR owns only its game playback mixer; DAK/platform hosts own physical audio devices; OPlague owns supported driver lifecycle; Ynifed owns decision/archive semantics. Reaper can provide their language/tooling integration without absorbing their domain engines.
 
 ## Verification and invariants
 
