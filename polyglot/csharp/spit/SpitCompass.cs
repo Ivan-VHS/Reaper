@@ -1060,6 +1060,7 @@ public static class SpitCompass
 
     private static bool IsFloatingVersion(string? version) =>
         !string.IsNullOrWhiteSpace(version) &&
+        !ContainsMsBuildExpression(version) &&
         (version.Contains('*') ||
          version.Contains('[') ||
          version.Contains(']') ||

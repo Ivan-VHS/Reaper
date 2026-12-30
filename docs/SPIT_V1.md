@@ -111,7 +111,7 @@ SpitDotnetToolchain supports restore, build, test, run and publish through Proce
 
 The process supervisor is not an operating-system sandbox. Untrusted project code must only run inside a separately configured OS isolation boundary with resource and network policy.
 
-## 7. Public API and command line
+## 7. CLI
 
 The same assembly is exposed through a small CLI client:
 
@@ -123,7 +123,7 @@ dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- plan .
 
 `doctor` prints the workspace report, `impact` prints downstream consumers and dependency depth, and `plan` prints the digest-bound review actions. Exit codes are 0 for no warnings/errors, 1 when warnings exist, 2 for errors, and 64 for invalid command usage.
 
-## 8. Public API
+## 8. Library API
 
 ~~~csharp
 using Reaper.SPIT;
@@ -150,7 +150,7 @@ await using var app = SPIT.CreateBuilder().Build();
 var report = app.ExamineWorkspace("./src");
 ~~~
 
-## 8. Build and verify
+## 9. Build and verify
 
 From the repository root:
 
@@ -165,7 +165,7 @@ The package-free smoke suite covers deterministic graph identity, transaction co
 
 The GitHub Actions workflow is configured to run these checks on Linux, Windows and macOS with the .NET 10 SDK.
 
-## 9. Maturity and exclusions
+## 10. Maturity and exclusions
 
 The current implementation is a usable static project-inspection and planning slice, not a universal .NET IDE or MSBuild replacement.
 

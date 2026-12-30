@@ -64,10 +64,7 @@ internal static class Program
         if (impacted.Count == 0)
             Console.WriteLine("No downstream project consumers were found.");
 
-        return report.Findings.Any(finding =>
-            finding.Severity == SpitCompassSeverity.Error)
-            ? Failed
-            : Success;
+        return GetReportExitCode(report);
     }
 
     private static int RunPlan(string[] args)
