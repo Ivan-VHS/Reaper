@@ -1,960 +1,386 @@
 #include "reaper/ui_compositor.h"
 
 #include <math.h>
-#include <stdint.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include <string.h>
 
-#define REAPER_UI_SUBPIXEL_GRID 4u
-#define REAPER_UI_BLUR_MAX_RADIUS 16u
-#define REAPER_UI_TRANSFORM_EPSILON 1.0e-12
+typedef struct {
+    char *buffer;
+    size_t capacity;
+    size_t length;
+    ReaperUiCompResult error;
+} SvgWriter;
 
-typedef enum {
-    SHAPE_RECT = 0,
-    SHAPE_ROUNDED_RECT,
-    SHAPE_ELLIPSE,
-    SHAPE_LINE
-} ShapeKind;
-
-static int valid_blend_mode(ReaperUiBlendMode mode) {
-    return mode >= REAPER_UI_BLEND_NORMAL && mode <= REAPER_UI_BLEND_EXCLUSION;
+static int finite_range(double value, double minimum, double maximum) {
+    return isfinite(value) && value >= minimum && value <= maximum;
 }
 
-static int valid_boolean(int value) {
-    return value == 0 || value == 1;
+static int valid_rect(const ReaperUiCompRect *rect, int allow_zero) {
+    if (rect == NULL) return 0;
+    if (!finite_range(rect->x, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+        !finite_range(rect->y, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+        !finite_range(rect->width, 0.0, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+        !finite_range(rect->height, 0.0, REAPER_UI_COMPOSITOR_MAX_EXTENT)) return 0;
+    return allow_zero || (rect->width > 0.0 && rect->height > 0.0);
 }
 
-static int valid_opacity(double opacity) {
-    return isfinite(opacity) && opacity >= 0.0 && opacity <= 1.0;
-}
-
-static int valid_rect(const ReaperUiRect *rect) {
-    return rect != NULL && isfinite(rect->x) && isfinite(rect->y) &&
-           isfinite(rect->width) && isfinite(rect->height) &&
-           rect->width >= 0.0 && rect->height >= 0.0;
-}
-
-static double clamp_unit(double value) {
-    if (value < 0.0) return 0.0;
-    if (value > 1.0) return 1.0;
-    return value;
-}
-
-static uint8_t to_byte(double value) {
-    double scaled = clamp_unit(value) * 255.0;
-    if (scaled <= 0.0) return 0u;
-    if (scaled >= 255.0) return 255u;
-    return (uint8_t)(scaled + 0.5);
-}
-
-static ReaperUiPremultipliedPixel premultiply_color(
-    ReaperUiColor color, double opacity, double coverage) {
-    double alpha = ((double)color.a / 255.0) * opacity * coverage;
-    ReaperUiPremultipliedPixel pixel;
-    pixel.a = to_byte(alpha);
-    pixel.r = to_byte(((double)color.r / 255.0) * alpha);
-    pixel.g = to_byte(((double)color.g / 255.0) * alpha);
-    pixel.b = to_byte(((double)color.b / 255.0) * alpha);
-    return pixel;
-}
-
-static ReaperUiPremultipliedPixel *surface_pixel(
-    ReaperUiSurface *surface, uint32_t x, uint32_t y) {
-    return (ReaperUiPremultipliedPixel *)(
-        (unsigned char *)surface->pixels + (size_t)y * surface->stride_bytes +
-        (size_t)x * sizeof(ReaperUiPremultipliedPixel));
-}
-
-static const ReaperUiPremultipliedPixel *surface_pixel_const(
-    const ReaperUiSurface *surface, uint32_t x, uint32_t y) {
-    return (const ReaperUiPremultipliedPixel *)(
-        (const unsigned char *)surface->pixels + (size_t)y * surface->stride_bytes +
-        (size_t)x * sizeof(ReaperUiPremultipliedPixel));
-}
-
-static double blend_channel(double backdrop, double source, ReaperUiBlendMode mode) {
-    switch (mode) {
-        case REAPER_UI_BLEND_NORMAL: return source;
-        case REAPER_UI_BLEND_MULTIPLY: return backdrop * source;
-        case REAPER_UI_BLEND_SCREEN: return backdrop + source - backdrop * source;
-        case REAPER_UI_BLEND_OVERLAY:
-            return backdrop <= 0.5 ? 2.0 * backdrop * source
-                                   : 1.0 - 2.0 * (1.0 - backdrop) * (1.0 - source);
-        case REAPER_UI_BLEND_DARKEN: return fmin(backdrop, source);
-        case REAPER_UI_BLEND_LIGHTEN: return fmax(backdrop, source);
-        case REAPER_UI_BLEND_COLOR_DODGE:
-            return source >= 1.0 ? 1.0 : fmin(1.0, backdrop / (1.0 - source));
-        case REAPER_UI_BLEND_DIFFERENCE: return fabs(backdrop - source);
-        case REAPER_UI_BLEND_EXCLUSION:
-            return backdrop + source - 2.0 * backdrop * source;
-        default: return source;
+static int safe_asset_key(const char *key) {
+    const unsigned char *cursor;
+    size_t length = 0u;
+    size_t index;
+    if (key == NULL) return 0;
+    cursor = (const unsigned char *)key;
+    while (length < REAPER_UI_COMPOSITOR_MAX_ASSET_KEY && cursor[length] != 0u) ++length;
+    if (length == 0u || length >= REAPER_UI_COMPOSITOR_MAX_ASSET_KEY) return 0;
+    if (!(strncmp(key, "assets/", 7u) == 0 || strncmp(key, "./", 2u) == 0)) return 0;
+    for (index = 0u; index < length; ++index) {
+        unsigned char ch = cursor[index];
+        if (!((ch >= (unsigned char)'a' && ch <= (unsigned char)'z') ||
+              (ch >= (unsigned char)'A' && ch <= (unsigned char)'Z') ||
+              (ch >= (unsigned char)'0' && ch <= (unsigned char)'9') ||
+              ch == (unsigned char)'_' || ch == (unsigned char)'-' ||
+              ch == (unsigned char)'.' || ch == (unsigned char)'/')) return 0;
+        if (index + 1u < length &&
+            ((ch == (unsigned char)'.' && cursor[index + 1u] == (unsigned char)'.') ||
+             (ch == (unsigned char)'/' && cursor[index + 1u] == (unsigned char)'/'))) return 0;
     }
-}
-
-ReaperUiResult reaper_ui_pixel_blend(
-    ReaperUiPremultipliedPixel *destination,
-    const ReaperUiPremultipliedPixel *source,
-    ReaperUiBlendMode mode) {
-    double source_alpha;
-    double destination_alpha;
-    double output_alpha;
-    double source_channels[3];
-    double destination_channels[3];
-    double output_channels[3];
-    double source_premultiplied[3];
-    double destination_premultiplied[3];
-    size_t channel;
-
-    if (destination == NULL || source == NULL || !valid_blend_mode(mode))
-        return REAPER_UI_INVALID_ARGUMENT;
-    if (source->r > source->a || source->g > source->a || source->b > source->a ||
-        destination->r > destination->a || destination->g > destination->a ||
-        destination->b > destination->a)
-        return REAPER_UI_INVALID_ARGUMENT;
-
-    source_alpha = (double)source->a / 255.0;
-    destination_alpha = (double)destination->a / 255.0;
-    output_alpha = source_alpha + destination_alpha - source_alpha * destination_alpha;
-    source_premultiplied[0] = (double)source->r / 255.0;
-    source_premultiplied[1] = (double)source->g / 255.0;
-    source_premultiplied[2] = (double)source->b / 255.0;
-    destination_premultiplied[0] = (double)destination->r / 255.0;
-    destination_premultiplied[1] = (double)destination->g / 255.0;
-    destination_premultiplied[2] = (double)destination->b / 255.0;
-    for (channel = 0u; channel < 3u; ++channel) {
-        source_channels[channel] = source_alpha > 0.0
-            ? source_premultiplied[channel] / source_alpha : 0.0;
-        destination_channels[channel] = destination_alpha > 0.0
-            ? destination_premultiplied[channel] / destination_alpha : 0.0;
-        output_channels[channel] =
-            (1.0 - source_alpha) * destination_premultiplied[channel] +
-            (1.0 - destination_alpha) * source_premultiplied[channel] +
-            source_alpha * destination_alpha *
-                blend_channel(destination_channels[channel], source_channels[channel], mode);
-        output_channels[channel] = fmin(output_alpha, fmax(0.0, output_channels[channel]));
-    }
-
-    destination->r = to_byte(output_channels[0]);
-    destination->g = to_byte(output_channels[1]);
-    destination->b = to_byte(output_channels[2]);
-    destination->a = to_byte(output_alpha);
-    return REAPER_UI_OK;
-}
-
-ReaperUiResult reaper_ui_surface_validate(
-    const ReaperUiSurface *surface, size_t *out_required_bytes) {
-    size_t row_bytes;
-    size_t required_bytes;
-
-    if (surface == NULL || surface->pixels == NULL || surface->width == 0u ||
-        surface->height == 0u || surface->width > REAPER_UI_COMPOSITOR_MAX_DIMENSION ||
-        surface->height > REAPER_UI_COMPOSITOR_MAX_DIMENSION ||
-        (size_t)surface->width > SIZE_MAX / sizeof(ReaperUiPremultipliedPixel))
-        return REAPER_UI_INVALID_ARGUMENT;
-
-    row_bytes = (size_t)surface->width * sizeof(ReaperUiPremultipliedPixel);
-    if (surface->stride_bytes < row_bytes ||
-        surface->stride_bytes > SIZE_MAX / (size_t)surface->height)
-        return REAPER_UI_INVALID_ARGUMENT;
-    required_bytes = surface->stride_bytes * (size_t)surface->height;
-    if (out_required_bytes != NULL) *out_required_bytes = required_bytes;
-    return REAPER_UI_OK;
-}
-
-ReaperUiResult reaper_ui_surface_clear(ReaperUiSurface *surface, ReaperUiColor color) {
-    uint32_t x;
-    uint32_t y;
-    size_t required_bytes;
-    ReaperUiResult result = reaper_ui_surface_validate(surface, &required_bytes);
-    (void)required_bytes;
-    if (result != REAPER_UI_OK) return result;
-
-    for (y = 0u; y < surface->height; ++y) {
-        for (x = 0u; x < surface->width; ++x) {
-            *surface_pixel(surface, x, y) = premultiply_color(color, 1.0, 1.0);
-        }
-    }
-    return REAPER_UI_OK;
-}
-
-static int intersect_rectangles(
-    const ReaperUiRect *first, const ReaperUiRect *second, ReaperUiRect *out) {
-    double left;
-    double top;
-    double right;
-    double bottom;
-    if (!valid_rect(first) || !valid_rect(second) || out == NULL) return 0;
-    left = fmax(first->x, second->x);
-    top = fmax(first->y, second->y);
-    right = fmin(first->x + first->width, second->x + second->width);
-    bottom = fmin(first->y + first->height, second->y + second->height);
-    if (right <= left || bottom <= top) return 0;
-    out->x = left;
-    out->y = top;
-    out->width = right - left;
-    out->height = bottom - top;
     return 1;
 }
 
-static int pixel_range(
-    const ReaperUiSurface *surface, const ReaperUiRect *bounds,
-    const ReaperUiRect *clip, uint32_t *left, uint32_t *top,
-    uint32_t *right, uint32_t *bottom) {
-    ReaperUiRect effective;
-    ReaperUiRect surface_bounds;
-    double right_edge;
-    double bottom_edge;
-
-    if (!valid_rect(bounds) || surface == NULL || left == NULL || top == NULL ||
-        right == NULL || bottom == NULL) return 0;
-    surface_bounds.x = 0.0;
-    surface_bounds.y = 0.0;
-    surface_bounds.width = (double)surface->width;
-    surface_bounds.height = (double)surface->height;
-    if (!intersect_rectangles(bounds, &surface_bounds, &effective)) return 0;
-    if (clip != NULL) {
-        ReaperUiRect clipped;
-        if (!intersect_rectangles(&effective, clip, &clipped)) return 0;
-        effective = clipped;
-    }
-
-    right_edge = effective.x + effective.width;
-    bottom_edge = effective.y + effective.height;
-    *left = (uint32_t)fmax(0.0, floor(effective.x));
-    *top = (uint32_t)fmax(0.0, floor(effective.y));
-    *right = (uint32_t)fmin((double)surface->width, ceil(right_edge));
-    *bottom = (uint32_t)fmin((double)surface->height, ceil(bottom_edge));
-    return *right > *left && *bottom > *top;
-}
-
-static int sample_inside(
-    ShapeKind shape, const ReaperUiRect *bounds, double radius,
-    const ReaperUiRect *line, double line_width, double x, double y) {
-    if (shape == SHAPE_RECT) {
-        return x >= bounds->x && x < bounds->x + bounds->width &&
-               y >= bounds->y && y < bounds->y + bounds->height;
-    }
-    if (shape == SHAPE_ROUNDED_RECT) {
-        double corner_x;
-        double corner_y;
-        double dx;
-        double dy;
-        double clamped_radius = fmin(radius, fmin(bounds->width, bounds->height) * 0.5);
-        if (x < bounds->x || x >= bounds->x + bounds->width ||
-            y < bounds->y || y >= bounds->y + bounds->height) return 0;
-        corner_x = x < bounds->x + clamped_radius
-            ? bounds->x + clamped_radius
-            : (x > bounds->x + bounds->width - clamped_radius
-                ? bounds->x + bounds->width - clamped_radius : x);
-        corner_y = y < bounds->y + clamped_radius
-            ? bounds->y + clamped_radius
-            : (y > bounds->y + bounds->height - clamped_radius
-                ? bounds->y + bounds->height - clamped_radius : y);
-        dx = x - corner_x;
-        dy = y - corner_y;
-        return dx * dx + dy * dy <= clamped_radius * clamped_radius;
-    }
-    if (shape == SHAPE_ELLIPSE) {
-        double rx = bounds->width * 0.5;
-        double ry = bounds->height * 0.5;
-        double dx;
-        double dy;
-        if (rx <= 0.0 || ry <= 0.0) return 0;
-        dx = (x - (bounds->x + rx)) / rx;
-        dy = (y - (bounds->y + ry)) / ry;
-        return dx * dx + dy * dy <= 1.0;
-    }
-    if (shape == SHAPE_LINE) {
-        double vx = line->width;
-        double vy = line->height;
-        double length_squared = vx * vx + vy * vy;
-        double t = 0.0;
-        double nearest_x;
-        double nearest_y;
-        double dx;
-        double dy;
-        if (length_squared > 0.0) {
-            t = ((x - line->x) * vx + (y - line->y) * vy) / length_squared;
-            t = clamp_unit(t);
-        }
-        nearest_x = line->x + t * vx;
-        nearest_y = line->y + t * vy;
-        dx = x - nearest_x;
-        dy = y - nearest_y;
-        return dx * dx + dy * dy <= (line_width * 0.5) * (line_width * 0.5);
-    }
-    return 0;
-}
-
-static ReaperUiResult raster_shape(
-    ReaperUiSurface *surface, const ReaperUiRect *bounds, const ReaperUiRect *clip,
-    ShapeKind shape, double radius, double line_width,
-    const ReaperUiRect *line_geometry, ReaperUiColor color,
-    double opacity, ReaperUiBlendMode mode) {
-    ReaperUiRect line = line_geometry != NULL ? *line_geometry : *bounds;
-    uint32_t left;
-    uint32_t top;
-    uint32_t right;
-    uint32_t bottom;
-    uint32_t x;
-    uint32_t y;
-    ReaperUiResult result;
-    if (!valid_opacity(opacity) || !valid_blend_mode(mode) ||
-        !valid_rect(bounds) || (clip != NULL && !valid_rect(clip)) ||
-        (line_geometry != NULL && !valid_rect(line_geometry)) ||
-        !isfinite(radius) || radius < 0.0 ||
-        !isfinite(line_width) || line_width <= 0.0)
-        return REAPER_UI_INVALID_ARGUMENT;
-    result = reaper_ui_surface_validate(surface, NULL);
-    if (result != REAPER_UI_OK) return result;
-    if (!pixel_range(surface, bounds, clip, &left, &top, &right, &bottom))
-        return REAPER_UI_OK;
-
-    for (y = top; y < bottom; ++y) {
-        for (x = left; x < right; ++x) {
-            unsigned int covered = 0u;
-            unsigned int sample_y;
-            ReaperUiPremultipliedPixel source;
-            ReaperUiPremultipliedPixel *destination = surface_pixel(surface, x, y);
-            for (sample_y = 0u; sample_y < REAPER_UI_SUBPIXEL_GRID; ++sample_y) {
-                unsigned int sample_x;
-                for (sample_x = 0u; sample_x < REAPER_UI_SUBPIXEL_GRID; ++sample_x) {
-                    double sample_position_x = (double)x +
-                        ((double)sample_x + 0.5) / (double)REAPER_UI_SUBPIXEL_GRID;
-                    double sample_position_y = (double)y +
-                        ((double)sample_y + 0.5) / (double)REAPER_UI_SUBPIXEL_GRID;
-                    if (sample_inside(shape, bounds, radius, &line, line_width,
-                                      sample_position_x, sample_position_y)) ++covered;
-                }
-            }
-            if (covered == 0u) continue;
-            source = premultiply_color(color, opacity,
-                (double)covered / (double)(REAPER_UI_SUBPIXEL_GRID * REAPER_UI_SUBPIXEL_GRID));
-            result = reaper_ui_pixel_blend(destination, &source, mode);
-            if (result != REAPER_UI_OK) return result;
-        }
-    }
-    return REAPER_UI_OK;
-}
-
-static ReaperUiResult raster_stroke_shape(
-    ReaperUiSurface *surface, const ReaperUiRect *bounds, const ReaperUiRect *clip,
-    ShapeKind shape, double radius, double stroke_width,
-    ReaperUiColor color, double opacity, ReaperUiBlendMode mode) {
-    ReaperUiRect inner;
-    uint32_t left;
-    uint32_t top;
-    uint32_t right;
-    uint32_t bottom;
-    uint32_t x;
-    uint32_t y;
-    ReaperUiResult result;
-
-    if ((shape != SHAPE_ROUNDED_RECT && shape != SHAPE_ELLIPSE) ||
-        !valid_rect(bounds) || (clip != NULL && !valid_rect(clip)) ||
-        !isfinite(radius) || radius < 0.0 ||
-        !isfinite(stroke_width) || stroke_width <= 0.0 ||
-        !valid_opacity(opacity) || !valid_blend_mode(mode))
-        return REAPER_UI_INVALID_ARGUMENT;
-    result = reaper_ui_surface_validate(surface, NULL);
-    if (result != REAPER_UI_OK) return result;
-    if (stroke_width * 2.0 >= bounds->width ||
-        stroke_width * 2.0 >= bounds->height)
-        return raster_shape(surface, bounds, clip, shape, radius, 1.0, NULL,
-                            color, opacity, mode);
-
-    inner.x = bounds->x + stroke_width;
-    inner.y = bounds->y + stroke_width;
-    inner.width = bounds->width - stroke_width * 2.0;
-    inner.height = bounds->height - stroke_width * 2.0;
-    if (!pixel_range(surface, bounds, clip, &left, &top, &right, &bottom))
-        return REAPER_UI_OK;
-
-    for (y = top; y < bottom; ++y) {
-        for (x = left; x < right; ++x) {
-            unsigned int covered = 0u;
-            unsigned int sample_y;
-            ReaperUiPremultipliedPixel source;
-            ReaperUiPremultipliedPixel *destination = surface_pixel(surface, x, y);
-            for (sample_y = 0u; sample_y < REAPER_UI_SUBPIXEL_GRID; ++sample_y) {
-                unsigned int sample_x;
-                for (sample_x = 0u; sample_x < REAPER_UI_SUBPIXEL_GRID; ++sample_x) {
-                    double sample_position_x = (double)x +
-                        ((double)sample_x + 0.5) / (double)REAPER_UI_SUBPIXEL_GRID;
-                    double sample_position_y = (double)y +
-                        ((double)sample_y + 0.5) / (double)REAPER_UI_SUBPIXEL_GRID;
-                    int inside_outer = sample_inside(
-                        shape, bounds, radius, bounds, stroke_width,
-                        sample_position_x, sample_position_y);
-                    int inside_inner = sample_inside(
-                        shape, &inner, fmax(0.0, radius - stroke_width), &inner, stroke_width,
-                        sample_position_x, sample_position_y);
-                    if (inside_outer && !inside_inner) ++covered;
-                }
-            }
-            if (covered == 0u) continue;
-            source = premultiply_color(color, opacity,
-                (double)covered / (double)(REAPER_UI_SUBPIXEL_GRID * REAPER_UI_SUBPIXEL_GRID));
-            result = reaper_ui_pixel_blend(destination, &source, mode);
-            if (result != REAPER_UI_OK) return result;
-        }
-    }
-    return REAPER_UI_OK;
-}
-
-ReaperUiResult reaper_ui_surface_fill_rect(
-    ReaperUiSurface *surface, const ReaperUiRect *bounds, const ReaperUiRect *clip,
-    ReaperUiColor color, double opacity, ReaperUiBlendMode mode) {
-    return raster_shape(surface, bounds, clip, SHAPE_RECT, 0.0, 1.0, NULL,
-                        color, opacity, mode);
-}
-
-ReaperUiResult reaper_ui_surface_fill_rounded_rect(
-    ReaperUiSurface *surface, const ReaperUiRect *bounds, const ReaperUiRect *clip,
-    double radius, ReaperUiColor color, double opacity, ReaperUiBlendMode mode) {
-    return raster_shape(surface, bounds, clip, SHAPE_ROUNDED_RECT, radius, 1.0, NULL,
-                        color, opacity, mode);
-}
-
-ReaperUiResult reaper_ui_surface_fill_ellipse(
-    ReaperUiSurface *surface, const ReaperUiRect *bounds, const ReaperUiRect *clip,
-    ReaperUiColor color, double opacity, ReaperUiBlendMode mode) {
-    return raster_shape(surface, bounds, clip, SHAPE_ELLIPSE, 0.0, 1.0, NULL,
-                        color, opacity, mode);
-}
-
-ReaperUiResult reaper_ui_surface_draw_line(
-    ReaperUiSurface *surface, const ReaperUiRect *line, const ReaperUiRect *clip,
-    ReaperUiColor color, double width, double opacity, ReaperUiBlendMode mode) {
-    double margin;
-    ReaperUiRect bounds;
-    if (!valid_rect(line) || !isfinite(width) || width <= 0.0)
-        return REAPER_UI_INVALID_ARGUMENT;
-    margin = width * 0.5 + 1.0;
-    bounds.x = fmin(line->x, line->x + line->width) - margin;
-    bounds.y = fmin(line->y, line->y + line->height) - margin;
-    bounds.width = fabs(line->width) + margin * 2.0;
-    bounds.height = fabs(line->height) + margin * 2.0;
-    return raster_shape(surface, &bounds, clip, SHAPE_LINE, 0.0, width, line,
-                        color, opacity, mode);
-}
-
-static uint8_t gradient_color_channel(ReaperUiColor color, size_t channel) {
-    switch (channel) {
-        case 0u: return color.r;
-        case 1u: return color.g;
-        case 2u: return color.b;
-        default: return color.a;
-    }
-}
-
-static double gradient_channel(
-    const ReaperUiGradientStop *stops, size_t left, size_t right,
-    double position, size_t channel) {
-    double interval = stops[right].offset - stops[left].offset;
-    double amount = interval > 0.0
-        ? (position - stops[left].offset) / interval : 0.0;
-    double first = (double)gradient_color_channel(stops[left].color, channel);
-    double second = (double)gradient_color_channel(stops[right].color, channel);
-    return first + (second - first) * amount;
-}
-
-ReaperUiResult reaper_ui_surface_fill_linear_gradient(
-    ReaperUiSurface *surface, const ReaperUiRect *bounds, const ReaperUiRect *clip,
-    double x0, double y0, double x1, double y1,
-    const ReaperUiGradientStop *stops, size_t stop_count,
-    double opacity, ReaperUiBlendMode mode) {
-    uint32_t left;
-    uint32_t top;
-    uint32_t right;
-    uint32_t bottom;
-    uint32_t x;
-    uint32_t y;
-    double dx;
-    double dy;
-    double length_squared;
+static int valid_paint(const ReaperUiCompPaint *paint) {
     size_t index;
-    ReaperUiResult result;
-
-    if (!valid_rect(bounds) || (clip != NULL && !valid_rect(clip)) ||
-        !isfinite(x0) || !isfinite(y0) ||
-        !isfinite(x1) || !isfinite(y1) || stops == NULL ||
-        stop_count < 2u || stop_count > REAPER_UI_COMPOSITOR_MAX_GRADIENT_STOPS ||
-        !valid_opacity(opacity) || !valid_blend_mode(mode))
-        return REAPER_UI_INVALID_ARGUMENT;
-    for (index = 0u; index < stop_count; ++index) {
-        if (!isfinite(stops[index].offset) || stops[index].offset < 0.0 ||
-            stops[index].offset > 1.0 ||
-            (index > 0u && stops[index].offset <= stops[index - 1u].offset))
-            return REAPER_UI_INVALID_ARGUMENT;
+    double previous = -1.0;
+    if (paint == NULL || paint->kind < REAPER_UI_COMP_PAINT_NONE ||
+        paint->kind > REAPER_UI_COMP_PAINT_RADIAL) return 0;
+    if (paint->kind == REAPER_UI_COMP_PAINT_LINEAR) {
+        if (!finite_range(paint->x1, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+            !finite_range(paint->y1, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+            !finite_range(paint->x2, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+            !finite_range(paint->y2, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+            (paint->x1 == paint->x2 && paint->y1 == paint->y2)) return 0;
     }
-    if (stops[0].offset != 0.0 || stops[stop_count - 1u].offset != 1.0)
-        return REAPER_UI_INVALID_ARGUMENT;
-    result = reaper_ui_surface_validate(surface, NULL);
-    if (result != REAPER_UI_OK) return result;
-    if (!pixel_range(surface, bounds, clip, &left, &top, &right, &bottom))
-        return REAPER_UI_OK;
-
-    dx = x1 - x0;
-    dy = y1 - y0;
-    length_squared = dx * dx + dy * dy;
-    if (length_squared <= REAPER_UI_TRANSFORM_EPSILON)
-        return REAPER_UI_INVALID_ARGUMENT;
-
-    for (y = top; y < bottom; ++y) {
-        for (x = left; x < right; ++x) {
-            double px = (double)x + 0.5;
-            double py = (double)y + 0.5;
-            double position = clamp_unit(((px - x0) * dx + (py - y0) * dy) / length_squared);
-            size_t upper = 1u;
-            ReaperUiColor color;
-            ReaperUiPremultipliedPixel source;
-            while (upper < stop_count - 1u && position > stops[upper].offset) ++upper;
-            color.r = to_byte(gradient_channel(stops, upper - 1u, upper, position, 0u));
-            color.g = to_byte(gradient_channel(stops, upper - 1u, upper, position, 1u));
-            color.b = to_byte(gradient_channel(stops, upper - 1u, upper, position, 2u));
-            color.a = to_byte(gradient_channel(stops, upper - 1u, upper, position, 3u));
-            source = premultiply_color(color, opacity, 1.0);
-            result = reaper_ui_pixel_blend(surface_pixel(surface, x, y), &source, mode);
-            if (result != REAPER_UI_OK) return result;
+    if (paint->kind == REAPER_UI_COMP_PAINT_RADIAL) {
+        if (!finite_range(paint->x1, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+            !finite_range(paint->y1, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+            !finite_range(paint->x2, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+            !finite_range(paint->y2, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+            !finite_range(paint->radius, 0.001, REAPER_UI_COMPOSITOR_MAX_EXTENT)) return 0;
+    }
+    if (paint->kind == REAPER_UI_COMP_PAINT_LINEAR || paint->kind == REAPER_UI_COMP_PAINT_RADIAL) {
+        if (paint->stops == NULL || paint->stop_count < 2u ||
+            paint->stop_count > REAPER_UI_COMPOSITOR_MAX_GRADIENT_STOPS) return 0;
+        for (index = 0u; index < paint->stop_count; ++index) {
+            double offset = paint->stops[index].offset;
+            if (!finite_range(offset, 0.0, 1.0) || offset < previous) return 0;
+            previous = offset;
         }
     }
-    return REAPER_UI_OK;
+    return 1;
 }
 
-ReaperUiResult reaper_ui_surface_composite(
-    ReaperUiSurface *destination, const ReaperUiSurface *source,
-    const ReaperUiRect *clip, double opacity, ReaperUiBlendMode mode) {
-    uint32_t left = 0u;
-    uint32_t top = 0u;
-    uint32_t right;
-    uint32_t bottom;
-    uint32_t x;
-    uint32_t y;
-    ReaperUiRect full;
-    ReaperUiRect effective;
-    ReaperUiResult result;
-    if (!valid_opacity(opacity) || !valid_blend_mode(mode) ||
-        (clip != NULL && !valid_rect(clip)))
-        return REAPER_UI_INVALID_ARGUMENT;
-    result = reaper_ui_surface_validate(destination, NULL);
-    if (result != REAPER_UI_OK) return result;
-    result = reaper_ui_surface_validate(source, NULL);
-    if (result != REAPER_UI_OK) return result;
-    if (destination->width != source->width || destination->height != source->height)
-        return REAPER_UI_INVALID_ARGUMENT;
+static int valid_path(const ReaperUiCompCommand *command) {
+    size_t index;
+    if (command->path == NULL || command->path_count < 2u ||
+        command->path_count > REAPER_UI_COMPOSITOR_MAX_PATH_SEGMENTS ||
+        command->path[0].kind != REAPER_UI_COMP_PATH_MOVE) return 0;
+    for (index = 0u; index < command->path_count; ++index) {
+        const ReaperUiCompPathSegment *segment = &command->path[index];
+        if (segment->kind < REAPER_UI_COMP_PATH_MOVE || segment->kind > REAPER_UI_COMP_PATH_CLOSE) return 0;
+        if (segment->kind == REAPER_UI_COMP_PATH_MOVE || segment->kind == REAPER_UI_COMP_PATH_LINE) {
+            if (!finite_range(segment->x1, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+                !finite_range(segment->y1, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT)) return 0;
+        } else if (segment->kind == REAPER_UI_COMP_PATH_QUAD) {
+            if (!finite_range(segment->x1, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+                !finite_range(segment->y1, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+                !finite_range(segment->x2, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+                !finite_range(segment->y2, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT)) return 0;
+        } else if (segment->kind == REAPER_UI_COMP_PATH_CUBIC) {
+            if (!finite_range(segment->x1, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+                !finite_range(segment->y1, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+                !finite_range(segment->x2, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+                !finite_range(segment->y2, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+                !finite_range(segment->x3, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+                !finite_range(segment->y3, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT)) return 0;
+        }
+    }
+    return 1;
+}
 
-    full.x = 0.0;
-    full.y = 0.0;
-    full.width = (double)destination->width;
-    full.height = (double)destination->height;
-    if (clip != NULL) {
-        if (!intersect_rectangles(&full, clip, &effective)) return REAPER_UI_OK;
+static int valid_command(const ReaperUiCompCommand *command) {
+    if (command == NULL || command->kind < REAPER_UI_COMP_RECT || command->kind > REAPER_UI_COMP_IMAGE ||
+        !finite_range(command->opacity, 0.0, 1.0) ||
+        !finite_range(command->corner_radius, 0.0, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+        !valid_paint(&command->fill) ||
+        !finite_range(command->stroke.width, 0.0, 256.0) ||
+        command->blend < REAPER_UI_COMP_BLEND_NORMAL || command->blend > REAPER_UI_COMP_BLEND_LIGHTEN ||
+        command->fill_rule < REAPER_UI_COMP_FILL_NONZERO || command->fill_rule > REAPER_UI_COMP_FILL_EVENODD ||
+        command->image_fit < REAPER_UI_COMP_IMAGE_CONTAIN || command->image_fit > REAPER_UI_COMP_IMAGE_STRETCH ||
+        (command->has_transform != 0 && command->has_transform != 1) ||
+        (command->has_clip != 0 && command->has_clip != 1) ||
+        (command->shadow.enabled != 0 && command->shadow.enabled != 1)) return 0;
+    if (command->kind == REAPER_UI_COMP_PATH) {
+        /* Path geometry is carried by the segment array. */
+    } else if (command->kind == REAPER_UI_COMP_LINE) {
+        if (!valid_rect(&command->bounds, 1) ||
+            (command->bounds.width == 0.0 && command->bounds.height == 0.0)) return 0;
+    } else if (!valid_rect(&command->bounds, 0)) {
+        return 0;
+    }
+    if (command->kind == REAPER_UI_COMP_ROUNDED_RECT &&
+        command->corner_radius > fmin(command->bounds.width, command->bounds.height) / 2.0) return 0;
+    if (command->kind == REAPER_UI_COMP_PATH && !valid_path(command)) return 0;
+    if (command->kind == REAPER_UI_COMP_IMAGE && !safe_asset_key(command->asset_key)) return 0;
+    if (command->has_clip && !valid_rect(&command->clip, 0)) return 0;
+    if (command->has_transform &&
+        (!finite_range(command->transform.a, -100000.0, 100000.0) ||
+         !finite_range(command->transform.b, -100000.0, 100000.0) ||
+         !finite_range(command->transform.c, -100000.0, 100000.0) ||
+         !finite_range(command->transform.d, -100000.0, 100000.0) ||
+         !finite_range(command->transform.e, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT) ||
+         !finite_range(command->transform.f, -REAPER_UI_COMPOSITOR_MAX_EXTENT, REAPER_UI_COMPOSITOR_MAX_EXTENT))) return 0;
+    if (command->shadow.enabled &&
+        (!finite_range(command->shadow.offset_x, -4096.0, 4096.0) ||
+         !finite_range(command->shadow.offset_y, -4096.0, 4096.0) ||
+         !finite_range(command->shadow.blur, 0.0, 256.0) ||
+         !finite_range(command->shadow.spread, 0.0, 128.0))) return 0;
+    return 1;
+}
+
+ReaperUiCompResult reaper_ui_compositor_validate(const ReaperUiCompositorDesc *description) {
+    size_t index;
+    if (description == NULL || description->abi_version != REAPER_UI_COMPOSITOR_ABI_V1 ||
+        !finite_range(description->width, 1.0, 16384.0) ||
+        !finite_range(description->height, 1.0, 16384.0) ||
+        description->command_count > REAPER_UI_COMPOSITOR_MAX_COMMANDS ||
+        (description->command_count > 0u && description->commands == NULL)) return REAPER_UI_COMP_INVALID_ARGUMENT;
+    for (index = 0u; index < description->command_count; ++index) {
+        const ReaperUiCompCommand *command = &description->commands[index];
+        if (command->kind == REAPER_UI_COMP_IMAGE && !safe_asset_key(command->asset_key))
+            return REAPER_UI_COMP_UNSAFE_ASSET;
+        if (!valid_command(command)) return REAPER_UI_COMP_INVALID_COMMAND;
+    }
+    return REAPER_UI_COMP_OK;
+}
+
+static int append(SvgWriter *writer, const char *format, ...) {
+    va_list args;
+    int count;
+    size_t remaining;
+    if (writer->error != REAPER_UI_COMP_OK) return 0;
+    if (writer->length >= writer->capacity) {
+        writer->error = REAPER_UI_COMP_BUFFER_TOO_SMALL;
+        return 0;
+    }
+    remaining = writer->capacity - writer->length;
+    va_start(args, format);
+    count = vsnprintf(writer->buffer + writer->length, remaining, format, args);
+    va_end(args);
+    if (count < 0 || (size_t)count >= remaining) {
+        writer->error = REAPER_UI_COMP_BUFFER_TOO_SMALL;
+        return 0;
+    }
+    writer->length += (size_t)count;
+    return 1;
+}
+
+static int color_attrs(SvgWriter *writer, const char *name, ReaperUiCompColor color) {
+    if (color.a == 0u) return append(writer, "%s=\"none\"", name);
+    return append(writer, "%s=\"#%02x%02x%02x\" %s-opacity=\"%.4f\"", name,
+                  (unsigned int)color.r, (unsigned int)color.g, (unsigned int)color.b,
+                  name, (double)color.a / 255.0);
+}
+
+static const char *blend_name(ReaperUiCompBlend blend) {
+    switch (blend) {
+        case REAPER_UI_COMP_BLEND_MULTIPLY: return "multiply";
+        case REAPER_UI_COMP_BLEND_SCREEN: return "screen";
+        case REAPER_UI_COMP_BLEND_OVERLAY: return "overlay";
+        case REAPER_UI_COMP_BLEND_DARKEN: return "darken";
+        case REAPER_UI_COMP_BLEND_LIGHTEN: return "lighten";
+        case REAPER_UI_COMP_BLEND_NORMAL:
+        default: return "normal";
+    }
+}
+
+static int paint_definition(SvgWriter *writer, const ReaperUiCompPaint *paint,
+                            size_t command_index, const char *suffix, int fill) {
+    size_t index;
+    if (paint->kind == REAPER_UI_COMP_PAINT_LINEAR) {
+        if (!append(writer, "<linearGradient id=\"g%zu-%s\" gradientUnits=\"userSpaceOnUse\" x1=\"%.3f\" y1=\"%.3f\" x2=\"%.3f\" y2=\"%.3f\">",
+                    command_index, suffix, paint->x1, paint->y1, paint->x2, paint->y2)) return 0;
+    } else if (paint->kind == REAPER_UI_COMP_PAINT_RADIAL) {
+        if (!append(writer, "<radialGradient id=\"g%zu-%s\" gradientUnits=\"userSpaceOnUse\" cx=\"%.3f\" cy=\"%.3f\" r=\"%.3f\" fx=\"%.3f\" fy=\"%.3f\">",
+                    command_index, suffix, paint->x1, paint->y1, paint->radius, paint->x2, paint->y2)) return 0;
     } else {
-        effective = full;
+        return 1;
     }
-    left = (uint32_t)fmax(0.0, floor(effective.x));
-    top = (uint32_t)fmax(0.0, floor(effective.y));
-    right = (uint32_t)fmin((double)destination->width, ceil(effective.x + effective.width));
-    bottom = (uint32_t)fmin((double)destination->height, ceil(effective.y + effective.height));
-
-    for (y = top; y < bottom; ++y) {
-        for (x = left; x < right; ++x) {
-            ReaperUiPremultipliedPixel pixel = *surface_pixel_const(source, x, y);
-            pixel.r = to_byte(((double)pixel.r / 255.0) * opacity);
-            pixel.g = to_byte(((double)pixel.g / 255.0) * opacity);
-            pixel.b = to_byte(((double)pixel.b / 255.0) * opacity);
-            pixel.a = to_byte(((double)pixel.a / 255.0) * opacity);
-            result = reaper_ui_pixel_blend(surface_pixel(destination, x, y), &pixel, mode);
-            if (result != REAPER_UI_OK) return result;
-        }
+    for (index = 0u; index < paint->stop_count; ++index) {
+        const ReaperUiCompGradientStop *stop = &paint->stops[index];
+        if (!append(writer, "<stop offset=\"%.4f\" stop-color=\"#%02x%02x%02x\" stop-opacity=\"%.4f\"/>",
+                    stop->offset, (unsigned int)stop->color.r, (unsigned int)stop->color.g,
+                    (unsigned int)stop->color.b, (double)stop->color.a / 255.0)) return 0;
     }
-    return REAPER_UI_OK;
+    if (!append(writer, paint->kind == REAPER_UI_COMP_PAINT_LINEAR ? "</linearGradient>" : "</radialGradient>")) return 0;
+    (void)fill;
+    return 1;
 }
 
-ReaperUiResult reaper_ui_surface_gaussian_blur(
-    ReaperUiSurface *surface, uint8_t *scratch, size_t scratch_bytes,
-    uint32_t radius, ReaperUiBlurEdgeMode edge_mode) {
-    double weights[REAPER_UI_BLUR_MAX_RADIUS * 2u + 1u];
-    double sigma;
-    double total_weight = 0.0;
-    size_t required_bytes;
-    uint32_t x;
-    uint32_t y;
-    int32_t offset;
-    ReaperUiResult result;
-
-    if (radius > REAPER_UI_BLUR_MAX_RADIUS ||
-        (edge_mode != REAPER_UI_BLUR_EDGE_CLAMP &&
-         edge_mode != REAPER_UI_BLUR_EDGE_TRANSPARENT) || scratch == NULL)
-        return REAPER_UI_INVALID_ARGUMENT;
-    result = reaper_ui_surface_validate(surface, &required_bytes);
-    if (result != REAPER_UI_OK) return result;
-    if (scratch_bytes < required_bytes) return REAPER_UI_BUFFER_TOO_SMALL;
-    if (scratch == surface->pixels) return REAPER_UI_INVALID_ARGUMENT;
-    if (radius == 0u) return REAPER_UI_OK;
-
-    sigma = fmax(0.5, (double)radius / 2.0);
-    for (offset = -(int32_t)radius; offset <= (int32_t)radius; ++offset) {
-        double weight = exp(-((double)offset * (double)offset) / (2.0 * sigma * sigma));
-        weights[(size_t)(offset + (int32_t)radius)] = weight;
-        total_weight += weight;
-    }
-    for (offset = -(int32_t)radius; offset <= (int32_t)radius; ++offset)
-        weights[(size_t)(offset + (int32_t)radius)] /= total_weight;
-
-    memcpy(scratch, surface->pixels, required_bytes);
-    for (y = 0u; y < surface->height; ++y) {
-        for (x = 0u; x < surface->width; ++x) {
-            double channels[4] = {0.0, 0.0, 0.0, 0.0};
-            size_t channel;
-            for (offset = -(int32_t)radius; offset <= (int32_t)radius; ++offset) {
-                int64_t sample_x = (int64_t)x + (int64_t)offset;
-                const uint8_t *pixel;
-                double weight = weights[(size_t)(offset + (int32_t)radius)];
-                if (sample_x < 0 || sample_x >= (int64_t)surface->width) {
-                    if (edge_mode == REAPER_UI_BLUR_EDGE_TRANSPARENT) continue;
-                    sample_x = sample_x < 0 ? 0 : (int64_t)surface->width - 1;
-                }
-                pixel = (const uint8_t *)surface_pixel_const(surface, (uint32_t)sample_x, y);
-                for (channel = 0u; channel < 4u; ++channel)
-                    channels[channel] += ((double)pixel[channel] / 255.0) * weight;
-            }
-            {
-                uint8_t *target = scratch + (size_t)y * surface->stride_bytes +
-                                  (size_t)x * sizeof(ReaperUiPremultipliedPixel);
-                size_t channel;
-                for (channel = 0u; channel < 4u; ++channel)
-                    target[channel] = to_byte(channels[channel]);
-            }
-        }
-    }
-
-    for (y = 0u; y < surface->height; ++y) {
-        for (x = 0u; x < surface->width; ++x) {
-            double channels[4] = {0.0, 0.0, 0.0, 0.0};
-            size_t channel;
-            for (offset = -(int32_t)radius; offset <= (int32_t)radius; ++offset) {
-                int64_t sample_y = (int64_t)y + (int64_t)offset;
-                const uint8_t *pixel;
-                double weight = weights[(size_t)(offset + (int32_t)radius)];
-                if (sample_y < 0 || sample_y >= (int64_t)surface->height) {
-                    if (edge_mode == REAPER_UI_BLUR_EDGE_TRANSPARENT) continue;
-                    sample_y = sample_y < 0 ? 0 : (int64_t)surface->height - 1;
-                }
-                pixel = scratch + (size_t)sample_y * surface->stride_bytes +
-                        (size_t)x * sizeof(ReaperUiPremultipliedPixel);
-                for (channel = 0u; channel < 4u; ++channel)
-                    channels[channel] += ((double)pixel[channel] / 255.0) * weight;
-            }
-            {
-                ReaperUiPremultipliedPixel *target = surface_pixel(surface, x, y);
-                target->r = to_byte(fmin(channels[0], channels[3]));
-                target->g = to_byte(fmin(channels[1], channels[3]));
-                target->b = to_byte(fmin(channels[2], channels[3]));
-                target->a = to_byte(channels[3]);
-            }
-        }
-    }
-    return REAPER_UI_OK;
+static int paint_attrs(SvgWriter *writer, const ReaperUiCompPaint *paint,
+                       size_t index, const char *suffix, const char *attribute) {
+    if (paint->kind == REAPER_UI_COMP_PAINT_NONE) return append(writer, "%s=\"none\"", attribute);
+    if (paint->kind == REAPER_UI_COMP_PAINT_SOLID) return color_attrs(writer, attribute, paint->color);
+    return append(writer, "%s=\"url(#g%zu-%s)\"", attribute, index, suffix);
 }
 
-ReaperUiResult reaper_ui_snap_coordinate(
-    double logical_coordinate, double scale, int hairline,
-    double *out_device_coordinate) {
-    double device_coordinate;
-    if (!isfinite(logical_coordinate) || !isfinite(scale) ||
-        scale < 0.75 || scale > 3.0 || !valid_boolean(hairline) ||
-        out_device_coordinate == NULL)
-        return REAPER_UI_INVALID_ARGUMENT;
-    device_coordinate = logical_coordinate * scale;
-    *out_device_coordinate = hairline
-        ? floor(device_coordinate) + 0.5 : floor(device_coordinate + 0.5);
-    return REAPER_UI_OK;
+static int shadow_definition(SvgWriter *writer, const ReaperUiCompShadow *shadow, size_t index) {
+    if (!shadow->enabled) return 1;
+    if (!append(writer, "<filter id=\"s%zu\" x=\"-60%%\" y=\"-60%%\" width=\"220%%\" height=\"220%%\" color-interpolation-filters=\"sRGB\">", index)) return 0;
+    if (shadow->spread > 0.0) {
+        if (!append(writer, "<feMorphology in=\"SourceAlpha\" operator=\"dilate\" radius=\"%.3f\" result=\"spread\"/>", shadow->spread)) return 0;
+        if (!append(writer, "<feGaussianBlur in=\"spread\" stdDeviation=\"%.3f\" result=\"blurred\"/>", shadow->blur)) return 0;
+    } else if (!append(writer, "<feGaussianBlur in=\"SourceAlpha\" stdDeviation=\"%.3f\" result=\"blurred\"/>", shadow->blur)) return 0;
+    if (!append(writer, "<feOffset in=\"blurred\" dx=\"%.3f\" dy=\"%.3f\" result=\"offset\"/>", shadow->offset_x, shadow->offset_y)) return 0;
+    if (!append(writer, "<feFlood flood-color=\"#%02x%02x%02x\" flood-opacity=\"%.4f\" result=\"color\"/>",
+                (unsigned int)shadow->color.r, (unsigned int)shadow->color.g,
+                (unsigned int)shadow->color.b, (double)shadow->color.a / 255.0)) return 0;
+    return append(writer, "<feComposite in=\"color\" in2=\"offset\" operator=\"in\" result=\"shadow\"/><feMerge><feMergeNode in=\"shadow\"/><feMergeNode in=\"SourceGraphic\"/></feMerge></filter>");
 }
 
-ReaperUiResult reaper_ui_damage_init(
-    ReaperUiDamageList *damage, uint32_t width, uint32_t height) {
-    if (damage == NULL || width == 0u || height == 0u ||
-        width > REAPER_UI_COMPOSITOR_MAX_DAMAGE_DIMENSION ||
-        height > REAPER_UI_COMPOSITOR_MAX_DAMAGE_DIMENSION)
-        return REAPER_UI_INVALID_ARGUMENT;
-    memset(damage, 0, sizeof *damage);
-    damage->width = width;
-    damage->height = height;
-    return REAPER_UI_OK;
+static int clip_definition(SvgWriter *writer, const ReaperUiCompRect *clip, size_t index) {
+    return append(writer, "<clipPath id=\"c%zu\" clipPathUnits=\"userSpaceOnUse\"><rect x=\"%.3f\" y=\"%.3f\" width=\"%.3f\" height=\"%.3f\"/></clipPath>",
+                  index, clip->x, clip->y, clip->width, clip->height);
 }
 
-ReaperUiResult reaper_ui_damage_clear(ReaperUiDamageList *damage) {
-    if (damage == NULL || damage->width == 0u || damage->height == 0u)
-        return REAPER_UI_INVALID_ARGUMENT;
-    damage->count = 0u;
-    damage->full_damage = 0;
-    return REAPER_UI_OK;
-}
-
-static int damage_rects_touch(const ReaperUiRect *first, const ReaperUiRect *second) {
-    return first->x <= second->x + second->width &&
-           second->x <= first->x + first->width &&
-           first->y <= second->y + second->height &&
-           second->y <= first->y + first->height;
-}
-
-ReaperUiResult reaper_ui_damage_add(
-    ReaperUiDamageList *damage, const ReaperUiRect *rect) {
-    ReaperUiRect bounds;
-    ReaperUiRect merged;
+static int path_data(SvgWriter *writer, const ReaperUiCompCommand *command) {
     size_t index;
-    int changed;
-    if (damage == NULL || damage->width == 0u || damage->height == 0u ||
-        !valid_rect(rect)) return REAPER_UI_INVALID_ARGUMENT;
-    if (damage->full_damage || rect->width == 0.0 || rect->height == 0.0)
-        return REAPER_UI_OK;
-    bounds.x = 0.0;
-    bounds.y = 0.0;
-    bounds.width = (double)damage->width;
-    bounds.height = (double)damage->height;
-    if (!intersect_rectangles(rect, &bounds, &merged)) return REAPER_UI_OK;
-
-    do {
-        changed = 0;
-        index = 0u;
-        while (index < damage->count) {
-            if (damage_rects_touch(&merged, &damage->rects[index])) {
-                double left = fmin(merged.x, damage->rects[index].x);
-                double top = fmin(merged.y, damage->rects[index].y);
-                double right = fmax(merged.x + merged.width,
-                                    damage->rects[index].x + damage->rects[index].width);
-                double bottom = fmax(merged.y + merged.height,
-                                     damage->rects[index].y + damage->rects[index].height);
-                merged.x = left;
-                merged.y = top;
-                merged.width = right - left;
-                merged.height = bottom - top;
-                --damage->count;
-                damage->rects[index] = damage->rects[damage->count];
-                changed = 1;
-            } else {
-                ++index;
-            }
+    if (!append(writer, "d=\"")) return 0;
+    for (index = 0u; index < command->path_count; ++index) {
+        const ReaperUiCompPathSegment *segment = &command->path[index];
+        switch (segment->kind) {
+            case REAPER_UI_COMP_PATH_MOVE:
+                if (!append(writer, "M %.3f %.3f ", segment->x1, segment->y1)) return 0;
+                break;
+            case REAPER_UI_COMP_PATH_LINE:
+                if (!append(writer, "L %.3f %.3f ", segment->x1, segment->y1)) return 0;
+                break;
+            case REAPER_UI_COMP_PATH_QUAD:
+                if (!append(writer, "Q %.3f %.3f %.3f %.3f ", segment->x1, segment->y1, segment->x2, segment->y2)) return 0;
+                break;
+            case REAPER_UI_COMP_PATH_CUBIC:
+                if (!append(writer, "C %.3f %.3f %.3f %.3f %.3f %.3f ", segment->x1, segment->y1,
+                            segment->x2, segment->y2, segment->x3, segment->y3)) return 0;
+                break;
+            case REAPER_UI_COMP_PATH_CLOSE:
+                if (!append(writer, "Z ")) return 0;
+                break;
+            default:
+                return 0;
         }
-    } while (changed);
-
-    if (damage->count >= REAPER_UI_COMPOSITOR_MAX_DAMAGE_RECTS) {
-        damage->count = 0u;
-        damage->full_damage = 1;
-        return REAPER_UI_OK;
     }
-    damage->rects[damage->count] = merged;
-    ++damage->count;
-    return REAPER_UI_OK;
+    return append(writer, "\"");
 }
 
-ReaperUiResult reaper_ui_pass_plan_default(ReaperUiPassPlan *out_plan) {
-    if (out_plan == NULL) return REAPER_UI_INVALID_ARGUMENT;
-    out_plan->passes[0] = REAPER_UI_RENDER_PASS_BACKGROUND;
-    out_plan->passes[1] = REAPER_UI_RENDER_PASS_GEOMETRY;
-    out_plan->passes[2] = REAPER_UI_RENDER_PASS_EFFECTS;
-    out_plan->passes[3] = REAPER_UI_RENDER_PASS_TEXT;
-    out_plan->passes[4] = REAPER_UI_RENDER_PASS_OVERLAYS;
-    out_plan->count = 5u;
-    return REAPER_UI_OK;
+static int render_command(SvgWriter *writer, const ReaperUiCompCommand *command, size_t index) {
+    const char *fit = "xMidYMid meet";
+    if (command->fill.kind == REAPER_UI_COMP_PAINT_LINEAR || command->fill.kind == REAPER_UI_COMP_PAINT_RADIAL) {
+        if (!paint_definition(writer, &command->fill, index, "f", 1)) return 0;
+    }
+    if (command->shadow.enabled && !shadow_definition(writer, &command->shadow, index)) return 0;
+    if (command->has_clip && !clip_definition(writer, &command->clip, index)) return 0;
+    if (!append(writer, "<g opacity=\"%.4f\" style=\"mix-blend-mode:%s\"", command->opacity, blend_name(command->blend))) return 0;
+    if (command->has_transform && !append(writer, " transform=\"matrix(%.6f %.6f %.6f %.6f %.6f %.6f)\"",
+        command->transform.a, command->transform.b, command->transform.c,
+        command->transform.d, command->transform.e, command->transform.f)) return 0;
+    if (command->shadow.enabled && !append(writer, " filter=\"url(#s%zu)\"", index)) return 0;
+    if (command->has_clip && !append(writer, " clip-path=\"url(#c%zu)\"", index)) return 0;
+    if (!append(writer, "><%s ", command->kind == REAPER_UI_COMP_IMAGE ? "image" :
+        command->kind == REAPER_UI_COMP_PATH ? "path" :
+        command->kind == REAPER_UI_COMP_ELLIPSE ? "ellipse" :
+        command->kind == REAPER_UI_COMP_LINE ? "line" : "rect")) return 0;
+    if (command->kind == REAPER_UI_COMP_RECT || command->kind == REAPER_UI_COMP_ROUNDED_RECT) {
+        if (!append(writer, "x=\"%.3f\" y=\"%.3f\" width=\"%.3f\" height=\"%.3f\"",
+                    command->bounds.x, command->bounds.y, command->bounds.width, command->bounds.height)) return 0;
+        if (command->kind == REAPER_UI_COMP_ROUNDED_RECT &&
+            !append(writer, " rx=\"%.3f\" ry=\"%.3f\"", command->corner_radius, command->corner_radius)) return 0;
+    } else if (command->kind == REAPER_UI_COMP_ELLIPSE) {
+        if (!append(writer, "cx=\"%.3f\" cy=\"%.3f\" rx=\"%.3f\" ry=\"%.3f\"",
+                    command->bounds.x + command->bounds.width / 2.0,
+                    command->bounds.y + command->bounds.height / 2.0,
+                    command->bounds.width / 2.0, command->bounds.height / 2.0)) return 0;
+    } else if (command->kind == REAPER_UI_COMP_LINE) {
+        if (!append(writer, "x1=\"%.3f\" y1=\"%.3f\" x2=\"%.3f\" y2=\"%.3f\"",
+                    command->bounds.x, command->bounds.y,
+                    command->bounds.x + command->bounds.width,
+                    command->bounds.y + command->bounds.height)) return 0;
+    } else if (command->kind == REAPER_UI_COMP_PATH) {
+        if (!path_data(writer, command)) return 0;
+        if (!append(writer, " fill-rule=\"%s\"", command->fill_rule == REAPER_UI_COMP_FILL_EVENODD ? "evenodd" : "nonzero")) return 0;
+    } else if (command->kind == REAPER_UI_COMP_IMAGE) {
+        if (command->image_fit == REAPER_UI_COMP_IMAGE_COVER) fit = "xMidYMid slice";
+        else if (command->image_fit == REAPER_UI_COMP_IMAGE_STRETCH) fit = "none";
+        if (!append(writer, "x=\"%.3f\" y=\"%.3f\" width=\"%.3f\" height=\"%.3f\" href=\"%s\" preserveAspectRatio=\"%s\"",
+                    command->bounds.x, command->bounds.y, command->bounds.width,
+                    command->bounds.height, command->asset_key, fit)) return 0;
+    }
+    if (command->kind != REAPER_UI_COMP_IMAGE) {
+        if (!append(writer, " ")) return 0;
+        if (!paint_attrs(writer, &command->fill, index, "f", "fill")) return 0;
+        if (!append(writer, " ")) return 0;
+        if (command->stroke.width > 0.0 && command->stroke.color.a > 0u) {
+            if (!color_attrs(writer, "stroke", command->stroke.color)) return 0;
+            if (!append(writer, " stroke-width=\"%.3f\"", command->stroke.width)) return 0;
+        } else if (!append(writer, "stroke=\"none\"")) return 0;
+        if (command->kind == REAPER_UI_COMP_LINE && command->stroke.width > 0.0 &&
+            !append(writer, " stroke-linecap=\"round\"")) return 0;
+    }
+    return append(writer, "/></g>");
 }
 
-ReaperUiResult reaper_ui_pass_plan_validate(const ReaperUiPassPlan *plan) {
+ReaperUiCompResult reaper_ui_compositor_render_svg(const ReaperUiCompositorDesc *description,
+                                                    char *buffer, size_t capacity,
+                                                    size_t *out_bytes) {
+    SvgWriter writer;
+    ReaperUiCompResult validation;
     size_t index;
-    if (plan == NULL || plan->count != 5u) return REAPER_UI_INVALID_ARGUMENT;
-    for (index = 0u; index < 5u; ++index) {
-        if (plan->passes[index] != (ReaperUiRenderPass)index)
-            return REAPER_UI_INVALID_ARGUMENT;
+    if (buffer == NULL || capacity == 0u || out_bytes == NULL) return REAPER_UI_COMP_INVALID_ARGUMENT;
+    buffer[0] = '\0';
+    *out_bytes = 0u;
+    validation = reaper_ui_compositor_validate(description);
+    if (validation != REAPER_UI_COMP_OK) return validation;
+    if (capacity > REAPER_UI_COMPOSITOR_MAX_OUTPUT) return REAPER_UI_COMP_INVALID_ARGUMENT;
+    writer.buffer = buffer;
+    writer.capacity = capacity;
+    writer.length = 0u;
+    writer.error = REAPER_UI_COMP_OK;
+    if (!append(&writer, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%.0f\" height=\"%.0f\" viewBox=\"0 0 %.3f %.3f\" role=\"img\">",
+                description->width, description->height, description->width, description->height)) goto failed;
+    if (description->background.a > 0u &&
+        !append(&writer, "<rect width=\"100%%\" height=\"100%%\" fill=\"#%02x%02x%02x\" fill-opacity=\"%.4f\"/>",
+                (unsigned int)description->background.r, (unsigned int)description->background.g,
+                (unsigned int)description->background.b, (double)description->background.a / 255.0)) goto failed;
+    for (index = 0u; index < description->command_count; ++index) {
+        if (!render_command(&writer, &description->commands[index], index)) goto failed;
     }
-    return REAPER_UI_OK;
+    if (!append(&writer, "</svg>")) goto failed;
+    if (writer.length >= capacity) return REAPER_UI_COMP_BUFFER_TOO_SMALL;
+    buffer[writer.length] = '\0';
+    *out_bytes = writer.length;
+    return REAPER_UI_COMP_OK;
+
+failed:
+    if (writer.error != REAPER_UI_COMP_OK) return writer.error;
+    return REAPER_UI_COMP_INVALID_COMMAND;
 }
 
-ReaperUiResult reaper_ui_transform_identity(ReaperUiTransform2D *out_transform) {
-    if (out_transform == NULL) return REAPER_UI_INVALID_ARGUMENT;
-    memset(out_transform, 0, sizeof *out_transform);
-    out_transform->m[0] = 1.0;
-    out_transform->m[4] = 1.0;
-    out_transform->m[8] = 1.0;
-    return REAPER_UI_OK;
-}
-
-ReaperUiResult reaper_ui_transform_point(
-    const ReaperUiTransform2D *transform, double x, double y,
-    double *out_x, double *out_y) {
-    double homogeneous_w;
-    double transformed_x;
-    double transformed_y;
-    size_t index;
-    if (transform == NULL || out_x == NULL || out_y == NULL ||
-        !isfinite(x) || !isfinite(y)) return REAPER_UI_INVALID_ARGUMENT;
-    for (index = 0u; index < 9u; ++index) {
-        if (!isfinite(transform->m[index])) return REAPER_UI_INVALID_ARGUMENT;
+const char *reaper_ui_compositor_result_name(ReaperUiCompResult result) {
+    switch (result) {
+        case REAPER_UI_COMP_OK: return "ok";
+        case REAPER_UI_COMP_INVALID_ARGUMENT: return "invalid_argument";
+        case REAPER_UI_COMP_INVALID_SCENE: return "invalid_scene";
+        case REAPER_UI_COMP_INVALID_COMMAND: return "invalid_command";
+        case REAPER_UI_COMP_UNSAFE_ASSET: return "unsafe_asset";
+        case REAPER_UI_COMP_BUFFER_TOO_SMALL: return "buffer_too_small";
+        default: return "unknown";
     }
-    homogeneous_w = transform->m[6] * x + transform->m[7] * y + transform->m[8];
-    if (!isfinite(homogeneous_w) || fabs(homogeneous_w) <= REAPER_UI_TRANSFORM_EPSILON)
-        return REAPER_UI_INVALID_ARGUMENT;
-    transformed_x = (transform->m[0] * x + transform->m[1] * y + transform->m[2]) /
-                    homogeneous_w;
-    transformed_y = (transform->m[3] * x + transform->m[4] * y + transform->m[5]) /
-                    homogeneous_w;
-    if (!isfinite(transformed_x) || !isfinite(transformed_y))
-        return REAPER_UI_INVALID_ARGUMENT;
-    *out_x = transformed_x;
-    *out_y = transformed_y;
-    return REAPER_UI_OK;
-}
-
-static ReaperUiRect scale_rect(const ReaperUiRect *source, double scale) {
-    ReaperUiRect result;
-    result.x = source->x * scale;
-    result.y = source->y * scale;
-    result.width = source->width * scale;
-    result.height = source->height * scale;
-    return result;
-}
-
-static ReaperUiStyle scale_style(const ReaperUiStyle *source, double scale) {
-    ReaperUiStyle result = *source;
-    result.stroke_width *= scale;
-    result.corner_radius *= scale;
-    result.font_size *= scale;
-    return result;
-}
-
-static int adapter_begin(void *context, double width, double height) {
-    ReaperUiCompositorRenderer *adapter = (ReaperUiCompositorRenderer *)context;
-    double expected_width = width * adapter->scale;
-    double expected_height = height * adapter->scale;
-    return fabs(expected_width - (double)adapter->surface->width) <= 0.5 &&
-           fabs(expected_height - (double)adapter->surface->height) <= 0.5 ? 0 : 1;
-}
-
-static int adapter_draw_rect(void *context, const ReaperUiRect *bounds,
-                             const ReaperUiStyle *style) {
-    ReaperUiCompositorRenderer *adapter = (ReaperUiCompositorRenderer *)context;
-    ReaperUiRect physical = scale_rect(bounds, adapter->scale);
-    ReaperUiStyle scaled = scale_style(style, adapter->scale);
-    ReaperUiResult result = REAPER_UI_OK;
-
-    if (style->fill.a != 0u) {
-        result = reaper_ui_surface_fill_rounded_rect(
-            adapter->surface, &physical, &adapter->clip, scaled.corner_radius,
-            style->fill, style->opacity, adapter->blend_mode);
-    }
-    if (result == REAPER_UI_OK && style->stroke.a != 0u &&
-        scaled.stroke_width > 0.0) {
-        result = raster_stroke_shape(
-            adapter->surface, &physical, &adapter->clip, SHAPE_ROUNDED_RECT,
-            scaled.corner_radius, scaled.stroke_width,
-            style->stroke, style->opacity, adapter->blend_mode);
-    }
-    return result == REAPER_UI_OK ? 0 : 1;
-}
-
-static int adapter_draw_ellipse(void *context, const ReaperUiRect *bounds,
-                                const ReaperUiStyle *style) {
-    ReaperUiCompositorRenderer *adapter = (ReaperUiCompositorRenderer *)context;
-    ReaperUiRect physical = scale_rect(bounds, adapter->scale);
-    ReaperUiStyle scaled = scale_style(style, adapter->scale);
-    ReaperUiResult result = REAPER_UI_OK;
-
-    if (style->fill.a != 0u) {
-        result = reaper_ui_surface_fill_ellipse(
-            adapter->surface, &physical, &adapter->clip,
-            style->fill, style->opacity, adapter->blend_mode);
-    }
-    if (result == REAPER_UI_OK && style->stroke.a != 0u &&
-        scaled.stroke_width > 0.0) {
-        result = raster_stroke_shape(
-            adapter->surface, &physical, &adapter->clip, SHAPE_ELLIPSE,
-            0.0, scaled.stroke_width, style->stroke, style->opacity,
-            adapter->blend_mode);
-    }
-    return result == REAPER_UI_OK ? 0 : 1;
-}
-
-static int adapter_draw_line(void *context, const ReaperUiRect *bounds,
-                             const ReaperUiStyle *style) {
-    ReaperUiCompositorRenderer *adapter = (ReaperUiCompositorRenderer *)context;
-    ReaperUiRect physical = scale_rect(bounds, adapter->scale);
-    ReaperUiStyle scaled = scale_style(style, adapter->scale);
-    ReaperUiColor color = style->stroke.a != 0u ? style->stroke : style->fill;
-    double width = scaled.stroke_width > 0.0 ? scaled.stroke_width : adapter->scale;
-    return reaper_ui_surface_draw_line(
-        adapter->surface, &physical, &adapter->clip, color, width,
-        style->opacity, adapter->blend_mode) == REAPER_UI_OK ? 0 : 1;
-}
-
-static int adapter_draw_text(void *context, const ReaperUiRect *bounds,
-                             const ReaperUiStyle *style, const char *text) {
-    ReaperUiCompositorRenderer *adapter = (ReaperUiCompositorRenderer *)context;
-    ReaperUiRect physical = scale_rect(bounds, adapter->scale);
-    ReaperUiStyle scaled = scale_style(style, adapter->scale);
-    if (adapter->draw_text == NULL || text == NULL) return 1;
-    return adapter->draw_text(adapter->host_context, adapter->surface, &physical,
-                              &adapter->clip, &scaled, text);
-}
-
-static int adapter_draw_image(void *context, const ReaperUiRect *bounds,
-                              const ReaperUiStyle *style, const char *asset_key) {
-    ReaperUiCompositorRenderer *adapter = (ReaperUiCompositorRenderer *)context;
-    ReaperUiRect physical = scale_rect(bounds, adapter->scale);
-    ReaperUiStyle scaled = scale_style(style, adapter->scale);
-    if (adapter->draw_image == NULL || asset_key == NULL) return 1;
-    return adapter->draw_image(adapter->host_context, adapter->surface, &physical,
-                               &adapter->clip, &scaled, asset_key);
-}
-
-static int adapter_end(void *context) {
-    (void)context;
-    return 0;
-}
-
-ReaperUiResult reaper_ui_compositor_renderer_init(
-    ReaperUiCompositorRenderer *adapter,
-    ReaperUiSurface *surface,
-    double scale,
-    const ReaperUiRect *clip,
-    ReaperUiBlendMode mode,
-    ReaperUiTextPainter draw_text,
-    ReaperUiImagePainter draw_image,
-    void *host_context) {
-    ReaperUiRect full;
-    if (adapter == NULL || !isfinite(scale) || scale < 0.75 || scale > 3.0 ||
-        !valid_blend_mode(mode)) return REAPER_UI_INVALID_ARGUMENT;
-    if (reaper_ui_surface_validate(surface, NULL) != REAPER_UI_OK)
-        return REAPER_UI_INVALID_ARGUMENT;
-
-    full.x = 0.0;
-    full.y = 0.0;
-    full.width = (double)surface->width;
-    full.height = (double)surface->height;
-    memset(adapter, 0, sizeof *adapter);
-    adapter->surface = surface;
-    adapter->clip = full;
-    if (clip != NULL && !intersect_rectangles(&full, clip, &adapter->clip))
-        return REAPER_UI_INVALID_ARGUMENT;
-    adapter->has_clip = clip != NULL ? 1 : 0;
-    adapter->scale = scale;
-    adapter->blend_mode = mode;
-    adapter->draw_text = draw_text;
-    adapter->draw_image = draw_image;
-    adapter->host_context = host_context;
-
-    adapter->renderer.abi_version = REAPER_UI_RUNTIME_ABI_V1;
-    adapter->renderer.context = adapter;
-    adapter->renderer.begin = adapter_begin;
-    adapter->renderer.draw_rect = adapter_draw_rect;
-    adapter->renderer.draw_ellipse = adapter_draw_ellipse;
-    adapter->renderer.draw_line = adapter_draw_line;
-    adapter->renderer.draw_text = adapter_draw_text;
-    adapter->renderer.draw_image = adapter_draw_image;
-    adapter->renderer.end = adapter_end;
-    return REAPER_UI_OK;
-}
-
-const ReaperUiRenderer *reaper_ui_compositor_renderer_backend(
-    const ReaperUiCompositorRenderer *adapter) {
-    return adapter == NULL ? NULL : &adapter->renderer;
 }
