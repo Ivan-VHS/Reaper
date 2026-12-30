@@ -1,0 +1,187 @@
+# Reaper Studio 2027 — executable visual-system contract.
+# Reaper owns layout, theme, component and evidence policy.
+# The native desktop host owns pixels, native input, windows and accessibility output.
+
+export make STUDIO_2027_VISUAL_SCHEMA := "reaper.studio-2027-visual-system.v1"
+export make STUDIO_2027_VISUAL_VERSION := 1
+
+export craft studio_2027_palette() {
+    yield [
+        ["window", "#0C0F10", "Outer graphite desktop frame"],
+        ["surface", "#121719", "Opaque editor and panel surface"],
+        ["surface_raised", "#1A2023", "Raised toolbar and inspector surface"],
+        ["surface_inset", "#0E1214", "Recessed source and terminal surface"],
+        ["surface_high", "#222A2D", "Hover and elevated interaction surface"],
+        ["text_primary", "#F0F2EF", "Primary high-contrast text"],
+        ["text_secondary", "#C1CAC7", "Secondary labels and descriptions"],
+        ["text_muted", "#879391", "Metadata and inactive context"],
+        ["border", "#30393D", "Quiet structural border"],
+        ["border_active", "#4A5558", "Active pane and divider edge"],
+        ["accent", "#D1B45C", "Restrained signal yellow and primary action"],
+        ["accent_hover", "#E0C777", "Action hover and keyboard focus"],
+        ["accent_text", "#15130B", "Text on the yellow action surface"],
+        ["selection", "#34301F", "Selected file and source range"],
+        ["selection_text", "#F7F3E7", "Text on selected surfaces"],
+        ["syntax_keyword", "#D7C17A", "Reaper keywords"],
+        ["syntax_string", "#9FBEA4", "String literals"],
+        ["syntax_number", "#D2A27A", "Numeric literals"],
+        ["syntax_comment", "#81908F", "Comments and low-priority syntax"],
+        ["status_success", "#91B49A", "Verified state; always paired with text"],
+        ["status_warning", "#D2AE63", "Warning or partial state"],
+        ["status_error", "#CF7C74", "Blocking error state"],
+        ["status_info", "#9AADC0", "Informational state"],
+        ["disabled", "#788180", "Disabled but readable controls"]
+    ]
+}
+
+# Each row: [id, anchor, preferred_width, minimum_width, preferred_height,
+#            minimum_height, layout_weight, collapse_policy].
+export craft studio_2027_shell_layout() {
+    yield [
+        ["top_bar", "top", 0, 0, 46, 42, 0, "fixed"],
+        ["activity_rail", "left", 48, 48, 0, 0, 0, "fixed"],
+        ["project_explorer", "left", 238, 184, 0, 0, 1, "collapsible"],
+        ["editor_tabs", "center", 0, 0, 36, 32, 0, "fixed"],
+        ["source_editor", "center", 0, 360, 0, 0, 6, "primary"],
+        ["architecture_inspector", "right", 320, 260, 0, 0, 2, "collapsible"],
+        ["bottom_drawer", "bottom", 0, 0, 196, 144, 1, "collapsible"],
+        ["status_bar", "bottom", 0, 0, 28, 28, 0, "fixed"]
+    ]
+}
+
+export craft studio_2027_responsive_profiles() {
+    yield [
+        ["narrow", 0, 820, "single primary pane; explorer and inspector become reachable drawers"],
+        ["medium", 821, 1280, "editor first; inspector collapsible; compact project explorer"],
+        ["wide", 1281, 100000, "activity rail, project explorer, editor, inspector and bottom drawer"]
+    ]
+}
+
+# The inspector is evidence-led. A missing measurement stays explicitly unmeasured.
+export craft studio_2027_panels() {
+    yield [
+        ["project_explorer", "Project Explorer", "bounded_project_tree", "iter_project_entries", "available"],
+        ["source_editor", "Source Editor", "reaper_source_editor", "canonical_reaper_buffer", "available"],
+        ["architecture_inspector", "Synthesis & Architecture", "ast_outline", "reaper.parser.parse", "source_derived"],
+        ["runtime_state", "Runtime Session", "session_state", "existing_runtime_worker", "idle_without_session"],
+        ["profiler", "Performance & Memory", "measurement_summary", "verified_profiler_service", "not_measured"]
+    ]
+}
+
+export craft studio_2027_components() {
+    yield [
+        ["app_header", "context_header", "keyboard_reachable"],
+        ["command_search", "command_palette_entry", "ctrl_k"],
+        ["activity_button", "navigation_action", "visible_focus"],
+        ["project_tree", "hierarchical_navigation", "bounded_workspace_scan"],
+        ["editor_tab", "single_document_tab", "dirty_state_visible"],
+        ["source_editor", "opaque_code_surface", "canonical_language_service"],
+        ["architecture_tree", "ast_outline", "parsed_source_only"],
+        ["inspector_card", "evidence_card", "no_synthetic_metrics"],
+        ["bottom_drawer", "diagnostics_output_tabs", "existing_output_services"],
+        ["status_strip", "operation_and_cursor_state", "textual_status_required"],
+        ["primary_action", "run_or_save_command", "existing_command_callback"],
+        ["disclosure", "collapsible_pane", "keyboard_and_pointer_access"]
+    ]
+}
+
+export craft studio_2027_keyboard_contract() {
+    yield [
+        ["open_file", "Ctrl+O", "Open a local Reaper source file"],
+        ["save_file", "Ctrl+S", "Save the active source buffer"],
+        ["command_palette", "Ctrl+K", "Open searchable Studio commands"],
+        ["inspect_ast", "Ctrl+Shift+A", "Inspect the canonical syntax tree"],
+        ["run_source", "F5", "Run through the existing Reaper reference runtime"],
+        ["check_source", "Shift+F5", "Run syntax and type checks"],
+        ["toggle_breakpoint", "F9", "Toggle the active line breakpoint"],
+        ["toggle_inspector", "Ctrl+Alt+I", "Show or hide the architecture inspector"],
+        ["dismiss_surface", "Esc", "Close a transient surface and restore focus"]
+    ]
+}
+
+export craft studio_2027_breakpoint(viewport_width) {
+    when kind(viewport_width) != "number" or viewport_width < 0 { yield "invalid" }
+    when viewport_width <= 820 { yield "narrow" }
+    when viewport_width <= 1280 { yield "medium" }
+    yield "wide"
+}
+
+export craft studio_2027_inspector_mode(viewport_width) {
+    when studio_2027_breakpoint(viewport_width) == "narrow" { yield "drawer" }
+    when studio_2027_breakpoint(viewport_width) == "medium" { yield "collapsible" }
+    when studio_2027_breakpoint(viewport_width) == "wide" { yield "visible" }
+    yield "invalid"
+}
+
+export craft studio_2027_frame_fit(screen_width, screen_height) {
+    when kind(screen_width) != "number" or kind(screen_height) != "number" { yield ["ERR", "screen dimensions must be numeric"] }
+    when screen_width < 640 or screen_height < 360 { yield ["ERR", "display is below the minimum 16:9 desktop frame"] }
+
+    vary width := screen_width * 0.94
+    vary height := screen_height * 0.90
+    when width > 2560 { change width := 2560 }
+    when height > 1440 { change height := 1440 }
+    when width / height > 16 / 9 { change width := height * 16 / 9 }
+    when width / height < 16 / 9 { change height := width * 9 / 16 }
+
+    yield ["OK", [width, height, (screen_width - width) / 2, (screen_height - height) / 2]]
+}
+
+export craft studio_2027_color_token(token_id) {
+    each token in studio_2027_palette() {
+        when token[0] == token_id { yield token[1] }
+    }
+    yield nothing
+}
+
+export craft studio_2027_contract_valid() {
+    when STUDIO_2027_VISUAL_VERSION != 1 { yield false }
+    when size(studio_2027_palette()) != 24 { yield false }
+    when size(studio_2027_shell_layout()) != 8 { yield false }
+    when size(studio_2027_responsive_profiles()) != 3 { yield false }
+    when size(studio_2027_panels()) != 5 { yield false }
+    when size(studio_2027_components()) != 12 { yield false }
+    when size(studio_2027_keyboard_contract()) != 9 { yield false }
+
+    vary palette_ids := []
+    each token in studio_2027_palette() {
+        when kind(token) != "list" or size(token) != 3 { yield false }
+        when size(token[1]) != 7 { yield false }
+        when contains(palette_ids, token[0]) { yield false }
+        change palette_ids := push(palette_ids, token[0])
+    }
+
+    vary layout_ids := []
+    each region in studio_2027_shell_layout() {
+        when kind(region) != "list" or size(region) != 8 { yield false }
+        when contains(layout_ids, region[0]) { yield false }
+        when region[3] < 0 or region[5] < 0 or region[6] < 0 { yield false }
+        change layout_ids := push(layout_ids, region[0])
+    }
+
+    when studio_2027_breakpoint(820) != "narrow" { yield false }
+    when studio_2027_breakpoint(821) != "medium" { yield false }
+    when studio_2027_breakpoint(1280) != "medium" { yield false }
+    when studio_2027_breakpoint(1281) != "wide" { yield false }
+    when studio_2027_color_token("accent") != "#D1B45C" { yield false }
+    when studio_2027_color_token("status_error") != "#CF7C74" { yield false }
+    yield true
+}
+
+export craft studio_2027_manifest() {
+    yield {
+        "schema": STUDIO_2027_VISUAL_SCHEMA,
+        "version": STUDIO_2027_VISUAL_VERSION,
+        "product": "Reaper Studio 2027",
+        "design_direction": "graphite_workbench_signal_yellow_no_neon",
+        "aspect_ratio": [16, 9],
+        "frame_limits": [640, 360, 2560, 1440],
+        "palette": studio_2027_palette(),
+        "layout": studio_2027_shell_layout(),
+        "responsive": studio_2027_responsive_profiles(),
+        "panels": studio_2027_panels(),
+        "components": studio_2027_components(),
+        "keyboard": studio_2027_keyboard_contract(),
+        "telemetry_default": "not_measured"
+    }
+}

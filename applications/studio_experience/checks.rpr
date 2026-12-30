@@ -3,6 +3,7 @@
 import "domain.rpr" as studio
 import "../../frameworks/studio_experience.rpr" as design
 import "../../frameworks/studio_evolution.rpr" as evolution
+import "../../frameworks/studio_2027_visual_system.rpr" as visual_2027
 
 assert(studio["contract_valid"](), "studio experience contract must be valid")
 assert(studio["product_count"]() == 6, "six product profiles must be registered")
@@ -18,6 +19,12 @@ assert(ui_report[2] == 20, "dimension constructor report count must match its re
 make responsive_probe := studio["ui_breadth"]("studio.breakpoint.probe", "Responsive breakpoint probe", 820)
 assert(responsive_probe[0] == "OK" and responsive_probe[1][4][1] == "narrow", "Studio domain must expose responsive constructor")
 assert(studio["adaptive_contract_valid"](), "adaptive experience contracts must be valid")
+assert(visual_2027["studio_2027_contract_valid"](), "Reaper Studio 2027 visual contract must be valid")
+assert(visual_2027["studio_2027_breakpoint"](820) == "narrow", "820 px must use the narrow workspace")
+assert(visual_2027["studio_2027_breakpoint"](821) == "medium", "821 px must use the medium workspace")
+assert(visual_2027["studio_2027_breakpoint"](1281) == "wide", "1281 px must use the wide workspace")
+make studio_2027_frame := visual_2027["studio_2027_frame_fit"](1920, 1080)
+assert(studio_2027_frame[0] == "OK" and studio_2027_frame[1][0] / studio_2027_frame[1][1] == 16 / 9, "Studio frame must fit a 16:9 viewport")
 
 make reaper_profile := studio["product_report"]("reaper")
 assert(reaper_profile != nothing, "Reaper Studio profile must be discoverable")
