@@ -17,6 +17,7 @@ export craft operator_precedence(kind) {
     when kind == "//" { yield 7 }
     when kind == "%" { yield 7 }
     when kind == "**" { yield 8 }
+    when kind == "IN" { yield 4 }
     yield 0
 }
 
