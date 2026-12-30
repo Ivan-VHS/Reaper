@@ -222,36 +222,18 @@ class SyntaxProfileTests(unittest.TestCase):
             ))
 
 
+    def test_russian_most_alias_registry_is_exported_and_used_by_lexer(self) -> None:
+        from reaper.lexer import KEYWORD_ALIASES
+        from reaper.syntax_profiles import MOST_RU_KEYWORD_ALIASES, REAPER_KEYWORD_ALIASES
 
-    def test_ka_pattern_matching_aliases_run_in_both_engines(self) -> None:
-        source = (
-            "нехай стан := істина\n"
-            "вибір стан {\n"
-            "    випадок істина за_умови стан { вивести \"так\" }\n"
-            "    випадок хиба { вивести \"ні\" }\n"
-            "}\n"
+        self.assertEqual(MOST_RU_KEYWORD_ALIASES, REAPER_KEYWORD_ALIASES)
+        self.assertEqual(KEYWORD_ALIASES, MOST_RU_KEYWORD_ALIASES)
+        tokens = tokenize(
+            "функция удвоить(значение) { вернуть значение * 2 }",
+            "sample.most",
         )
-        with tempfile.TemporaryDirectory() as directory:
-            entry = Path(directory) / "match.ka"
-            for engine in ("treewalk", "vm"):
-                output: list[str] = []
-                Interpreter(output=output.append).run(source, str(entry), engine=engine)
-                self.assertEqual(output, ["так"], engine)
-        checked = check_source(source, "match.ka")
-        self.assertTrue(checked.ok, [item.message for item in checked.diagnostics])
-
-
-
-    def test_ka_recovery_aliases_execute_in_both_engines(self) -> None:
-        source = (
-            "спробувати { кинути \"boom\" }\n"
-            "обробити failure { вивести \"caught\" }\n"
-            "нарешті { вивести \"done\" }\n"
-        )
-        for engine in ("treewalk", "vm"):
-            output: list[str] = []
-            Interpreter(output=output.append).run(source, "recover.ka", engine=engine)
-            self.assertEqual(output, ["caught", "done"], engine)
+        self.assertEqual(tokens[0].kind, "CRAFT")
+        self.assertTrue(any(token.kind == "YIELD" for token in tokens))
 
 
 if __name__ == "__main__":

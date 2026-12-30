@@ -8,13 +8,8 @@ on:
     types: [created]
   workflow_run:
     workflows:
-      - "Reaper CI"
-      - "Reaper Native C"
-      - "Architecture Contract"
-      - "Beelzebul security gate"
-      - "CodeQL"
-      - "Quality, Repeatability and Native Contract"
-      - "Orchestration Contract"
+      - "Fast Feedback Quality Gate"
+      - "Repository completeness contract"
     types: [completed]
   workflow_dispatch:
   schedule:
