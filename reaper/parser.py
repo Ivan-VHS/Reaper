@@ -717,13 +717,11 @@ class Parser:
         )
 
     def _block(self) -> Node:
-        """Parse one bounded block and restore the depth counter on every exit."""
         if self._block_depth >= MAX_BLOCK_DEPTH:
             raise self._error(
                 self._peek(),
                 f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded",
             )
-
         self._block_depth += 1
         try:
             return self._block_inner()
