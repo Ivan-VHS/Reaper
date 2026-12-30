@@ -6,7 +6,8 @@
     "domain_catalog": ".architecture/repository-systems.v1.json",
     "ownership": ".architecture/monolith-binding.v1.json",
     "module_graph": ".architecture/module-boundaries.v1.json",
-    "native_application": ".architecture/native-application-2026.v1.json"
+    "native_application": ".architecture/native-application-2026.v1.json",
+    "application_suite": ".architecture/application-suite.v1.json"
   },
   "api_registry": ".architecture/api-registry.v1.json",
   "error_contract_reference": {

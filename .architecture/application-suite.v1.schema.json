@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ivan-VHS Application Suite Contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "owner",
+    "product_name",
+    "design_system",
+    "host_contract",
+    "applications",
+    "shared_invariants",
+    "integration_edges",
+    "implementation_evidence"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ivhs.application-suite.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "owner": {
+      "const": "Ivan-VHS/Reaper"
+    },
+    "product_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "design_system": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "canonical_style_source",
+        "surfaces",
+        "runtime_policy"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "canonical_style_source": {
+          "type": "string"
+        },
+        "surfaces": {
+          "type": "string"
+        },
+        "runtime_policy": {
+          "type": "string"
+        }
+      }
+    },
+    "host_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os_owner",
+        "shell",
+        "native_framework",
+        "app_identity",
+        "admission",
+        "persistence",
+        "cross_repo_contract_owner"
+      ],
+      "properties": {
+        "os_owner": {
+          "const": "Ivan-VHS/DAK"
+        },
+        "shell": {
+          "const": "Mora"
+        },
+        "native_framework": {
+          "type": "string"
+        },
+        "app_identity": {
+          "type": "string"
+        },
+        "admission": {
+          "type": "string"
+        },
+        "persistence": {
+          "type": "string"
+        },
+        "cross_repo_contract_owner": {
+          "const": "Ivan-VHS/Reaper"
+        }
+      }
+    },
+    "applications": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "owner",
+          "placement",
+          "maturity",
+          "implemented",
+          "not_implemented",
+          "host_status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "enum": [
+              "Ivan-VHS/DAK",
+              "Ivan-VHS/VentuSample"
+            ]
+          },
+          "placement": {
+            "type": "string"
+          },
+          "maturity": {
+            "enum": [
+              "specified",
+              "partial",
+              "tested",
+              "integrated",
+              "release-verified"
+            ]
+          },
+          "implemented": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "not_implemented": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "host_status": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "shared_invariants": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "integration_edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "capability",
+          "status",
+          "runtime_connected"
+        ],
+        "properties": {
+          "from": {
+            "enum": [
+              "reaper",
+              "dak",
+              "ventusample"
+            ]
+          },
+          "to": {
+            "enum": [
+              "reaper",
+              "dak",
+              "ventusample"
+            ]
+          },
+          "capability": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "runtime_connected": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "implementation_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dak_pr",
+        "ventusample_pr",
+        "verification"
+      ],
+      "properties": {
+        "dak_pr": {
+          "type": "string",
+          "format": "uri"
+        },
+        "ventusample_pr": {
+          "type": "string",
+          "format": "uri"
+        },
+        "verification": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
