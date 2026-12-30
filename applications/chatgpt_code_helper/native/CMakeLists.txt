@@ -26,6 +26,7 @@ endif()
 
 add_library(reaper_vhs_agent_host SHARED vhs_agent_host.c)
 target_include_directories(reaper_vhs_agent_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(reaper_vhs_agent_host PRIVATE REAPER_CHATGPT_HOST_BUILD REAPER_VHS_AGENT_HOST_BUILD)
 target_link_libraries(reaper_vhs_agent_host PRIVATE ${REAPER_CURL_TARGET})
 set_target_properties(reaper_vhs_agent_host PROPERTIES
     C_VISIBILITY_PRESET hidden
@@ -42,7 +43,7 @@ endif()
 include(CTest)
 if(BUILD_TESTING)
     add_executable(test_vhs_agent_host vhs_agent_host.c test_vhs_agent_host.c)
-    target_compile_definitions(test_vhs_agent_host PRIVATE REAPER_HELPER_TESTING REAPER_VHS_AGENT_HOST_BUILD)
+    target_compile_definitions(test_vhs_agent_host PRIVATE REAPER_HELPER_TESTING REAPER_CHATGPT_HOST_BUILD REAPER_VHS_AGENT_HOST_BUILD)
     target_include_directories(test_vhs_agent_host PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(test_vhs_agent_host PRIVATE ${REAPER_CURL_TARGET})
     if(MSVC)
