@@ -226,6 +226,23 @@ typedef struct {
 } ReaperVentuHumanReview;
 
 typedef struct {
+    ReaperVentuResult result;
+    size_t assets_checked;
+    size_t error_count;
+    size_t hold_count;
+    bool wav_readback_complete;
+    bool manifest_sha256_valid;
+    bool all_asset_sha256_valid;
+    bool all_true_peak_qualified;
+    bool format_and_metadata_match;
+    bool kind_specific_structure_valid;
+    bool rights_and_destination_valid;
+    bool human_review_complete;
+    bool receipt_persisted;
+    bool receipt_readback_valid;
+} ReaperVentuPolicyEvidence;
+
+typedef struct {
     const char *application_version;
     const char *renderer_version;
     const char *resampler_version;
@@ -262,6 +279,21 @@ bool reaper_ventu_validate_pack(
 ReaperVentuResult reaper_ventu_export_admission(
     const ReaperVentuPackReport *report,
     const ReaperVentuHumanReview *review
+);
+
+/*
+ * Build the typed policy envelope consumed by Reaper's .rpr admission module.
+ * receipt_persisted and receipt_readback_valid are host attestations: the host
+ * must write the returned receipt, reopen it, and validate its JSON/schema.
+ */
+bool reaper_ventu_build_policy_evidence(
+    const ReaperVentuDeliveryProfile *profile,
+    const ReaperVentuPackEvidence *pack,
+    const ReaperVentuPackReport *report,
+    const ReaperVentuHumanReview *review,
+    bool receipt_persisted,
+    bool receipt_readback_valid,
+    ReaperVentuPolicyEvidence *evidence
 );
 
 /* Deterministic JSON receipt writer; caller owns the output buffer. */
