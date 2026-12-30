@@ -30,16 +30,14 @@ From a Reaper checkout:
 python -m pip install -e .
 
 # Compile Reaper source directly to an ELF executable.
-reaper native build examples/native_systems/recursive_sum.rpr -o build/recursive_sum
+reaper-native build examples/native_systems/recursive_sum.rpr -o build/recursive_sum
 
 # Emit the exact GNU assembly without linking.
-reaper native emit-asm examples/native_systems/recursive_sum.rpr -o build/recursive_sum.s
+reaper-native emit-asm examples/native_systems/recursive_sum.rpr -o build/recursive_sum.s
 
 # Machine-readable build summary.
-reaper native build examples/native_systems/recursive_sum.rpr --json
+reaper-native build examples/native_systems/recursive_sum.rpr --json
 ```
-
-The standalone entry point is `reaper-native build ...` or `reaper-native emit-asm ...` when installed by the package metadata.
 
 ## Supported source subset
 
@@ -79,7 +77,6 @@ Executable linking is currently qualified only on Linux x86-64 with a GCC/Clang-
 
 - `selfhost/native_systems_toolchain.rpr` is the Reaper-authored facade.
 - `reaper/native_systems.py` is the bounded host adapter and CLI.
-- `reaper/cli.py` exposes `reaper native ...`.
 - `pyproject.toml` installs the Reaper-authored compiler, VM, runtime, native backend and facade together.
 - `tests/test_native_systems_toolchain.py` checks direct assembly, native execution, artifact identity and fail-closed diagnostics.
 

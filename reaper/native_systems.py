@@ -61,10 +61,9 @@ def _project_roots() -> tuple[Path, ...]:
 
 
 def _find_sources(explicit: Path | None = None) -> Path:
-    if explicit is not None:
-        candidates = (explicit.expanduser().resolve(),)
-    else:
-        candidates = tuple(root / "selfhost" for root in _project_roots())
+    candidates = (explicit.expanduser().resolve(),) if explicit is not None else tuple(
+        root / "selfhost" for root in _project_roots()
+    )
     for directory in candidates:
         if all((directory / module).is_file() for module in _SOURCE_MODULES):
             return directory
@@ -116,7 +115,7 @@ def emit_native_assembly(
     driver_path = source_dir / ".reaper_native_systems_driver.rpr"
     driver = (
         'import "native_systems_toolchain.rpr" as system_compiler\n'
-        "system_compiler[\"systems_native_compile\"]("
+        'system_compiler["systems_native_compile"]('
         + _quote_reaper_string(source)
         + ", "
         + _quote_reaper_string(source_id)
@@ -225,7 +224,7 @@ def build_native_executable(
     assembler: str | None = None,
     timeout_seconds: int = 120,
 ) -> Path:
-    """Assemble and link the Reaper-emitted GNU assembly into an ELF executable."""
+    """Assemble and link Reaper-emitted GNU assembly into an ELF executable."""
     _require_host_target()
     selected = _find_assembler(assembler)
     destination = destination.expanduser().resolve()
@@ -277,7 +276,7 @@ def build_from_source(
     except OSError as error:
         raise NativeSystemsError(f"cannot read source file {source_path}: {error}") from error
     except UnicodeError as error:
-        raise NativeSystemsError(f"source file is not valid UTF-8: {error}") from error
+        raise NativeSystemsError(f"source file is not valid UTF-8: {source_path}") from error
     artifact = emit_native_assembly(source, str(source_path), compiler_sources=compiler_sources)
     destination = output_path or source_path.with_suffix("")
     built = build_native_executable(artifact, destination, assembler=assembler)
@@ -286,11 +285,10 @@ def build_from_source(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="reaper native",
+        prog="reaper-native",
         description="Compile Reaper source directly to x86-64 System V GNU assembly and ELF executables.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
-
     build = subparsers.add_parser("build", help="build a native ELF executable from .rpr source")
     build.add_argument("source", type=Path, help="Reaper source file (.rpr)")
     build.add_argument("-o", "--output", type=Path, help="output executable path")

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import platform
 import shutil
 import subprocess
@@ -55,13 +54,19 @@ class NativeSystemsToolchainTests(unittest.TestCase):
 
     def test_unsupported_text_output_fails_closed(self) -> None:
         with self.assertRaisesRegex(NativeSystemsError, "RPR-NATIVE-EMIT-TYPE"):
-            emit_native_assembly('emit "not a native scalar"\n', "test:unsupported-text", compiler_sources=self.sources)
+            emit_native_assembly(
+                'emit "not a native scalar"\n',
+                "test:unsupported-text",
+                compiler_sources=self.sources,
+            )
 
     def test_artifact_schema_is_not_silently_relabelled(self) -> None:
         source = self.example.read_text(encoding="utf-8")
         artifact = emit_native_assembly(source, "test:schema", compiler_sources=self.sources)
         self.assertEqual(artifact.target, "x86_64-sysv-elf")
-        self.assertTrue(artifact.assembly.rstrip().endswith('.section .note.GNU-stack,"",@progbits'))
+        self.assertTrue(
+            artifact.assembly.rstrip().endswith('.section .note.GNU-stack,"",@progbits')
+        )
 
 
 if __name__ == "__main__":

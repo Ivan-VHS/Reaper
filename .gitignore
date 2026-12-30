@@ -8,6 +8,11 @@ build/
 .pytest_cache/
 .coverage
 
+# Native compiler outputs
+*.o
+*.s
+*.elf
+
 # Local tooling and editor state
 # Local tooling and editor state
 node_modules/
