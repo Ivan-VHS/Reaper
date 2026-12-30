@@ -1,49 +1,67 @@
 # Reaper Project Atlas v1
 
-Document schema: reaper.project-atlas/v1
-Source contract: reaper.project/v1
-Status: read-only project visualization generated from the static project checker
+**Contract:** `reaper.project-atlas/v1`  
+**Input:** `reaper.project/v1`  
+**Outputs:** standalone HTML explorer + deterministic JSON sidecar  
+**Status:** implemented read-only project-inspection utility; Studio embedding is a later host integration.
 
 ## Purpose
 
-Project Atlas turns a checked multi-file Reaper project into one portable view. It uses the existing project manifest, parser, import resolver, static type analysis, effect closure and source fingerprints. It does not introduce another project format or compiler.
+Project Atlas turns a multi-file Reaper project into one portable artifact. It joins the manifest, entrypoints, imported `.rpr` modules, exports, local and transitive effects, source hashes, static diagnostics and module relationships in one navigable map.
 
-The HTML artifact is self-contained: no server, CDN, external font, telemetry or network access is required.
+It is an integration layer over the existing project checker and module loader. It does not introduce a second compiler, language grammar, runtime, dependency resolver or permission model.
 
-## Generate
+## Usage
 
-Run the checked-in starter project from the repository root:
-
-~~~sh
-python -m reaper project check examples/project-atlas/reaper.project.json
-python -m reaper project atlas examples/project-atlas/reaper.project.json
-~~~
-
-The second command writes reaper-atlas.html beside the manifest. Open that file in a browser to inspect the starter project's two-module dependency graph. It does not overwrite an existing file unless --force is supplied.
-
-Choose an explicit output path:
+From the repository root after installing the package:
 
 ~~~sh
-python -m reaper project atlas reaper.project.json --output build/project-atlas.html
-python -m reaper project atlas reaper.project.json --format json
-python -m reaper project atlas reaper.project.json --format json --output build/project-atlas.json
+python -m pip install -e .
+reaper-atlas ./path/to/reaper.project.json
 ~~~
 
-A failed static check still produces an atlas when the manifest can be read. The command returns a non-zero exit code so CI can block on the same evidence.
+Choose the generated HTML location explicitly:
 
-## What the atlas connects
+~~~sh
+reaper-atlas ./path/to/reaper.project.json --output build/project-atlas.html
+~~~
 
-- Entry points declared by the project manifest.
-- Reaper source modules discovered through the real transitive import graph.
-- Import edges, including the packaged standard-library boundary.
-- Per-module source hash, size, import count and local effects.
-- Project-wide effect closure and denied-effect policy.
-- Static-check result, diagnostics and deterministic graph fingerprint.
+The command writes two files by default:
 
-It is a view of the manifest's declared project scope, not a crawler of every .rpr file anywhere on disk. Add a source file to an entry point's import closure or declare it as an entry point before expecting it in the atlas.
+- `reaper-atlas.html` — an offline explorer with a dependency graph, module search, module inspector, status indicators, effect summary and project diagnostics.
+- `reaper-atlas.json` — the machine-readable `reaper.project-atlas/v1` envelope.
 
-## Safety and scope
+The module form is also available without installing the console script:
 
-Project Atlas reuses reaper project check. It does not execute .rpr programs, compile native artifacts, install packages, grant host capabilities, mutate source files or claim that runtime behavior has been proven. The graph represents statically resolved imports only.
+~~~sh
+python -m reaper.project_atlas ./path/to/reaper.project.json --output build/project-atlas.html
+~~~
 
-The generated JSON uses reaper.project-atlas/v1. The original reaper.project/v1 manifest remains unchanged.
+## What the Atlas connects
+
+Each module record carries a project-relative identifier, source SHA-256, size, entrypoint marker, static-check state, local effects, imports, exported declarations and diagnostics. Import edges are explicit `from` / `to` records. The project summary carries the transitive effect closure and the project's denied effects.
+
+The HTML is self-contained. It uses no remote fonts, JavaScript packages, image services or network calls. Selecting a graph node or inventory row opens the module inspector; the search field filters both the graph and inventory.
+
+The integrity fingerprint is SHA-256 over canonical JSON containing the manifest hash, normalized relative module paths, source hashes, module metadata, edges, policy effects and check results. It does not include the absolute checkout directory, so identical project content produces the same fingerprint when checked out under a different parent directory.
+
+## Trust and maturity boundaries
+
+- The existing `check_project()` result remains the authority for pass/fail status.
+- Atlas materialization reuses the same bounded `_ProjectModuleLoader` with the same allowed roots: the project and the installed Reaper standard library.
+- The input manifest, module count, per-source size, total-source size and import depth remain governed by the existing project limits.
+- No `.rpr` source is executed. No shell, process, device, filesystem host capability or native compiler is invoked.
+- The output writer uses same-directory temporary files and atomic replacement. It refuses to overwrite the manifest, a discovered project source module or an installed standard-library source.
+- `PASS` means the existing static project check passed. `ATTENTION` means static errors or an Atlas graph-materialization issue were found; the CLI returns exit code 1 while still writing the available evidence.
+- A clean Atlas is not proof of native backend parity, a successful binary build, runtime isolation, debugger availability or hardware qualification.
+
+The HTML file is suitable as a portable review artifact now. A future Reaper Studio page can consume the JSON envelope as a read-only projection, but the current increment does not claim that the native Studio host has embedded this view or bound new build/debug services.
+
+## Verification
+
+~~~sh
+python -m unittest tests.test_project_atlas tests.test_project_cli -v
+python -m compileall -q reaper/project_atlas.py tests/test_project_atlas.py
+~~~
+
+The focused tests cover graph nodes and edges, checkout-independent fingerprints, HTML payload escaping, paired HTML/JSON output, source-overwrite prevention and the command-line entry point.
