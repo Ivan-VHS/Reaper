@@ -1,4 +1,4 @@
-# Reaper Studio — Constructivist Visual System v1.1 / Warm Atelier
+# Clo Reaper Studio — Constructivist Visual System v1.1 / Warm Atelier
 
 Status: design contract / implementation blueprint  
 Source direction: user-supplied Warm Atelier photograph and shared Ivan-VHS visual contract  
