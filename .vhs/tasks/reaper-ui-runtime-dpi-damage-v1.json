@@ -1,0 +1,14 @@
+{
+  "primary_language": "reaper",
+  "primary_workstream": "domain-integration-engineering",
+  "rationale": "Reaper defines UI display and invalidation policy; a C17 scene API implements the host-neutral mechanics, while Python runs the interpreter-backed Reaper conformance fixture.",
+  "repository": "Ivan-VHS/Reaper",
+  "schema": "vhs.task-language-plan.v1",
+  "selected_languages": [
+    "reaper",
+    "c",
+    "python"
+  ],
+  "task_id": "reaper-ui-runtime-dpi-damage-v1",
+  "task_kind": "code"
+}

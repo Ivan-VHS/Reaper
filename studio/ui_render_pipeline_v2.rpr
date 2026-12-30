@@ -1,0 +1,93 @@
+# Reaper UI Render Pipeline v2 — host capability and filter policy.
+# Reaper owns declarations; native APIs are qualified by each platform adapter.
+
+export craft render_v2_contract() {
+    yield ["reaper.ui-render-pipeline.v2", "logical-pixel-scene", "premultiplied-gpu-edges",
+        "bounded-filter-graph", "dirty-region-present", "host-owned-window-events"]
+}
+
+export craft gpu_backend_descriptor(name, available, device, graphics, compute) {
+    when kind(name) != "text" or kind(available) != "boolean" or kind(device) != "text" or
+         kind(graphics) != "boolean" or kind(compute) != "boolean" {
+        yield ["ERR", "UIR-E010", "invalid GPU backend descriptor"]
+    }
+    when name != "vulkan" and name != "direct3d11" and name != "direct3d12" and name != "metal" {
+        yield ["ERR", "UIR-E011", "unknown GPU backend"]
+    }
+    when available and (device == "" or not graphics) {
+        yield ["ERR", "UIR-E012", "available backend must expose a named graphics device"]
+    }
+    yield ["OK", [name, available, device, graphics, compute,
+        "device-bootstrap-is-not-a-compositor"]]
+}
+
+export craft svg_filter_catalog() {
+    yield ["feGaussianBlur", "feColorMatrix", "feOffset", "feFlood",
+        "feComposite", "feBlend", "SourceAlpha", "SourceGraphic"]
+}
+
+export craft svg_filter_policy(name, input_a, input_b, result_name) {
+    when kind(name) != "text" or kind(input_a) != "text" or kind(input_b) != "text" or kind(result_name) != "text" {
+        yield ["ERR", "UIR-E020", "filter descriptor fields must be text"]
+    }
+    when name != "feGaussianBlur" and name != "feColorMatrix" and name != "feOffset" and
+         name != "feFlood" and name != "feComposite" and name != "feBlend" {
+        yield ["ERR", "UIR-E021", "unsupported SVG filter primitive"]
+    }
+    when input_a == "" or result_name == "" {
+        yield ["ERR", "UIR-E022", "filter inputs and result names cannot be empty"]
+    }
+    yield ["OK", [name, input_a, input_b, result_name, "bounded-graph", "no-external-content"]]
+}
+
+export craft text_shaping_descriptor(enabled, script, language, glyph_capacity) {
+    when kind(enabled) != "boolean" or kind(script) != "text" or kind(language) != "text" or kind(glyph_capacity) != "number" {
+        yield ["ERR", "UIR-E030", "invalid text shaping descriptor"]
+    }
+    when script == "" or language == "" or glyph_capacity < 1 or glyph_capacity > 65536 or glyph_capacity % 1 != 0 {
+        yield ["ERR", "UIR-E031", "invalid shaping bounds or language tags"]
+    }
+    yield ["OK", ["harfbuzz", enabled, script, language, glyph_capacity, "host-font-fallback"]]
+}
+
+export craft native_host_descriptor(platform, implemented, native_window, dirty_present, event_pump) {
+    when kind(platform) != "text" or kind(implemented) != "boolean" or
+         kind(native_window) != "boolean" or kind(dirty_present) != "boolean" or
+         kind(event_pump) != "boolean" {
+        yield ["ERR", "UIR-E040", "invalid native host descriptor"]
+    }
+    when platform != "win32" and platform != "x11" and platform != "wayland" and platform != "cocoa" {
+        yield ["ERR", "UIR-E041", "unknown window host"]
+    }
+    when implemented and platform != "win32" and platform != "x11" {
+        yield ["ERR", "UIR-E042", "native host adapter is not implemented"]
+    }
+    when implemented and native_window and not event_pump {
+        yield ["ERR", "UIR-E043", "native window must have an event pump"]
+    }
+    yield ["OK", [platform, implemented, native_window, dirty_present, event_pump]]
+}
+
+export craft shader_pipeline_status(source_present, compiler_available, shader_compiled, pipeline_bound) {
+    when kind(source_present) != "boolean" or kind(compiler_available) != "boolean" or
+         kind(shader_compiled) != "boolean" or kind(pipeline_bound) != "boolean" {
+        yield ["ERR", "UIR-E060", "shader state flags must be boolean"]
+    }
+    when pipeline_bound and not shader_compiled {
+        yield ["ERR", "UIR-E061", "shader pipeline cannot be bound before compilation"]
+    }
+    yield ["OK", [source_present, compiler_available, shader_compiled, pipeline_bound,
+        "runtime-pipeline-binding-pending"]]
+}
+
+export craft effects_budget(max_pixels, max_graph_nodes, max_sigma, max_bytes) {
+    when kind(max_pixels) != "number" or kind(max_graph_nodes) != "number" or
+         kind(max_sigma) != "number" or kind(max_bytes) != "number" {
+        yield ["ERR", "UIR-E050", "effect budget values must be numeric"]
+    }
+    when max_pixels < 1 or max_pixels > 16777216 or max_graph_nodes < 1 or max_graph_nodes > 24 or
+         max_sigma < 0 or max_sigma > 32 or max_bytes < 1024 or max_bytes > 67108864 {
+        yield ["ERR", "UIR-E051", "effect graph exceeds bounded limits"]
+    }
+    yield ["OK", [max_pixels, max_graph_nodes, max_sigma, max_bytes]]
+}

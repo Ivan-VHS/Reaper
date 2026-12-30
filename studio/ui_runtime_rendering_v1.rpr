@@ -1,0 +1,45 @@
+# Reaper UI Runtime Rendering Contract v1.
+# Reaper owns declarative display/damage policy; native hosts own device APIs.
+
+export craft ui_runtime_display_scale_valid(scale_x, scale_y) {
+    when kind(scale_x) != "number" or kind(scale_y) != "number" {
+        yield false
+    }
+    yield scale_x >= 0.5 and scale_x <= 4 and scale_y >= 0.5 and scale_y <= 4
+}
+
+export craft ui_runtime_display_profile(scale_x, scale_y) {
+    when not ui_runtime_display_scale_valid(scale_x, scale_y) {
+        yield ["ERR", "UIR-E001", "device scale must be within 0.5x..4.0x"]
+    }
+    yield ["OK", ["logical-pixels", scale_x, scale_y,
+        "floor-origin-ceil-far-edge", "native-host-required"]]
+}
+
+export craft ui_runtime_damage_policy(region_limit) {
+    when kind(region_limit) != "number" or region_limit < 1 or region_limit > 64 or region_limit % 1 != 0 {
+        yield ["ERR", "UIR-E002", "damage region limit must be an integer from 1 through 64"]
+    }
+    yield ["OK", ["reaper.ui-runtime.damage.v1", region_limit,
+        "clip-to-viewport", "merge-overlap-and-touch", "overflow-to-full-viewport",
+        "host-controls-render-scheduling"]]
+}
+
+export craft ui_runtime_damage_rect_valid(rect, viewport) {
+    when kind(rect) != "list" or size(rect) != 4 or kind(viewport) != "list" or size(viewport) != 2 {
+        yield false
+    }
+    each value in rect {
+        when kind(value) != "number" { yield false }
+    }
+    each value in viewport {
+        when kind(value) != "number" { yield false }
+    }
+    when rect[0] < 0 or rect[1] < 0 or rect[2] <= 0 or rect[3] <= 0 {
+        yield false
+    }
+    when viewport[0] <= 0 or viewport[1] <= 0 {
+        yield false
+    }
+    yield rect[0] + rect[2] <= viewport[0] and rect[1] + rect[3] <= viewport[1]
+}

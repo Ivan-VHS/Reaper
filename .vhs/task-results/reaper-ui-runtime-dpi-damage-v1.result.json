@@ -1,0 +1,33 @@
+{
+  "checks": [
+    {
+      "command": "Reviewed the branch C17 source, public API, CMake wiring, Reaper contract and regression fixtures through the repository API.",
+      "id": "repository-source-review",
+      "status": "passed"
+    },
+    {
+      "command": "Not run locally: no usable checkout/compiler was available in this session; verify in GitHub Actions.",
+      "id": "native-ui-runtime-build",
+      "status": "skipped"
+    },
+    {
+      "command": "Not run locally; native-ui-runtime-v1 was registered with CTest.",
+      "id": "native-ui-runtime-ctest",
+      "status": "skipped"
+    },
+    {
+      "command": "Interpreter-backed unittest was added but not run locally.",
+      "id": "reaper-rendering-contract",
+      "status": "skipped"
+    }
+  ],
+  "observations": [
+    "Implemented additive C17 APIs for per-scene fractional X/Y device scale (0.5x..4.0x) and conservative floor-origin/ceil-far-edge conversion.",
+    "Added bounded logical-pixel damage tracking: viewport clipping, transitive overlap/touch coalescing, full-scene invalidation and safe full-viewport fallback after 64 regions.",
+    "Added a Reaper-language policy module and interpreter-backed conformance fixture; integrated native and Reaper tests into the root CMake build.",
+    "GPU submission, platform display discovery, native partial-frame painting and platform renderer adapters remain explicitly outside this implementation slice."
+  ],
+  "outcome": "partial",
+  "revision": "61e3e382cf8a9ecf11bfd7a3bb66df1b92e060b4",
+  "schema": "reaper.task-result.v1"
+}

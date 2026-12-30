@@ -168,9 +168,12 @@
       ],
       "manifest_sha256": "698992ec28a75c0920afd2643061bd5740761f1a283b0f0994a43dded70ae4d2",
       "observations": [
-        "Added an opt-in Clang/libFuzzer harness for the production C17 lexer, expression parser, complete-program parser and AST JSON writer, with a 1 MiB per-input cap.",
-        "Added seed corpus, ASan/UBSan instrumentation and CI budgets of 10,000 iterations for PR/push and 1,000,000 for scheduled runs.",
-        "PR #1144 remains draft until the instrumented build and fuzz workflow produce passing evidence."
+        "PR #1164 merged into main at merge commit 54cd4bd11207f8860a867e670edfb82f5612e953; the PR changed 10 files.",
+        "Main-branch source review confirms the canonical Reaper boundary: :: remains pipeline, ::: remains a reserved catalogue token, # remains a line comment, and no ::#tag or ::domain syntax was introduced.",
+        "ZDMO +- and -- are recognized as atomic two-character operators; =+ and =$= are atomic wrapper operators, with right-associative Pratt parsing.",
+        "Unsupported -+, |>, |>> and |=> sequences are rejected as complete lexical errors rather than split into shorter tokens.",
+        "No successful native, Python, or self-hosted test result is claimed; the relevant CI jobs were queued when this result was recorded, and the repository-quality workflow returned failure without job details.",
+        "The C17 lexer continues to allocate owned token text; the optional arena-backed AST parser is not a fully zero-allocation frontend."
       ],
       "outcome": "partial",
       "previous_hash": "e37d18ace5bc5eacb482171e1714fdf7651988d7b2946fa2ea179d9939fe6332",
@@ -254,153 +257,140 @@
     {
       "checks": [
         {
-          "command": "python -m unittest tests.test_result_runtime.ResultLanguageTests.test_zip_result_types_survive_direct_calls_and_pipelines_on_both_engines -v",
-          "id": "result-zip-static-typecheck",
-          "status": "unknown"
-        },
-        {
-          "command": "Python reference tree-walk and bytecode VM parity on tests/fixtures/result_zip_type_inference.rpr",
-          "id": "result-zip-treewalk-and-vm",
-          "status": "unknown"
-        },
-        {
-          "command": "C17 compiler-runtime unit target including INT64_MIN negation",
-          "id": "native-runtime-c17-negation",
-          "status": "unknown"
-        },
-        {
-          "command": "python -m unittest tests.test_native_compiler.NativeCompilerTests.test_native_negation_of_int64_min_fails_through_shared_runtime -v",
-          "id": "native-aot-negation-boundary",
-          "status": "unknown"
-        },
-        {
-          "command": "GitHub Actions run 51732440544: repository-quality.yml concluded failure; job detail endpoint returned an empty job list",
-          "id": "github-actions-repository-quality",
-          "status": "failed"
-        },
-        {
-          "command": "GitHub Actions run 51732439211: chatgpt-github-fabric-events.yml concluded failure; job detail endpoint returned an empty job list",
-          "id": "github-actions-fabric-events",
-          "status": "failed"
-        },
-        {
-          "command": "Brand Integrity, Repository completeness contract and Realization audit runs were queued when recorded",
-          "id": "github-actions-remaining-workflows",
-          "status": "unknown"
-        },
-        {
-          "command": "Verified the existing five-event SHA-256 chain and its declared head before appending this task",
-          "id": "task-journal-verification",
+          "command": "Reviewed the branch C17 source, public API, CMake wiring, Reaper contract and regression fixtures through the repository API.",
+          "id": "repository-source-review",
           "status": "passed"
+        },
+        {
+          "command": "Not run locally: no usable checkout/compiler was available in this session; verify in GitHub Actions.",
+          "id": "native-ui-runtime-build",
+          "status": "skipped"
+        },
+        {
+          "command": "Not run locally; native-ui-runtime-v1 was registered with CTest.",
+          "id": "native-ui-runtime-ctest",
+          "status": "skipped"
+        },
+        {
+          "command": "Interpreter-backed unittest was added but not run locally.",
+          "id": "reaper-rendering-contract",
+          "status": "skipped"
         }
       ],
-      "event_hash": "255733a1341e64466288b80f3cd0676f0ae8317790b6213eb0680b7ed2aca1ad",
+      "event_hash": "e2343cc001795dcc80a5fe102993d409151089cedbb6184e3a90de37ec8890aa",
       "insights": [
         "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
       ],
-      "manifest_sha256": "cd1a5eacc876c77bf252d47951343d6f1b2eb3a12799082096d3aa161b532d4d",
+      "manifest_sha256": "9d3b2d6deb5c60d2241389dae9d363411da9276730dd77485891c93e553ca842",
       "observations": [
-        "The existing Reaper repository already contains its reference interpreter, bytecode VM and native C17 AOT backend; this integration reuses them and adds no duplicate VM.",
-        "Static Result zip inference is improved for direct calls and the :: pipeline operator; a typed .rpr fixture exercises zip_ok and zip3_ok.",
-        "Generated C17 scalar arithmetic is routed through the shared checked compiler runtime; checked negation rejects INT64_MIN without mutating the output.",
-        "Full Python, C17 and generated-native regression suites have not yet been executed in this environment; their results remain unknown pending CI.",
-        "Two non-targeted GitHub Actions workflows returned failure and exposed no job details; the remaining queued workflow results are not yet known."
+        "Implemented additive C17 APIs for per-scene fractional X/Y device scale (0.5x..4.0x) and conservative floor-origin/ceil-far-edge conversion.",
+        "Added bounded logical-pixel damage tracking: viewport clipping, transitive overlap/touch coalescing, full-scene invalidation and safe full-viewport fallback after 64 regions.",
+        "Added a Reaper-language policy module and interpreter-backed conformance fixture; integrated native and Reaper tests into the root CMake build.",
+        "GPU submission, platform display discovery, native partial-frame painting and platform renderer adapters remain explicitly outside this implementation slice."
       ],
       "outcome": "partial",
       "previous_hash": "87a465aa6855b932e240240f96dca59c14a2e7eb53d4a170c796c3d4a36f7751",
       "primary_language": "reaper",
-      "primary_workstream": "language-engineering",
-      "recorded_at": "2026-12-25T05:33:06+00:00",
+      "primary_workstream": "domain-integration-engineering",
+      "recorded_at": "2026-12-25T05:51:33+00:00",
       "repository": "Ivan-VHS/Reaper",
-      "result_sha256": "ec60a42fa8070e4ee1f94884f3e4c523f22c1ff986b950d77fdd87bdc742e882",
-      "revision": "9ad851f9243fe36788dcfa9d526c20157c43df18",
+      "result_sha256": "f801f6e866cc328f675812a45b5e347d5bbfa0470a8264db0179ca078a6b6e68",
+      "revision": "61e3e382cf8a9ecf11bfd7a3bb66df1b92e060b4",
       "schema": "reaper.language-society-event.v1",
       "selected_languages": [
+        "reaper",
         "c",
-        "python",
-        "reaper"
+        "python"
       ],
       "sequence": 6,
-      "task_id": "reaper-result-zip-native-arithmetic-v1",
+      "task_id": "reaper-ui-runtime-dpi-damage-v1",
       "task_kind": "code"
     },
     {
       "checks": [
         {
-          "command": "python -m unittest tests.test_result_runtime.ResultLanguageTests.test_zip_result_types_survive_direct_calls_and_pipelines_on_both_engines -v",
-          "id": "result-zip-static-typecheck",
-          "status": "unknown"
-        },
-        {
-          "command": "Python reference tree-walk and bytecode VM parity on tests/fixtures/result_zip_type_inference.rpr",
-          "id": "result-zip-treewalk-and-vm",
-          "status": "unknown"
-        },
-        {
-          "command": "C17 compiler-runtime unit target including INT64_MIN negation",
-          "id": "native-runtime-c17-negation",
-          "status": "unknown"
-        },
-        {
-          "command": "python -m unittest tests.test_native_compiler.NativeCompilerTests.test_native_negation_of_int64_min_fails_through_shared_runtime -v",
-          "id": "native-aot-negation-boundary",
-          "status": "unknown"
-        },
-        {
-          "command": "GitHub Actions run 51732440544: repository-quality.yml concluded failure; job detail endpoint returned an empty job list",
-          "id": "github-actions-repository-quality",
-          "status": "failed"
-        },
-        {
-          "command": "GitHub Actions run 51732439211: chatgpt-github-fabric-events.yml concluded failure; job detail endpoint returned an empty job list",
-          "id": "github-actions-fabric-events",
-          "status": "failed"
-        },
-        {
-          "command": "Brand Integrity, Repository completeness contract and Realization audit runs were queued when recorded",
-          "id": "github-actions-remaining-workflows",
-          "status": "unknown"
-        },
-        {
-          "command": "Verified the existing five-event SHA-256 chain and its declared head before appending this task",
-          "id": "task-journal-verification",
+          "command": "Reviewed C17 filter, SVG, partial-render, GPU, X11/Win32, HarfBuzz APIs, CMake platform gates and Reaper policy.",
+          "id": "source-and-abi-review",
           "status": "passed"
+        },
+        {
+          "command": "Not run locally against the exact branch sources; CTest target native-ui-filters-v1 added.",
+          "id": "native-ui-filters-build",
+          "status": "skipped"
+        },
+        {
+          "command": "Not run locally against the exact branch sources; CTest target native-ui-svg-filter-v1 added.",
+          "id": "native-ui-svg-filter-build",
+          "status": "skipped"
+        },
+        {
+          "command": "Not run locally; optional Vulkan/Direct3D/Metal compilation and device discovery are gated by SDK/platform.",
+          "id": "native-ui-gpu-device-bootstrap",
+          "status": "skipped"
+        },
+        {
+          "command": "Not run locally; optional HarfBuzz package detection and fallback API added.",
+          "id": "native-ui-harfbuzz-shaping",
+          "status": "skipped"
+        },
+        {
+          "command": "Not run locally against the exact branch source; X11 host build and no-display CTest target added.",
+          "id": "native-ui-host-x11",
+          "status": "skipped"
+        },
+        {
+          "command": "Not run locally; Win32 HWND/message-pump backend is compiled only on Windows.",
+          "id": "native-ui-host-win32",
+          "status": "skipped"
+        },
+        {
+          "command": "Not run locally; glslc, dxc and xcrun compilation targets are created only when toolchains are available.",
+          "id": "ui-shader-compilation",
+          "status": "skipped"
+        },
+        {
+          "command": "Interpreter-backed unittest and CTest registration added; not run locally.",
+          "id": "reaper-ui-render-pipeline-v2-contract",
+          "status": "skipped"
         }
       ],
-      "event_hash": "b603c134cbb92abad83f53a05be33e7d6bded866173bf66ec5b55ae45e70090f",
+      "event_hash": "be841cd303cb5b12942aa466ba79c4e5c3e4f0de6754fc91ec233209bc863937",
       "insights": [
-        "Recurring failure: check 'github-actions-fabric-events' failed 2 times in the latest 7 task records; investigate before changing a language profile.",
-        "Recurring failure: check 'github-actions-repository-quality' failed 2 times in the latest 7 task records; investigate before changing a language profile."
+        "No repeated pattern is established yet; retain the partial implementation and gather CI evidence before promoting backend maturity."
       ],
-      "manifest_sha256": "cd1a5eacc876c77bf252d47951343d6f1b2eb3a12799082096d3aa161b532d4d",
+      "manifest_sha256": "dd49ef79536ad9f4bbf20e58ec48ec5eefcf4d81c276fd8760405e2fb2dc85d2",
       "observations": [
-        "The existing Reaper repository already contains its reference interpreter, bytecode VM and native C17 AOT backend; this integration reuses them and adds no duplicate VM.",
-        "Static Result zip inference now preserves payload and error types for direct calls and the :: pipeline operator, using Reaper's canonical nested generic syntax such as Result<List<Float>, Text>.",
-        "Generated C17 scalar arithmetic now delegates to shared checked runtime helpers; checked negation rejects INT64_MIN without mutating the output.",
-        "The native AOT regression source was corrected to use actual newline escapes, and the generic List type spelling was corrected before final review.",
-        "Full Python, C17 and generated-native regression suites have not yet been executed in this environment; their results remain unknown pending CI.",
-        "Repository-quality and fabric-events workflow runs completed as failures with empty job lists; targeted compiler and source-policy workflows remain queued."
+        "The partial renderer uses a separate ABI, clears and clips dirty regions, redraws only intersecting retained-scene nodes, and clears damage only after a successful frame.",
+        "Added a bounded CPU RGBA8 filter graph with Gaussian blur, color matrix, offset, flood, Porter-Duff composition, blend modes, alpha/luminance masks and SourceAlpha; intermediate memory is capped at 64 MiB.",
+        "Added a strict SVG filter subset parser for Gaussian blur, matrix-only color matrix, offset, flood, composite and blend. DTDs, entities, scripts and external URLs are rejected; this is not a complete SVG 2.0 renderer.",
+        "Added X11 and Win32 native window/event/presentation adapters. Wayland and Cocoa are not implemented.",
+        "Added optional Vulkan, D3D11, D3D12 and Metal device/queue bootstrap code plus GLSL/HLSL/Metal shader assets. Runtime swapchains, rendering/compute pipelines and shader dispatch are not implemented; this is not yet a GPU compositor.",
+        "Added optional HarfBuzz shaping with explicit backend-unavailable behavior when the dependency is absent; font rasterization and native IME integration remain separate."
       ],
       "outcome": "partial",
-      "previous_hash": "255733a1341e64466288b80f3cd0676f0ae8317790b6213eb0680b7ed2aca1ad",
+      "previous_hash": "e2343cc001795dcc80a5fe102993d409151089cedbb6184e3a90de37ec8890aa",
       "primary_language": "reaper",
-      "primary_workstream": "language-engineering",
-      "recorded_at": "2026-12-25T05:35:41+00:00",
+      "primary_workstream": "domain-integration-engineering",
+      "recorded_at": "2026-12-25T06:19:19+00:00",
       "repository": "Ivan-VHS/Reaper",
-      "result_sha256": "31438a1e6e1b863718ae555ffb970b4528e2c125795120b253da364ffeb17ba4",
-      "revision": "40ea4d416365402e5345d5968fb55e737c0e44a2",
+      "result_sha256": "ef542eaba54cc3661da1d13430aea94d926bb651a4f78b757abfc226127ff1f0",
+      "revision": "b334f7fc94fcb1b58ec3d3e1c97c002455064d08",
       "schema": "reaper.language-society-event.v1",
       "selected_languages": [
+        "reaper",
         "c",
-        "python",
-        "reaper"
+        "objective-c",
+        "glsl",
+        "hlsl",
+        "metal",
+        "python"
       ],
       "sequence": 7,
-      "task_id": "reaper-result-zip-native-arithmetic-v1",
+      "task_id": "reaper-ui-render-pipeline-v2",
       "task_kind": "code"
     }
   ],
-  "head_hash": "b603c134cbb92abad83f53a05be33e7d6bded866173bf66ec5b55ae45e70090f",
+  "head_hash": "be841cd303cb5b12942aa466ba79c4e5c3e4f0de6754fc91ec233209bc863937",
   "schema": "reaper.language-society-journal.v1",
   "version": 1
 }
