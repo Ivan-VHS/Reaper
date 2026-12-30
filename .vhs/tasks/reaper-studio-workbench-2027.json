@@ -1,0 +1,18 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-studio-workbench-2027",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "reaper",
+    "c",
+    "python",
+    "javascript",
+    "css",
+    "json",
+    "markdown"
+  ],
+  "rationale": "The Studio application view is canonical Reaper source. JavaScript and CSS are reproducibly generated browser-host artifacts; C17 owns bounded host/WASM mechanisms and Python remains the reference-runtime build/test path."
+}
