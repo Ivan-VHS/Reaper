@@ -34,12 +34,14 @@ def _validate_span(span: Any) -> None:
         return
     if not isinstance(span, Mapping):
         raise DiagnosticContractError("diagnostic span must be an object")
-    if "start" in span or "end" in span:
-        start, end = span.get("start"), span.get("end")
+    has_start = "start" in span
+    has_end = "end" in span
+    if has_start != has_end:
+        raise DiagnosticContractError("diagnostic span offsets must include both start and end")
+    if has_start:
+        start, end = span["start"], span["end"]
         if type(start) is not int or type(end) is not int:
-            raise DiagnosticContractError(
-                "diagnostic span offsets require an integer start/end pair"
-            )
+            raise DiagnosticContractError("diagnostic span offsets must be integers")
         if start < 0 or end < start:
             raise DiagnosticContractError("diagnostic span offsets are invalid")
     if "range" in span:

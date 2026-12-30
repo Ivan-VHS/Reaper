@@ -2,6 +2,7 @@ from __future__ import annotations
 import unittest
 from reaper.diagnostic_catalog import diagnose_exception, diagnostic_definitions, explain_diagnostic
 from reaper.errors import LexError, ParseError, ExecutionLimitError
+from reaper.diagnostic_contract import DiagnosticContractError, validate_diagnostic
 
 class DiagnosticCatalogTests(unittest.TestCase):
     def test_registry_codes_are_unique_and_stable(self):
@@ -42,6 +43,29 @@ class DiagnosticCatalogTests(unittest.TestCase):
         self.assertIn("capability", missing["help"])
         self.assertIn("effects(...)", undeclared["help"])
         self.assertIn("контракт", undeclared["summary"])
+
+    def test_diagnostic_contract_rejects_incomplete_or_non_integer_offsets(self):
+        base = {"code": "RPR-E0998", "severity": "error", "message": "invalid span"}
+        invalid_spans = (
+            {"start": 4},
+            {"end": 8},
+            {"start": "4", "end": 8},
+            {"start": 4, "end": False},
+            {"start": -1, "end": 2},
+            {"start": 9, "end": 8},
+        )
+        for span in invalid_spans:
+            with self.subTest(span=span), self.assertRaises(DiagnosticContractError):
+                validate_diagnostic({**base, "span": span})
+
+    def test_diagnostic_contract_accepts_ordered_integer_offsets(self):
+        record = validate_diagnostic({
+            "code": "RPR-E0997",
+            "severity": "warning",
+            "message": "valid span",
+            "span": {"start": 3, "end": 7},
+        })
+        self.assertEqual(record.span, {"start": 3, "end": 7})
 
     def test_lexer_and_budget_errors_have_distinct_codes(self):
         self.assertEqual(diagnose_exception(LexError("bad token")).code, "RPR-E0001")
