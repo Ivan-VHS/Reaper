@@ -146,11 +146,13 @@ static int slot_kind_matches(
     if (kind == REAPER_MACHINE_IR_X64_VALUE_I64)
         return instruction_is_i64(instruction) ||
                (instruction->opcode == REAPER_MACHINE_IR_X64_OP_COPY_SLOT &&
-                slot_kind_matches(module, instruction->lhs_slot, kind));
+                instruction->lhs_slot < slot &&
+                module->instructions[instruction->lhs_slot].value_kind == kind);
     if (kind == REAPER_MACHINE_IR_X64_VALUE_U32)
         return instruction_is_u32(instruction) ||
                (instruction->opcode == REAPER_MACHINE_IR_X64_OP_COPY_SLOT &&
-                slot_kind_matches(module, instruction->lhs_slot, kind));
+                instruction->lhs_slot < slot &&
+                module->instructions[instruction->lhs_slot].value_kind == kind);
     return 0;
 }
 int reaper_machine_ir_x64_verify(
@@ -183,6 +185,20 @@ int reaper_machine_ir_x64_verify(
         const ReaperMachineIrX64Instruction *instruction =
             &module->instructions[i];
         const ReaperSourceFile *source_file = NULL;
+        for (size_t prior = 0u; prior < i; ++prior) {
+            if (module->instructions[prior].value_id == instruction->value_id) {
+                (void)reject(error, REAPER_MACHINE_IR_X64_INVALID_ARGUMENT,
+                             i, instruction->source_span_id,
+                             "Machine IR value identities must be unique");
+                return 0;
+            }
+        }
+        if (instruction->value_id == REAPER_TIR_NO_ID) {
+            (void)reject(error, REAPER_MACHINE_IR_X64_INVALID_ARGUMENT,
+                         i, instruction->source_span_id,
+                         "Machine IR value identity cannot use the no-value sentinel");
+            return 0;
+        }
         const ReaperSpan *span = NULL;
         if (instruction->destination_slot != i ||
             instruction->source_span_id == REAPER_TIR_NO_ID ||
