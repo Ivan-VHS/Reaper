@@ -69,7 +69,31 @@ class ReaperApplicationSuiteTests(unittest.TestCase):
             "gpu_temp_c": 90, "cpu_load_pct": 25, "vram_free_mb": 4096,
         }})["result"]
         self.assertEqual(result["profile"]["preset"], "thermal_safe")
+        self.assertEqual(result["profile"]["fps_cap"], 60)
+        self.assertEqual(result["profile"]["reason"], "gpu_temperature_above_85c")
         self.assertFalse(result["applied"])
+
+    def test_game_tuner_reaper_policy_preserves_threshold_boundaries(self):
+        thermal_boundary = run_app("game_tuner", {"hardware": {
+            "gpu_temp_c": 85.0, "cpu_load_pct": 80.0, "vram_free_mb": 1024.0,
+        }})["result"]
+        self.assertEqual(thermal_boundary["profile"]["preset"], "ultra_low_latency")
+
+        thermal = run_app("game_tuner", {"hardware": {
+            "gpu_temp_c": 85.01, "cpu_load_pct": 0, "vram_free_mb": 4096,
+        }})["result"]
+        self.assertEqual(thermal["profile"]["preset"], "thermal_safe")
+
+        pressure = run_app("game_tuner", {"hardware": {
+            "gpu_temp_c": 70, "cpu_load_pct": 80.01, "vram_free_mb": 1023.99,
+        }})["result"]
+        self.assertEqual(pressure["profile"]["preset"], "balanced_low_vram")
+        self.assertEqual(pressure["profile"]["fps_cap"], 90)
+
+        vram_boundary = run_app("game_tuner", {"hardware": {
+            "gpu_temp_c": 70, "cpu_load_pct": 81, "vram_free_mb": 1024,
+        }})["result"]
+        self.assertEqual(vram_boundary["profile"]["preset"], "ultra_low_latency")
 
     def test_table_cleaner_uses_decimal_strings_and_stable_sku_dedup(self):
         result = run_app("table_cleaner", {"rows": [

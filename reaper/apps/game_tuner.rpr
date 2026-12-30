@@ -1,0 +1,27 @@
+# Reaper-native game resource recommendation policy.
+# Hardware access and application are deliberately outside this module.
+# The host adapter supplies three validated numeric readings.
+
+craft recommend_profile(gpu_temp_c, cpu_load_pct, vram_free_mb) {
+    when kind(gpu_temp_c) != "number" or
+         kind(cpu_load_pct) != "number" or
+         kind(vram_free_mb) != "number" {
+        yield ["ERR", "RPR-GT-0001", "hardware readings must be numeric"]
+    }
+    when gpu_temp_c < -20.0 or gpu_temp_c > 150.0 or
+         cpu_load_pct < 0.0 or cpu_load_pct > 100.0 or
+         vram_free_mb < 0.0 {
+        yield ["ERR", "RPR-GT-0002", "hardware reading is outside its accepted bounds"]
+    }
+
+    when gpu_temp_c > 85.0 {
+        yield ["thermal_safe", 60, "normal", "gpu_temperature_above_85c"]
+    }
+    when cpu_load_pct > 80.0 and vram_free_mb < 1024.0 {
+        yield ["balanced_low_vram", 90, "high", "cpu_pressure_and_low_free_vram"]
+    }
+    yield ["ultra_low_latency", 144, "normal", "no_guardrail_threshold_triggered"]
+}
+
+make profile := recommend_profile(gpu_temp_c, cpu_load_pct, vram_free_mb)
+emit "REAPER_GAME_TUNER:PASS"
