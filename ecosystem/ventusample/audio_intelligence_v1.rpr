@@ -196,47 +196,44 @@ export craft assist_profile_valid(profile) {
     yield true
 }
 
-export craft assist_profile_admission(profile, user_confirmed) {
+export craft assist_profile_admission(profile) {
     when not assist_profile_valid(profile) { yield "deny-invalid-assist-profile" }
-    when kind(user_confirmed) != "boolean" { yield "deny-invalid-authority" }
-    when user_confirmed != true { yield "deny-user-approval" }
     yield "dispatch-local-offline-enhancement"
 }
 
-export craft export_admission(profile, destination_local, user_confirmed) {
+export craft export_admission(profile, destination_local, render_requested) {
     when not export_profile_valid(profile) { yield "deny-invalid-export-profile" }
-    when kind(destination_local) != "boolean" or kind(user_confirmed) != "boolean" {
-        yield "deny-invalid-authority"
+    when kind(destination_local) != "boolean" or kind(render_requested) != "boolean" {
+        yield "deny-invalid-export-request"
     }
     when destination_local != true { yield "deny-external-destination" }
-    when user_confirmed != true { yield "deny-user-approval" }
+    when render_requested != true { yield "deny-render-not-user-initiated" }
     yield "dispatch-local-export"
 }
 
-export craft candidate_review(baseline, candidate) {
+export craft candidate_conformance(baseline, candidate) {
     when not audio_snapshot_valid(baseline) or not audio_snapshot_valid(candidate) {
-        yield "reject-invalid-snapshot"
+        yield "BLOCKED_INVALID_SNAPSHOT"
     }
     when baseline[2] != candidate[2] or baseline[3] != candidate[3] or
          baseline[4] != candidate[4] or baseline[18] != candidate[18] {
-        yield "reject-render-identity-mismatch"
+        yield "BLOCKED_RENDER_IDENTITY_MISMATCH"
     }
     when candidate[5] > 0 or candidate[6] > -1.0 or candidate[10] > -60.0 or
          (candidate[3] == 2 and candidate[15] < -0.1) {
-        yield "reject-safety-gate"
+        yield "BLOCKED_SIGNAL_SAFETY"
     }
     when candidate[5] > baseline[5] + 0.25 or candidate[6] > baseline[6] + 0.25 {
-        yield "reject-signal-regression"
+        yield "BLOCKED_SIGNAL_REGRESSION"
     }
-    yield "ready-for-a-b-review"
+    yield "PASS"
 }
 
-export craft candidate_promotion(baseline, candidate, human_approved) {
-    make review := candidate_review(baseline, candidate)
-    when review != "ready-for-a-b-review" { yield "deny-candidate-review" }
-    when kind(human_approved) != "boolean" { yield "deny-invalid-authority" }
-    when human_approved != true { yield "hold-for-human-audition" }
-    yield "approve-local-profile-promotion"
+export craft candidate_promotion(baseline, candidate) {
+    when candidate_conformance(baseline, candidate) != "PASS" {
+        yield "BLOCKED_CANDIDATE_CONFORMANCE"
+    }
+    yield "AUTO_PROMOTE_LOCAL_PROFILE"
 }
 
 # Creative genre guidance. Values are advisory and never silently write a preset.
@@ -271,19 +268,19 @@ export craft generation_style_assist_valid(profile) {
 }
 
 # Reuse the shared Reaper audio-shell admission contract for VST3 metadata.
-# This validates review/locality/real-time constraints; it does not load a DLL.
+# This validates machine-verification/locality/real-time constraints; it does not load a DLL.
 export craft plugin_chain_admission(plugins) {
     when kind(plugins) != "list" or size(plugins) > 32 { yield "deny-invalid-plugin-list" }
     each plugin in plugins {
-        when audio["plugin_admission"](plugin) != "admit-reviewed-local-plugin" {
-            yield "deny-unreviewed-or-unsafe-plugin"
+        when audio["plugin_admission"](plugin) != "admit-verified-local-plugin" {
+            yield "deny-unverified-or-unsafe-plugin"
         }
     }
-    yield "admit-reviewed-local-plugin-chain"
+    yield "admit-verified-local-plugin-chain"
 }
 
 export craft vst3_plugin_admission(plugin, callback_profile) {
     make plugin_result := audio["plugin_admission"](plugin)
-    when plugin_result != "admit-reviewed-local-plugin" { yield plugin_result }
+    when plugin_result != "admit-verified-local-plugin" { yield plugin_result }
     yield audio["audio_callback_admission"](callback_profile)
 }
