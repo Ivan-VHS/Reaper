@@ -46,7 +46,7 @@ assert(not assist.quality_gate_passes(current_candidate, problem_report),
 assert(assist.propose_quality_iteration(current_candidate, problem_report, 0)[0]
     == "AUTO_NEXT_CANDIDATE", "safe bounded corrections advance automatically")
 assert(assist.propose_quality_iteration(current_candidate, problem_report, 0)[0]
-    == "AUTO_NEXT_CANDIDATE", "bounded automatic candidate generation never waits for a reviewer")
+    == "AUTO_NEXT_CANDIDATE", "bounded automatic candidate generation never waits for external approval")
 assert(assist.propose_quality_iteration(current_candidate, problem_report, 6)[0]
     == "BLOCKED", "refinement is bounded to six automatic iterations")
 assert(assist.admit_ai_suggestion(local_model_request, valid_suggestion)
