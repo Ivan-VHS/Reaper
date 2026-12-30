@@ -167,8 +167,8 @@ static void surface_set(SpatialSurface *surface, float x, float y,
     surface->height = height;
     surface->depth = depth;
     surface->z_order = z_order;
-    surface->radius = radius;
-    surface->bevel = bevel;
+    surface->radius = fminf(radius, fminf(width, height) * 0.44f);
+    surface->bevel = fminf(bevel, fminf(depth * 0.44f, surface->radius * 0.44f));
     surface->shadow = shadow;
     surface->opacity = opacity;
     surface->segments = 6u;
@@ -183,12 +183,12 @@ static size_t build_scene(const ReaperStudioSpatialRenderer *renderer,
     const float margin = fmaxf(5.0f, width * 0.008f);
     const float top = fmaxf(18.0f, height * 0.064f);
     const float bottom = height - fmaxf(12.0f, height * 0.035f);
-    const float tree_width = fminf(width * 0.20f, 76.0f);
-    const float inspector_width = fminf(width * 0.19f, 74.0f);
+    const float tree_width = fminf(width * 0.14f, 200.0f);
+    const float inspector_width = fminf(width * 0.14f, 200.0f);
     const float center_left = tree_width + margin + 2.0f;
     const float center_right = width - inspector_width - margin - 2.0f;
     const float center_width = fmaxf(64.0f, center_right - center_left);
-    const float output_height = fminf(height * 0.25f, 70.0f);
+    const float output_height = fminf(height * 0.25f, 240.0f);
     const float editor_height = fmaxf(55.0f, bottom - top - output_height - 6.0f);
     const float parallax = frame->reduced_motion ? 0.0f : 2.7f;
     const float px = ((float)clamp_float((float)frame->pointer_x, 0.0f, 1.0f) - 0.5f) * parallax;
@@ -235,10 +235,10 @@ static size_t build_scene(const ReaperStudioSpatialRenderer *renderer,
     /* Reaper signal-yellow action islands. Hover changes the real mesh depth,
        emissive channel and soft-shadow envelope, not just a flat tint. */
     for (i = 0u; i < SPATIAL_BUTTON_COUNT; ++i) {
-        const float bx = margin + 3.0f + (float)i * 28.0f;
+        const float bx = margin + 3.0f + (float)i * 47.0f;
         const float by = 4.5f;
-        const float bw = 24.0f;
-        const float bh = fmaxf(8.0f, top - 11.0f);
+        const float bw = 40.0f;
+        const float bh = fmaxf(8.0f, top - 6.0f);
         const float pointer_x = (float)frame->pointer_x * width;
         const float pointer_y = (float)frame->pointer_y * height;
         const int hovered = pointer_x >= bx && pointer_x <= bx + bw &&
@@ -299,7 +299,8 @@ static void draw_shadow(ReaperStudioSpatialRenderer *renderer,
             const float outside = sqrtf(ox * ox + oy * oy) +
                 fminf(fmaxf(qx, qy), 0.0f) - radius;
             const float distance = fmaxf(outside, 0.0f);
-            const float alpha = expf(-(distance * distance) * inverse_sigma) * surface->shadow * 0.38f;
+            const float alpha = outside < 0.0f ? 0.0f :
+                expf(-(distance * distance) * inverse_sigma) * surface->shadow * 0.38f;
             const size_t pixel = (size_t)y * renderer->width + (size_t)x;
             const size_t color_index = pixel * 3u;
             renderer->color[color_index] *= 1.0f - alpha * 0.72f;
