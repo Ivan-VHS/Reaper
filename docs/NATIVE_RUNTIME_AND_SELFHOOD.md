@@ -16,9 +16,16 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-The current native execution contract is deliberately bounded:
+The scalar `--eval`/legacy native-expression contract remains deliberately
+bounded:
 
 - Integer literals, parentheses, unary `+` and `-`, and binary `+`, `-`, `*`, `/` are executable.
+
+A separate verified HIR/MIR/LIR-to-DABI64 module path now executes a wider,
+bounded source profile through `reaper-c --run-dabi64-program`. Its exact
+functions, collections, UTF-8 text, iterator, CFG, ownership and fail-closed
+boundaries are documented in
+[DABI64_LIR_RUNTIME_V1.md](DABI64_LIR_RUNTIME_V1.md).
 - Arithmetic is signed 64-bit integer arithmetic. Overflow and division by zero fail explicitly; output values are not changed on failure.
 - Identifiers, calls, collection values, declarations, control flow, floating-point execution and external effects are not part of this native slice yet.
 - The lexer and parser can recognize a wider syntax than the native lowering/execution path. Recognition is not a claim of executable semantics.
