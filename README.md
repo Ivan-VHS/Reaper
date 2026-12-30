@@ -1,5 +1,7 @@
 # Reaper: Flow-First Programming Language
 
+**Windows release trust:** Reaper Studio tagged releases can Authenticode-sign the Windows application and setup installer. The release workflow retains its GitHub provenance attestation. See [release trust guidance](docs/RELEASE_TRUST.md); this does not bypass SmartScreen or antivirus scanning.
+
 > **Project Atlas:** [Interactive module explorer](PROJECT_ATLAS.html) · [Architecture map](PROJECT_ATLAS.md) · [Control Center](control-center/index.html)
 
 
