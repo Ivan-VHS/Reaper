@@ -291,7 +291,6 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
                 "size_bytes": size_bytes,
                 "local_effects": module["local_effects"],
                 "imports": module["imports"],
-                "exports": module["exports"],
                 "diagnostics": module["diagnostics"],
                 "ok": module["ok"],
             }
@@ -383,6 +382,36 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         ).encode("utf-8")
     ).hexdigest()
 
+    def module_id(filename: str) -> str:
+        path = Path(filename)
+        if _inside(path, root):
+            return path.relative_to(root).as_posix()
+        return "reaper-stdlib/" + path.relative_to(package_stdlib).as_posix()
+
+    module_ids = {filename: module_id(filename) for filename in all_modules}
+    modules = []
+    edges = []
+    for filename, record in sorted(all_modules.items()):
+        identifier = module_ids[filename]
+        imports = [
+            module_ids[target]
+            for target in record["imports"]
+            if target in module_ids
+        ]
+        modules.append({
+            "path": identifier,
+            "source_sha256": record["source_sha256"],
+            "size_bytes": record["size_bytes"],
+            "local_effects": sorted(record["local_effects"]),
+            "imports": sorted(imports),
+            "diagnostics": record["diagnostics"],
+            "ok": record["ok"],
+        })
+        edges.extend(
+            {"from": identifier, "to": target}
+            for target in imports
+        )
+
     return {
         "schema": REPORT_SCHEMA,
         "project": document["_resolved_name"],
@@ -394,7 +423,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
-        "modules": graph_payload["modules"],
+        "modules": modules,
+        "edges": sorted(edges, key=lambda edge: (edge["from"], edge["to"])),
         "errors": errors,
     }
 
@@ -415,7 +445,27 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
-    args = parser.parse_args(arguments)
+    hub = commands.add_parser(
+        "hub", help="create a unified project overview and offline HTML dashboard"
+    )
+    hub.add_argument("path", nargs="?", type=Path, default=Path("."))
+    hub.add_argument("--json", action="store_true", help="emit the complete Project Hub report")
+    hub.add_argument(
+        "--html", nargs="?", const="",
+        help="write an offline HTML dashboard (default: .reaper/project-hub.html)",
+    )
+    args = parser.parse_args(argv)
+
+    if args.command == "hub":
+        from .project_hub import main as hub_main
+        forwarded = [str(args.path)]
+        if args.json:
+            forwarded.append("--json")
+        if args.html is not None:
+            forwarded.append("--html")
+            if args.html:
+                forwarded.append(args.html)
+        return hub_main(forwarded)
 
     try:
         report = check_project(args.manifest)

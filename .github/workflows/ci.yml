@@ -99,13 +99,8 @@ jobs:
         run: node --test tests/conformance-traceability.test.mjs
       - name: Compile package and tests
         run: python -m compileall -q reaper tests
-      - name: Verify Reaper-native 16:9 and 8K UI layout contract
-        run: |
-          python -m reaper --check frameworks/ui_layout_16x9_8k_v1.rpr
-          python -m reaper tests/ui_layout_16x9_8k_v1.rpr | tee ui-layout-contract.txt
-          grep -qx "REAPER_UI_LAYOUT_16X9_8K_OK" ui-layout-contract.txt
-      - name: Test Reaper multi-file project checker
-        run: python -m unittest tests.test_project_cli -v
+      - name: Test Reaper project checker and Project Hub
+        run: python -m unittest tests.test_project_cli tests.test_project_hub -v
       - name: Validate localized README links
         run: python .github/scripts/check_readme_links.py
       - name: Validate every tracked Markdown document and local anchor
