@@ -52,7 +52,7 @@
     "CMakeLists.txt",
     "Makefile",
     "pyproject.toml",
-    "applications/chatgpt_code_helper/native/CMakeLists.txt",
+    "applications/vhs_agent_code_helper/native/CMakeLists.txt",
     "editors/vscode/package.json",
     "modules/polyglot/CMakeLists.txt",
     "native/compute/CMakeLists.txt",
@@ -65,7 +65,7 @@
     "tests/graphics_minimums_conformance.rpr",
     "modules/polyglot/tests/test_polyglot.c",
     "native/compute/tests/test_compute.c",
-    "applications/chatgpt_code_helper/tests/conformance.rpr"
+    "applications/vhs_agent_code_helper/tests/conformance.rpr"
   ],
   "verification_state": "tree-inventory-only; dependency-graph-and-build-target-audit-required",
   "implementation_refactor_state": "not-performed-in-this-change",
