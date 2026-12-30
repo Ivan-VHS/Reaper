@@ -1156,11 +1156,16 @@ static ReaperDabiStatus builtin_call(
             return REAPER_DABI_TYPE_ERROR;
         return reaper_dabi_array_get(runtime, &arguments[0], 0U, result);
     }
-    case REAPER_DABI_LIR_BUILTIN_REST:
+    case REAPER_DABI_LIR_BUILTIN_REST: {
+        uint64_t count = 0U;
         if (argument_count != 1U ||
             arguments[0].tag != REAPER_DABI_TAG_ARRAY)
             return REAPER_DABI_TYPE_ERROR;
-        return array_copy(runtime, &arguments[0], result, 1U);
+        status = reaper_dabi_array_length(&arguments[0], &count);
+        if (status != REAPER_DABI_OK) return status;
+        return array_copy(runtime, &arguments[0], result,
+            count == 0U ? 0U : 1U);
+    }
     case REAPER_DABI_LIR_BUILTIN_SUM: {
         uint64_t count = 0U;
         int64_t total = 0;
