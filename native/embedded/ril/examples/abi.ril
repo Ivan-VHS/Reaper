@@ -1,0 +1,19 @@
+module abi_demo
+
+# External declarations use the platform C ABI. No handwritten call sequence needed.
+extern fn abs(value: i32) -> i32
+
+fn main() -> i32 {
+entry:
+    %negative = const i32 -7
+    %magnitude = call i32 @abs(%negative)
+    %expected = const i32 7
+    %same = icmp eq %magnitude, %expected
+    %pass = const i32 0
+    %fail = const i32 1
+    cbr %same, success, failure
+success:
+    ret %pass
+failure:
+    ret %fail
+}

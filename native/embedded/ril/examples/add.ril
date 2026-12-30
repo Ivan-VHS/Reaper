@@ -1,0 +1,24 @@
+module add_demo
+
+# The source expresses machine-level work without naming physical registers.
+fn add(a: i64, b: i64) -> i64 {
+entry:
+    %sum = add %a, %b
+    ret %sum
+}
+
+fn main() -> i32 {
+entry:
+    %left = const i64 19
+    %right = const i64 23
+    %result = call i64 @add(%left, %right)
+    %expected = const i64 42
+    %ok = icmp eq %result, %expected
+    %zero = const i32 0
+    %one = const i32 1
+    cbr %ok, success, failure
+success:
+    ret %zero
+failure:
+    ret %one
+}
