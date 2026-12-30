@@ -69,7 +69,7 @@ The Reaper-authored VM creates isolated value and memory-slot tables per call fr
 
 - `max_steps` must be a positive integer.
 - `max_outputs` must be a non-negative integer.
-- `max_call_depth` must be between 1 and 64 frames. The main function occupies one frame.
+- `max_call_depth` must be between 0 and 64 nested calls. The entry function starts at depth zero; the limit counts calls below it.
 - `max_collection_items` must be between 0 and 4096, matching the current verified fixed-array IR ceiling.
 
 `kernel_run_with_limits` and `vm_execute_with_limits` accept the versioned record. The original `kernel_run`, `vm_execute` and `vm_run_function` entry points remain available and preserve the v2 result envelope; their compatibility policy uses a 64-frame call ceiling and 4096 items. Invalid limits fail before IR execution. The VM reports separate step, output, depth and collection-limit errors. Array reads continue to check bounds.
