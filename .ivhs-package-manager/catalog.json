@@ -30,7 +30,7 @@
     },
     {
       "id": "reaper-studio",
-      "name": "Reaper Studio",
+      "name": "Clo Reaper Studio",
       "type": "application",
       "description": "Desktop IDE entry point and desktop host module.",
       "sources": [
