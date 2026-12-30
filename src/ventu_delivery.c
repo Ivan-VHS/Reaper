@@ -743,7 +743,13 @@ bool reaper_ventu_build_policy_evidence(
     evidence->rights_and_destination_valid = rights;
     evidence->human_review_complete = evidence->human_review_complete && human_review;
 
-    if (report->result == REAPER_VENTU_RESULT_FAIL || report->error_count > 0u) {
+    if (report->result == REAPER_VENTU_RESULT_FAIL || report->error_count > 0u ||
+        report->assets_checked != pack->asset_count ||
+        !evidence->manifest_sha256_valid ||
+        !evidence->all_asset_sha256_valid ||
+        !evidence->format_and_metadata_match ||
+        !evidence->kind_specific_structure_valid ||
+        !evidence->rights_and_destination_valid) {
         evidence->result = REAPER_VENTU_RESULT_FAIL;
     } else if (report->result == REAPER_VENTU_RESULT_HOLD ||
                report->hold_count > 0u ||
