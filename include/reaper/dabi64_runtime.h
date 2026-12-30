@@ -114,7 +114,8 @@ typedef enum ReaperDabiCallId {
     REAPER_DABI_CALL_EMIT,
     REAPER_DABI_CALL_FILE_OPEN,
     REAPER_DABI_CALL_FILE_READ,
-    REAPER_DABI_CALL_FILE_CLOSE
+    REAPER_DABI_CALL_FILE_CLOSE,
+    REAPER_DABI_CALL_FILE_WRITE
 } ReaperDabiCallId;
 
 typedef struct ReaperDabiCallDescriptor {
@@ -217,6 +218,12 @@ ReaperDabiStatus reaper_dabi_file_read(
     const ReaperDabiValue *handle,
     uint64_t capacity,
     ReaperDabiValue *output
+);
+ReaperDabiStatus reaper_dabi_file_write(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiValue *handle,
+    const ReaperDabiValue *bytes,
+    uint64_t *written
 );
 ReaperDabiStatus reaper_dabi_file_close(
     ReaperDabiRuntime *runtime,
