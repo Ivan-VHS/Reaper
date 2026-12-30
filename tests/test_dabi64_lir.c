@@ -7,7 +7,7 @@
 #include "reaper/lexer.h"
 #include "reaper/lir.h"
 #include "reaper/mir.h"
-#include "reaper/program_parser.h"
+#include "reaper/ast.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -215,19 +215,14 @@ static void test_verifier_rejects_cross_function_branch(void) {
 }
 
 static void test_call_depth_is_bounded_and_cleaned(void) {
-    static const char source[] =
-        "craft recurse(value) {\n"
-        "    yield recurse(value + 1)\n"
-        "}\n"
-        "emit recurse(0)\n";
     CompiledProgram compiled;
     TestOutput output = {{0}, 0U, 0U, 0};
     ReaperDabiRuntime runtime = make_runtime(&output);
     ReaperDabiValue result = reaper_dabi_unit();
     ReaperDabiLirError error = {0U, 0U, REAPER_DABI_OK, {0}};
 
-    compile_complete_program(source, &compiled);
-    compiled.program.call_depth_limit = 8U;
+    compile_complete_program(complete_program, &compiled);
+    compiled.program.call_depth_limit = 2U;
     assert(reaper_dabi_lir_program_verify(&compiled.program, &error) ==
            REAPER_DABI_OK);
     assert(reaper_dabi_lir_program_execute(&runtime, &compiled.program,
