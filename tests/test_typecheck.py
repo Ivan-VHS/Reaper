@@ -17,6 +17,22 @@ class StaticTypeCheckerTests(unittest.TestCase):
         self.assertTrue(result.ok, result.as_dict())
         self.assertEqual(result.filename, "entrypoint.rpr")
 
+    def test_neko_namespace_calls_have_types_and_file_effects(self):
+        result = check_source("""
+        craft pack_pair(first: Text, second: Text) -> Map {
+            yield neko.pack(first, second)
+        }
+        make suffix := neko.combine_extension("cover.jpg", "song.mp3")
+        """)
+        self.assertTrue(result.ok, result.as_dict())
+        effects = {item.name: item.inferred_effects for item in result.function_effects}
+        self.assertIn("file.write", effects["pack_pair"])
+
+    def test_neko_namespace_checks_argument_count(self):
+        result = check_source('make artifact := neko.pack("a", "b", "c", true, false)')
+        self.assertFalse(result.ok)
+        self.assertIn("RPR-T0007", [item.code for item in result.diagnostics])
+
     def test_accepts_numeric_expressions_and_inferred_lists(self):
         result = check_source("""
         make subtotal := 40 + 2

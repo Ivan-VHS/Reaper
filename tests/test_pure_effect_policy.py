@@ -16,6 +16,17 @@ class PureEffectPolicyTests(unittest.TestCase):
         result = evaluate_pure_policy(parse("make answer := unknown_host_operation(1)"))
         self.assertFalse(result.ok)
         self.assertIn("unknown_host_operation", result.unknown_calls)
+    def test_neko_io_calls_are_recognized_as_effectful(self):
+        result = evaluate_pure_policy(parse('make artifact := neko.pack("a.jpg", "b.mp3")'))
+        self.assertFalse(result.ok)
+        self.assertIn("filesystem", result.effects)
+        self.assertNotIn("neko.pack", result.unknown_calls)
+
+    def test_neko_extension_identity_helper_is_pure(self):
+        result = evaluate_pure_policy(parse('make suffix := neko.combine_extension("a.jpg", "b.mp3")'))
+        self.assertTrue(result.ok, result.as_dict())
+        self.assertNotIn("neko.combine_extension", result.unknown_calls)
+
     def test_unresolved_import_is_rejected(self):
         # A pure module import must be resolved to an explicit effect summary.
         tree = parse('import "unresolved.module"')

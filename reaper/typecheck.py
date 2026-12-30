@@ -35,6 +35,54 @@ ANY = "Any"
 NOTHING = "Nothing"
 NUMERIC = {"Int", "Float", "Number", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "isize", "usize"}
 
+SUPPORTED_EFFECTS = frozenset({
+    "bridge",
+    "clock",
+    "console",
+    "ffi",
+    "filesystem",
+    "hardware",
+    "memory",
+    "network",
+    "process",
+    "random",
+    "security",
+    "ui",
+})
+
+BUILTIN_EFFECTS: dict[str, str] = {
+    "say": "console",
+    "ask": "console",
+    "file_open": "filesystem",
+    "file_read": "filesystem",
+    "file_write": "filesystem",
+    "file_close": "filesystem",
+    "with_file": "filesystem",
+    "read_json": "filesystem",
+    "write_json": "filesystem",
+    "resource_stats": "memory",
+    "heap_stats": "memory",
+    "heap_collect": "memory",
+    "region_begin": "memory",
+    "region_end": "memory",
+    "ffi_open": "ffi",
+    "ffi_bind": "ffi",
+    "ffi_close": "ffi",
+    "app_run": "process",
+    "pytyliki_open": "bridge",
+    "maza_status": "bridge",
+    "maza_links": "bridge",
+    "maza_refresh": "bridge",
+    "maza_detach": "bridge",
+    "consent_check": "security",
+    "consent_revoke": "security",
+    "neko.pack": "file.write",
+    "neko.verify": "file.read",
+    "neko.inspect": "file.read",
+    "neko.unpack": "file.write",
+}
+
+
 BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "ok": (1, 2), "err": (1, 4), "some": (1, 1), "none": (0, 0),
     "result_is_ok": (1, 1), "result_is_err": (1, 1),
@@ -978,6 +1026,42 @@ class TypeChecker:
         callee = children[0]
         arguments = children[1:]
         argument_types = [self._expression(argument) for argument in arguments]
+        if callee.kind == "member":
+            owner = callee.children[0] if callee.children else None
+            if owner is not None and owner.kind == "name" and owner.value == "neko":
+                name = f"neko.{callee.value}"
+                arity = {
+                    "neko.pack": (2, 4),
+                    "neko.verify": (1, 1),
+                    "neko.inspect": (1, 1),
+                    "neko.unpack": (2, 3),
+                    "neko.extension": (1, 1),
+                    "neko.combine_extension": (2, 2),
+                }.get(name)
+                if arity is not None:
+                    minimum, maximum = arity
+                    if len(arguments) < minimum or len(arguments) > maximum:
+                        self._report(
+                            node, "RPR-T0007",
+                            f"{name}() expects {minimum}..{maximum} arguments, got {len(arguments)}",
+                        )
+                    text_positions = {
+                        "neko.pack": (0, 1, 2),
+                        "neko.verify": (0,),
+                        "neko.inspect": (0,),
+                        "neko.unpack": (0, 1),
+                        "neko.extension": (0,),
+                        "neko.combine_extension": (0, 1),
+                    }[name]
+                    for index in text_positions:
+                        if index < len(argument_types) and argument_types[index] not in {"Text", ANY}:
+                            self._report(node, "RPR-T0005", f"{name}() path arguments must be Text")
+                    if name == "neko.pack" and len(argument_types) == 4 and argument_types[3] not in {"Bool", ANY}:
+                        self._report(node, "RPR-T0005", "neko.pack() overwrite flag must be Bool")
+                    if name == "neko.unpack" and len(argument_types) == 3 and argument_types[2] not in {"Bool", ANY}:
+                        self._report(node, "RPR-T0005", "neko.unpack() overwrite flag must be Bool")
+                    self._check_builtin_effect(node, name)
+                    return "Text" if name in {"neko.extension", "neko.combine_extension"} else "Map"
         if callee.kind != "name":
             self._expression(callee)
             return ANY

@@ -18,8 +18,7 @@ CLI and Studio run locally, but the current toolchain requires its documented Py
 - Explicit language syntax and typed program structures.
 - Diagnostics and conformance tests for language behavior.
 - Command-line workflows and a desktop Studio environment.
-- **NEKO:** universal byte-exact joining of any two files, with a four-letter extension formed from the first two extension letters of each input; supports arbitrary binary formats and a safe streaming CLI/API.
-- **NEKO Polyglot Add-on:** a versioned 63-module catalog and bounded reference epoch helper hosted by NEKO; foreign-language adapters remain catalog-only until separately implemented and verified.
+- **NEKO:** one language/runtime namespace for legacy byte joining and the lossless NEKO v2 indexed container; neko.pack, neko.verify, neko.inspect and neko.unpack are available from Reaper source and the reaper-neko CLI.
 - **RPR File Editor:** a multi-document `.rpr` source workbench integrated into Reaper Studio, with canonical syntax/type diagnostics, syntax highlighting, safe saves and formatting.
 - Shared contracts and integrations across the Ivan-VHS project family.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
@@ -56,7 +55,7 @@ python -m reaper --help
 
 Use language examples, parser/type diagnostics, regression fixtures, editor file-safety tests, and CLI checks. No compiler or self-hosting pass rate is claimed without the matching test suite and CI run.
 
-**Explore:** [NEKO](docs/NEKO_V1.md) · [NEKO Polyglot Add-on](docs/NEKO_POLYGLOT_ADDON_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
+**Explore:** [NEKO v2 container and language API](docs/NEKO_V2.md) · [NEKO compatibility](docs/NEKO_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
 
 The commands below define the reproducibility route. They are not a universal pass-rate promise; use the CI run attached to the exact commit for current status.
 

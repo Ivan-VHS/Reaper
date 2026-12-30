@@ -20,6 +20,9 @@ class EffectRegistryTests(unittest.TestCase):
         self.assertEqual(effects_for_builtin("say"), frozenset({"console"}))
         self.assertEqual(effects_for_builtin("file_open"), frozenset({"filesystem", "allocate"}))
         self.assertEqual(effects_for_builtin("app_run"), frozenset({"process"}))
+        self.assertEqual(effects_for_builtin("neko.pack"), frozenset({"filesystem"}))
+        self.assertEqual(effects_for_builtin("neko.unpack"), frozenset({"filesystem"}))
+        self.assertEqual(effects_for_builtin("neko.extension"), frozenset())
         self.assertEqual(effects_for_builtin("not_a_builtin"), frozenset())
         self.assertTrue(all(
             required <= SUPPORTED_EFFECTS

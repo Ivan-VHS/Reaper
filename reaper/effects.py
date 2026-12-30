@@ -86,6 +86,10 @@ _BUILTIN_EFFECTS = {
     "consent_revoke": frozenset({"synchronize"}),
     "maza_refresh": frozenset({"filesystem", "synchronize"}),
     "maza_detach": frozenset({"synchronize"}),
+    "neko.pack": frozenset({"filesystem"}),
+    "neko.verify": frozenset({"filesystem"}),
+    "neko.inspect": frozenset({"filesystem"}),
+    "neko.unpack": frozenset({"filesystem"}),
 }
 BUILTIN_EFFECTS = MappingProxyType(_BUILTIN_EFFECTS)
 
