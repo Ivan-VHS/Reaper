@@ -20,6 +20,7 @@
 
 - Explicit language syntax and typed program structures.
 - Diagnostics and conformance tests for language behavior.
+- **Project Loom:** one source-backed view of `.rpr` imports, static checks, package-lock integrity and delivery evidence, with JSON and standalone HTML reports.
 - Command-line workflows and a desktop Studio environment.
 - **Reaper Nexus:** one project view for `.rpr` sources, module connections, static analysis and provenance. Reaper Studio can generate and open the same dashboard directly from its Nexus controls.
 - Shared contracts and integrations across the Ivan-VHS project family.
@@ -56,4 +57,4 @@ Open `build/reaper-nexus/index.html` to inspect the generated offline dashboard.
 python -m reaper --check path/to/program.rpr
 ~~~
 
-**Explore:** [Reaper Loom](docs/REAPER_LOOM_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE)
+**Explore:** [Project Loom](docs/REAPER_PROJECT_LOOM_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE)
