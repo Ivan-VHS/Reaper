@@ -61,7 +61,9 @@ make unknown_gpu_timing := {
 assert(media["media_frame_telemetry_valid"](unknown_gpu_timing), "unknown GPU and present timings must remain explicitly unavailable")
 assert(media["media_quality_decision"]("ultra", nothing, 60, 120)[0] == "HOLD", "missing GPU timing must never be inferred from CPU timing")
 assert(media["media_quality_decision"]("ultra", 18.0, 60, 0)[0] == "DOWNGRADE", "over-budget GPU p95 must lower quality")
-assert(media["media_quality_decision"]("high", 10.0, 60, 120)[0] == "UPGRADE", "stable GPU headroom must permit one-tier upgrade")
+assert(media["media_quality_decision"]("high", 10.0, 60, 119)[0] == "UPGRADE", "the 120th consecutive stable sample must permit one-tier upgrade")
 assert(media["media_quality_decision"]("ultra", 10.0, 60, 120)[0] == "HOLD", "quality cannot upgrade above ultra")
+assert(media["media_quality_decision"]("high", 14.0, 60, 119)[2] == 0, "hysteresis-band timing must reset the stable streak")
+assert(media["media_quality_decision"]("high", nothing, 60, 119)[2] == 0, "missing GPU timing must reset rather than invent stable frames")
 
 emit "REAPER_MEDIA_RENDERING_LAYERS_OK"
