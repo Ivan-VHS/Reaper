@@ -1,0 +1,43 @@
+{
+  "schema": "ivhs.spit-api-radar.v1",
+  "version": "1.0.0",
+  "owner": "reaper",
+  "project": ".SPIT",
+  "frameworkRelease": "0.2.0",
+  "repository": "Ivan-VHS/Reaper",
+  "distribution": {
+    "corePackage": "Reaper.SPIT",
+    "roslynPackage": "Reaper.SPIT.Roslyn",
+    "toolPackage": "Reaper.SPIT.Tool",
+    "status": "prepared-not-published"
+  },
+  "snapshot": {
+    "format": "ivhs.spit-api-snapshot.v1",
+    "schema": "schemas/spit-api-snapshot.v1.schema.json",
+    "digest": "sha256-canonical-length-prefixed-fields",
+    "sourceEncoding": "utf-8",
+    "incompleteFailsClosed": true
+  },
+  "cli": {
+    "snapshot": "spit api snapshot <project.csproj> --out <snapshot.json>",
+    "compare": "spit api compare <baseline.json> <project.csproj>",
+    "exitCodes": {
+      "compatible": 0,
+      "incomplete": 1,
+      "commandFailure": 2,
+      "breakingChanges": 3,
+      "usage": 64
+    }
+  },
+  "reaperBoundary": {
+    "integration": "versioned-json-contract",
+    "languageSemantics": "unchanged",
+    "buildExecution": "never-during-inspection",
+    "mutation": "none",
+    "notes": [
+      "SPIT remains a C# polyglot tool and does not replace Reaper language semantics.",
+      "The optional Roslyn package is loaded only by consumers that request source-level API analysis.",
+      "API snapshots are review artifacts; their digest is not a publisher signature."
+    ]
+  }
+}
