@@ -1049,8 +1049,9 @@ bool reaper_ventu_write_receipt_json(
             ",\"true_peak_oversampling\":%u,\"true_peak_oversampled_rate_hz\":%u,"
             "\"true_peak_test_cases_passed\":%u,\"true_peak_test_cases_total\":%u,"
             "\"true_peak_minimum_error_db\":%.6f,\"true_peak_maximum_error_db\":%.6f,"
-            "\"true_peak_four_phase_fir\":%s,\"dc_offset\":%.9f,"
-            "\"clipped_sample_count\":%llu,\"integrated_lufs\":",
+            "\"true_peak_four_phase_fir\":%s,"
+            "\"true_peak_test_vectors_match_current_build\":%s,"
+            "\"dc_offset\":%.9f,\"clipped_sample_count\":%llu,\"integrated_lufs\":",
             asset->true_peak_attestation.oversampling_ratio,
             asset->true_peak_attestation.oversampled_sample_rate_hz,
             asset->true_peak_attestation.minimum_test_cases_passed,
@@ -1058,6 +1059,7 @@ bool reaper_ventu_write_receipt_json(
             asset->true_peak_attestation.minimum_test_error_db,
             asset->true_peak_attestation.maximum_test_error_db,
             asset->true_peak_attestation.uses_four_phase_fir ? "true" : "false",
+            asset->true_peak_attestation.test_vectors_match_current_build ? "true" : "false",
             asset->absolute_dc_offset,
             (unsigned long long)asset->clipped_sample_count);
         if (asset->integrated_lufs_available) {
