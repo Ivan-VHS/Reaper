@@ -268,4 +268,16 @@ This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLO
 
 ## Polyglot Native
 
-Optional native interop module: [ABI, build instructions and project-specific boundaries](modules/polyglot-native/README.md) · [C ABI header](modules/polyglot-native/include/ivhs_polyglot.h) · [smoke test](modules/polyglot-native/tests/polyglot_smoke.c).
+## Product core audit
+
+The selected main-application modules, observed implementation status, source paths and productization gates are recorded in [PRODUCT_CORE_AUDIT_V1.json](product-core/PRODUCT_CORE_AUDIT_V1.json). The manifest is an audited selection and integration contract; its status labels do not claim runtime or release verification.
+
+
+## Product Core Portfolio Audit
+
+[Cross-repository Product Core Audit](docs/IVAN_VHS_PRODUCT_CORE_AUDIT_V1.md) — selection of 12–14 main-application modules in each of the ten accessible Ivan-VHS repositories, with observed implementation states and productization gates.
+
+## Ecosystem integration
+
+- [Portfolio repository registry](.architecture/ecosystem-repository-registry.v1.json) · [Backend federation](.architecture/backend-federation.v1.json)
+- [Repository integration contract](docs/ECOSYSTEM_REPOSITORY_INTEGRATION_V1.md) · [Cross-repository topology audit — 2026-12-25](docs/ECOSYSTEM_AUDIT_2026-12-25.md)
