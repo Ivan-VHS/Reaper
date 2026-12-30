@@ -5,10 +5,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifndef REAPER_TEST_MODULE_PATH
-#error REAPER_TEST_MODULE_PATH must identify the built test module
-#endif
-
 static int hash_file(const char *path, char output[65]) {
     FILE *file = fopen(path, "rb");
     ReaperSha256Context digest;
@@ -42,24 +38,31 @@ static void expect(int condition, const char *message) {
     }
 }
 
-int main(void) {
+int main(int argc, char **argv) {
     ReaperNativeModule module = {0};
     char digest[65];
     char error[256];
     int (*entrypoint)(void);
+    const char *module_path;
+    void *symbol;
 
-    expect(hash_file(REAPER_TEST_MODULE_PATH, digest), "test module digest should be readable");
-    expect(!reaper_native_module_open(&module, REAPER_TEST_MODULE_PATH,
+    expect(argc == 2, "test requires the built native module path");
+    module_path = argv[1];
+    expect(hash_file(module_path, digest), "test module digest should be readable");
+    expect(!reaper_native_module_open(&module, module_path,
         "0000000000000000000000000000000000000000000000000000000000000000",
         error, sizeof error), "mismatched digest must be rejected before loading");
     expect(module.handle == NULL, "failed load must not leave a module handle");
     expect(!reaper_native_module_open(&module, "relative-module.dll", digest,
         error, sizeof error), "relative module paths must be rejected");
 
-    expect(reaper_native_module_open(&module, REAPER_TEST_MODULE_PATH,
-        digest, error, sizeof error), error[0] == '\0' ? "pinned module should load" : error);
-    entrypoint = (int (*)(void))reaper_native_module_symbol(
+    expect(reaper_native_module_open(&module, module_path,
+        digest, error, sizeof error), "pinned module should load");
+    symbol = reaper_native_module_symbol(
         &module, "reaper_test_native_module_api", error, sizeof error);
+    _Static_assert(sizeof symbol == sizeof entrypoint,
+        "the host ABI must use equal-sized data and function pointers");
+    memcpy(&entrypoint, &symbol, sizeof entrypoint);
     expect(entrypoint != NULL, "versioned test entrypoint should be exported");
     expect(entrypoint() == 73, "loaded test entrypoint should return its contract value");
     expect(reaper_native_module_symbol(&module, "missing_export", error, sizeof error) == NULL,
