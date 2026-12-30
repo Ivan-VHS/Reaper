@@ -1,0 +1,309 @@
+# Reaper Unified System Surface v1.
+# One policy boundary for runtime, system services, device providers and desktop hosts.
+# This module validates contracts only. It does not issue syscalls or grant privilege.
+
+export make SYSTEM_SURFACE_SCHEMA := "reaper.system-surface.v1"
+export make SYSTEM_SURFACE_REQUEST_SCHEMA := "reaper.system-surface.request.v1"
+export make SYSTEM_SURFACE_HOST_SCHEMA := "reaper.system-surface.host.v1"
+export make SYSTEM_SURFACE_HANDLE_SCHEMA := "reaper.system-surface.handle.v1"
+export make SYSTEM_SURFACE_TRAY_SCHEMA := "reaper.desktop.tray-item.v1"
+export make SYSTEM_SURFACE_ABI_MAJOR := 1
+export make SYSTEM_SURFACE_MAX_IO_BYTES := 1048576
+
+export craft system_surface_operation_catalog() {
+    yield [
+        ["process.spawn", "runtime-core", ["process"], "PROCESS_CONTROL", "host-contract"],
+        ["process.wait", "runtime-core", ["process"], "PROCESS_INSPECT", "host-contract"],
+        ["process.signal", "runtime-core", ["process"], "PROCESS_CONTROL", "host-contract"],
+        ["process.exit", "runtime-core", ["process"], "PROCESS_CONTROL", "host-contract"],
+        ["process.current_id", "runtime-core", ["process"], "PROCESS_INSPECT", "host-contract"],
+        ["process.parent_id", "runtime-core", ["process"], "PROCESS_INSPECT", "host-contract"],
+        ["thread.spawn", "runtime-core", ["synchronize", "allocate"], "THREAD_CONTROL", "host-contract"],
+        ["thread.join", "runtime-core", ["synchronize"], "THREAD_CONTROL", "host-contract"],
+        ["thread.detach", "runtime-core", ["synchronize"], "THREAD_CONTROL", "host-contract"],
+        ["thread.yield", "runtime-core", ["synchronize"], "THREAD_CONTROL", "host-contract"],
+        ["thread.sleep", "runtime-core", ["clock", "synchronize"], "THREAD_CONTROL", "host-contract"],
+        ["thread.set_priority", "runtime-core", ["synchronize"], "THREAD_CONTROL", "host-contract"],
+        ["sync.mutex_create", "runtime-core", ["synchronize", "allocate"], "SYNC", "host-contract"],
+        ["sync.mutex_lock", "runtime-core", ["synchronize"], "SYNC", "host-contract"],
+        ["sync.mutex_unlock", "runtime-core", ["synchronize"], "SYNC", "host-contract"],
+        ["sync.semaphore_post", "runtime-core", ["synchronize"], "SYNC", "host-contract"],
+        ["sync.semaphore_wait", "runtime-core", ["synchronize"], "SYNC", "host-contract"],
+        ["sync.event_signal", "runtime-core", ["synchronize"], "SYNC", "host-contract"],
+        ["fs.open", "system-services", ["filesystem", "allocate"], "FS_HANDLE", "host-contract"],
+        ["fs.read", "system-services", ["filesystem"], "FS_READ", "host-contract"],
+        ["fs.write", "system-services", ["filesystem"], "FS_WRITE", "host-contract"],
+        ["fs.seek", "system-services", ["filesystem"], "FS_HANDLE", "host-contract"],
+        ["fs.stat", "system-services", ["filesystem"], "FS_HANDLE", "host-contract"],
+        ["fs.close", "system-services", ["filesystem"], "FS_HANDLE", "host-contract"],
+        ["fs.sync", "system-services", ["filesystem"], "FS_WRITE", "host-contract"],
+        ["fs.sync_directory", "system-services", ["filesystem"], "FS_WRITE", "host-contract"],
+        ["fs.atomic_replace", "system-services", ["filesystem"], "FS_WRITE", "host-contract"],
+        ["clock.monotonic_ns", "system-services", ["clock"], "CLOCK", "host-contract"],
+        ["clock.realtime_ns", "system-services", ["clock"], "CLOCK", "host-contract"],
+        ["clock.deadline_after", "system-services", ["clock"], "CLOCK", "host-contract"],
+        ["timer.create", "system-services", ["clock", "allocate"], "CLOCK", "host-contract"],
+        ["timer.wait", "system-services", ["clock"], "CLOCK", "host-contract"],
+        ["clock.sleep_until", "system-services", ["clock"], "CLOCK", "host-contract"],
+        ["net.socket_open", "system-services", ["network", "allocate"], "NETWORK", "host-contract"],
+        ["net.connect", "system-services", ["network"], "NETWORK", "host-contract"],
+        ["net.send", "system-services", ["network"], "NETWORK", "host-contract"],
+        ["net.receive", "system-services", ["network"], "NETWORK", "host-contract"],
+        ["net.shutdown", "system-services", ["network"], "NETWORK", "host-contract"],
+        ["net.resolve", "system-services", ["network"], "NETWORK", "host-contract"],
+        ["crypto.random_fill", "native-adapter", ["native"], "CRYPTO", "host-contract"],
+        ["crypto.sha256", "native-adapter", ["native"], "CRYPTO", "host-contract"],
+        ["crypto.hmac_sha256", "native-adapter", ["native"], "CRYPTO", "host-contract"],
+        ["crypto.constant_time_equal", "native-adapter", ["native"], "CRYPTO", "host-contract"],
+        ["crypto.zeroize", "native-adapter", ["native"], "CRYPTO", "host-contract"],
+        ["crypto.key_import", "native-adapter", ["native", "allocate"], "CRYPTO", "host-contract"],
+        ["desktop.output.enumerate", "desktop-host", ["native"], "DESKTOP_DISPLAY_READ", "host-contract"],
+        ["desktop.surface.create", "desktop-host", ["native", "allocate"], "DESKTOP_SURFACE_PRESENT", "host-contract"],
+        ["desktop.surface.commit", "desktop-host", ["native"], "DESKTOP_SURFACE_PRESENT", "host-contract"],
+        ["desktop.window.create", "desktop-host", ["native", "allocate"], "DESKTOP_WINDOW_CREATE", "host-contract"],
+        ["desktop.window.configure", "desktop-host", ["native"], "DESKTOP_WINDOW_CONTROL", "host-contract"],
+        ["desktop.window.destroy", "desktop-host", ["native"], "DESKTOP_WINDOW_CONTROL", "host-contract"],
+        ["desktop.window.focus", "desktop-host", ["native"], "DESKTOP_WINDOW_CONTROL", "host-contract"],
+        ["desktop.input.read", "desktop-host", ["native"], "DESKTOP_INPUT_READ", "host-contract"],
+        ["desktop.session.switch", "desktop-host", ["native"], "DESKTOP_SESSION_CONTROL", "host-contract"],
+        ["desktop.notification.post", "desktop-host", ["native"], "DESKTOP_NOTIFICATION_POST", "host-contract"],
+        ["gpu.device.enumerate", "device-services", ["device"], "GPU_INFO", "host-contract"],
+        ["gpu.resource.create", "device-services", ["device", "allocate"], "GPU_RESOURCE", "host-contract"],
+        ["gpu.resource.destroy", "device-services", ["device"], "GPU_RESOURCE", "host-contract"],
+        ["gpu.command.submit", "device-services", ["device"], "GPU_SUBMIT", "host-contract"],
+        ["gpu.fence.wait", "device-services", ["device", "clock"], "GPU_SUBMIT", "host-contract"],
+        ["audio.device.enumerate", "device-services", ["device"], "AUDIO_DEVICE", "host-contract"],
+        ["audio.stream.open", "device-services", ["device", "allocate"], "AUDIO_DEVICE", "host-contract"],
+        ["audio.stream.start", "device-services", ["device"], "AUDIO_DEVICE", "host-contract"],
+        ["audio.stream.pause", "device-services", ["device"], "AUDIO_DEVICE", "host-contract"],
+        ["audio.stream.submit", "device-services", ["device"], "AUDIO_DEVICE", "host-contract"],
+        ["audio.stream.drain", "device-services", ["device"], "AUDIO_DEVICE", "host-contract"],
+        ["audio.stream.close", "device-services", ["device"], "AUDIO_DEVICE", "host-contract"],
+        ["service.detach", "dak-service-manager", ["process"], "process.detach", "planned"],
+        ["service.register_lifecycle", "dak-service-manager", ["synchronize", "allocate"], "service.registry", "planned"],
+        ["scheduler.register_calendar_job", "dak-scheduler", ["clock", "allocate"], "scheduler.calendar", "planned"],
+        ["log.append", "dak-logging", ["console"], "log.append", "planned"],
+        ["service.start_unit", "dak-service-manager", ["process", "synchronize"], "service.start", "planned"],
+        ["system.request_shutdown", "dak-power-coordinator", ["native"], "system.shutdown", "planned"],
+        ["system.enter_recovery", "dak-recovery-coordinator", ["native"], "system.recovery", "planned"],
+        ["device.apply_event", "dak-device-manager", ["device", "synchronize"], "device.events", "planned"],
+        ["firmware.stage_image", "dak-firmware-broker", ["device", "filesystem"], "firmware.stage", "planned"],
+        ["acpi.enumerate_tables", "dak-boot-hal", ["device"], "acpi.read", "planned"],
+        ["npu.open_session", "dak-compute-runtime", ["device", "allocate"], "compute.npu", "planned"],
+        ["tensor.matmul", "dak-compute-runtime", ["device", "allocate"], "compute.tensor", "planned"],
+        ["model.infer", "dak-inference-runtime", ["device", "allocate"], "model.infer", "planned"],
+        ["model.load_onnx", "dak-model-loader", ["filesystem", "allocate"], "model.load", "planned"],
+        ["model.infer_encrypted", "dak-privacy-runtime", ["device", "native", "allocate"], "model.secure-infer", "planned"],
+        ["container.create", "dak-container-service", ["process", "native", "allocate"], "container.spawn", "planned"],
+        ["vm.create", "dak-hypervisor-service", ["device", "native", "allocate"], "hypervisor.vm", "planned"],
+        ["package.import_flatpak", "dak-compatibility-adapter", ["filesystem", "native"], "package.import", "planned"],
+        ["package.install", "dak-package-manager", ["filesystem", "process"], "package.install", "planned"],
+        ["build.cross_compile", "build-orchestrator", ["filesystem", "process"], "toolchain.cross-build", "planned"]
+    ]
+}
+
+export craft system_surface_find_operation(operation) {
+    each row in system_surface_operation_catalog() {
+        when row[0] == operation {
+            yield ["OK", row]
+        }
+    }
+    yield ["ERR", "system.operation.unknown", "operation is not registered", operation]
+}
+
+export craft system_surface_operation_layer(operation) {
+    make found := system_surface_find_operation(operation)
+    when found[0] != "OK" { yield "" }
+    yield found[1][1]
+}
+
+export craft system_surface_operation_capability(operation) {
+    make found := system_surface_find_operation(operation)
+    when found[0] != "OK" { yield "" }
+    yield found[1][3]
+}
+
+export craft system_surface_operation_status(operation) {
+    make found := system_surface_find_operation(operation)
+    when found[0] != "OK" { yield "" }
+    yield found[1][4]
+}
+
+export craft system_surface_effects_valid(declared_effects) {
+    when kind(declared_effects) != "list" or size(declared_effects) > 10 { yield false }
+    each effect in declared_effects {
+        when kind(effect) != "string" or not contains(
+            ["console", "filesystem", "network", "clock", "native", "process",
+             "device", "unsafe", "allocate", "synchronize"], effect
+        ) {
+            yield false
+        }
+    }
+    yield size(unique(declared_effects)) == size(declared_effects)
+}
+
+export craft system_surface_effects_cover(operation, declared_effects) {
+    when not system_surface_effects_valid(declared_effects) { yield false }
+    make found := system_surface_find_operation(operation)
+    when found[0] != "OK" { yield false }
+    each required in found[1][2] {
+        when not contains(declared_effects, required) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft system_surface_catalog_valid() {
+    make rows := system_surface_operation_catalog()
+    vary identifiers := []
+    vary valid := size(rows) >= 80
+    each row in rows {
+        when size(row) != 5 { change valid := false }
+        when kind(row[0]) != "string" or size(row[0]) == 0 { change valid := false }
+        when kind(row[1]) != "string" or size(row[1]) == 0 { change valid := false }
+        when kind(row[2]) != "list" or size(row[2]) == 0 { change valid := false }
+        when kind(row[3]) != "string" or size(row[3]) == 0 { change valid := false }
+        when not contains(["host-contract", "planned"], row[4]) { change valid := false }
+        each effect in row[2] {
+            when not contains(["console", "filesystem", "network", "clock", "native",
+                "process", "device", "unsafe", "allocate", "synchronize"], effect) {
+                change valid := false
+            }
+        }
+        change identifiers := push(identifiers, row[0])
+    }
+    when size(unique(identifiers)) != size(identifiers) { change valid := false }
+    yield valid
+}
+
+export craft system_surface_request_valid(request) {
+    when kind(request) != "list" or size(request) != 9 { yield false }
+    when request[0] != SYSTEM_SURFACE_REQUEST_SCHEMA { yield false }
+    when kind(request[1]) != "number" or request[1] != SYSTEM_SURFACE_ABI_MAJOR { yield false }
+    when kind(request[2]) != "number" or request[2] < 0 or request[2] > 255 or request[2] % 1 != 0 { yield false }
+    when kind(request[3]) != "string" or system_surface_operation_capability(request[3]) == "" { yield false }
+    when kind(request[4]) != "number" or request[4] <= 0 or request[4] % 1 != 0 { yield false }
+    when kind(request[5]) != "number" or request[5] <= 0 or request[5] % 1 != 0 { yield false }
+    when kind(request[6]) != "number" or request[6] < 0 or request[6] > SYSTEM_SURFACE_MAX_IO_BYTES or request[6] % 1 != 0 { yield false }
+    when kind(request[7]) != "number" or request[7] < 0 or request[7] > SYSTEM_SURFACE_MAX_IO_BYTES or request[7] % 1 != 0 { yield false }
+    when kind(request[8]) != "string" or size(request[8]) == 0 { yield false }
+    yield true
+}
+
+export craft system_surface_host_valid(host) {
+    when kind(host) != "list" or size(host) != 8 { yield false }
+    when host[0] != SYSTEM_SURFACE_HOST_SCHEMA { yield false }
+    when kind(host[1]) != "number" or host[1] != SYSTEM_SURFACE_ABI_MAJOR { yield false }
+    when kind(host[2]) != "number" or host[2] < 0 or host[2] > 255 or host[2] % 1 != 0 { yield false }
+    when kind(host[3]) != "string" or size(host[3]) == 0 { yield false }
+    when kind(host[4]) != "list" or size(host[4]) > 64 { yield false }
+    when size(unique(host[4])) != size(host[4]) { yield false }
+    each grant in host[4] {
+        when kind(grant) != "string" or size(grant) == 0 { yield false }
+    }
+    when kind(host[5]) != "number" or host[5] < 0 or host[5] > SYSTEM_SURFACE_MAX_IO_BYTES or host[5] % 1 != 0 { yield false }
+    when kind(host[6]) != "number" or host[6] < 0 or host[6] > SYSTEM_SURFACE_MAX_IO_BYTES or host[6] % 1 != 0 { yield false }
+    when kind(host[7]) != "number" or host[7] <= 0 or host[7] % 1 != 0 { yield false }
+    yield true
+}
+
+export craft system_surface_authorize(request, host, declared_effects, now_ns) {
+    when not system_surface_request_valid(request) {
+        yield ["ERR", "system.request.invalid", "request shape, version, operation or limits are invalid"]
+    }
+    when not system_surface_host_valid(host) {
+        yield ["ERR", "system.host.invalid", "host contract is malformed or exceeds the ABI limits"]
+    }
+    when request[1] != host[1] or request[2] > host[2] {
+        yield ["ERR", "system.abi.mismatch", "host does not support the requested ABI version"]
+    }
+    when request[8] != host[3] {
+        yield ["ERR", "system.target.mismatch", "request target does not match the selected host"]
+    }
+    when kind(now_ns) != "number" or now_ns < 0 or request[5] <= now_ns {
+        yield ["ERR", "system.deadline.expired", "request deadline is not in the future"]
+    }
+    when request[6] > host[5] or request[7] > host[6] {
+        yield ["ERR", "system.budget.exceeded", "request exceeds the host transfer budget"]
+    }
+    when system_surface_operation_status(request[3]) == "planned" {
+        yield ["ERR", "system.provider.not-ready", "the registered operation has no qualified native provider"]
+    }
+    when not system_surface_effects_cover(request[3], declared_effects) {
+        yield ["ERR", "system.effect.denied", "declared effect set does not cover the operation"]
+    }
+    make required := system_surface_operation_capability(request[3])
+    when not contains(host[4], required) {
+        yield ["ERR", "system.capability.denied", "host did not grant the required capability"]
+    }
+    yield ["OK", [
+        "reaper.system-surface.authorization.v1",
+        "allow",
+        system_surface_operation_layer(request[3]),
+        request[3],
+        request[4],
+        host[7],
+        request[5]
+    ]]
+}
+
+export craft system_surface_handle_valid(handle, expected_owner, expected_kind, required_right) {
+    when kind(handle) != "list" or size(handle) != 7 { yield false }
+    when handle[0] != SYSTEM_SURFACE_HANDLE_SCHEMA { yield false }
+    when kind(handle[1]) != "number" or handle[1] <= 0 { yield false }
+    when kind(handle[2]) != "number" or handle[2] <= 0 { yield false }
+    when handle[3] != expected_owner or handle[4] != expected_kind { yield false }
+    when kind(handle[5]) != "list" or not contains(handle[5], required_right) { yield false }
+    when handle[6] != "open" { yield false }
+    yield true
+}
+
+export craft system_surface_handle_transition_valid(current, next) {
+    when current == "created" and (next == "open" or next == "failed") { yield true }
+    when current == "open" and (next == "closing" or next == "revoked" or next == "failed") { yield true }
+    when current == "closing" and (next == "closed" or next == "failed") { yield true }
+    when current == "revoked" and next == "closed" { yield true }
+    when current == "failed" and next == "closed" { yield true }
+    yield false
+}
+
+export craft system_surface_budget_valid(budget, now_ns) {
+    when kind(now_ns) != "number" or now_ns < 0 { yield false }
+    when kind(budget) != "list" or size(budget) != 5 { yield false }
+    when kind(budget[0]) != "number" or budget[0] <= 0 or budget[0] > 1000000 or budget[0] % 1 != 0 { yield false }
+    when kind(budget[1]) != "number" or budget[1] <= 0 or budget[1] > 1073741824 or budget[1] % 1 != 0 { yield false }
+    when kind(budget[2]) != "number" or budget[2] <= 0 or budget[2] > 4096 or budget[2] % 1 != 0 { yield false }
+    when kind(budget[3]) != "number" or budget[3] <= now_ns or budget[3] % 1 != 0 { yield false }
+    when kind(budget[4]) != "number" or budget[4] <= 0 or budget[4] > 65536 or budget[4] % 1 != 0 { yield false }
+    yield true
+}
+
+export craft system_surface_tray_item_valid(item) {
+    when kind(item) != "list" or size(item) != 7 { yield false }
+    when item[0] != SYSTEM_SURFACE_TRAY_SCHEMA { yield false }
+    when kind(item[1]) != "number" or item[1] <= 0 or item[1] % 1 != 0 { yield false }
+    when kind(item[2]) != "number" or item[2] <= 0 or item[2] % 1 != 0 { yield false }
+    when kind(item[3]) != "string" or size(item[3]) == 0 or size(item[3]) > 80 { yield false }
+    when kind(item[4]) != "string" or size(item[4]) > 256 { yield false }
+    when kind(item[5]) != "string" or size(item[5]) == 0 or size(item[5]) > 128 { yield false }
+    when not contains(["hidden", "visible", "attention", "disabled"], item[6]) { yield false }
+    yield true
+}
+
+export craft system_surface_tray_transition_valid(current, next) {
+    when current == "hidden" and (next == "visible" or next == "disabled") { yield true }
+    when current == "visible" and (next == "attention" or next == "hidden" or next == "disabled") { yield true }
+    when current == "attention" and (next == "visible" or next == "hidden" or next == "disabled") { yield true }
+    when current == "disabled" and next == "hidden" { yield true }
+    yield false
+}
+
+export craft system_surface_tray_host_operation() {
+    yield "desktop.notification.post"
+}
+
+export craft system_surface_tray_native_icons_available() {
+    # v1 has no registered tray-icon/menu host operation. This is intentionally false.
+    yield false
+}
