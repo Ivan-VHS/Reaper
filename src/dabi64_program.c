@@ -244,11 +244,14 @@ ReaperDabiStatus reaper_dabi_program_verify(
     return REAPER_DABI_OK;
 }
 
-ReaperDabiStatus reaper_dabi_program_execute(
+static ReaperDabiStatus program_execute_internal(
     ReaperDabiRuntime *runtime,
     const ReaperDabiProgram *program,
     ReaperDabiValue *result,
-    ReaperDabiProgramError *error
+    ReaperDabiProgramError *error,
+    ReaperDabiValue *workspace,
+    uint64_t workspace_capacity,
+    int use_workspace
 ) {
     ReaperDabiFrame frame;
     ReaperDabiStatus status;
@@ -262,7 +265,20 @@ ReaperDabiStatus reaper_dabi_program_execute(
                             "runtime and result output are required");
     status = reaper_dabi_program_verify(program, error);
     if (status != REAPER_DABI_OK) return status;
-    status = reaper_dabi_frame_init(&frame, runtime);
+    if (use_workspace != 0) {
+        if (workspace == NULL || workspace_capacity < program->slot_count)
+            return program_fail(error, 0u, REAPER_DABI_RANGE_ERROR,
+                                "caller workspace is smaller than program slots");
+        for (uint64_t i = 0u; i < program->slot_count; ++i) {
+            if (&workspace[i] == result)
+                return program_fail(error, i, REAPER_DABI_INVALID_ARGUMENT,
+                                    "result output must not alias caller workspace");
+        }
+        status = reaper_dabi_frame_init_with_storage(
+            &frame, runtime, workspace, workspace_capacity);
+    } else {
+        status = reaper_dabi_frame_init(&frame, runtime);
+    }
     if (status != REAPER_DABI_OK)
         return program_fail(error, 0u, status, "cannot initialize execution frame");
 
@@ -419,6 +435,28 @@ cleanup:
     reaper_dabi_frame_destroy(&frame);
     if (status != REAPER_DABI_OK) reaper_dabi_value_drop(runtime, result);
     return status;
+}
+
+ReaperDabiStatus reaper_dabi_program_execute(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiProgram *program,
+    ReaperDabiValue *result,
+    ReaperDabiProgramError *error
+) {
+    return program_execute_internal(runtime, program, result, error,
+                                    NULL, 0U, 0);
+}
+
+ReaperDabiStatus reaper_dabi_program_execute_with_workspace(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiProgram *program,
+    ReaperDabiValue *result,
+    ReaperDabiProgramError *error,
+    ReaperDabiValue *workspace,
+    uint64_t workspace_capacity
+) {
+    return program_execute_internal(runtime, program, result, error,
+                                    workspace, workspace_capacity, 1);
 }
 
 const char *reaper_dabi_program_opcode_name(ReaperDabiProgramOpcode opcode) {
