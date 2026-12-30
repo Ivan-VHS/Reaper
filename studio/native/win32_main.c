@@ -56,6 +56,7 @@
 #define ID_OUTPUT 2103
 #define ID_INSPECTOR 2104
 #define ID_STATUS 2105
+#define IDR_CLO_REAPER_SPATIAL_SCENE 3201
 
 #define COLOR_BG RGB(REAPER_STUDIO_BG_R, REAPER_STUDIO_BG_G, REAPER_STUDIO_BG_B)
 #define COLOR_PANEL RGB(REAPER_STUDIO_PANEL_R, REAPER_STUDIO_PANEL_G, REAPER_STUDIO_PANEL_B)
@@ -122,6 +123,25 @@ typedef struct {
 } EngineResult;
 
 static StudioWindow g_studio;
+static ReaperStudioSpatialManifest g_spatial_manifest;
+static int g_spatial_manifest_valid;
+
+static int load_spatial_manifest_resource(void) {
+    HRSRC resource = FindResourceW(g_instance,
+        MAKEINTRESOURCEW(IDR_CLO_REAPER_SPATIAL_SCENE), RT_RCDATA);
+    HGLOBAL loaded;
+    DWORD size;
+    const char *bytes;
+    if (resource == NULL) return 0;
+    loaded = LoadResource(g_instance, resource);
+    if (loaded == NULL) return 0;
+    size = SizeofResource(g_instance, resource);
+    if (size == 0u || size > 65536u) return 0;
+    bytes = (const char *)LockResource(loaded);
+    if (bytes == NULL) return 0;
+    return reaper_studio_spatial_manifest_parse(bytes, (size_t)size,
+                                                &g_spatial_manifest);
+}
 
 static void update_spatial_pointer(void) {
     POINT point;
@@ -193,6 +213,15 @@ static void render_spatial_backdrop(HDC dc) {
         result = reaper_studio_spatial_renderer_create(
             render_width, render_height, &g_studio.spatial_renderer);
         if (result != REAPER_STUDIO_SPATIAL_RENDER_OK) {
+            FillRect(dc, &client, g_background_brush);
+            return;
+        }
+        if (g_spatial_manifest_valid &&
+            reaper_studio_spatial_renderer_set_manifest(
+                g_studio.spatial_renderer, &g_spatial_manifest) !=
+                REAPER_STUDIO_SPATIAL_RENDER_OK) {
+            reaper_studio_spatial_renderer_destroy(g_studio.spatial_renderer);
+            g_studio.spatial_renderer = NULL;
             FillRect(dc, &client, g_background_brush);
             return;
         }
@@ -2094,6 +2123,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
         }
     }
     g_instance = instance;
+    g_spatial_manifest_valid = load_spatial_manifest_resource();
+    if (!g_spatial_manifest_valid) {
+        reaper_studio_spatial_manifest_default(&g_spatial_manifest);
+    }
     g_com_initialized = SUCCEEDED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED));
     ZeroMemory(&common_controls, sizeof common_controls);
     common_controls.dwSize = sizeof common_controls;
