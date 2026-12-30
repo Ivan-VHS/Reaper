@@ -1633,7 +1633,7 @@ static void create_controls(HWND window) {
         edit_style, 240, 50, 800, 500, window,
         (HMENU)(INT_PTR)ID_EDITOR, g_instance, NULL);
     g_studio.output = CreateWindowExW(WS_EX_CLIENTEDGE, MSFTEDIT_CLASS,
-        L"Reaper Studio native session ready.\r\nThe shell is native; language execution uses the installed Reaper reference runtime.",
+        L"Clo Reaper Studio native session ready.\r\nThe shell is native; language execution uses the installed Reaper reference runtime.",
         output_style, 240, 560, 800, 180, window,
         (HMENU)(INT_PTR)ID_OUTPUT, g_instance, NULL);
     g_studio.inspector = CreateWindowExW(WS_EX_CLIENTEDGE, MSFTEDIT_CLASS,
