@@ -65,6 +65,12 @@ class SelfHostingBootstrapTests(unittest.TestCase):
     def test_reaper_written_memory_model_runs_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/memory_model.rpr", "SELFHOST_MEMORY_MODEL_OK")
 
+    def test_reaper_written_runtime_core_validates_exact_integer_widths(self) -> None:
+        self._run_selfhost_program("selfhost/runtime_core_tests.rpr", "SELFHOST_RUNTIME_CORE_OK")
+
+    def test_reaper_written_bytecode_vm_uses_the_shared_runtime_core(self) -> None:
+        self._run_selfhost_program("selfhost/bytecode_vm_tests.rpr", "SELFHOST_BYTECODE_VM_OK")
+
     def test_reaper_written_ownership_model_runs_on_the_reference_runtime(self) -> None:
         self._run_selfhost_program("selfhost/ownership.rpr", "SELFHOST_OWNERSHIP_OK")
 

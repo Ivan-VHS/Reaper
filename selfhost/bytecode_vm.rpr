@@ -13,6 +13,7 @@
 # to a later bytecode version.
 
 import "bytecode.rpr" as bytecode
+import "runtime_core.rpr" as runtime
 
 export craft bytecode_vm_error(code, message) {
     yield ["ERR", code, message]
@@ -208,6 +209,33 @@ export craft bytecode_vm_binary(left, right, operator) {
         }
         when operator == "**" and (right[2] < 0 or right[2] > 63) {
             yield bytecode_vm_error("RPR-VM-0025", "integer exponent must be within 0..63")
+        }
+
+        when left[1] == "u64" and operator != "**" {
+            vary opcode := ""
+            when operator == "+" { change opcode := "add" }
+            when operator == "-" { change opcode := "sub" }
+            when operator == "*" { change opcode := "mul" }
+            when operator == "//" { change opcode := "div" }
+            when operator == "%" { change opcode := "mod" }
+
+            when opcode == "" {
+                yield bytecode_vm_error("RPR-VM-0028", "unsupported unsigned bytecode operation")
+            }
+
+            make evaluated := runtime["runtime_checked_unsigned_binary"](
+                opcode, left[2], right[2]
+            )
+            when evaluated[0] != "OK" {
+                when evaluated[1] == "RPR-RUNTIME-DIVZERO" {
+                    yield bytecode_vm_error("RPR-VM-0024", evaluated[2])
+                }
+                when evaluated[1] == "RPR-RUNTIME-OVERFLOW" {
+                    yield bytecode_vm_error("RPR-VM-0027", evaluated[2])
+                }
+                yield bytecode_vm_error("RPR-VM-0028", evaluated[2])
+            }
+            yield bytecode_vm_value("u64", evaluated[1])
         }
 
         vary result := 0

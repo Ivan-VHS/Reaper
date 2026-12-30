@@ -1,0 +1,29 @@
+# Reaper-native scalar runtime v1 conformance.
+import "runtime_core.rpr" as runtime
+
+assert(runtime["runtime_i64_valid"](0), "i64 zero must be valid")
+assert(runtime["runtime_i64_valid"](-9223372036854775808), "INT64_MIN must be valid")
+assert(runtime["runtime_i64_valid"](9223372036854775807), "INT64_MAX must be valid")
+assert(not runtime["runtime_i64_valid"](1.5), "fractional i64 values must be rejected")
+assert(not runtime["runtime_i64_valid"]("42"), "text values must be rejected as i64")
+
+assert(runtime["runtime_u64_valid"](0), "u64 zero must be valid")
+assert(runtime["runtime_u64_valid"](18446744073709551615), "UINT64_MAX must be valid")
+assert(not runtime["runtime_u64_valid"](-1), "negative u64 values must be rejected")
+assert(not runtime["runtime_u64_valid"](1.5), "fractional u64 values must be rejected")
+assert(not runtime["runtime_u64_valid"](18446744073709551616), "u64 overflow must be rejected")
+
+assert(runtime["runtime_checked_unsigned_binary"]("add", 20, 22) == ["OK", 42], "u64 addition mismatch")
+assert(runtime["runtime_checked_unsigned_binary"]("sub", 22, 20) == ["OK", 2], "u64 subtraction mismatch")
+assert(runtime["runtime_checked_unsigned_binary"]("mul", 6, 7) == ["OK", 42], "u64 multiplication mismatch")
+assert(runtime["runtime_checked_unsigned_binary"]("div", 7, 3) == ["OK", 2], "u64 division mismatch")
+assert(runtime["runtime_checked_unsigned_binary"]("mod", 7, 3) == ["OK", 1], "u64 modulo mismatch")
+assert(runtime["runtime_checked_unsigned_binary"]("add", 18446744073709551615, 0) == ["OK", 18446744073709551615], "UINT64_MAX identity mismatch")
+assert(runtime["runtime_checked_unsigned_binary"]("add", 18446744073709551615, 1)[1] == "RPR-RUNTIME-OVERFLOW", "u64 addition overflow must be rejected")
+assert(runtime["runtime_checked_unsigned_binary"]("sub", 0, 1)[1] == "RPR-RUNTIME-OVERFLOW", "u64 subtraction underflow must be rejected")
+assert(runtime["runtime_checked_unsigned_binary"]("mul", 18446744073709551615, 2)[1] == "RPR-RUNTIME-OVERFLOW", "u64 multiplication overflow must be rejected")
+assert(runtime["runtime_checked_unsigned_binary"]("div", 1, 0)[1] == "RPR-RUNTIME-DIVZERO", "u64 division by zero must be rejected")
+assert(runtime["runtime_checked_unsigned_binary"]("mod", 1, 0)[1] == "RPR-RUNTIME-DIVZERO", "u64 modulo by zero must be rejected")
+assert(runtime["runtime_checked_unsigned_binary"]("pow", 2, 3)[1] == "RPR-RUNTIME-OP", "unsupported u64 opcode must fail closed")
+
+emit "SELFHOST_RUNTIME_CORE_OK"

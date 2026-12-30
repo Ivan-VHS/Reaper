@@ -1217,7 +1217,7 @@ if(REAPER_BUILD_TESTS)
  add_executable(reaper-compiler-runtime-tests tests/test_compiler_runtime.c)
  target_link_libraries(reaper-compiler-runtime-tests PRIVATE reaper_compiler_runtime)
  reaper_enable_native_test_assertions(reaper-compiler-runtime-tests)
- add_test(NAME native-compiler-runtime-i64 COMMAND reaper-compiler-runtime-tests)
+ add_test(NAME native-compiler-runtime-i64-u64 COMMAND reaper-compiler-runtime-tests)
 
  add_executable(reaper-resource-runtime-abi-tests tests/test_resource_runtime_abi.c)
  target_link_libraries(reaper-resource-runtime-abi-tests PRIVATE reaper_resource_runtime)

@@ -3,7 +3,15 @@
 # rejects values outside the compiler's currently verified scalar IR profile.
 
 export craft runtime_i64_valid(value) {
+    when kind(value) != "number" { yield false }
+    when value % 1 != 0 { yield false }
     yield value >= -9223372036854775808 and value <= 9223372036854775807
+}
+
+export craft runtime_u64_valid(value) {
+    when kind(value) != "number" { yield false }
+    when value % 1 != 0 { yield false }
+    yield value >= 0 and value <= 18446744073709551615
 }
 
 export craft runtime_checked_binary(opcode, left, right) {
@@ -58,6 +66,51 @@ export craft runtime_checked_binary(opcode, left, right) {
     yield ["ERR", "RPR-RUNTIME-OP", "unsupported runtime arithmetic opcode: " ++ opcode]
 }
 
+export craft runtime_checked_unsigned_binary(opcode, left, right) {
+    when not runtime_u64_valid(left) or not runtime_u64_valid(right) {
+        yield ["ERR", "RPR-RUNTIME-TYPE", "unsigned integer operation requires u64 operands"]
+    }
+
+    when opcode == "add" {
+        make result := left + right
+        when not runtime_u64_valid(result) {
+            yield ["ERR", "RPR-RUNTIME-OVERFLOW", "unsigned u64 addition overflow"]
+        }
+        yield ["OK", result]
+    }
+
+    when opcode == "sub" {
+        when left < right {
+            yield ["ERR", "RPR-RUNTIME-OVERFLOW", "unsigned u64 subtraction underflow"]
+        }
+        yield ["OK", left - right]
+    }
+
+    when opcode == "mul" {
+        make result := left * right
+        when not runtime_u64_valid(result) {
+            yield ["ERR", "RPR-RUNTIME-OVERFLOW", "unsigned u64 multiplication overflow"]
+        }
+        yield ["OK", result]
+    }
+
+    when opcode == "div" {
+        when right == 0 {
+            yield ["ERR", "RPR-RUNTIME-DIVZERO", "unsigned integer division by zero"]
+        }
+        yield ["OK", left // right]
+    }
+
+    when opcode == "mod" {
+        when right == 0 {
+            yield ["ERR", "RPR-RUNTIME-DIVZERO", "unsigned integer modulo by zero"]
+        }
+        yield ["OK", left % right]
+    }
+
+    yield ["ERR", "RPR-RUNTIME-OP", "unsupported unsigned runtime arithmetic opcode: " ++ opcode]
+}
+
 export craft runtime_compare(operator, left, right) {
     when operator == "==" { yield ["OK", left == right] }
     when operator == "!=" { yield ["OK", left != right] }
@@ -81,3 +134,10 @@ assert(runtime_mod_check == ["OK", 2], "runtime floor-modulo mismatch")
 assert(runtime_checked_binary("div", 1, 0)[0] == "ERR", "runtime division by zero was accepted")
 assert(runtime_checked_binary("add", 9223372036854775807, 1)[0] == "ERR", "runtime overflow was accepted")
 assert(runtime_compare(">=", 9, 9) == ["OK", true], "runtime comparison mismatch")
+assert(not runtime_i64_valid(1.5), "fractional values must not pass the i64 validator")
+assert(not runtime_i64_valid("42"), "text must not pass the i64 validator")
+assert(not runtime_u64_valid(-1), "negative values must not pass the u64 validator")
+assert(not runtime_u64_valid(1.5), "fractional values must not pass the u64 validator")
+assert(runtime_u64_valid(0), "u64 zero must be valid")
+assert(runtime_u64_valid(18446744073709551615), "UINT64_MAX must be valid")
+assert(not runtime_u64_valid(18446744073709551616), "u64 overflow must be rejected")

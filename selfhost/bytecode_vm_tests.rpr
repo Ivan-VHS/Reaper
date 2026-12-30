@@ -145,6 +145,61 @@ make unsigned_underflow := ["REAPER_BC", 1, [
 make unsigned_result := vm["bytecode_vm_execute"](unsigned_underflow, "expression", [])
 assert(unsigned_result[0] == "ERR" and unsigned_result[1] == "RPR-VM-0027", "unsigned underflow must be diagnosed")
 
+make unsigned_addition := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "u64", "20"],
+        ["PUSH_CONST", "u64", "22"],
+        ["BINARY", "+"],
+        ["RETURN"]
+    ]]
+]]
+make unsigned_addition_result := vm["bytecode_vm_execute"](unsigned_addition, "expression", [])
+assert(unsigned_addition_result == ["OK", ["VM_VALUE_V1", "u64", 42]], "unsigned addition must use the shared runtime core")
+
+make unsigned_multiplication := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "u64", "6"],
+        ["PUSH_CONST", "u64", "7"],
+        ["BINARY", "*"],
+        ["RETURN"]
+    ]]
+]]
+make unsigned_multiplication_result := vm["bytecode_vm_execute"](unsigned_multiplication, "expression", [])
+assert(unsigned_multiplication_result == ["OK", ["VM_VALUE_V1", "u64", 42]], "unsigned multiplication must use the shared runtime core")
+
+make unsigned_division := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "u64", "7"],
+        ["PUSH_CONST", "u64", "3"],
+        ["BINARY", "//"],
+        ["RETURN"]
+    ]]
+]]
+make unsigned_division_result := vm["bytecode_vm_execute"](unsigned_division, "expression", [])
+assert(unsigned_division_result == ["OK", ["VM_VALUE_V1", "u64", 2]], "unsigned division result mismatch")
+
+make unsigned_modulo := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "u64", "7"],
+        ["PUSH_CONST", "u64", "3"],
+        ["BINARY", "%"],
+        ["RETURN"]
+    ]]
+]]
+make unsigned_modulo_result := vm["bytecode_vm_execute"](unsigned_modulo, "expression", [])
+assert(unsigned_modulo_result == ["OK", ["VM_VALUE_V1", "u64", 1]], "unsigned modulo result mismatch")
+
+make unsigned_overflow := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "u64", "18446744073709551615"],
+        ["PUSH_CONST", "u64", "1"],
+        ["BINARY", "+"],
+        ["RETURN"]
+    ]]
+]]
+make unsigned_overflow_result := vm["bytecode_vm_execute"](unsigned_overflow, "expression", [])
+assert(unsigned_overflow_result[0] == "ERR" and unsigned_overflow_result[1] == "RPR-VM-0027", "unsigned addition overflow must be diagnosed")
+
 make division_ast := ["OK", ["binary", "/",
     ["literal", "NUMBER", "8", 1, 1],
     ["literal", "NUMBER", "2", 1, 5],
