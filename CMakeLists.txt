@@ -1413,6 +1413,18 @@ add_executable(reaper-ffi-tests tests/test_ffi.c)
   add_test(NAME python-embedded-ffi COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_embedded_ffi.py)
   add_test(NAME python-dak-target-profile COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_dak_target.py)
   add_test(NAME dak-target-profile-contract COMMAND ${Python3_EXECUTABLE} tools/validate_system_target.py)
+  if(UNIX AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
+    add_test(
+      NAME native-dak-systems-elf
+      COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/native_dak_systems_smoke.py
+        --compiler $<TARGET_FILE:reaper-c>
+        --cc ${CMAKE_C_COMPILER}
+    )
+    set_tests_properties(native-dak-systems-elf PROPERTIES
+      WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+  endif()
   add_test(NAME python-noo-tah-bridge COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_noo_tah.py)
   add_test(NAME python-neko-runtime COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_neko tests.test_neko_runtime tests.test_neko_profiles)
   set_tests_properties(python-neko-runtime PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

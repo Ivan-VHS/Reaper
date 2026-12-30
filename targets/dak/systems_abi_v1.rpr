@@ -1,0 +1,86 @@
+# DAK systems-target smoke module for the currently qualified Reaper scalar subset.
+#
+# This module is intentionally limited to i64 values and direct craft calls.
+# Its job is to exercise the existing native HIR -> MIR -> LIR -> DABI64
+# assembly -> ELF ET_REL path while DAK's separate C ABI validates record
+# layouts, memory regions and syscall request envelopes.
+
+craft dak_syscall_argument_count(number) {
+    when number == 1 or number == 2 or number == 3 {
+        yield 3
+    } otherwise {
+        when number == 4 {
+            yield 1
+        } otherwise {
+            when number == 5 {
+                yield 0
+            } otherwise {
+                yield -1
+            }
+        }
+    }
+}
+
+craft dak_user_range_valid(base, length, user_limit) {
+    when base < 0 or length < 0 or user_limit <= 0 {
+        yield 0
+    } otherwise {
+        when base >= user_limit {
+            when length == 0 {
+                yield 1
+            } otherwise {
+                yield 0
+            }
+        } otherwise {
+            when length <= user_limit - base {
+                yield 1
+            } otherwise {
+                yield 0
+            }
+        }
+    }
+}
+
+craft dak_struct_field_fits(record_size, field_offset, field_size, field_alignment) {
+    when record_size <= 0 or field_offset < 0 or field_size <= 0 or field_alignment <= 0 {
+        yield 0
+    } otherwise {
+        when field_offset % field_alignment != 0 {
+            yield 0
+        } otherwise {
+            when field_offset <= record_size and field_size <= record_size - field_offset {
+                yield 1
+            } otherwise {
+                yield 0
+            }
+        }
+    }
+}
+
+craft dak_memory_access_valid(region_size, offset, length, permissions, requested) {
+    when region_size <= 0 or offset < 0 or length < 0 or permissions < 0 or requested <= 0 {
+        yield 0
+    } otherwise {
+        when offset <= region_size and length <= region_size - offset and requested <= permissions {
+            yield 1
+        } otherwise {
+            yield 0
+        }
+    }
+}
+
+craft dak_syscall_transfer_valid(number, argument_count, pointer, length, user_limit) {
+    when argument_count != dak_syscall_argument_count(number) {
+        yield 0
+    } otherwise {
+        when number == 1 or number == 2 {
+            when length <= 65536 and dak_user_range_valid(pointer, length, user_limit) {
+                yield 1
+            } otherwise {
+                yield 0
+            }
+        } otherwise {
+            yield 1
+        }
+    }
+}
