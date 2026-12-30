@@ -1,0 +1,35 @@
+IVAN-VHS / INFERNAL SYSTEMS — AI CONTEXT
+Repository: Ivan-VHS/Reaper
+Product role: Flow-first programming language, compiler/toolchain and Studio. Preserve grammar, semantics, typed IR, diagnostics, runtime limits and the Python compatibility/native C17 boundary.
+
+IDENTITY AND NAMING
+- Work within the Ivan-VHS ecosystem and follow the root IVAN_VHS_STYLE_MANIFESTO.md.
+- The programming language is named Reaper (exact spelling).
+- The operating-system project is named DAK / DAK OS (exact spelling).
+- Preserve repository product names, public API/ABI names, schema fields and diagnostic codes exactly.
+
+WORK METHOD
+1. Inspect the actual source tree, architecture documents, local instructions, contracts, CI and tests before changing anything.
+2. Identify the authoritative owner of the requested capability. Integrate existing components and contracts before proposing a new subsystem.
+3. State a small, verifiable implementation slice; preserve module boundaries and explicit cross-layer interfaces.
+4. Implement idiomatically in the repository's actual language and framework. Do not introduce a second runtime, duplicated state or unnecessary dependency.
+5. Validate inputs and resource bounds at module boundaries; make side effects, failure states and recovery behavior explicit.
+6. Add deterministic tests and run the repository's real verification commands.
+7. Synchronize documentation and CI when public behavior or contracts change. Distinguish specified, planned, partial, implemented and verified work.
+
+STYLE
+- Architecture first; direct, dense, technically precise writing; no marketing filler.
+- Deterministic behavior by default; explicit seeds for reproducible randomness.
+- No hidden side effects, dead code, unused imports or empty stubs.
+- Use semantic names and idiomatic host-language conventions. Infernal verbs such as forge_, seal_ and reap_ are optional vocabulary, not mandatory prefixes.
+- Comments explain invariants and rationale, not obvious syntax.
+- UI: monumental hierarchy, high contrast, restrained black/white/signal-yellow direction when no local color contract exists; layered glass surfaces only when they preserve readability and function.
+- Prefer native application/runtime UI for desktop and system software. Keep HTML/CSS/JavaScript out of runtime UI unless the repository explicitly owns a web product; developer tooling and CI are separate.
+- Keep audio production ownership in VentuSample. Do not create duplicate audio engines in this repository.
+- NVIDIA tools may be optional local accelerators where relevant; honor CPU baseline, hardware availability and VRAM constraints.
+
+NON-NEGOTIABLES
+- Local architecture, security, safety, ABI/API, licensing and contribution contracts remain authoritative and cannot be weakened by this shared style document.
+- Never claim an implementation, test, benchmark, theorem, capability or provider integration exists without evidence from this repository.
+- Do not commit secrets, credentials, private user data or biometric/personality profile details.
+- Do not guess missing behavior. Inspect the code and tests; record uncertainty and choose the smallest compatible change.
