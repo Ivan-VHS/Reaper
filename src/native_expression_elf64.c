@@ -336,10 +336,12 @@ ReaperNativeExpressionStatus reaper_native_compile_expression_elf64(
     ReaperElf64Error elf_error = {0};
     ReaperElf64LinkInput link_input = {0};
     ReaperNativeExpressionStatus status = REAPER_NATIVE_EXPRESSION_OK;
+    ReaperNativeExpressionError local_error = {0};
     size_t source_length = 0u;
     size_t node_capacity = 0u;
 
-    if (error != NULL) memset(error, 0, sizeof *error);
+    if (error == NULL) error = &local_error;
+    memset(error, 0, sizeof *error);
     if (report != NULL) memset(report, 0, sizeof *report);
 
     if (source == NULL || source_name == NULL || source_name[0] == '\0' ||
@@ -420,7 +422,7 @@ ReaperNativeExpressionStatus reaper_native_compile_expression_elf64(
 
     if (!build_typed_ir(&lir, &ast, source, source_length, &builder,
                         &return_value, error)) {
-        status = error != NULL ? error->status : REAPER_NATIVE_EXPRESSION_TYPED_IR_ERROR;
+        status = error->status;
         goto cleanup;
     }
 
