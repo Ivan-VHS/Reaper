@@ -71,12 +71,13 @@ export craft source_channel_window_valid(window, channels, total_frames) {
     when kind(window[2]) != "text" or kind(window[5]) != "boolean" { yield false }
     when not source_number_valid(window[3], 0, 100, false) { yield false }
     when not source_number_valid(window[4], -1, 1, false) { yield false }
-    when not source_number_valid(window[6], 0, 1000000, false) { yield false }
+    when not source_number_valid(window[6], 0, 350000000000000000000000000000000000000, false) { yield false }
 
     when channels == 1 {
-        when window[2] != "mono-source" and window[2] != "silent" { yield false }
         when window[3] != 0 or window[5] != false or window[4] != 1 { yield false }
-        yield true
+        when window[2] == "silent" { yield window[6] <= SILENCE_RMS_MAX }
+        when window[2] == "mono-source" { yield window[6] > SILENCE_RMS_MAX }
+        yield false
     }
 
     when window[2] == "mono-dominant" {
