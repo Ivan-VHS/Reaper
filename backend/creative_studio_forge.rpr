@@ -1,0 +1,269 @@
+# Reaper Creative Studio Forge v1.
+# Reaper owns cross-domain contracts, project admission and orchestration.
+# Native graphics/game/audio mechanisms stay with their qualified owners.
+
+export make CREATIVE_STUDIO_FORGE_SCHEMA := "reaper.creative-studio-forge/v1"
+export make CREATIVE_STUDIO_FORGE_COUNT := 33
+export make CREATIVE_STUDIO_FORGE_STATUSES := ["reference_policy", "partial", "specified", "delegated", "blocked"]
+export make CREATIVE_STUDIO_FORGE_DOMAINS := ["integration", "design", "graphics", "game", "audio", "learning"]
+export make CREATIVE_STUDIO_FORGE_OWNERS := ["reaper", "hyr", "ventusample", "pytyliki", "dak", "platform-host"]
+
+# Record:
+# [id, module, title, domain, contract_owner, mechanism_owner, maturity,
+#  contract, dependencies, effects, evidence]
+export craft creative_studio_forge_catalog() {
+    yield [
+        ["RPR-CSF-001", "integration.module_contracts", "Cross-domain module contracts", "integration", "reaper", "reaper", "partial", "Stable module identities, ownership, dependencies and declared effects are validated by Reaper.", [], ["source.read"], ["backend/game_forge.rpr", "docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-CSF-002", "integration.versioned_adapters", "Versioned peer adapters", "integration", "reaper", "reaper", "partial", "Cross-project exchange uses versioned Reaper values; an adapter record is not proof that a peer runtime is callable.", ["integration.module_contracts"], ["adapter.validate"], ["ecosystem/catalog.v1.json", "docs/ECOSYSTEM_EXECUTABLE_ADAPTERS_V1.md"]],
+        ["RPR-CSF-003", "integration.host_abi", "Native host dispatch boundary", "integration", "reaper", "platform-host", "partial", "Native calls require a versioned ABI, bounded arguments, a live host capability grant and validated results.", ["integration.versioned_adapters"], ["host.dispatch"], ["docs/SYSTEM_RUNTIME_ABI_V1.md", "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"]],
+        ["RPR-CSF-004", "integration.project_admission", "Project and effect admission", "integration", "reaper", "reaper", "partial", "Project import closures and declared effects are checked before execution.", ["integration.module_contracts"], ["project.validate"], ["docs/REAPER_PROJECT_CHECK_V1.md", "README.md"]],
+
+        ["RPR-CSF-005", "design.ui_model", "Reaper-native UI design model", "design", "reaper", "reaper", "partial", "A bounded AST-backed UI description is stored in ordinary Reaper source and round-trips through the canonical parser.", ["integration.module_contracts"], ["source.read", "source.write"], ["reaper/ui_builder.py", "docs/REAPER_UI_BUILDER_V1.md"]],
+        ["RPR-CSF-006", "design.ui_runtime", "Retained-mode UI scene runtime", "design", "reaper", "reaper", "partial", "A bounded retained scene, deterministic layout, renderer ABI, SVG reference renderer, hit testing, focus traversal and accessibility metadata exist; native platform services remain separate.", ["design.ui_model"], ["ui.scene.validate"], ["src/ui_runtime.c", "include/reaper/ui_runtime.h", "docs/REAPER_UI_RUNTIME_V1.md"]],
+        ["RPR-CSF-007", "design.layout_engine", "Native design-tree layout core", "design", "reaper", "reaper", "partial", "The native GUI builder resolves absolute, flex, grid, dock and flow layouts; visual Studio integration remains staged.", ["design.ui_runtime"], ["ui.layout.resolve"], ["stdlib/gui_builder.rpr", "docs/REAPER_GUI_BUILDER_V1.md"]],
+        ["RPR-CSF-008", "design.accessibility", "Accessibility metadata and checks", "design", "reaper", "reaper", "partial", "Semantic roles, accessible names and focus eligibility exist; native accessibility publication is host work.", ["design.ui_runtime"], ["ui.accessibility.check"], ["docs/REAPER_UI_RUNTIME_V1.md", "docs/IVHS_COMPLETE_UI_SURFACE_STANDARD_V1.md"]],
+        ["RPR-CSF-009", "design.native_surface", "Native window and input surface", "design", "reaper", "platform-host", "delegated", "Window creation, OS input, text composition, clipboard, drag/drop, font shaping, DPI and accessibility publication require a qualified platform host.", ["design.ui_runtime", "integration.host_abi"], ["platform.window", "platform.input"], ["docs/REAPER_UI_RUNTIME_V1.md", "docs/REAPER_GUI_BUILDER_V1.md"]],
+        ["RPR-CSF-010", "design.gpu_compositor", "GPU UI compositor", "design", "reaper", "dak", "specified", "GPU-backed UI composition is a target capability; Reaper does not claim a production GPU compositor or presentation provider.", ["design.layout_engine", "integration.host_abi"], ["gpu.submit", "surface.present"], ["docs/NATIVE_APPLICATION_2026.md", "docs/REAPER_UI_RUNTIME_V1.md"]],
+
+        ["RPR-CSF-011", "graphics.scene_3d", "3D scene mathematics and descriptors", "graphics", "reaper", "reaper", "partial", "Vector/matrix math, cameras, projections, bounds, asset/material descriptors and deterministic draw-packet admission exist; GPU rasterization is separate.", ["integration.module_contracts"], ["scene.validate"], ["stdlib/hope_you_rise.rpr", "docs/HOPE_YOU_RISE_ENGINE_V1.md"]],
+        ["RPR-CSF-012", "graphics.vector_raster", "Vector and reference raster output", "graphics", "reaper", "reaper", "partial", "The UI runtime renders its supported primitive set through a bounded SVG reference renderer; it is not a complete graphics or image-editing suite.", ["design.ui_runtime"], ["render.svg"], ["src/ui_runtime.c", "docs/REAPER_UI_RUNTIME_V1.md"]],
+        ["RPR-CSF-013", "graphics.gpu_pipeline", "GPU resource and command pipeline", "graphics", "reaper", "dak", "delegated", "Reaper validates device, resource, command, frame and fence envelopes; GPU execution, shader compilation and presentation require a qualified host backend.", ["graphics.scene_3d", "integration.host_abi"], ["gpu.submit"], ["backend/game_gpu.rpr", "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"]],
+        ["RPR-CSF-014", "graphics.asset_pipeline", "Asset identity and cooking", "graphics", "reaper", "platform-host", "specified", "Asset provenance, resource lifetime, bounded loading and target cooking need a versioned host-owned import/decode pipeline.", ["graphics.scene_3d", "integration.versioned_adapters"], ["asset.decode", "filesystem.read"], ["docs/HYR_ENGINE_V1.md", "docs/HYR_ECOSYSTEM_ADAPTERS_V1.md"]],
+        ["RPR-CSF-015", "graphics.post_processing", "Advanced lighting and post-processing", "graphics", "reaper", "dak", "specified", "PBR, HDR, clustered lighting, shadows, temporal effects and post-processing require a qualified target renderer.", ["graphics.gpu_pipeline"], ["gpu.submit"], ["docs/HOPE_YOU_RISE_ENGINE_V1.md", "docs/HOPE_YOU_RISE_TECHNOLOGY_ROADMAP_V1.md"]],
+
+        ["RPR-CSF-016", "game.world_runtime", "HYR world and runtime foundation", "game", "reaper", "hyr", "partial", "HYR supplies bounded world storage, generation-qualified entities, fixed-step advancement, scene hierarchy, fixed-point foundations and a CPU reference renderer.", ["integration.module_contracts"], ["game.world.step"], ["hyr/", "docs/HYR_ENGINE_V1.md"]],
+        ["RPR-CSF-017", "game.fixed_simulation", "Deterministic fixed-step simulation", "game", "reaper", "hyr", "partial", "Authoritative simulation uses integer tick identity and bounded fixed-step work; rendering and audio presentation do not advance game state.", ["game.world_runtime"], ["game.simulation.tick"], ["backend/game_engine_logic.rpr", "backend/game_forge.rpr", "docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-CSF-018", "game.physics_2d", "2D rigid-body physics", "game", "reaper", "reaper", "partial", "The Reaper solver handles bounded Q16.16 oriented rectangles, SAT contacts, angular impulses, restitution, friction and positional correction; other shapes and native parity remain open.", ["game.fixed_simulation"], ["game.physics.step"], ["backend/game_physics_solver.rpr", "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"]],
+        ["RPR-CSF-019", "game.physics_3d", "3D physics and character movement", "game", "reaper", "pytyliki", "specified", "3D collision, character controllers, navigation, broadphase acceleration and target lockstep need native implementation and qualification.", ["game.fixed_simulation"], ["physics3d.step"], ["docs/HOPE_YOU_RISE_TECHNOLOGY_ROADMAP_V1.md", "docs/HYR_ENGINE_V1.md"]],
+        ["RPR-CSF-020", "game.animation", "Animation timeline and presentation", "game", "reaper", "hyr", "partial", "Deterministic animation-timeline foundations exist; full skeletal rigs, blend graphs, authoring tools and production importers remain open.", ["game.world_runtime"], ["game.animation.advance"], ["docs/HYR_ENGINE_V1.md", "docs/HOPE_YOU_RISE_TECHNOLOGY_ROADMAP_V1.md"]],
+        ["RPR-CSF-021", "game.render_pipeline", "Game render and presentation pipeline", "game", "reaper", "dak", "delegated", "HYR provides bounded CPU rendering and Reaper validates GPU intent; production GPU rendering, shaders, surfaces and presentation remain host work.", ["game.world_runtime", "graphics.gpu_pipeline"], ["gpu.submit", "surface.present"], ["docs/HYR_ENGINE_V1.md", "backend/game_gpu.rpr"]],
+        ["RPR-CSF-022", "game.network_session", "Online session and replay transport", "game", "reaper", "platform-host", "specified", "Reaper validates session and authenticated packet policy; socket transport, key custody and operational reliability need a trusted host provider.", ["game.fixed_simulation", "integration.host_abi"], ["network.session"], ["backend/game_forge.rpr", "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"]],
+        ["RPR-CSF-023", "game.save_replay", "Durable save and replay lifecycle", "game", "reaper", "platform-host", "partial", "Reaper validates replay and transactional snapshot envelopes; durable writes, sync and recovery are host-owned.", ["game.world_runtime", "integration.host_abi"], ["storage.read", "storage.write"], ["backend/game_durable_store.rpr", "docs/REAPER_GAME_ONLINE_STACK_V1.md"]],
+        ["RPR-CSF-024", "audio.device_io", "Audio device and stream boundary", "audio", "reaper", "platform-host", "partial", "Reaper validates device, stream, buffer, period sequence and lifecycle; the host owns physical audio I/O and callbacks.", ["integration.host_abi"], ["audio.device", "audio.stream"], ["backend/game_audio_device.rpr", "docs/REAPER_GAME_NATIVE_MECHANISMS_V1.md"]],
+        ["RPR-CSF-025", "game.audio_cues", "Game audio cue policy", "game", "reaper", "reaper", "partial", "Gameplay audio cues are normalized and ordered separately from simulation; this is not a creative DSP engine.", ["game.fixed_simulation", "audio.device_io"], ["audio.cue.submit"], ["games/audio/game_audio_core.rpr", "tests/game_audio_core.rpr"]],
+
+        ["RPR-CSF-026", "audio.authoring_dsp", "Creative audio generation and DSP", "audio", "reaper", "ventusample", "delegated", "Offline generation, sample processing, DSP, loudness analysis and audio assets have one specialist owner: VentuSample.", ["integration.versioned_adapters"], ["ventusample.offline.render"], ["docs/AUDIO_DOMAIN_OWNERSHIP.md", "docs/ECOSYSTEM_LANGUAGE_UNIFICATION_V1.md"]],
+        ["RPR-CSF-027", "audio.midi_waveform_editing", "MIDI and waveform editing", "audio", "reaper", "ventusample", "delegated", "MIDI arrangement, waveform editing, recording, mixing and audio project workflows belong to VentuSample and require a qualified project exchange.", ["audio.authoring_dsp"], ["ventusample.project.edit"], ["docs/AUDIO_DOMAIN_OWNERSHIP.md", "docs/IVHS_COMPLETE_UI_SURFACE_STANDARD_V1.md"]],
+        ["RPR-CSF-028", "audio.peer_handoff", "Reaper to VentuSample project handoff", "audio", "reaper", "ventusample", "blocked", "Conflicting peer-interface maturity statements exist; do not enable live session/project handoff until the canonical federation contract and tested exchange are reconciled.", ["audio.authoring_dsp", "integration.versioned_adapters"], ["ventusample.session.handoff"], ["docs/AUDIO_DOMAIN_OWNERSHIP.md", "docs/PROJECT_FEDERATION_MATRIX.md", "docs/ECOSYSTEM_EXECUTABLE_ADAPTERS_V1.md"]],
+
+        ["RPR-CSF-029", "learning.neural_reference", "Local neural-learning engine", "learning", "reaper", "reaper", "partial", "The offline CPU reference engine provides eight model families, autodiff, bounded training and JSON checkpoints on explicitly supplied local data.", ["integration.module_contracts"], ["learning.train.local"], ["reaper/neural.py", "docs/NEURAL_FRAMEWORKS_V1.md"]],
+        ["RPR-CSF-030", "learning.auto_teacher", "Controlled neural training supervisor", "learning", "reaper", "reaper", "partial", "AutoTeacher performs dataset preflight, bounded training, deterministic validation, early stopping and opt-in checkpoints; it does not collect data silently.", ["learning.neural_reference"], ["learning.train.local", "checkpoint.write"], ["reaper/neural_teacher.py", "docs/NEURAL_AUTO_TEACHER_V1.md"]],
+        ["RPR-CSF-031", "learning.quality_analysis", "Quality and conformance analysis", "learning", "reaper", "reaper", "specified", "Quality analysis combines static checks, golden tests, accessibility, security and measured output evidence before recommending changes.", ["integration.project_admission"], ["quality.analyze"], ["docs/REAPER_2027_LANGUAGE_STANDARD.md", "docs/IVHS_COMPLETE_UI_SURFACE_STANDARD_V1.md"]],
+        ["RPR-CSF-032", "learning.optimization", "Evidence-based optimization advisor", "learning", "reaper", "pytyliki", "partial", "Reaper may rank bounded optimization options from measured evidence; native processor measurements remain specialist-owned.", ["learning.quality_analysis"], ["optimization.recommend"], ["reaper/apps/game_tuner.py", "docs/REAPER_GAME_FORGE_V1.md"]],
+        ["RPR-CSF-033", "learning.test_synthesis", "Constrained test-synthesis workflow", "learning", "reaper", "reaper", "specified", "Generated tests are proposals and must pass deterministic review and regression gates before source changes are accepted.", ["learning.quality_analysis"], ["test.suggest"], ["docs/REAPER_IMPROVEMENT_MODULES_V1.md", "docs/REAPER_ONLY_SOURCE_MIGRATION_V1.md"]]
+    ]
+}
+
+export craft creative_studio_forge_find_in(rows, key) {
+    when kind(rows) != "list" { yield nothing }
+    each row in rows {
+        when kind(row) == "list" and size(row) == 11 {
+            when row[0] == key or row[1] == key { yield row }
+        }
+    }
+    yield nothing
+}
+
+export craft creative_studio_forge_dependency_order(rows) {
+    when kind(rows) != "list" { yield [] }
+    vary pending := []
+    each row in rows {
+        when kind(row) == "list" and size(row) == 11 {
+            change pending := push(pending, row[1])
+        }
+    }
+    vary ordered := []
+    loop while size(pending) > 0 {
+        vary remaining := []
+        vary progressed := false
+        each module_name in pending {
+            make row := creative_studio_forge_find_in(rows, module_name)
+            vary ready := row != nothing
+            when row != nothing {
+                when kind(row[8]) == "list" {
+                    each dependency in row[8] {
+                        when not contains(ordered, dependency) { change ready := false }
+                    }
+                } otherwise { change ready := false }
+            }
+            when ready {
+                when not contains(ordered, module_name) {
+                    change ordered := push(ordered, module_name)
+                    change progressed := true
+                }
+            } otherwise {
+                change remaining := push(remaining, module_name)
+            }
+        }
+        when not progressed { yield [] }
+        change pending := remaining
+    }
+    yield ordered
+}
+
+export craft creative_studio_forge_validate_catalog(rows) {
+    when kind(rows) != "list" or size(rows) == 0 { yield false }
+    vary ids := []
+    vary modules := []
+    vary valid := true
+    each row in rows {
+        when kind(row) != "list" {
+            change valid := false
+        } otherwise {
+            when size(row) != 11 {
+                change valid := false
+            } otherwise {
+                when kind(row[0]) != "text" or size(row[0]) == 0 { change valid := false }
+                when kind(row[1]) != "text" or size(row[1]) == 0 { change valid := false }
+                when kind(row[2]) != "text" or size(row[2]) == 0 { change valid := false }
+                when not contains(CREATIVE_STUDIO_FORGE_DOMAINS, row[3]) { change valid := false }
+                when row[4] != "reaper" { change valid := false }
+                when not contains(CREATIVE_STUDIO_FORGE_OWNERS, row[5]) { change valid := false }
+                when not contains(CREATIVE_STUDIO_FORGE_STATUSES, row[6]) { change valid := false }
+                when kind(row[7]) != "text" or size(row[7]) == 0 { change valid := false }
+                when kind(row[8]) != "list" or kind(row[9]) != "list" or kind(row[10]) != "list" { change valid := false }
+                change ids := push(ids, row[0])
+                change modules := push(modules, row[1])
+                when kind(row[8]) == "list" {
+                    when size(unique(row[8])) != size(row[8]) { change valid := false }
+                    each dependency in row[8] {
+                        when kind(dependency) != "text" or size(dependency) == 0 or dependency == row[1] { change valid := false }
+                    }
+                }
+                when kind(row[9]) == "list" {
+                    when size(row[9]) == 0 or size(unique(row[9])) != size(row[9]) { change valid := false }
+                    each effect in row[9] {
+                        when kind(effect) != "text" or size(effect) == 0 { change valid := false }
+                    }
+                }
+                when kind(row[10]) == "list" {
+                    when size(row[10]) == 0 or size(unique(row[10])) != size(row[10]) { change valid := false }
+                    each evidence in row[10] {
+                        when kind(evidence) != "text" or size(evidence) == 0 { change valid := false }
+                    }
+                }
+            }
+        }
+    }
+    when size(unique(ids)) != size(ids) or size(unique(modules)) != size(modules) { change valid := false }
+    each row in rows {
+        when kind(row) == "list" and size(row) == 11 and kind(row[8]) == "list" {
+            each dependency in row[8] {
+                when creative_studio_forge_find_in(rows, dependency) == nothing { change valid := false }
+            }
+        }
+    }
+    when valid {
+        when size(creative_studio_forge_dependency_order(rows)) != size(rows) { change valid := false }
+    }
+    yield valid
+}
+
+export craft creative_studio_forge_validate() {
+    make rows := creative_studio_forge_catalog()
+    yield size(rows) == CREATIVE_STUDIO_FORGE_COUNT and creative_studio_forge_validate_catalog(rows)
+}
+
+export craft creative_studio_forge_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Expand an explicit request to the complete dependency closure.
+export craft creative_studio_forge_requirement_set(rows, requested) {
+    when kind(rows) != "list" or kind(requested) != "list" or size(requested) == 0 or size(requested) > 64 { yield [] }
+    when size(unique(requested)) != size(requested) { yield [] }
+    each module_name in requested {
+        when kind(module_name) != "text" or size(module_name) == 0 or creative_studio_forge_find_in(rows, module_name) == nothing { yield [] }
+    }
+    vary pending := requested
+    vary required := []
+    loop while size(pending) > 0 {
+        vary next := []
+        each module_name in pending {
+            when not contains(required, module_name) {
+                make row := creative_studio_forge_find_in(rows, module_name)
+                when row == nothing { yield [] }
+                change required := push(required, module_name)
+                when size(required) > size(rows) { yield [] }
+                each dependency in row[8] {
+                    when not contains(required, dependency) and not contains(next, dependency) {
+                        change next := push(next, dependency)
+                    }
+                }
+            }
+        }
+        change pending := next
+    }
+    yield required
+}
+
+export craft creative_studio_forge_project_order(project, rows) {
+    when kind(project) != "list" or size(project) != 6 or not creative_studio_forge_validate_catalog(rows) { yield [] }
+    make required := creative_studio_forge_requirement_set(rows, project[3])
+    when size(required) == 0 { yield [] }
+    make ordered := creative_studio_forge_dependency_order(rows)
+    when size(ordered) != size(rows) { yield [] }
+    vary result := []
+    each module_name in ordered {
+        when contains(required, module_name) { change result := push(result, module_name) }
+    }
+    when size(result) != size(required) { yield [] }
+    yield result
+}
+
+# Project: [schema, id, target, requested modules, exact effects, [entity cap, render-command cap, asset-byte cap, audio-channel cap]]
+# Effect admission is least-privilege: missing and unnecessary grants both fail.
+export craft creative_studio_forge_project_valid(project, rows) {
+    when kind(project) != "list" or size(project) != 6 { yield false }
+    when project[0] != "reaper.creative-project/v1" or
+         kind(project[1]) != "text" or size(project[1]) == 0 or size(project[1]) > 64 or
+         not contains(["desktop", "mobile", "web", "headless"], project[2]) or
+         kind(project[3]) != "list" or size(project[3]) == 0 or size(project[3]) > 64 or
+         kind(project[4]) != "list" or size(project[4]) == 0 or size(project[4]) > 128 or
+         kind(project[5]) != "list" or size(project[5]) != 4 { yield false }
+    when size(unique(project[3])) != size(project[3]) or size(unique(project[4])) != size(project[4]) { yield false }
+    each effect in project[4] {
+        when kind(effect) != "text" or size(effect) == 0 { yield false }
+    }
+    when not creative_studio_forge_integer_between(project[5][0], 0, 1048576) or
+         not creative_studio_forge_integer_between(project[5][1], 0, 65536) or
+         not creative_studio_forge_integer_between(project[5][2], 1, 1073741824) or
+         not creative_studio_forge_integer_between(project[5][3], 0, 64) { yield false }
+    when not creative_studio_forge_validate_catalog(rows) { yield false }
+    make required := creative_studio_forge_requirement_set(rows, project[3])
+    when size(required) == 0 { yield false }
+    vary required_effects := []
+    each module_name in required {
+        make row := creative_studio_forge_find_in(rows, module_name)
+        when row == nothing { yield false }
+        each effect in row[9] {
+            when not contains(required_effects, effect) { change required_effects := push(required_effects, effect) }
+        }
+    }
+    when size(required_effects) != size(project[4]) { yield false }
+    each effect in required_effects {
+        when not contains(project[4], effect) { yield false }
+    }
+    yield true
+}
+
+# Valid contract plans can still require adapters or be blocked. There is no blanket "complete" state.
+export craft creative_studio_forge_project_assess(project, rows) {
+    when not creative_studio_forge_project_valid(project, rows) { yield ["ERR", [], [], [], []] }
+    make order := creative_studio_forge_project_order(project, rows)
+    vary blocked := []
+    vary adapter_required := []
+    vary partial := []
+    each module_name in order {
+        make row := creative_studio_forge_find_in(rows, module_name)
+        when row[6] == "blocked" { change blocked := push(blocked, module_name) }
+        when row[6] == "delegated" or row[6] == "specified" { change adapter_required := push(adapter_required, module_name) }
+        when row[6] == "partial" or row[6] == "reference_policy" { change partial := push(partial, module_name) }
+    }
+    vary readiness := "reference_only"
+    when size(partial) > 0 { change readiness := "partial" }
+    when size(adapter_required) > 0 { change readiness := "adapter_required" }
+    when size(blocked) > 0 { change readiness := "blocked" }
+    yield [readiness, order, blocked, adapter_required, partial]
+}
