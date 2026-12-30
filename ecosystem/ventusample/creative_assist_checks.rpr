@@ -1,0 +1,60 @@
+# Reaper conformance checks for VentuSample creative-assist v1.
+import "creative_assist_v1.rpr" as assist
+
+make east_coast := [
+    "genreflow.genre.v1", "east_coast_hiphop",
+    88, 98, 0.54, 0.64, 4, 4,
+    0.10, 0.95, 0.10, 1.00,
+    ["kick", "snare", "hat", "bass", "sample"]
+]
+make profile := [
+    "ventu.creative-profile.v1", "east_coast_hiphop",
+    93, 0.59, 0.64, 0.22, 0.24, 0.72, 4, 2500
+]
+make render_request := [48000, 2, 192000, "s24", 0]
+make current_candidate := [0.60, 0.40, 0.30, 0.70, 0.20, -1.0]
+make good_report := [
+    88, -2.0, -1.5, -12.0, 9.0, 0.0001, 0.0,
+    -0.10, 0.95, 0.18, 0.28, 0.30, 0.24, 0.06
+]
+make problem_report := [
+    62, -0.2, 0.3, -8.0, 16.0, 0.001, 0.01,
+    -0.60, 0.45, 0.08, 0.19, 0.23, 0.42, 0.12
+]
+make invalid_report := [88, -2.0, 0.3]
+make local_model_request := [
+    "ventu.ai-suggestion.v1", "local_model", "offline_worker",
+    2500, 512, true, false, false
+]
+make remote_model_request := [
+    "ventu.ai-suggestion.v1", "remote_api", "offline_worker",
+    2500, 512, false, true, false
+]
+make valid_suggestion := [0.55, 0.43, 0.26, 0.62, 0.25, -1.5]
+
+assert(assist.generation_profile_valid(profile), "valid generation profile")
+assert(assist.generation_request_valid(profile, east_coast, render_request),
+    "valid genre and offline render request")
+assert(not assist.generation_request_valid(profile, east_coast, [48000, 2, 192000, "mp3", 0]),
+    "unsupported render format is rejected")
+assert(assist.quality_report_valid(good_report), "valid quality report")
+assert(not assist.quality_report_valid(invalid_report), "short quality report is rejected")
+assert(assist.quality_gate_passes(current_candidate, good_report),
+    "technically clean candidate passes")
+assert(not assist.quality_gate_passes(current_candidate, problem_report),
+    "clipping and stereo defects fail the gate")
+assert(assist.propose_quality_iteration(current_candidate, problem_report, 0, false)[0]
+    == "review_required", "unapproved suggestion is review-only")
+assert(assist.propose_quality_iteration(current_candidate, problem_report, 0, true)[0]
+    == "approved_candidate", "owner approval admits the next offline candidate")
+assert(assist.propose_quality_iteration(current_candidate, problem_report, 6, true)[0]
+    == "stop", "refinement is bounded to six iterations")
+assert(assist.admit_ai_suggestion(local_model_request, valid_suggestion)
+    == "allow_local_suggestion_for_owner_review_only",
+    "only structured local-model suggestions are admitted")
+assert(assist.admit_ai_suggestion(remote_model_request, valid_suggestion)
+    == "deny_ai_execution_profile", "remote model execution is denied")
+assert(assist.admit_ai_suggestion(local_model_request, ["unbounded"])
+    == "deny_unbounded_model_output", "unbounded model output is denied")
+
+emit "VENTU_CREATIVE_ASSIST_V1:PASS"
