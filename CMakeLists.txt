@@ -836,6 +836,21 @@ endif()
 # The static core is also linked into the optional shared ABI bridge.
 set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# Existing DABI64 value/runtime ABI used by the native backend and host adapters.
+add_library(reaper_dabi64_runtime STATIC src/dabi64_runtime.c)
+target_include_directories(reaper_dabi64_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_dabi64_runtime PROPERTIES
+    C_STANDARD 17
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
+if(MSVC)
+    target_compile_options(reaper_dabi64_runtime PRIVATE /W4)
+else()
+    target_compile_options(reaper_dabi64_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Complete-source frontend and target-independent HIR/MIR/LIR pipeline.
 add_library(reaper_native_backend STATIC
     src/parser_recovery.c
@@ -945,6 +960,11 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
+
+    add_executable(reaper-dabi64-runtime-tests tests/test_dabi64_runtime.c)
+    target_link_libraries(reaper-dabi64-runtime-tests PRIVATE reaper_dabi64_runtime)
+    reaper_enable_native_test_assertions(reaper-dabi64-runtime-tests)
+    add_test(NAME native-reaper-dabi64-runtime-v1 COMMAND reaper-dabi64-runtime-tests)
 
     add_executable(reaper2-catalog-tests tests/test_reaper2_catalog.c)
     target_link_libraries(reaper2-catalog-tests PRIVATE reaper2_catalog)
