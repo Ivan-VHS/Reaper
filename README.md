@@ -1,53 +1,63 @@
-# Reaper
+# Reaper: Flow-First Programming Language
 
-<p align="center"><strong>A general-purpose systems programming language and developer toolchain.</strong></p>
-<p align="center">[English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Українська](README.uk.md)</p>
+> Reaper is a flow-first programming language with a Python reference runtime, explicit module system, developer tooling and an evolving native C17 implementation.
 
-<p align="center"><img src="assets/screenshots/reaper-studio.png" alt="Reaper Studio desktop preview" width="100%"></p>
+**English** · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-## Project Atlas
+## Language and runtime
 
-[Open the interactive project map](https://cdn.jsdelivr.net/gh/Ivan-VHS/Reaper@main/PROJECT_ATLAS.html) · [Machine-readable manifest](project-atlas/atlas.json) · [Builder and validation](tools/project_atlas.py)
+- Lexer, parser, syntax profiles and a structured language runtime for .rpr source files.
+- Static analysis and diagnostics through the command-line interface.
+- Explicit module imports, isolated scopes, cached exports and dependency-cycle diagnostics.
+- Canonical IR with a selectable Python bytecode VM; the tree-walk interpreter remains the compatibility path.
+- REPL, JSON output, execution limits and optional hash-chained audit logs.
+- Tooling and integrations for editors, frameworks and local project workbenches.
 
-## Overview
+## Implementation status
 
-Reaper is a language and tooling project for readable systems and application code. The repository brings together the language frontend, reference runtime, compiler/toolchain work, diagnostics, tests, and Reaper Studio.
-
-## Highlights
-
-- Explicit language syntax and typed program structures.
-- Diagnostics and conformance tests for language behavior.
-- Command-line workflows and a desktop Studio environment.
-- **NEKO:** universal byte-exact joining of any two files, with a four-letter extension formed from the first two extension letters of each input; supports arbitrary binary formats and a safe streaming CLI/API.
-- **RPR File Editor:** a multi-document `.rpr` source workbench integrated into Reaper Studio, with canonical syntax/type diagnostics, syntax highlighting, safe saves and formatting.
-- Shared contracts and integrations across the Ivan-VHS project family.
-- **ImageForge:** offline local AI image generation, model registry, inference runtime, embedded Reaper Studio page and loopback API for Duck, Potreby and DIND.
+The Python reference runtime is the primary executable language implementation. Native C17 libraries and integrations are developing alongside it; they do not yet imply full native compiler parity, self-hosting or native ahead-of-time compilation for every language feature.
 
 ## Quick start
 
-Install the source package and check an example:
+Use Python 3.10 or newer from the repository root:
 
-~~~sh
-python -m pip install -e .
-python -m reaper --check examples/flow.rpr
+~~~bash
+python -m reaper --version
+python -m reaper --repl
 ~~~
 
-## One Reaper Studio application
+Check a source file without executing it:
 
-The `reaper-studio` entry point owns one desktop window. IDE, RPR Files, Native Workbench, UI/UX/RGUI builders, Portfolio, Polyglot Studio, ImageForge, VHS-66 and the other workbenches open as pages inside that same application. Shared navigation, theme, command palette, status and shutdown behavior are owned by the host. See [the one-window architecture](docs/REAPER_UNIFIED_STUDIO_V1.md).
+~~~bash
+python -m reaper --check path/to/program.rpr
+~~~
 
-## Reaper Studio RPR File Editor
+Run a Reaper program:
 
-Open the embedded editor from **Reaper Studio → Workspace → RPR Files**, the shared toolbar, or `Ctrl+Shift+R`. It supports multiple `.rpr` tabs, UTF-8 open/save, bounded document size, syntax highlighting, canonical parser/type-check diagnostics (`F5`), and token-preserving formatting (`Ctrl+Shift+F`). Saving uses an atomic same-directory replacement and refuses symbolic-link targets. Source is edited but never executed implicitly. See [RPR File Editor](docs/RPR_FILE_EDITOR.md).
+~~~bash
+python -m reaper path/to/program.rpr
+~~~
 
-## Status
+## Native components
 
-Compiler, runtime, self-hosting, and desktop-package maturity are tracked separately. Check the feature documentation and Releases before assuming a capability or binary is available.
+The repository also contains C17 components and CMake configuration. Build the native targets with a C17-capable toolchain:
 
-**Explore:** [NEKO](docs/NEKO_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
+~~~bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+~~~
 
-## Repository Intelligence v1
+## Platforms
 
-[frameworks/ecosystem/repo_intelligence.rpr](frameworks/ecosystem/repo_intelligence.rpr) · [Integration contract](docs/REAPER_REPOSITORY_INTELLIGENCE_V1.md)
+The reference runtime targets Windows, Linux and macOS. The desktop application workbench is currently focused on Windows.
 
-Reusable bounded project analysis, dependency graph review, path drift and review-only refactor planning.
+## Documentation
+
+- [Language guide](LANGUAGE.md)
+- [Getting started](GETTING_STARTED.md)
+- [Project contract](docs/UNIFIED_PROJECT_CONTRACT.md)
+- [Examples](examples/README.md)
+
+## Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and [LICENSE](LICENSE).
