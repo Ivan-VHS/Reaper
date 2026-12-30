@@ -9,7 +9,7 @@ make required := dak_target["dak_compiler_required_features"]()
 assert(dak_target["dak_target_profile_valid"](target), "DABI64 freestanding target profile must pass")
 assert(not dak_target["dak_target_profile_valid"](["reaper.dak.hyper-kinetic-target.v1", "x86_64-unknown-linux", "x86_64", "SYSV64", 64, "little", "freestanding", true]), "host ABI and red-zone target must not be admitted as DAK kernel target")
 assert(dak_target["dak_intrinsic_registry_valid"](intrinsics), "all ten privileged DAK intrinsics must be compiler-lowered and bounded")
-assert(not dak_target["dak_intrinsic_registry_valid"](intrinsics ++ [intrinsics[0]]), "duplicate target intrinsic must be rejected")
+assert(not dak_target["dak_intrinsic_registry_valid"]([intrinsics[0], intrinsics[0], intrinsics[2], intrinsics[3], intrinsics[4], intrinsics[5], intrinsics[6], intrinsics[7], intrinsics[8], intrinsics[9]]), "duplicate target intrinsic must be rejected")
 
 assert(dak_target["dak_module_admission"]("DAK/kernel/boot.rpr", "Reaper", "kernel", true, false, false) == "admit-reaper-only-module", "Reaper kernel module is admitted")
 assert(dak_target["dak_module_admission"]("DAK/kernel/boot.c", "C11", "kernel", true, true, false) == "deny-non-reaper-source", "foreign source is excluded from the final source set")
