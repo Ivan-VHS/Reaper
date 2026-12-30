@@ -507,6 +507,36 @@ static void test_runtime_destroy_closes_unreleased_file_handles(void) {
     assert(runtime.initialized == 0U);
 }
 
+static void test_file_slot_table_is_lazy_for_small_runtime_budgets(void) {
+    RuntimeHostState host_state = {0};
+    ReaperDabiHostV1 host = {
+        REAPER_DABI64_VERSION,
+        (uint32_t)sizeof(ReaperDabiHostV1),
+        &host_state,
+        host_write,
+        host_open,
+        host_read,
+        host_close
+    };
+    ReaperDabiRuntimeConfig config = {8U, 1024U, 8U, 8U};
+    ReaperDabiRuntime runtime;
+    ReaperDabiValue path = reaper_dabi_unit();
+    ReaperDabiValue handle = reaper_dabi_unit();
+
+    assert(reaper_dabi_runtime_init(&runtime, &host, &config) == REAPER_DABI_OK);
+    assert(runtime.file_slots == NULL);
+    assert(runtime.allocated_bytes == 0U);
+    assert(reaper_dabi_string_new(&runtime, (const uint8_t *)"x", 1U,
+        &path) == REAPER_DABI_OK);
+    assert(reaper_dabi_file_open(&runtime, &path, 0U, &handle) ==
+        REAPER_DABI_OUT_OF_MEMORY);
+    assert(runtime.file_slots == NULL);
+    assert(host_state.open_calls == 0U);
+    reaper_dabi_value_drop(&runtime, &path);
+    assert(runtime.allocated_bytes == 0U);
+    assert(reaper_dabi_runtime_destroy(&runtime) == REAPER_DABI_OK);
+}
+
 static void test_file_slot_table_is_bounded_and_tokens_do_not_alias(void) {
     RuntimeHostState host = {0};
     ReaperDabiRuntime runtime;
@@ -550,6 +580,7 @@ int main(void) {
     test_file_read_limits_and_host_contract_failures();
     test_runtime_destroy_closes_unreleased_file_handles();
     test_file_slot_table_is_bounded_and_tokens_do_not_alias();
-    puts("DABI64 runtime tests: 12 groups passed");
+    test_file_slot_table_is_lazy_for_small_runtime_budgets();
+    puts("DABI64 runtime tests: 13 groups passed");
     return 0;
 }
