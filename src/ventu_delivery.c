@@ -610,6 +610,155 @@ static bool valid_review(const ReaperVentuHumanReview *review)
            valid_utc_timestamp(review->timestamp_utc);
 }
 
+bool reaper_ventu_build_policy_evidence(
+    const ReaperVentuDeliveryProfile *profile,
+    const ReaperVentuPackEvidence *pack,
+    const ReaperVentuPackReport *report,
+    const ReaperVentuHumanReview *review,
+    bool receipt_persisted,
+    bool receipt_readback_valid,
+    ReaperVentuPolicyEvidence *evidence)
+{
+    size_t index;
+    bool wav_readback = true;
+    bool file_hashes = true;
+    bool true_peak = true;
+    bool format_metadata = true;
+    bool structure = true;
+    bool rights = true;
+    bool human_review = true;
+
+    if (evidence == NULL) return false;
+    memset(evidence, 0, sizeof *evidence);
+    evidence->result = REAPER_VENTU_RESULT_FAIL;
+
+    if (!valid_profile(profile) || pack == NULL || report == NULL ||
+        pack->assets == NULL || pack->asset_count == 0u ||
+        pack->asset_count > REAPER_VENTU_MAX_PACK_ASSETS) {
+        return false;
+    }
+
+    evidence->assets_checked = report->assets_checked;
+    evidence->error_count = report->error_count;
+    evidence->hold_count = report->hold_count;
+
+    evidence->wav_readback_complete = pack->manifest_reopened;
+    evidence->manifest_sha256_valid =
+        pack->manifest_reopened &&
+        pack->manifest_schema_valid &&
+        pack->manifest_paths_contained &&
+        digest_equal(pack->manifest_sha256, pack->reopened_manifest_sha256);
+    evidence->all_asset_sha256_valid = true;
+    evidence->all_true_peak_qualified = true;
+    evidence->format_and_metadata_match = true;
+    evidence->kind_specific_structure_valid = true;
+    evidence->rights_and_destination_valid = true;
+    evidence->human_review_complete = valid_review(review);
+    evidence->receipt_persisted = receipt_persisted;
+    evidence->receipt_readback_valid = receipt_readback_valid;
+
+    for (index = 0u; index < pack->asset_count; ++index) {
+        const ReaperVentuAssetEvidence *asset = &pack->assets[index];
+        bool asset_peak_valid;
+        bool asset_format_valid;
+        bool asset_rights_valid;
+        bool asset_structure_valid = true;
+
+        if (!asset->wav_file_reopened) wav_readback = false;
+        if (!digest_equal(asset->manifest_sha256, asset->reopened_file_sha256)) {
+            file_hashes = false;
+        }
+        asset_peak_valid =
+            reaper_ventu_qualify_true_peak(&asset->true_peak_attestation) &&
+            asset->true_peak_attestation.source_sample_rate_hz == asset->sample_rate_hz &&
+            isfinite(asset->true_peak_dbtp) &&
+            asset->true_peak_dbtp <= profile->maximum_true_peak_dbtp;
+        if (!asset_peak_valid) true_peak = false;
+
+        asset_format_valid =
+            asset->decoded_metadata_matches_manifest &&
+            asset->sample_rate_hz == profile->required_sample_rate_hz &&
+            asset->channels == profile->required_channels &&
+            asset->bit_depth == profile->required_bit_depth &&
+            asset->encoding == profile->required_encoding;
+        if (!asset_format_valid) format_metadata = false;
+
+        asset_rights_valid =
+            asset->redistribution_allowed &&
+            asset->derivatives_allowed &&
+            (asset->rights_status == REAPER_VENTU_RIGHTS_ORIGINAL ||
+             asset->rights_status == REAPER_VENTU_RIGHTS_LICENSED ||
+             asset->rights_status == REAPER_VENTU_RIGHTS_PUBLIC_DOMAIN) &&
+            asset->provenance != REAPER_VENTU_PROVENANCE_UNKNOWN &&
+            asset->provenance >= REAPER_VENTU_PROVENANCE_HUMAN_RECORDED &&
+            asset->provenance <= REAPER_VENTU_PROVENANCE_UNKNOWN &&
+            !(profile->destination == REAPER_VENTU_DESTINATION_SPLICE_SOUNDS &&
+              (asset->generative_ai_content ||
+               asset->provenance == REAPER_VENTU_PROVENANCE_AI_GENERATED));
+        if (!asset_rights_valid) rights = false;
+
+        if (profile->asset_kind == REAPER_VENTU_ASSET_LOOP) {
+            uint64_t expected_frames = 0u;
+            uint64_t frame_delta;
+            asset_structure_valid =
+                asset->loop_grid_metadata_verified &&
+                asset->tempo_milli_bpm == profile->loop_tempo_milli_bpm &&
+                asset->time_signature_numerator == profile->loop_time_signature_numerator &&
+                asset->time_signature_denominator == profile->loop_time_signature_denominator &&
+                asset->bar_count == profile->loop_bar_count &&
+                reaper_ventu_calculate_loop_frames(
+                    asset->sample_rate_hz, asset->tempo_milli_bpm,
+                    asset->time_signature_numerator,
+                    asset->time_signature_denominator,
+                    asset->bar_count, &expected_frames);
+            if (asset_structure_valid) {
+                frame_delta = expected_frames > asset->reopened_file_frames
+                    ? expected_frames - asset->reopened_file_frames
+                    : asset->reopened_file_frames - expected_frames;
+                asset_structure_valid = frame_delta <= profile->loop_grid_tolerance_frames;
+            }
+        } else if (profile->asset_kind == REAPER_VENTU_ASSET_STEM) {
+            const ReaperVentuAssetEvidence *reference = &pack->assets[0];
+            asset_structure_valid =
+                asset->relative_stem_balance_preserved &&
+                asset->sample_rate_hz == reference->sample_rate_hz &&
+                asset->channels == reference->channels &&
+                asset->bit_depth == reference->bit_depth &&
+                asset->encoding == reference->encoding &&
+                asset->reopened_file_frames == reference->reopened_file_frames &&
+                asset->start_frame == reference->start_frame &&
+                asset->project_seed == reference->project_seed &&
+                asset->render_id != NULL && reference->render_id != NULL &&
+                strcmp(asset->render_id, reference->render_id) == 0;
+        }
+        if (!asset_structure_valid) structure = false;
+        if (asset->human_listening_review_approved != true) human_review = false;
+    }
+
+    evidence->wav_readback_complete = evidence->wav_readback_complete && wav_readback;
+    evidence->all_asset_sha256_valid = file_hashes;
+    evidence->all_true_peak_qualified = true_peak;
+    evidence->format_and_metadata_match = format_metadata;
+    evidence->kind_specific_structure_valid = structure;
+    evidence->rights_and_destination_valid = rights;
+    evidence->human_review_complete = evidence->human_review_complete && human_review;
+
+    if (report->result == REAPER_VENTU_RESULT_FAIL || report->error_count > 0u) {
+        evidence->result = REAPER_VENTU_RESULT_FAIL;
+    } else if (report->result == REAPER_VENTU_RESULT_HOLD ||
+               report->hold_count > 0u ||
+               !evidence->wav_readback_complete ||
+               !evidence->all_true_peak_qualified ||
+               !evidence->human_review_complete ||
+               !evidence->receipt_persisted ||
+               !evidence->receipt_readback_valid) {
+        evidence->result = REAPER_VENTU_RESULT_HOLD;
+    } else {
+        evidence->result = REAPER_VENTU_RESULT_PASS;
+    }
+    return true;
+}
+
 ReaperVentuResult reaper_ventu_export_admission(
     const ReaperVentuPackReport *report,
     const ReaperVentuHumanReview *review)
