@@ -49,6 +49,8 @@ class TritonConfigTests(unittest.TestCase):
             TritonConfig("http://localhost:8000", "../planner")
         with self.assertRaises(ValueError):
             TritonConfig("http://example.com:8000", "planner", bearer_token="secret")
+        with self.assertRaises(ValueError):
+            TritonConfig("http://example.com:8000", "planner")
         self.assertEqual(TritonConfig("http://127.0.0.1:8000", "planner").model_name, "planner")
 
     def test_validates_bounds_and_model_version(self):
@@ -154,6 +156,15 @@ class TritonGenerateTests(unittest.TestCase):
         with self.assertRaises(TritonInferenceError) as caught:
             client.generate("hello", request_id="req-3")
         self.assertEqual(caught.exception.code, "MODEL_MISMATCH")
+
+    def test_rejects_unrequested_model_version(self):
+        body = json.dumps({
+            "id": "req-version", "model_name": "planner", "model_version": "2", "text_output": "x"
+        }).encode()
+        client = TritonGenerateClient(self.config, opener=FakeOpener([FakeResponse(body)]))
+        with self.assertRaises(TritonInferenceError) as caught:
+            client.generate("hello", request_id="req-version")
+        self.assertEqual(caught.exception.code, "MODEL_VERSION_MISMATCH")
 
     def test_rejects_oversized_responses_and_wrong_content_type(self):
         config = TritonConfig("http://localhost:8000", "planner", max_response_bytes=128)
