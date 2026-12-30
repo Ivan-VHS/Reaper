@@ -35,6 +35,7 @@
 #define ID_FILE_SAVE_AS 1003
 #define ID_FILE_EXIT 1004
 #define ID_PROJECT_OPEN_FOLDER 1301
+#define ID_STUDIO_COMMAND_CENTER 1401
 #define ID_EDIT_UNDO 1101
 #define ID_EDIT_REDO 1102
 #define ID_EDIT_FORMAT 1103
@@ -1599,7 +1600,9 @@ static HMENU create_main_menu(void) {
     HMENU file_menu = CreatePopupMenu();
     HMENU edit_menu = CreatePopupMenu();
     HMENU run_menu = CreatePopupMenu();
-    if (menu == NULL || file_menu == NULL || edit_menu == NULL || run_menu == NULL) return NULL;
+    HMENU studio_menu = CreatePopupMenu();
+    if (menu == NULL || file_menu == NULL || edit_menu == NULL ||
+        run_menu == NULL || studio_menu == NULL) return NULL;
     AppendMenuW(file_menu, MF_STRING, ID_FILE_NEW, L"New source\tCtrl+N");
     AppendMenuW(file_menu, MF_STRING, ID_FILE_OPEN, L"Open Source...\tCtrl+O");
     AppendMenuW(file_menu, MF_STRING, ID_PROJECT_OPEN_FOLDER, L"Open Project Folder...\tCtrl+Shift+O");
@@ -1613,6 +1616,8 @@ static HMENU create_main_menu(void) {
     AppendMenuW(run_menu, MF_STRING, ID_RUN_CHECK, L"Check source\tShift+F5");
     AppendMenuW(run_menu, MF_STRING, ID_RUN_START, L"Run source\tF5");
     AppendMenuW(run_menu, MF_STRING, ID_RUN_STOP, L"Stop execution\tCtrl+F6");
+    AppendMenuW(studio_menu, MF_STRING, ID_STUDIO_COMMAND_CENTER, L"Command Center...\\tCtrl+K");
+    AppendMenuW(menu, MF_POPUP, (UINT_PTR)studio_menu, L"Studio");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)file_menu, L"File");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)edit_menu, L"Edit");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)run_menu, L"Run");
@@ -1689,8 +1694,48 @@ static void create_controls(HWND window) {
     update_inspector();
 }
 
+static int show_command_center(void) {
+    HMENU actions = CreatePopupMenu();
+    POINT cursor;
+    int selected;
+    if (actions == NULL) return 0;
+
+    AppendMenuW(actions, MF_STRING, ID_FILE_NEW, L"New source");
+    AppendMenuW(actions, MF_STRING, ID_FILE_OPEN, L"Open source...");
+    AppendMenuW(actions, MF_STRING, ID_PROJECT_OPEN_FOLDER, L"Open project folder...");
+    AppendMenuW(actions, MF_SEPARATOR, 0u, NULL);
+    AppendMenuW(actions, MF_STRING, ID_FILE_SAVE, L"Save source");
+    AppendMenuW(actions, MF_STRING, ID_FILE_SAVE_AS, L"Save source as...");
+    AppendMenuW(actions, MF_SEPARATOR, 0u, NULL);
+    AppendMenuW(actions, MF_STRING, ID_EDIT_UNDO, L"Undo");
+    AppendMenuW(actions, MF_STRING, ID_EDIT_REDO, L"Redo");
+    AppendMenuW(actions, MF_STRING, ID_EDIT_FORMAT, L"Format source");
+    AppendMenuW(actions, MF_SEPARATOR, 0u, NULL);
+    AppendMenuW(actions, MF_STRING, ID_RUN_CHECK, L"Check source");
+    AppendMenuW(actions, MF_STRING, ID_RUN_START, L"Run source");
+    AppendMenuW(actions, MF_STRING, ID_RUN_STOP, L"Stop execution");
+
+    if (!GetCursorPos(&cursor)) {
+        cursor.x = 24;
+        cursor.y = 72;
+        ClientToScreen(g_studio.window, &cursor);
+    }
+    selected = (int)TrackPopupMenu(
+        actions,
+        TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
+        cursor.x, cursor.y, 0, g_studio.window, NULL
+    );
+    DestroyMenu(actions);
+    return selected;
+}
+
 static void handle_command(HWND window, int command_id) {
     switch (command_id) {
+        case ID_STUDIO_COMMAND_CENTER: {
+            const int selected = show_command_center();
+            if (selected != 0) handle_command(window, selected);
+            break;
+        }
         case ID_FILE_NEW:
             if (confirm_discard_changes()) {
                 g_studio.loading = 1;
@@ -1978,6 +2023,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
             {FVIRTKEY | FCONTROL, 'Z', ID_EDIT_UNDO},
             {FVIRTKEY | FCONTROL, 'Y', ID_EDIT_REDO},
             {FVIRTKEY | FCONTROL | FSHIFT, 'F', ID_EDIT_FORMAT},
+            {FVIRTKEY | FCONTROL, 'K', ID_STUDIO_COMMAND_CENTER},
             {FVIRTKEY | FCONTROL, VK_F6, ID_RUN_STOP},
             {FVIRTKEY, VK_F5, ID_RUN_START},
             {FVIRTKEY | FSHIFT, VK_F5, ID_RUN_CHECK}
