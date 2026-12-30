@@ -63,3 +63,26 @@ export craft can_accept(current_pending, incoming, max_pending) {
         current_pending >= 0 and incoming >= 0 and max_pending >= 1 and
         current_pending + incoming <= max_pending
 }
+
+
+# Shape queue growth to the remaining capacity and a deterministic quantum.
+# The returned amount is an admission recommendation, not an allocation.
+export craft shape_growth(current_pending, requested_growth, max_pending, growth_quantum) {
+    when kind(current_pending) != "number" or
+         kind(requested_growth) != "number" or
+         kind(max_pending) != "number" or kind(growth_quantum) != "number" {
+        yield [false, "growth_bounds_must_be_numeric", 0]
+    }
+    when current_pending < 0 or requested_growth < 0 or max_pending < 1 or
+         growth_quantum < 1 or current_pending > max_pending or
+         current_pending % 1 != 0 or requested_growth % 1 != 0 or
+         max_pending % 1 != 0 or growth_quantum % 1 != 0 {
+        yield [false, "invalid_growth_bounds", 0]
+    }
+
+    make available := max_pending - current_pending
+    vary shaped := requested_growth
+    when shaped > available { change shaped := available }
+    change shaped := shaped - (shaped % growth_quantum)
+    yield [true, shaped, available]
+}

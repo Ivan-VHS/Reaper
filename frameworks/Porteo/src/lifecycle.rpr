@@ -234,3 +234,62 @@ export craft component_transition_report(component, next_state) {
     when not result[0] { yield [false, result[1], component[2]] }
     yield [true, result[1], component[2], next_state]
 }
+
+
+# Additive component registration is a bounded policy operation.
+# It returns a new registry snapshot; it does not start or load components.
+export craft component_record_valid(component) {
+    when kind(component) != "list" or size(component) != 4 { yield false }
+    when kind(component[0]) != "text" or size(component[0]) == 0 { yield false }
+    when kind(component[1]) != "list" or kind(component[3]) != "list" { yield false }
+    when component[2] != "declared" and component[2] != "prepared" and
+         component[2] != "running" and component[2] != "stopping" and
+         component[2] != "stopped" and component[2] != "failed" {
+        yield false
+    }
+
+    vary seen_dependencies := []
+    each dependency in component[1] {
+        when kind(dependency) != "text" or size(dependency) == 0 { yield false }
+        when contains(seen_dependencies, dependency) { yield false }
+        change seen_dependencies := push(seen_dependencies, dependency)
+    }
+
+    vary seen_capabilities := []
+    each capability in component[3] {
+        when kind(capability) != "text" or size(capability) == 0 { yield false }
+        when contains(seen_capabilities, capability) { yield false }
+        change seen_capabilities := push(seen_capabilities, capability)
+    }
+    yield true
+}
+
+export craft component_register_additive(components, candidate, max_components) {
+    when kind(components) != "list" or kind(max_components) != "number" or
+         max_components < 1 or max_components > 10000 or
+         max_components % 1 != 0 {
+        yield [false, "invalid_registry_limits"]
+    }
+    when size(components) >= max_components {
+        yield [false, "component_registry_capacity_reached"]
+    }
+    when not component_record_valid(candidate) {
+        yield [false, "invalid_component_record"]
+    }
+
+    each component in components {
+        when not component_record_valid(component) {
+            yield [false, "invalid_existing_component"]
+        }
+        when component[0] == candidate[0] {
+            yield [false, "duplicate_component_id"]
+        }
+    }
+
+    make staged := push(components, candidate)
+    make graph_check := orchestration_validate(staged)
+    when not graph_check[0] {
+        yield [false, "invalid_dependency_graph"]
+    }
+    yield [true, staged]
+}

@@ -220,3 +220,58 @@ export craft target_profile_compare(left, right) {
     yield [true, intersection[1], size(left[5]) - size(intersection[1]),
            size(right[5]) - size(intersection[1])]
 }
+
+
+# Explicit capability-set validation for portable target admission.
+export craft target_capabilities_valid(target) {
+    when kind(target) != "list" { yield false }
+    when not target_valid(target) { yield false }
+    when kind(target[5]) != "list" or size(target[5]) > 256 { yield false }
+    vary seen := []
+    each feature in target[5] {
+        when kind(feature) != "text" or size(feature) == 0 or size(feature) > 64 {
+            yield false
+        }
+        when contains(seen, feature) { yield false }
+        change seen := push(seen, feature)
+    }
+    yield true
+}
+
+export craft target_capability_check(required, provided) {
+    when not target_capabilities_valid(required) or
+         not target_capabilities_valid(provided) {
+        yield [false, "invalid_capability_profile"]
+    }
+    yield target_compatible(required, provided)
+}
+
+export craft target_capability_matrix_audit(profiles, requirement) {
+    when kind(profiles) != "list" or size(profiles) == 0 or size(profiles) > 128 {
+        yield [false, [], [], "profile_count_out_of_range"]
+    }
+    when not target_capabilities_valid(requirement) {
+        yield [false, [], [], "invalid_requirement_profile"]
+    }
+
+    vary names := []
+    vary supported := []
+    vary rejected := []
+    each profile in profiles {
+        when not target_capabilities_valid(profile) {
+            change rejected := push(rejected, ["unknown", "invalid_capability_profile"])
+        } otherwise {
+            when contains(names, profile[0]) {
+                yield [false, supported, rejected, "duplicate_target_name"]
+            }
+            change names := push(names, profile[0])
+            make result := target_capability_check(requirement, profile)
+            when result[0] {
+                change supported := push(supported, profile[0])
+            } otherwise {
+                change rejected := push(rejected, [profile[0], result[1]])
+            }
+        }
+    }
+    yield [true, supported, rejected, []]
+}

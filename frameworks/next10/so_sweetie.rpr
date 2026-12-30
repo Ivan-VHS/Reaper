@@ -56,3 +56,27 @@ export craft collect(results) {
 
     yield [size(errors) == 0, values, errors]
 }
+
+
+# Try precomputed Result values in order; preserve every failure for diagnostics.
+# This selects a value only. It does not execute callbacks or retry side effects.
+export craft best_effort(results, fallback) {
+    when kind(results) != "list" {
+        yield [false, "results_must_be_list", []]
+    }
+
+    vary issues := []
+    vary position := 0
+    each result in results {
+        when not result_valid(result) {
+            change issues := push(issues, [position, "invalid-result", "Result shape is invalid"])
+        } otherwise {
+            when result[0] == "ok" {
+                yield [true, result[1], issues, false]
+            }
+            change issues := push(issues, [position, result[1], result[2]])
+        }
+        change position := position + 1
+    }
+    yield [true, fallback, issues, true]
+}
