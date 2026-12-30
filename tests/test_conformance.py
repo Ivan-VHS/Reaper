@@ -9,12 +9,17 @@ from pathlib import Path
 from typing import Any
 
 from reaper.ir import IRFunction, lower
+from reaper.compiler import compile_source
+from reaper.diagnostics import diagnostic_to_dict
+from reaper.language_service import LanguageService
 from reaper.native_compiler import (
     NativeToolchainError,
     build_executable,
     find_c_compiler,
 )
 from reaper.parser import Node, parse
+from reaper.lexer import tokenize
+from reaper.errors import LexError
 from reaper.runtime import Interpreter
 
 
@@ -118,6 +123,62 @@ class SemanticConformanceTests(unittest.TestCase):
                         [_ir_instruction(item) for item in module.code],
                         case["expected_ir"],
                     )
+
+    def test_core_flow_operator_has_no_pipe_alias(self) -> None:
+        tokens = tokenize("emit [1, 2, 3] :: sum()\\n")
+        self.assertTrue(any(token.value == "::" for token in tokens))
+        with self.assertRaises(LexError):
+            tokenize("emit [1, 2, 3] |> sum()\\n")
+
+    def test_diagnostics_match_compiler_interpreter_and_editor(self) -> None:
+        for case in self.manifest["cases"]:
+            expected = case.get("expected_diagnostic")
+            if expected is None:
+                continue
+            filename = "conformance/" + case["id"] + ".rpr"
+            actions = (
+                ("interpreter", lambda: Interpreter().run(
+                    case["source"], filename, engine="treewalk"
+                )),
+                ("compiler", lambda: compile_source(
+                    case["source"], filename, strict=True
+                )),
+            )
+            for producer, action in actions:
+                with self.subTest(case=case["id"], producer=producer):
+                    try:
+                        action()
+                    except Exception as error:
+                        actual = diagnostic_to_dict(error)
+                    else:
+                        self.fail(producer + " accepted an invalid conformance fixture")
+                    for field in ("stage", "code", "severity"):
+                        self.assertEqual(actual[field], expected[field])
+                    if expected.get("requires_source_span"):
+                        self.assertIsInstance(actual.get("span"), dict)
+                        self.assertGreaterEqual(actual["span"]["line"], 1)
+                        self.assertGreaterEqual(actual["span"]["column"], 1)
+
+            service = LanguageService(workers=1)
+            uri = "file:///workspace/" + filename
+            try:
+                service.open(uri, case["source"])
+                analysis = service.analyze(uri)
+                editor_errors = [
+                    item for item in analysis.diagnostics
+                    if item.severity == "error"
+                ]
+                self.assertEqual(len(editor_errors), 1, analysis.diagnostics)
+                editor = editor_errors[0]
+                self.assertEqual(editor.stage, expected["stage"])
+                self.assertEqual(editor.code, expected["code"])
+                self.assertEqual(editor.severity, expected["severity"])
+                if expected.get("requires_source_span"):
+                    self.assertIsNotNone(editor.source_span)
+                    self.assertGreaterEqual(editor.source_span.line, 1)
+                    self.assertGreaterEqual(editor.source_span.column, 1)
+            finally:
+                service.shutdown()
 
     def test_native_supported_fixtures_match_expected_observables(self) -> None:
         if self.c_compiler is None:

@@ -1,0 +1,10 @@
+# A small Reaper program with composable operations.
+
+craft double(value) {
+    yield value * 2
+}
+
+make values := [1, 2, 3]
+make result := values :: map(double) :: sum()
+
+emit "sum = " ++ text(result)
