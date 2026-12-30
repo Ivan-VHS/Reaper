@@ -90,7 +90,7 @@ static void test_malformed_source_fails_closed(void) {
         );
     assert(status == REAPER_NATIVE_EXPRESSION_LEXER_ERROR ||
            status == REAPER_NATIVE_EXPRESSION_PARSER_ERROR);
-    assert(error.message[0] != '\\0');
+    assert(error.message[0] != '\0');
     assert(image.data == NULL && image.size == 0u);
 }
 
