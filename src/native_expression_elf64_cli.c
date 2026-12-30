@@ -1,4 +1,5 @@
 #include "reaper/native_expression_elf64.h"
+#include "reaper/compiler_ir.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -58,7 +59,7 @@ static char *read_source(const char *path, size_t *length) {
         free(buffer);
         return NULL;
     }
-    buffer[file_length] = '\0';
+    buffer[(size_t)file_length] = '\0';
     *length = (size_t)file_length;
     return buffer;
 }
@@ -66,7 +67,7 @@ static char *read_source(const char *path, size_t *length) {
 static int write_executable(const char *path, const ReaperElf64Buffer *image) {
     FILE *file;
     int success = 0;
-    if (path == NULL || image == NULL || image->data == NULL || image->size == 0u)
+    if (path == NULL || image == NULL || image->data == NULL || image->size == 0u || image->size > (uint64_t)SIZE_MAX)
         return 0;
     file = fopen(path, "wb");
     if (file == NULL) return 0;
