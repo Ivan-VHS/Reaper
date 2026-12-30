@@ -15,6 +15,7 @@ make mapped := values :: map(double)
 make kept := mapped :: keep(bigger_than_two)
 make total := kept :: fold(0, add)
 emit total
+emit kept == [4, 6, 8, 10]
 
 make labels := ["red", "blue"]
 each label in labels {
