@@ -4,7 +4,7 @@
 
 export craft initial_ui_state(model, workspace_root) {
     yield {
-        "title": "ChatGPT Code Helper",
+        "title": "VHS Agent Code Helper",
         "model": model,
         "mode": "ask",
         "workspace_root": workspace_root,
