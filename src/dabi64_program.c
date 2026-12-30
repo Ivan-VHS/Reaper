@@ -53,6 +53,20 @@ static const ReaperDabiCallDescriptor *find_call(uint32_t id) {
     return NULL;
 }
 
+static int pointer_range_contains(
+    const void *base,
+    size_t size,
+    const void *candidate
+) {
+    uintptr_t begin;
+    uintptr_t address;
+    if (base == NULL || candidate == NULL || size == 0u) return 0;
+    begin = (uintptr_t)base;
+    address = (uintptr_t)candidate;
+    if ((uintmax_t)size > (uintmax_t)(UINTPTR_MAX - begin)) return 1;
+    return address >= begin && address - begin < (uintptr_t)size;
+}
+
 ReaperDabiStatus reaper_dabi_lower_ir(
     const ReaperIrModule *module,
     ReaperDabiInstruction *output,
@@ -259,6 +273,15 @@ static ReaperDabiStatus program_execute_internal(
     uint64_t steps = 0u;
     int returned = 0;
 
+    if (use_workspace != 0 && workspace != NULL) {
+        if (workspace_capacity > SIZE_MAX / sizeof *workspace)
+            return program_fail(error, 0u, REAPER_DABI_RANGE_ERROR,
+                                "caller workspace size overflows addressable memory");
+        if (pointer_range_contains(workspace,
+                (size_t)workspace_capacity * sizeof *workspace, result))
+            return program_fail(error, 0u, REAPER_DABI_INVALID_ARGUMENT,
+                                "result output must not overlap caller workspace");
+    }
     if (result != NULL) *result = reaper_dabi_unit();
     if (runtime == NULL || result == NULL)
         return program_fail(error, 0u, REAPER_DABI_INVALID_ARGUMENT,
@@ -269,11 +292,6 @@ static ReaperDabiStatus program_execute_internal(
         if (workspace == NULL || workspace_capacity < program->slot_count)
             return program_fail(error, 0u, REAPER_DABI_RANGE_ERROR,
                                 "caller workspace is smaller than program slots");
-        for (uint64_t i = 0u; i < program->slot_count; ++i) {
-            if (&workspace[i] == result)
-                return program_fail(error, i, REAPER_DABI_INVALID_ARGUMENT,
-                                    "result output must not alias caller workspace");
-        }
         status = reaper_dabi_frame_init_with_storage(
             &frame, runtime, workspace, workspace_capacity);
     } else {
