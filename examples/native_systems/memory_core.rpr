@@ -20,7 +20,10 @@ craft rpr_is_power_of_two(value) {
 }
 
 craft rpr_align_up(value, alignment) {
-    when value < 0 or rpr_is_power_of_two(alignment) == 0 {
+    when value < 0 {
+        yield -1
+    }
+    when rpr_is_power_of_two(alignment) == 0 {
         yield -1
     }
 
@@ -46,7 +49,10 @@ craft rpr_align_down(value, alignment) {
 # A valid range is half-open: [base, base + length).
 # Zero-length ranges are rejected to avoid ambiguous ownership and overlap.
 craft rpr_range_valid(base, length) {
-    when base < 0 or length <= 0 {
+    when base < 0 {
+        yield 0
+    }
+    when length <= 0 {
         yield 0
     }
     when base > 9223372036854775807 - length {
@@ -59,7 +65,10 @@ craft rpr_range_contains(region_base, region_length, address, access_length) {
     when rpr_range_valid(region_base, region_length) == 0 {
         yield 0
     }
-    when access_length <= 0 or address < region_base {
+    when access_length <= 0 {
+        yield 0
+    }
+    when address < region_base {
         yield 0
     }
 
@@ -83,8 +92,10 @@ craft rpr_ranges_overlap(left_base, left_length, right_base, right_length) {
 
     make left_end := left_base + left_length
     make right_end := right_base + right_length
-    when left_base < right_end and right_base < left_end {
-        yield 1
+    when left_base < right_end {
+        when right_base < left_end {
+            yield 1
+        }
     }
     yield 0
 }
@@ -92,10 +103,19 @@ craft rpr_ranges_overlap(left_base, left_length, right_base, right_length) {
 # The arena base itself must already satisfy the requested alignment.
 # The returned value is an offset from that base; -1 means no reservation.
 craft rpr_arena_reserve(capacity, used, request_size, alignment) {
-    when capacity < 0 or used < 0 or request_size <= 0 {
+    when capacity < 0 {
         yield -1
     }
-    when used > capacity or rpr_is_power_of_two(alignment) == 0 {
+    when used < 0 {
+        yield -1
+    }
+    when request_size <= 0 {
+        yield -1
+    }
+    when used > capacity {
+        yield -1
+    }
+    when rpr_is_power_of_two(alignment) == 0 {
         yield -1
     }
 
@@ -116,7 +136,10 @@ craft rpr_arena_reserve(capacity, used, request_size, alignment) {
 }
 
 craft rpr_page_index(address, page_size) {
-    when address < 0 or rpr_is_power_of_two(page_size) == 0 {
+    when address < 0 {
+        yield -1
+    }
+    when rpr_is_power_of_two(page_size) == 0 {
         yield -1
     }
     yield address // page_size
