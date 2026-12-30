@@ -89,6 +89,7 @@ packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "ko
     "selfhost/runtime_core.rpr",
     "selfhost/native_backend_core.rpr",
     "selfhost/native_systems_toolchain.rpr",
+    "selfhost/dabi64_backend_v1.rpr",
 ]
 "share/reaper/src" = ["src/compiler_runtime.c", "src/constructs_runtime.c"]
 "share/reaper/include/reaper" = ["include/reaper/compiler_runtime.h", "include/reaper/constructs_runtime.h"]
