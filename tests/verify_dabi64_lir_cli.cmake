@@ -26,7 +26,7 @@ if(NOT result EQUAL 0)
 endif()
 
 string(REPLACE "\r\n" "\n" actual "${actual}")
-set(expected "28\ntrue\n[4, 6, 8, 10]\n4\n28\n0\n5\n5\n5\nred\nblue\n3\né\ntext=3\nOK\n")
+set(expected "28\ntrue\n[4, 6, 8, 10]\n4\n28\n0\n5\n5\n5\n5\n[true, nothing, x]\nred\nblue\n3\né\ntext=3\nOK\n")
 if(NOT actual STREQUAL expected)
     message(FATAL_ERROR
         "native DABI64 LIR output mismatch\nExpected:\n${expected}\nActual:\n${actual}\nStderr:\n${error}")
