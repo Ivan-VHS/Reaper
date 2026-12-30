@@ -6,6 +6,7 @@ from __future__ import annotations
 import pathlib
 import subprocess
 import sys
+import tempfile
 
 
 def main() -> int:
@@ -52,7 +53,42 @@ def main() -> int:
     if source.read_bytes() != original_source:
         raise RuntimeError("native AOT CLI modified the source while rejecting an aliased output path")
 
-    print("Reaper native AOT CLI: unsupported source and source/output aliases rejected")
+    with tempfile.TemporaryDirectory(prefix="reaper-aot-input-") as temporary:
+        temporary_path = pathlib.Path(temporary)
+        nul_source = temporary_path / "embedded-nul.rpr"
+        nul_output = temporary_path / "embedded-nul.elf"
+        nul_source.write_bytes(b"20 + 22\\x00 + 100")
+        embedded_nul = subprocess.run(
+            [str(compiler), str(nul_source), "-o", str(nul_output)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+            timeout=5,
+        )
+        if embedded_nul.returncode == 0:
+            raise RuntimeError("native AOT CLI silently truncated source at an embedded NUL byte")
+        if nul_output.exists():
+            raise RuntimeError("embedded-NUL source unexpectedly produced an executable")
+
+        alias_path = temporary_path / "source-alias.rpr"
+        alias_path.symlink_to(source.resolve())
+        aliased_output = subprocess.run(
+            [str(compiler), str(source), "-o", str(alias_path)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+            timeout=5,
+        )
+        if aliased_output.returncode == 0:
+            raise RuntimeError("native AOT CLI allowed a symlink output to overwrite its source")
+        if source.read_bytes() != original_source:
+            raise RuntimeError("native AOT CLI changed the source through a symlink output")
+
+    print("Reaper native AOT CLI: unsupported, malformed and aliased inputs rejected")
     return 0
 
 
