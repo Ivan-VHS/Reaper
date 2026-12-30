@@ -30,9 +30,9 @@ CLI and Studio run locally, but the current toolchain requires its documented Py
 - Track compiler, runtime, self-hosting, and packaging maturity separately.
 - Never claim local inference without a compatible backend and installed model.
 
-## 4. 🔮 STAGE Ω ROADMAP
+## 4. 🔮 APEX STAGE ROADMAP
 
-Current: language frontend, diagnostics, CLI, Studio, and safe RPR editor. Next: compiler/runtime parity, conformance fixtures, and versioned integration contracts. Ω: a mature native toolchain with reproducible builds and stable cross-project IR/ABI boundaries; roadmap, not current guarantee.
+Current: language frontend, diagnostics, CLI, Studio, and safe RPR editor. Next: compiler/runtime parity, conformance fixtures, and versioned integration contracts. Apex target: a mature native toolchain with reproducible builds and stable cross-project IR/ABI boundaries; roadmap, not current guarantee.
 
 ## 5. ⚙️ BOOTSTRAP CHAIN
 
