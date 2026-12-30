@@ -40,12 +40,19 @@ typedef enum {
     REAPER_MACHINE_IR_X64_OP_DIV_U32_CHECKED
 } ReaperMachineIrX64Opcode;
 
+typedef enum {
+    REAPER_MACHINE_IR_X64_VALUE_INVALID = 0,
+    REAPER_MACHINE_IR_X64_VALUE_I64,
+    REAPER_MACHINE_IR_X64_VALUE_U32
+} ReaperMachineIrX64ValueKind;
+
 typedef struct {
     uint32_t value_id;
     ReaperMachineIrX64Opcode opcode;
     uint32_t destination_slot;
     uint32_t lhs_slot;
     uint32_t rhs_slot;
+    ReaperMachineIrX64ValueKind value_kind;
     uint32_t type_id;
     int64_t immediate;
     uint32_t source_span_id;
