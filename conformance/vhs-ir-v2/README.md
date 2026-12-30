@@ -1,5 +1,7 @@
 # VHS-IR v2 conformance seed
 
+> **Compatibility suite:** Universum IR v1 (`universum.ir.v1`) is now the canonical interchange format. This directory and its fixtures remain the frozen VHS-IR v2 compatibility corpus; they are not the new canonical producer or backend suite. See [`Universum IR v1`](../../docs/UNIVERSUM_IR_V1.md).
+
 This directory contains the first v2 format and execution fixtures. The module is
 [`add_i64.vhsir.json`](../../language-fabric/v2/examples/add_i64.vhsir.json)
 with its Reaper source in
