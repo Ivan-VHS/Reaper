@@ -64,6 +64,10 @@ typedef struct {
 } ReaperIrError;
 
 /* Verify a topologically ordered, immutable IR module. Returns 1 on success. */
+/* Checked language-semantic floor division. Returns 0 for zero divisor or
+ * INT64_MIN / -1 overflow; output remains unchanged on failure. */
+int reaper_ir_floor_div_i64_checked(int64_t left, int64_t right, int64_t *out);
+
 int reaper_ir_verify(const ReaperIrModule *module, ReaperIrError *error);
 /* Execute the verified, pure i64 IR subset.
  * values is caller-owned scratch storage with one slot per IR node.
