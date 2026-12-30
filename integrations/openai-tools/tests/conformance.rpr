@@ -81,5 +81,13 @@ assert(dashboard["row_count"] == 1, "dashboard row count matches dataset")
 make legacy := protocol["handle_message"]({"jsonrpc": "2.0", "id": 99, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "legacy", "version": "1"}}})
 assert(legacy["result"]["protocolVersion"] == "2025-11-25", "legacy MCP handshake remains supported")
 assert(policy["effect_is_denied"]("secret.read"), "secret reads remain denied")
+assert(policy["offline_effect_is_denied"]("network.read"), "strict offline mode blocks network reads")
+assert(policy["offline_effect_is_denied"]("network.write"), "strict offline mode blocks network writes")
+assert(policy["offline_effect_is_denied"]("cloud.read_or_write"), "strict offline mode blocks cloud access")
+assert(policy["offline_effect_is_denied"]("account.read_or_write"), "strict offline mode blocks connected account access")
+make offline_web := catalog["dispatch_tool"]("web_search_live", {"query": "offline"})
+assert(offline_web["code"] == "OFFLINE_EFFECT_DENIED", "live web search cannot escape strict offline mode")
+make offline_cloud := catalog["dispatch_tool"]("cloud_file_access", {"provider": "cloud", "operation": "list"})
+assert(offline_cloud["code"] == "OFFLINE_EFFECT_DENIED", "cloud file access is denied in strict offline mode")
 
 emit "OPENAI_MCP_TOOL_SUITE_V2_LOCAL_ADAPTERS:PASS"
