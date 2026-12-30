@@ -30,3 +30,23 @@ Read `AGENTS.md`, `CONTRIBUTING.md`, the relevant language specification, module
 ## Shared Ivan-VHS / Infernal Systems context
 
 Before reviewing or implementing changes, read the root [IVAN_VHS_STYLE_MANIFESTO.md](../IVAN_VHS_STYLE_MANIFESTO.md), [SYSTEM_CONTEXT.prompt](../SYSTEM_CONTEXT.prompt), AGENTS.md and CONTRIBUTING.md. Prefer integration over new subsystems; preserve local ownership, safety, ABI/API, license and resource contracts. Require explicit side effects, deterministic behavior where applicable, bounded inputs, real test evidence and synchronized documentation. Use idiomatic host-language style; the shared visual doctrine never overrides a repository's versioned design tokens. Do not include private identity or biometric data in commits. Do not make style-only review findings or weaken the existing approval/merge policy.
+
+
+## Reaper APEX — universal participation and infrastructure review
+
+Use [Reaper APEX](../docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md) and its machine policy at [reaper-apex.policy.v1.json](../.architecture/reaper-apex.policy.v1.json) for every engineering task with code, architecture, build, automation, testing, system or integration impact, including work whose main language is not Reaper.
+
+Reviewers and agents must verify that the change:
+- records the canonical Reaper scan and the destination repository/owner scan at appropriate depth;
+- has exactly one primary workstream and identifies the domain owner;
+- includes a real Reaper contribution or an evidence-backed no-op rationale;
+- identifies the enabling layers actually touched (frontend, semantics, IR, verifier, optimizer, lowering, codegen/backend, ABI/FFI, runtime, standard library, loader, host/kernel boundary, build/tooling and tests);
+- preserves the host stack, domain ownership and versioned compatibility boundaries;
+- tests the semantic path end to end at the applicable maturity level, rather than inferring native support from parser, VM or governance checks;
+- reports precise maturity, test commands, target profile, unverified behavior and remaining blockers.
+
+A source-language feature must be evaluated across specification, lexing, parsing, resolution, typing, effects/capabilities, semantic model, canonical IR, verifier, optimization, execution, native lowering, ABI/runtime calls, tooling, conformance and migration. Check the actual changed vertical slice; do not demand unrelated layers and do not allow a missing required layer to be hidden by a host-language shim.
+
+The APEX contract does not override local ownership. Keep kernel and privileged OS mechanisms in DAK, assigned low-level native mechanisms in Pytyliki, audio/DSP implementation in VentuSample, and other declared domain engines in their owners. Reaper may supply language-facing APIs, policy, contracts, code generation and integration tests. Do not approve claims of full self-hosting, backend parity, direct object emission, hardware access or kernel execution without fresh path-specific evidence.
+
+The governance workflow validates only that policy/document/instruction wiring exists. It is not a compiler/runtime/backend/OS test and must never be reported as one. Preserve all existing approval, branch protection, required check, CODEOWNERS and Auto-Merge rules.
