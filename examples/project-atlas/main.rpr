@@ -1,3 +1,4 @@
 import "policy.rpr" as policy
 
-make ready := policy["policy_ready"]()
+make project_ready := policy["project_ready"]()
+emit "PROJECT_ATLAS_STARTER_READY"

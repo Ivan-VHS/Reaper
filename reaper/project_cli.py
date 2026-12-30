@@ -339,76 +339,37 @@ def check_project(
         for report in entry_reports
         for effect in report["effect_closure"]
     })
-    display_paths: dict[str, str] = {}
+    module_paths: dict[str, str] = {}
     for filename in sorted(all_modules):
-        path = Path(filename).resolve()
-        if _inside(path, root):
-            display_paths[filename] = path.relative_to(root).as_posix()
-        elif _inside(path, package_stdlib):
-            display_paths[filename] = (
-                "reaper-stdlib/" + path.relative_to(package_stdlib).as_posix()
-            )
+        source_path = Path(filename).resolve()
+        if _inside(source_path, root):
+            display_path = source_path.relative_to(root).as_posix()
         else:
-            # The bounded loader should make this unreachable; avoid exposing
-            # host-specific absolute paths in generated project artifacts.
-            display_paths[filename] = "external/" + path.name
+            display_path = "reaper-stdlib/" + source_path.relative_to(package_stdlib).as_posix()
+        module_paths[str(source_path)] = display_path
 
-    module_summaries: list[dict[str, Any]] = []
-    for filename in sorted(all_modules, key=lambda item: display_paths[item]):
-        record = all_modules[filename]
-        module_summaries.append({
-            "path": display_paths[filename],
-            "origin": (
-                "project" if _inside(Path(filename).resolve(), root)
-                else "standard-library"
-            ),
+    atlas_modules: dict[str, dict[str, Any]] = {}
+    atlas_edges: list[dict[str, str]] = []
+    for filename, record in sorted(all_modules.items()):
+        source_path = Path(filename).resolve()
+        display_path = module_paths[str(source_path)]
+        imports = sorted({
+            module_paths[str(Path(imported).resolve())]
+            for imported in record["imports"]
+            if str(Path(imported).resolve()) in module_paths
+        })
+        atlas_modules[display_path] = {
             "source_sha256": record["source_sha256"],
             "size_bytes": record["size_bytes"],
             "local_effects": sorted(record["local_effects"]),
-            "imports": sorted(
-                display_paths.get(imported, "unresolved/" + Path(imported).name)
-                for imported in record["imports"]
-            ),
+            "imports": imports,
             "ok": bool(record["ok"]),
-            "diagnostics": [
-                {
-                    "code": item.get("code"),
-                    "severity": item.get("severity"),
-                    "line": item.get("line"),
-                    "column": item.get("column"),
-                    "message": item.get("message"),
-                }
-                for item in record.get("diagnostics", [])
-            ],
-        })
-
-    loom_payload = {
-        "schema": "reaper.project-loom-graph/v1",
-        "project": document["_resolved_name"],
-        "entrypoints": [
-            {
-                "entrypoint": item["entrypoint"],
-                "ok": item["ok"],
-                "effect_closure": item["effect_closure"],
-            }
-            for item in entry_reports
-        ],
-        "denied_effects": sorted(denied_effects),
-        "limits": document["_resolved_limits"],
-        "effect_closure": effect_closure,
-        "modules": module_summaries,
-    }
-    loom_complete = bool(entry_reports) and all(
-        item.get("graph_sha256") for item in entry_reports
-    )
-    loom_sha256 = (
-        hashlib.sha256(
-            json.dumps(
-                loom_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-            ).encode("utf-8")
-        ).hexdigest()
-        if loom_complete else None
-    )
+        }
+        atlas_edges.extend(
+            {"source": display_path, "target": target}
+            for target in imports
+        )
+    atlas_edges.sort(key=lambda edge: (edge["source"], edge["target"]))
 
     graph_payload = {
         "schema": REPORT_SCHEMA,
@@ -480,7 +441,8 @@ def check_project(
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
-        "module_graph": module_graph,
+        "modules": atlas_modules,
+        "edges": atlas_edges,
         "errors": errors,
     }
     if include_modules:
@@ -739,12 +701,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
-    loom = commands.add_parser(
-        "loom", help="assemble source, imports, package integrity and delivery evidence"
+
+    atlas = commands.add_parser(
+        "atlas", help="generate an offline visual map of a Reaper project"
     )
-    loom.add_argument("root", nargs="?", type=Path, default=Path("."))
-    loom.add_argument("--format", choices=("json", "html"), default="json")
-    loom.add_argument("-o", "--output", type=Path, help="write the report to this file")
+    atlas.add_argument("manifest", type=Path, help="path to reaper.project.json")
+    atlas.add_argument("--format", choices=("html", "json"), default="html",
+                       help="artifact format (default: html)")
+    atlas.add_argument("--output", type=Path,
+                       help="output path; HTML defaults to reaper-atlas.html beside the manifest")
+    atlas.add_argument("--force", action="store_true",
+                       help="replace an existing output file")
+
     args = parser.parse_args(argv)
 
     if args.command == "loom":
@@ -802,34 +770,44 @@ def main(argv: list[str] | None = None) -> int:
             "errors": [f"{type(error).__name__}: {error}"],
         }
 
-    if args.command == "loom":
-        output = args.output or args.manifest.parent / "build" / "reaper-loom.html"
-        output = output.expanduser()
-        try:
-            output.parent.mkdir(parents=True, exist_ok=True)
-            temporary = output.with_name(output.name + ".tmp")
-            temporary.write_text(render_project_atlas(report), encoding="utf-8", newline="\n")
-            temporary.replace(output)
-        except OSError as error:
-            print(f"reaper project loom: cannot write {output}: {error}")
-            return 2
-        result = {
-            "schema": "reaper.project-loom-output/v1",
-            "output": str(output.resolve()),
-            "ok": bool(report.get("ok")),
-            "report": report,
-        }
-        if args.json:
-            print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+    if args.command == "atlas":
+        from .project_atlas import create_project_atlas, render_project_atlas_html
+
+        atlas_document = create_project_atlas(report)
+        rendered = (
+            render_project_atlas_html(atlas_document)
+            if args.format == "html"
+            else json.dumps(atlas_document, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+        )
+        output_path = args.output
+        if output_path is None and args.format == "html":
+            output_path = args.manifest.expanduser().resolve().parent / "reaper-atlas.html"
+
+        if output_path is None:
+            print(rendered, end="")
         else:
-            state = "COHERENT" if report.get("ok") else "NEEDS_ATTENTION"
-            print(f"Reaper Loom: {output}")
-            print(
-                f"{report.get('project', args.manifest.parent.name)}: "
-                f"{report.get('module_count', 0)} module(s), "
-                f"{report.get('total_source_bytes', 0)} source byte(s)"
-            )
-            print(f"REAPER_LOOM_V1:{state}")
+            manifest_path = args.manifest.expanduser().resolve()
+            protected_paths = {manifest_path}
+            for module_path in report.get("modules", {}):
+                if isinstance(module_path, str) and not module_path.startswith("reaper-stdlib/"):
+                    protected_paths.add((manifest_path.parent / module_path).resolve())
+            output_resolved = output_path.expanduser().resolve()
+            is_source_file = output_resolved.suffix.casefold() in set(supported_source_extensions())
+            if output_resolved in protected_paths or is_source_file:
+                print("ERROR: atlas output cannot replace the project manifest or a source module")
+                return 2
+            if output_path.exists() and not args.force:
+                print(f"ERROR: output already exists: {output_path} (use --force to replace)")
+                return 2
+            try:
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(rendered, encoding="utf-8")
+            except OSError as error:
+                print(f"ERROR: cannot write project atlas: {error}")
+                return 2
+            state = "PASS" if report.get("ok") else "FAIL"
+            print(f"Wrote {output_path.resolve()}")
+            print(f"REAPER_PROJECT_ATLAS_V1:{state}")
         return 0 if report.get("ok") else 1
 
     if args.json:

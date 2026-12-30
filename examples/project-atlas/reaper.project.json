@@ -1,6 +1,6 @@
 {
   "schema": "reaper.project/v1",
-  "name": "Reaper Atlas Example",
+  "name": "Reaper Project Atlas Starter",
   "entrypoints": [
     "main.rpr"
   ],
@@ -9,7 +9,6 @@
       "network",
       "process",
       "device",
-      "native",
       "unsafe"
     ]
   }

@@ -1,3 +1,3 @@
-export craft policy_ready() {
+export craft project_ready() {
     yield true
 }

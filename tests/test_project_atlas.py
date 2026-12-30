@@ -3,75 +3,146 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
-from reaper.project_atlas import build_atlas_model, render_atlas_html, write_project_atlas
-
-
-ROOT = Path(__file__).resolve().parents[1]
+from reaper.project_atlas import create_project_atlas, render_project_atlas_html
+from reaper.project_cli import check_project, main
 
 
 class ReaperProjectAtlasTests(unittest.TestCase):
-    def report(self) -> dict:
-        return {
-            "schema": "reaper.project-check-report/v1",
-            "project": "Sample Atlas",
-            "ok": True,
-            "entrypoints": [{"entrypoint": "main.rpr", "ok": True}],
-            "module_count": 2,
-            "total_source_bytes": 128,
-            "effect_closure": ["console"],
-            "denied_effects": ["network"],
-            "graph_sha256": "a" * 64,
-            "errors": [],
-            "modules": [
-                {"path": "main.rpr", "imports": ["lib/policy.rpr"], "local_effects": [],
-                 "size_bytes": 80, "source_sha256": "b" * 64, "ok": True, "entrypoint": True},
-                {"path": "lib/policy.rpr", "imports": [], "local_effects": ["console"],
-                 "size_bytes": 48, "source_sha256": "c" * 64, "ok": True, "entrypoint": False},
-            ],
+    def _project(self, root: Path, *, name: str = "Atlas Fixture") -> Path:
+        root.mkdir(parents=True, exist_ok=True)
+        (root / "policy.rpr").write_text(
+            "export craft allowed() { yield true }\n",
+            encoding="utf-8",
+        )
+        (root / "main.rpr").write_text(
+            'import "policy.rpr" as policy\nmake ready := policy["allowed"]()\n',
+            encoding="utf-8",
+        )
+        manifest = {
+            "schema": "reaper.project/v1",
+            "name": name,
+            "entrypoints": ["main.rpr"],
+            "policy": {"deny_effects": ["network", "process"]},
         }
+        path = root / "reaper.project.json"
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        return path
 
-    def test_model_preserves_import_graph_and_health(self) -> None:
-        model = build_atlas_model(self.report())
-        self.assertEqual(model["schema"], "reaper.project-atlas.v1")
-        self.assertEqual(model["state"], "READY")
-        self.assertEqual(model["module_count"], 2)
-        self.assertEqual(model["modules"][1]["path"], "main.rpr")
-        self.assertEqual(model["modules"][1]["imports"], ["lib/policy.rpr"])
-
-    def test_unknown_graph_edge_is_rejected(self) -> None:
-        report = self.report()
-        report["modules"][0]["imports"] = ["missing.rpr"]
-        with self.assertRaisesRegex(ValueError, "missing graph node"):
-            build_atlas_model(report)
-
-    def test_html_is_offline_and_escapes_untrusted_text(self) -> None:
-        report = self.report()
-        report["project"] = "<img src=x onerror=alert(1)>"
-        markup = render_atlas_html(build_atlas_model(report))
-        self.assertIn("&lt;img", markup)
-        self.assertIn("\\u003cimg", markup)
-        self.assertNotIn("https://", markup)
-        self.assertIn("module-search", markup)
-
-    def test_writer_creates_html_and_json(self) -> None:
+    def test_atlas_contains_checked_modules_and_import_edges(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
-            outputs = write_project_atlas(self.report(), Path(temp) / "atlas")
-            html_path, json_path = Path(outputs["html"]), Path(outputs["json"])
-            self.assertTrue(html_path.is_file())
-            self.assertTrue(json_path.is_file())
-            payload = json.loads(json_path.read_text(encoding="utf-8"))
-            self.assertEqual(payload["module_count"], 2)
-            self.assertIn("Project Atlas", html_path.read_text(encoding="utf-8"))
+            manifest = self._project(Path(temp) / "project")
+            atlas = create_project_atlas(check_project(manifest))
 
-    def test_reference_rpr_project_passes_static_check(self) -> None:
-        from reaper.project_cli import check_project
+        self.assertEqual(atlas["schema"], "reaper.project-atlas/v1")
+        self.assertEqual(atlas["status"], "PASS")
+        self.assertEqual(atlas["summary"]["module_count"], 2)
+        self.assertEqual(
+            atlas["edges"],
+            [{"source": "main.rpr", "target": "policy.rpr"}],
+        )
+        self.assertEqual(len(atlas["modules"]["main.rpr"]["source_sha256"]), 64)
 
-        manifest = ROOT / "projects" / "reaper-atlas" / "reaper.project.json"
-        report = check_project(manifest)
-        self.assertTrue(report["ok"], report["errors"])
-        self.assertEqual(report["module_count"], 3)
+    def test_atlas_document_and_html_are_deterministic(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = self._project(Path(temp) / "project")
+            report = check_project(manifest)
+            first = create_project_atlas(report)
+            second = create_project_atlas(check_project(manifest))
+
+        self.assertEqual(
+            json.dumps(first, sort_keys=True),
+            json.dumps(second, sort_keys=True),
+        )
+        html = render_project_atlas_html(first)
+        self.assertIn("REAPER / PROJECT ATLAS", html)
+        self.assertIn("Dependency map", html)
+        self.assertIn("main.rpr", html)
+        self.assertIn("policy.rpr", html)
+        self.assertIn("Graph SHA-256", html)
+
+    def test_project_name_is_escaped_in_html(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = self._project(
+                Path(temp) / "project",
+                name='<script>alert("atlas")</script>',
+            )
+            html = render_project_atlas_html(
+                create_project_atlas(check_project(manifest))
+            )
+
+        self.assertIn("&lt;script&gt;", html)
+        self.assertNotIn('<script>alert("atlas")</script>', html)
+
+    def test_cli_writes_html_and_protects_existing_output(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "project"
+            manifest = self._project(root)
+            output = root / "atlas.html"
+            stdout = StringIO()
+            with redirect_stdout(stdout):
+                result = main(["atlas", str(manifest), "--output", str(output)])
+            self.assertEqual(result, 0)
+            self.assertIn("REAPER_PROJECT_ATLAS_V1:PASS", stdout.getvalue())
+            self.assertIn("REAPER / PROJECT ATLAS", output.read_text(encoding="utf-8"))
+
+            output.write_text("keep this file", encoding="utf-8")
+            stdout = StringIO()
+            with redirect_stdout(stdout):
+                result = main(["atlas", str(manifest), "--output", str(output)])
+            self.assertEqual(result, 2)
+            self.assertEqual(output.read_text(encoding="utf-8"), "keep this file")
+
+            with redirect_stdout(StringIO()):
+                result = main(["atlas", str(manifest), "--output", str(output), "--force"])
+            self.assertEqual(result, 0)
+            self.assertIn("REAPER / PROJECT ATLAS", output.read_text(encoding="utf-8"))
+
+    def test_output_cannot_replace_a_project_source(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "project"
+            manifest = self._project(root)
+            source_before = (root / "main.rpr").read_text(encoding="utf-8")
+            with redirect_stdout(StringIO()):
+                result = main([
+                    "atlas", str(manifest),
+                    "--output", str(root / "main.rpr"),
+                    "--force",
+                ])
+            self.assertEqual(result, 2)
+            self.assertEqual(
+                (root / "main.rpr").read_text(encoding="utf-8"),
+                source_before,
+            )
+
+    def test_output_cannot_replace_an_unreferenced_rpr_file(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "project"
+            manifest = self._project(root)
+            extra_source = root / "unused.rpr"
+            extra_source.write_text("make untouched := true\n", encoding="utf-8")
+            source_before = extra_source.read_text(encoding="utf-8")
+            with redirect_stdout(StringIO()):
+                result = main([
+                    "atlas", str(manifest),
+                    "--output", str(extra_source),
+                    "--force",
+                ])
+            self.assertEqual(result, 2)
+            self.assertEqual(extra_source.read_text(encoding="utf-8"), source_before)
+
+    def test_json_mode_writes_to_stdout_without_an_output_path(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = self._project(Path(temp) / "project")
+            stdout = StringIO()
+            with redirect_stdout(stdout):
+                result = main(["atlas", str(manifest), "--format", "json"])
+        self.assertEqual(result, 0)
+        document = json.loads(stdout.getvalue())
+        self.assertEqual(document["schema"], "reaper.project-atlas/v1")
 
 
 if __name__ == "__main__":
