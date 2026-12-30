@@ -1,16 +1,16 @@
-name: ChatGPT Reaper Pro Workbench
+name: VHS Agent Reaper Pro Workbench
 
 on:
   push:
     paths:
-      - "integrations/chatgpt/**"
-      - "docs/CHATGPT_REAPER_PRO_WORKBENCH_V1.md"
-      - ".github/workflows/chatgpt-workbench.yml"
+      - "integrations/vhs-agent/**"
+      - "docs/VHS_AGENT_REAPER_PRO_WORKBENCH_V1.md"
+      - ".github/workflows/vhs-agent-workbench.yml"
   pull_request:
     paths:
-      - "integrations/chatgpt/**"
-      - "docs/CHATGPT_REAPER_PRO_WORKBENCH_V1.md"
-      - ".github/workflows/chatgpt-workbench.yml"
+      - "integrations/vhs-agent/**"
+      - "docs/VHS_AGENT_REAPER_PRO_WORKBENCH_V1.md"
+      - ".github/workflows/vhs-agent-workbench.yml"
 
 permissions:
   contents: read
@@ -28,15 +28,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e .
-          python -m pip install -r integrations/chatgpt/workbench-50/requirements.txt
+          python -m pip install -r integrations/vhs-agent/workbench-50/requirements.txt
       - name: Verify Python source
         run: |
-          python -m py_compile integrations/chatgpt/workbench-50/workbench_tools.py integrations/chatgpt/workbench-50/workbench_server.py
+          python -m py_compile integrations/vhs-agent/workbench-50/workbench_tools.py integrations/vhs-agent/workbench-50/workbench_server.py
       - name: Run workbench contract tests
-        run: python -m unittest discover -s integrations/chatgpt/workbench-50/tests -v
+        run: python -m unittest discover -s integrations/vhs-agent/workbench-50/tests -v
       - name: Validate Reaper registry and plugin descriptors
         run: |
-          python -m reaper --check integrations/chatgpt/workbench-50/reaper_pro_workbench.rpr
-          for source in integrations/chatgpt/workbench-50/plugins/*.rpr; do
+          python -m reaper --check integrations/vhs-agent/workbench-50/reaper_pro_workbench.rpr
+          for source in integrations/vhs-agent/workbench-50/plugins/*.rpr; do
             python -m reaper --check "$source"
           done
