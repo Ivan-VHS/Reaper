@@ -1,89 +1,280 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:reaper:schema:reaper-loom-workspace.v1",
-  "title": "Reaper Loom Workspace",
-  "description": "A declared graph of Reaper projects and .rpr modules. Source discovery is a separate capability.",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/reaper-loom-workspace.v1.schema.json",
+  "title": "Reaper Loom Workspace Report v1",
   "type": "object",
-  "additionalProperties": false,
-  "required": ["schema", "name", "projects"],
+  "required": [
+    "schema",
+    "version",
+    "generated_at",
+    "workspace",
+    "summary",
+    "counts",
+    "layers",
+    "edges",
+    "project",
+    "toolchain",
+    "inventory",
+    "architecture_sha256",
+    "workspace_sha256"
+  ],
   "properties": {
-    "schema": { "const": "reaper.loom-workspace.v1" },
-    "name": { "type": "string", "minLength": 1, "maxLength": 128 },
-    "projects": {
+    "schema": {
+      "const": "reaper.loom.workspace.v1"
+    },
+    "version": {
+      "type": "string"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "workspace": {
+      "type": "object",
+      "required": [
+        "name",
+        "root"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "file_count",
+        "total_bytes",
+        "reaper_source_count",
+        "ukrainian_source_count",
+        "layer_count",
+        "ready_layers",
+        "partial_layers",
+        "missing_layers"
+      ],
+      "properties": {
+        "file_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reaper_source_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ukrainian_source_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "layer_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ready_layers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "partial_layers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missing_layers": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "layers": {
       "type": "array",
-      "minItems": 1,
-      "maxItems": 32,
       "items": {
         "type": "object",
-        "additionalProperties": false,
-        "required": ["id", "name", "depends_on", "entrypoints", "modules"],
+        "required": [
+          "id",
+          "title",
+          "tier",
+          "anchors",
+          "contracts",
+          "description",
+          "status",
+          "present_anchors",
+          "missing_anchors",
+          "file_count",
+          "source_count",
+          "size_bytes"
+        ],
         "properties": {
           "id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64,
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+            "type": "string"
           },
-          "name": { "type": "string", "minLength": 1, "maxLength": 128 },
-          "depends_on": {
-            "type": "array",
-            "uniqueItems": true,
-            "maxItems": 32,
-            "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+          "title": {
+            "type": "string"
           },
-          "entrypoints": {
-            "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
-            "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+          "tier": {
+            "type": "string"
           },
-          "modules": {
+          "anchors": {
             "type": "array",
-            "minItems": 1,
-            "maxItems": 224,
             "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["id", "path", "role", "imports"],
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64,
-                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
-                },
-                "path": {
-                  "type": "string",
-                  "minLength": 5,
-                  "maxLength": 512,
-                  "pattern": "^(?!/)(?!.*(?:^|/)(?:\\.{1,2})(?:/|$))(?!.*\\\\).+\\.rpr$"
-                },
-                "role": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 48,
-                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
-                },
-                "imports": {
-                  "type": "array",
-                  "uniqueItems": true,
-                  "maxItems": 224,
-                  "items": { "type": "string", "minLength": 1, "maxLength": 64 }
-                }
-              }
+              "type": "string"
             }
+          },
+          "contracts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "partial",
+              "missing"
+            ]
+          },
+          "present_anchors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "missing_anchors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "file_count": {
+            "type": "integer"
+          },
+          "source_count": {
+            "type": "integer"
+          },
+          "size_bytes": {
+            "type": "integer"
           }
         }
       }
     },
-    "limits": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "max_projects": { "type": "integer", "minimum": 1, "maximum": 32, "default": 16 },
-        "max_modules": { "type": "integer", "minimum": 1, "maximum": 224, "default": 192 },
-        "max_edges": { "type": "integer", "minimum": 1, "maximum": 2048, "default": 1024 }
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "label",
+          "kind"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        }
       }
+    },
+    "project": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "toolchain": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "inventory": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "name",
+          "extension",
+          "format_id",
+          "family",
+          "kind",
+          "backend",
+          "generated",
+          "secret",
+          "size_bytes"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "extension": {
+            "type": "string"
+          },
+          "format_id": {
+            "type": "string"
+          },
+          "family": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "backend": {
+            "type": "string"
+          },
+          "generated": {
+            "type": "boolean"
+          },
+          "secret": {
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "architecture_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "workspace_sha256": {
+      "$ref": "#/$defs/sha256"
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     }
   }
 }

@@ -50,7 +50,19 @@ python -m reaper --check examples/flow.rpr
 python -m reaper project atlas examples/project-atlas/reaper.project.json
 ~~~
 
-Open `build/reaper-nexus/index.html` to inspect the generated offline dashboard. Nexus performs static inspection only; it never executes project source. See [Reaper Nexus v1](docs/REAPER_NEXUS_V1.md).
+## Reaper Loom — Workspace Fabric
+
+[Open the Reaper Loom workbench](web-surfaces/reaper-loom/index.html) · [Architecture and contracts](docs/REAPER_LOOM_WORKSPACE_FABRIC_V1.md)
+
+One read-only view across Reaper's lexer/parser, semantic core, compiler and backends, runtime/VM, self-hosting, native C17 layer, Studio and verification evidence. Loom delegates to the existing module loader, project checker, file-format registry and toolchain inventory.
+
+```sh
+python -m reaper loom scan . --output reaper.loom.report.json
+python -m reaper loom doctor . --output reaper.loom.doctor.json
+python -m reaper loom graph examples/flow.rpr --output flow.loom.graph.json
+```
+
+`.rpr` is Reaper language source; `.ka` selects its Ukrainian source profile. Loom does not treat `.rpr` files as DAW sessions.
 
 ## Status
 

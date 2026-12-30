@@ -1,104 +1,73 @@
 from __future__ import annotations
 
-import contextlib
-import io
-import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from reaper.loom import inspect_project, main, render_dashboard
-from reaper.project_cli import check_project
+from reaper.loom import analyze_module_graph, scan_workspace
 
 
 class ReaperLoomTests(unittest.TestCase):
-    def _project(self, root: Path, *, missing_import: bool = False) -> Path:
-        root.mkdir(parents=True, exist_ok=True)
-        if missing_import:
-            source = 'import "missing.rpr" as missing\n'
-        else:
-            (root / "policy.rpr").write_text(
-                "export craft policy_ready() { yield true }\n",
-                encoding="utf-8",
-            )
-            source = (
-                'import "policy.rpr" as policy\n'
-                'make ready := policy["policy_ready"]()\n'
-            )
-        (root / "main.rpr").write_text(source, encoding="utf-8")
-        manifest = {
-            "schema": "reaper.project/v1",
-            "name": "Loom Fixture",
-            "entrypoints": ["main.rpr"],
-        }
-        path = root / "reaper.project.json"
-        path.write_text(json.dumps(manifest), encoding="utf-8")
-        return path
+    def test_inventory_uses_canonical_source_registry(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "hello.rpr").write_text('make greeting := "hello"\nemit greeting\n', encoding="utf-8")
+            (root / "hello.ka").write_text('зроби greeting := "привіт"\n', encoding="utf-8")
+            report = scan_workspace(root, include_toolchain=False)
+            self.assertEqual(report["schema"], "reaper.loom.workspace.v1")
+            self.assertEqual(report["summary"]["reaper_source_count"], 1)
+            self.assertEqual(report["summary"]["ukrainian_source_count"], 1)
+            by_path = {item["path"]: item for item in report["inventory"]}
+            self.assertEqual(by_path["hello.rpr"]["format_id"], "reaper.source")
+            self.assertEqual(by_path["hello.ka"]["format_id"], "reaper.source-ukrainian")
+            self.assertEqual(len(report["workspace_sha256"]), 64)
 
-    def test_source_input_builds_a_checked_module_graph(self) -> None:
+    def test_inventory_does_not_follow_symlinks(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "workspace"
-            self._project(root)
-            report, project_root = inspect_project(root / "main.rpr")
+            outside = Path(temporary) / "outside"
+            root.mkdir()
+            outside.mkdir()
+            (outside / "hidden.rpr").write_text("emit 1\n", encoding="utf-8")
+            (root / "visible.rpr").write_text("emit 2\n", encoding="utf-8")
+            (root / "linked-dir").symlink_to(outside, target_is_directory=True)
+            (root / "linked.rpr").symlink_to(outside / "hidden.rpr")
+            report = scan_workspace(root, include_toolchain=False)
+            self.assertEqual({item["path"] for item in report["inventory"]}, {"visible.rpr"})
 
-            self.assertTrue(report["ok"])
-            self.assertEqual(project_root, root)
-            self.assertEqual(report["module_count"], 2)
-            self.assertEqual(set(report["modules"]), {"main.rpr", "policy.rpr"})
-            self.assertEqual(report["modules"]["main.rpr"]["imports"], ["policy.rpr"])
-            self.assertEqual(len(report["modules"]["policy.rpr"]["source_sha256"]), 64)
-            self.assertFalse(list(root.glob(".reaper-loom-*.json")))
+    def test_graph_reuses_module_loader_and_reports_exports(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "helper.rpr").write_text(
+                "export craft increment(value: Number) -> Number effects() {\n"
+                "    yield value + 1\n}\n", encoding="utf-8")
+            entry = root / "main.rpr"
+            entry.write_text('import "helper.rpr" as helper\nmake value := 41\n', encoding="utf-8")
+            graph = analyze_module_graph(entry, root=root)
+            self.assertTrue(graph["ok"])
+            self.assertEqual(graph["module_count"], 2)
+            helper = next(item for item in graph["modules"] if item["path"] == "helper.rpr")
+            self.assertEqual(helper["exports"][0]["name"], "increment")
+            self.assertEqual(graph["edges"], [
+                {"from": "main.rpr", "to": "helper.rpr", "label": "imports"}
+            ])
 
-    def test_dashboard_contains_graph_registry_and_snapshot_identity(self) -> None:
+    def test_graph_rejects_import_cycles(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "first.rpr").write_text('import "second.rpr" as second\n', encoding="utf-8")
+            (root / "second.rpr").write_text('import "first.rpr" as first\n', encoding="utf-8")
+            with self.assertRaises(Exception):
+                analyze_module_graph(root / "first.rpr", root=root)
+
+    def test_graph_rejects_entry_outside_workspace(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "workspace"
-            manifest = self._project(root)
-            report, project_root = inspect_project(manifest)
-            dashboard = render_dashboard(report, project_root)
-
-            self.assertIn("<svg", dashboard)
-            self.assertIn("main.rpr", dashboard)
-            self.assertIn("policy.rpr", dashboard)
-            self.assertIn("PROJECT VERIFIED", dashboard)
-            self.assertIn(report["graph_sha256"], dashboard)
-            self.assertIn("Исходники не исполнялись", dashboard)
-
-    def test_invalid_import_graph_is_visible_as_attention_state(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "workspace"
-            manifest = self._project(root, missing_import=True)
-            report, project_root = inspect_project(manifest)
-            dashboard = render_dashboard(report, project_root)
-
-            self.assertFalse(report["ok"])
-            self.assertIn("PROJECT NEEDS ATTENTION", dashboard)
-            self.assertIn("main.rpr", dashboard)
-
-    def test_cli_writes_a_standalone_dashboard(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "workspace"
-            manifest = self._project(root)
-            output = root / "artifacts" / "loom.html"
-            stdout = io.StringIO()
-
-            with contextlib.redirect_stdout(stdout):
-                exit_code = main([str(manifest), "--output", str(output)])
-
-            self.assertEqual(exit_code, 0)
-            self.assertTrue(output.is_file())
-            self.assertIn("REAPER_LOOM_V1:PASS", stdout.getvalue())
-            self.assertIn("Reaper Loom", output.read_text(encoding="utf-8"))
-
-    def test_project_check_keeps_module_details_opt_in(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "workspace"
-            manifest = self._project(root)
-
-            ordinary_report = check_project(manifest)
-            loom_report = check_project(manifest, include_modules=True)
-
-            self.assertNotIn("modules", ordinary_report)
-            self.assertEqual(set(loom_report["modules"]), {"main.rpr", "policy.rpr"})
+            root.mkdir()
+            outside = Path(temporary) / "outside.rpr"
+            outside.write_text("emit 1\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "inside"):
+                analyze_module_graph(outside, root=root)
 
 
 if __name__ == "__main__":
