@@ -241,3 +241,9 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 - [HYR Game Audio Runtime v1](../hyr/AUDIO_ENGINE_V1.md) — callback, SPSC, voice, bus, profile and qualification contract.
 
 - [HYR ecosystem adapters v1](HYR_ECOSYSTEM_ADAPTERS_V1.md) — integration boundaries for Duck, Pytyliki, OPlague, Kaskad, MEMENTO, Ynifed, VentuSample and SAM.
+
+
+## Documentation quality profile
+
+- [Repository documentation profile](DOCUMENTATION_PROFILE_V1.md) — this project's minimum context, technical details, evidence and useful-visual rules for independently readable pages.
+- [Shared documentation standard v1.3](https://github.com/Ivan-VHS/DAK/blob/docs/standalone-visual-documentation-v1/docs/UNIFIED_DOCUMENTATION_STANDARD.md) — common document roles, self-containment, technical preservation and visual-information acceptance.
