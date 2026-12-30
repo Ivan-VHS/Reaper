@@ -73,7 +73,6 @@ assert(not genreflow["genre_contract_valid"]([
     4, 4, 0.1, 0.9, 0.1, 0.9, ["kick"]
 ]), "inverted tempo range is rejected")
 
-emit "GENREFLOW_REAPER_CONTRACT:PASS"
 
 assert(genreflow["style_atlas_entry_valid"](valid_musicbrainz_style_atlas_entry),
        "MusicBrainz catalog-only style atlas row passes")
@@ -84,3 +83,4 @@ assert(not genreflow["style_atlas_entry_valid"](invalid_style_atlas_source),
 assert(not genreflow["style_atlas_entry_valid"](invalid_style_atlas_support),
        "catalog-only rows cannot claim an active renderer profile")
 
+emit "GENREFLOW_REAPER_CONTRACT:PASS"
