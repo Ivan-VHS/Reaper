@@ -165,6 +165,17 @@ static const ReaperLirInstruction *find_value_producer(
     return NULL;
 }
 
+static int binary_operator_supported(const char *op) {
+    static const char *const supported[] = {
+        "+", "-", "*", "//", "%", "==", "!=", "<", "<=", ">", ">=", "++"
+    };
+    if (op == NULL) return 0;
+    for (size_t i = 0U; i < sizeof supported / sizeof supported[0]; ++i) {
+        if (strcmp(op, supported[i]) == 0) return 1;
+    }
+    return 0;
+}
+
 static ReaperDabiStatus lower_one_instruction(
     const ReaperLirModule *source,
     uint32_t owner_function,
@@ -234,6 +245,10 @@ static ReaperDabiStatus lower_one_instruction(
         output->opcode = REAPER_DABI_LIR_UNARY;
         break;
     case REAPER_LIR_BINARY:
+        if (!binary_operator_supported(instruction->text))
+            return lir_fail(error, source_instruction_id, owner_function,
+                REAPER_DABI_UNSUPPORTED,
+                "binary operator needs unsupported native semantics or lazy CFG lowering");
         output->opcode = REAPER_DABI_LIR_BINARY;
         break;
     case REAPER_LIR_LIST:
@@ -1839,6 +1854,11 @@ ReaperDabiStatus reaper_dabi_lir_program_verify(
                     (instruction->text == NULL && instruction->opcode == REAPER_DABI_LIR_BINARY))
                     return lir_fail(error, pc, (uint32_t)f,
                         REAPER_DABI_RANGE_ERROR, "DABI64 binary operands are invalid");
+                if (instruction->opcode == REAPER_DABI_LIR_BINARY &&
+                    !binary_operator_supported(instruction->text))
+                    return lir_fail(error, pc, (uint32_t)f,
+                        REAPER_DABI_UNSUPPORTED,
+                        "DABI64 binary operator is not in the verified runtime profile");
                 break;
             case REAPER_DABI_LIR_LIST:
                 if (instruction->operand_offset > program->operand_count ||
