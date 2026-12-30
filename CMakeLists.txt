@@ -865,6 +865,30 @@ else()
     target_compile_options(reaper_compiler_pipeline PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
     target_compile_options(reaper_facade PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
+# Aggregate the existing native language subsystems into the public librpr_core artifact.
+# This is a foundation facade, not a general-purpose interpreter implementation.
+add_library(reaper_rpr_core STATIC src/rpr_core.c)
+set_target_properties(reaper_rpr_core PROPERTIES
+    OUTPUT_NAME rpr_core
+    POSITION_INDEPENDENT_CODE ON
+)
+target_include_directories(reaper_rpr_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_rpr_core PUBLIC
+    reaper_memory
+    reaper_typed_ir
+    reaper_typed_ir_v2
+    reaper_strict_types_v1
+    reaper_compiler_runtime
+    reaper_facade
+    reaper_native_backend
+)
+add_library(librpr_core ALIAS reaper_rpr_core)
+if(MSVC)
+    target_compile_options(reaper_rpr_core PRIVATE /W4)
+else()
+    target_compile_options(reaper_rpr_core PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 set_target_properties(reaper_native_backend PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_native_backend PRIVATE /W4)
@@ -1252,6 +1276,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-memory-tests PRIVATE reaper_memory)
  reaper_enable_native_test_assertions(reaper-memory-tests)
  add_test(NAME native-memory-kernel-v1 COMMAND reaper-memory-tests)
+
+ add_executable(reaper-rpr-core-tests tests/test_rpr_core.c)
+ target_link_libraries(reaper-rpr-core-tests PRIVATE reaper_rpr_core)
+ reaper_enable_native_test_assertions(reaper-rpr-core-tests)
+ add_test(NAME native-rpr-core-foundation-v1 COMMAND reaper-rpr-core-tests)
 
  add_executable(reaper-federation-gate-tests tests/test_federation_gate.c)
  target_link_libraries(reaper-federation-gate-tests PRIVATE reaper_federation_gate)
