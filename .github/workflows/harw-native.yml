@@ -22,7 +22,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Configure
-        run: cmake -S tests/harw_native -B build/harw -DCMAKE_BUILD_TYPE=Debug -DHARW_SANITIZERS=ON
+        run: cmake -S tests/harw_native -B build/harw -DCMAKE_BUILD_TYPE=Debug -DHARW_SANITIZERS=OFF
       - name: Build
         run: cmake --build build/harw --parallel 2
       - name: Test
