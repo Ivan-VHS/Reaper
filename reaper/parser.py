@@ -44,25 +44,11 @@ class Node:
                 if isinstance(child, Node)
             )
         spans.append(getattr(self.end_token, "span", None))
-        return Span.cover(*spans)
+        return _cover_spans(*spans)
 
     @span.setter
     def span(self, value: SourceSpan | None) -> None:
         self._span_override = value
-
-    def __post_init__(self) -> None:
-        if self.span is not None:
-            return
-        spans: list[SourceSpan | None] = [
-            getattr(self.start_token or self.token, "span", None)
-        ]
-        if self.children:
-            spans.extend(
-                child.span for child in self.children
-                if isinstance(child, Node)
-            )
-        spans.append(getattr(self.end_token, "span", None))
-        self.span = _cover_spans(*spans)
 
 def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
     """Return a half-open source span covering the supplied source locations."""
@@ -85,6 +71,10 @@ def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
         source_id=first.source_id,
     )
 
+
+# Bound recursive descent before Python's own recursion limit is reached.
+MAX_EXPRESSION_DEPTH = 256
+MAX_BLOCK_DEPTH = 256
 
 _PRECEDENCE = {
     "::": 1,

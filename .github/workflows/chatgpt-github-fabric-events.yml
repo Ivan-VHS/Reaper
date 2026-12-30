@@ -7,7 +7,14 @@ on:
   issue_comment:
     types: [created]
   workflow_run:
-    workflows: ["Fast Feedback Quality Gate", "CodeQL Security Analysis", "Secret history scan"]
+    workflows:
+      - "Reaper CI"
+      - "Reaper Native C"
+      - "Architecture Contract"
+      - "Beelzebul security gate"
+      - "CodeQL"
+      - "Quality, Repeatability and Native Contract"
+      - "Orchestration Contract"
     types: [completed]
   workflow_dispatch:
   schedule:
