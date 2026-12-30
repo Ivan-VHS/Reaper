@@ -171,7 +171,7 @@ export craft export_quality_decision(report, target_lufs, ceiling_dbtp) {
     }
     when report[1] > ceiling_dbtp {
         change peak_risk := true
-        when status != "REJECT" { change status := "REVIEW" }
+        when status != "REJECT" { change status := "REJECT" }
     }
     when report[2] < target_lufs - 1.5 or report[2] > target_lufs + 1.5 {
         change loudness_risk := true
@@ -222,7 +222,7 @@ export craft neural_worker_admission(backend, local_assets_ready, network_enable
 # Consumes VentuSample's reaper_policy_projection:
 # [status, technical_status, commercial_release_eligible,
 #  blocked_count, warning_count, rights_status].
-# This policy function does not re-measure audio or adjudicate legal rights.
+# Release is READY or REJECT only; all corrections happen in VentuSample.
 export craft sample_pack_release_decision(report) {
     when kind(report) != "list" or size(report) != 6 {
         yield ["REJECT", "invalid VentuSample conformance projection"]
@@ -238,17 +238,13 @@ export craft sample_pack_release_decision(report) {
     when report[3] < 0 or report[4] < 0 {
         yield ["REJECT", "conformance issue counts cannot be negative"]
     }
-    when report[0] == "BLOCKED" or
-         report[1] == "BLOCKED" or
-         report[3] > 0 {
-        yield ["REJECT", "technical sample-pack conformance failed"]
-    }
     when report[0] != "PASS" or
          report[1] != "PASS" or
          report[2] != true or
+         report[3] > 0 or
          report[4] > 0 or
-         report[5] != "attested" {
-        yield ["REVIEW", "commercial release requires a clean profile pass and complete rights attestation"]
+         (report[5] != "attested" and report[5] != "native_generated") {
+        yield ["REJECT", "automatic conformance failed; correct the source pipeline or provenance metadata"]
     }
-    yield ["READY", "VentuSample sample-pack profile passed; rights remain a user attestation"]
+    yield ["READY", "VentuSample sample-pack profile and automated provenance policy passed"]
 }
