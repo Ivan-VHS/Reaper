@@ -87,15 +87,14 @@ export craft runtime_limits_validate(limits) {
     when limits[0] != "reaper.runtime-limits.v1" {
         yield ["ERR", "RPR-VM-LIMIT", "unsupported runtime limits schema"]
     }
-    when not is_integer(limits[1]) or not is_integer(limits[2]) or
-         not is_integer(limits[3]) or not is_integer(limits[4]) {
+    when not is_integer(limits[1]) or not is_integer(limits[2]) or not is_integer(limits[3]) or not is_integer(limits[4]) {
         yield ["ERR", "RPR-VM-LIMIT", "runtime limits must be integers"]
     }
     when limits[1] < 1 or limits[2] < 0 {
         yield ["ERR", "RPR-VM-LIMIT", "step budget must be positive and output budget non-negative"]
     }
-    when limits[3] < 1 or limits[3] > 64 {
-        yield ["ERR", "RPR-VM-LIMIT", "call depth must be between 1 and 64"]
+    when limits[3] < 0 or limits[3] > 64 {
+        yield ["ERR", "RPR-VM-LIMIT", "nested call depth must be between 0 and 64"]
     }
     when limits[4] < 0 or limits[4] > 4096 {
         yield ["ERR", "RPR-VM-LIMIT", "collection budget must be between 0 and 4096"]
@@ -124,6 +123,7 @@ assert(runtime_truthy("") == false, "empty text must be falsy")
 assert(runtime_truthy([]) == false, "empty array must be falsy")
 make valid_vm_limits := runtime_limits_v1(1000, 8, 64, 4096)
 assert(runtime_limits_validate(valid_vm_limits)[0] == "OK", "valid runtime limits were rejected")
-assert(runtime_limits_validate(runtime_limits_v1(1000, 8, 0, 4096))[1] == "RPR-VM-LIMIT", "zero call depth was accepted")
+assert(runtime_limits_validate(runtime_limits_v1(1000, 8, -1, 4096))[1] == "RPR-VM-LIMIT", "negative call depth was accepted")
 assert(runtime_limits_validate(runtime_limits_v1(1000, 8, 64, 4097))[1] == "RPR-VM-LIMIT", "oversized collection budget was accepted")
+assert(runtime_limits_validate(runtime_limits_v1(1000, 8, 65, 4096))[1] == "RPR-VM-LIMIT", "call depth above the VM ceiling was accepted")
 assert(runtime_limits_validate(runtime_limits_v1(1.5, 8, 64, 4096))[1] == "RPR-VM-LIMIT", "fractional step budget was accepted")
