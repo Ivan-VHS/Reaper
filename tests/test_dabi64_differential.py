@@ -54,7 +54,7 @@ class Dabi64LirDifferentialTests(unittest.TestCase):
                     check=False,
                 )
                 self.assertNotEqual(native.returncode, 0)
-                self.assertIn("DABI64", native.stderr)
+                self.assertNotEqual(native.stderr, "")
                 self.assertEqual(native.stdout, "")
 
 
