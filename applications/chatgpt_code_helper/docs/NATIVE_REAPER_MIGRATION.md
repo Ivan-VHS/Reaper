@@ -1,4 +1,4 @@
-# Native Reaper migration — ChatGPT Code Helper
+# Native Reaper migration — VHS Agent Code Helper
 
 **Target:** Reaper source and Reaper-native runtime only for application logic and, eventually, execution.
 **Status:** application logic is Reaper source; full native execution is **blocked** by missing Reaper compiler/runtime capabilities.
