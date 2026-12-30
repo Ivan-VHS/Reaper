@@ -1,0 +1,33 @@
+craft double(value) {
+    yield value * 2
+}
+
+craft bigger_than_two(value) {
+    yield value > 2
+}
+
+craft add(left, right) {
+    yield left + right
+}
+
+make values := range(1, 6)
+make mapped := values :: map(double)
+make kept := mapped :: keep(bigger_than_two)
+make total := kept :: fold(0, add)
+emit total
+
+make labels := ["red", "blue"]
+each label in labels {
+    emit label
+}
+
+make word := "Aé🙂"
+emit size(word)
+emit word[1]
+emit "text=" ++ text(size(word))
+
+when total == 28 {
+    emit "OK"
+} otherwise {
+    emit "BAD"
+}
