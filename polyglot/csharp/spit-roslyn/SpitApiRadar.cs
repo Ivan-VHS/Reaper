@@ -474,9 +474,12 @@ public static class SpitApiRadar
     private static bool IsVisibleType(BaseTypeDeclarationSyntax type)
     {
         var parent = type.Ancestors().OfType<BaseTypeDeclarationSyntax>().FirstOrDefault();
-        return parent is null
-            ? type.Modifiers.Any(token => token.IsKind(SyntaxKind.PublicKeyword))
-            : IsExternallyAccessible(type.Modifiers) && IsVisibleType(parent);
+        if (parent is null)
+            return type.Modifiers.Any(token => token.IsKind(SyntaxKind.PublicKeyword));
+
+        var visibleWithinParentInterface = parent is InterfaceDeclarationSyntax &&
+            !type.Modifiers.Any(token => token.IsKind(SyntaxKind.PrivateKeyword) || token.IsKind(SyntaxKind.InternalKeyword));
+        return (visibleWithinParentInterface || IsExternallyAccessible(type.Modifiers)) && IsVisibleType(parent);
     }
 
     private static string QualifiedType(BaseTypeDeclarationSyntax type)
@@ -503,7 +506,9 @@ public static class SpitApiRadar
             : IsExternallyAccessible(modifiers);
 
     private static bool IsExternallyAccessible(SyntaxTokenList modifiers) =>
-        modifiers.Any(token => token.IsKind(SyntaxKind.PublicKeyword) || token.IsKind(SyntaxKind.ProtectedKeyword));
+        modifiers.Any(token => token.IsKind(SyntaxKind.PublicKeyword)) ||
+        modifiers.Any(token => token.IsKind(SyntaxKind.ProtectedKeyword)) &&
+        !modifiers.Any(token => token.IsKind(SyntaxKind.PrivateKeyword));
 
     private static string ParameterIdentity(ParameterSyntax parameter)
     {
