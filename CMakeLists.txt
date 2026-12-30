@@ -514,6 +514,7 @@ endif()
 # Portable C17 CPU renderer. Surfaces and raster scratch buffers are caller-owned.
 add_library(reaper_graphics_renderer STATIC src/graphics_renderer.c src/graphics_bootstrap.c)
 target_include_directories(reaper_graphics_renderer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_graphics_renderer PUBLIC reaper_memory)
 set_target_properties(reaper_graphics_renderer PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_graphics_renderer PRIVATE /W4)
