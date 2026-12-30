@@ -7,7 +7,7 @@
 **Signature capabilities:** Project Compass, Impact Radar and Roslyn API Radar  
 **Consistency substrate:** Atomic State Weave
 
-.SPIT is one managed C# assembly with one runtime facade. It is not a replacement for the Reaper language/compiler and does not create a second Reaper runtime. Its purpose is to make existing .NET workspaces easier to understand, change and govern without silently executing their code.
+.SPIT is a small C# framework composed of a stable core assembly, an optional Roslyn extension and a global CLI. It is not a replacement for the Reaper language/compiler and does not create a second Reaper runtime. Its purpose is to make existing .NET workspaces easier to understand, change and govern without silently executing their code.
 
 ## 1. Project Compass & Impact Radar
 
@@ -82,6 +82,7 @@ The core public namespace is Reaper.SPIT. The optional Roslyn extension is a sep
 |---|---|
 | Project Compass | Workspace inventory, project/package map, findings and recommendations |
 | Impact Radar | Direct and transitive dependency blast radius |
+| Roslyn API Radar | Optional source-level public API snapshots and compatibility comparison |
 | Atomic State Weave | Immutable graph, deterministic identity, transactions and snapshots |
 | Service registry | Service construction, lifecycle, cancellation and reverse-order shutdown |
 | Framework catalog | Metadata-only detection of external .NET framework usage |
@@ -123,7 +124,7 @@ dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- api snap
 dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- api compare api-baseline.spit-api.json src/Core/Core.csproj
 ~~~
 
-`doctor` prints the workspace report, `impact` prints downstream consumers and dependency depth, and `plan` prints the digest-bound review actions. Exit codes are 0 for no warnings/errors, 1 when warnings exist, 2 for errors, and 64 for invalid command usage.
+`doctor` prints the workspace report, `impact` prints downstream consumers and dependency depth, and `plan` prints the digest-bound review actions. For workspace commands, exit codes are 0 for no warnings/errors, 1 when warnings exist, 2 for errors, and 64 for invalid command usage. API comparison returns 0 for a complete comparison without breaking differences, 3 for breaking differences, and 1 when the scan is incomplete.
 
 ## 8. Library API
 
@@ -163,7 +164,7 @@ dotnet build polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj --configuration Rel
 dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- doctor polyglot/csharp
 ~~~
 
-The package-free smoke suite covers deterministic graph identity, transaction conflicts and restoration, dependency impact depth, package-version drift, central package version lookup, static framework detection, DTD rejection, secret redaction, UI-tree validation, service lifecycle, SDK discovery and deny-by-default tool execution.
+The smoke suite covers deterministic graph identity, transaction conflicts and restoration, dependency impact depth, package-version drift, central package version lookup, static framework detection, DTD rejection, Roslyn snapshot determinism, implementation-only changes, breaking API changes, secret redaction, UI-tree validation, service lifecycle, SDK discovery and deny-by-default tool execution.
 
 The GitHub Actions workflow is configured to run these checks on Linux, Windows and macOS with the .NET 10 SDK. The CI path also builds the optional Roslyn package and verifies snapshot/compare on the core project.
 
@@ -182,18 +183,21 @@ Install the library into an application:
 dotnet add package Reaper.SPIT --version 0.2.0
 ~~~
 
-Install the global tool:
+Install the optional Roslyn extension and the global tool:
 
 ~~~sh
+dotnet add package Reaper.SPIT.Roslyn --version 0.2.0
 dotnet tool install --global Reaper.SPIT.Tool --version 0.2.0
 spit doctor .
 spit impact . src/Core/Core.csproj
 spit plan .
+spit api snapshot src/Core/Core.csproj --out api-baseline.spit-api.json
+spit api compare api-baseline.spit-api.json src/Core/Core.csproj
 ~~~
 
 All packages target .NET 10 and carry the repository's Apache-2.0 license. The core package has no Roslyn dependency; the optional extension adds Microsoft.CodeAnalysis.CSharp 5.13.0. The global tool depends on the core and Roslyn package rather than embedding a second copy of either implementation.
 
-The repository builds both packages in CI. Publishing is gated by a `spit-v<version>` Git tag and the GitHub Actions secret `NUGET_API_KEY`; see [SPIT NuGet distribution](SPIT_NUGET.md). A tag does not bypass NuGet.org package-ID ownership, validation or acceptance. The source repository and CI workflow prepare a public release but do not impersonate a Microsoft-maintained C# component or modify the C# compiler.
+The repository builds all three packages in CI. Publishing is gated by a `spit-v<version>` Git tag and the GitHub Actions secret `NUGET_API_KEY`; see [SPIT NuGet distribution](SPIT_NUGET.md). A tag does not bypass NuGet.org package-ID ownership, validation or acceptance. The source repository and CI workflow prepare a public release but do not impersonate a Microsoft-maintained C# component or modify the C# compiler.
 
 ## 11. Roslyn API Radar (0.2.0)
 
