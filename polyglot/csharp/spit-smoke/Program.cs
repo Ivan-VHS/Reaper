@@ -1,4 +1,5 @@
 using Reaper.SPIT;
+using Reaper.SPIT.Roslyn;
 
 internal static class Program
 {
@@ -10,6 +11,7 @@ internal static class Program
             VerifyAtomicTransactionsAndRollback();
             VerifyFrameworkDiscovery();
             VerifyProjectCompass();
+            VerifyApiRadar();
             VerifySensitiveDataRedaction();
             VerifyNativeUiTreeValidation();
             await VerifyServiceLifecycleAsync();
@@ -299,6 +301,95 @@ internal static class Program
             Require(
                 File.ReadAllText(corePath).Contains("<PackageReference Include=\"Serilog\" />", StringComparison.Ordinal),
                 "Project Compass must not modify inspected project files.");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+
+    private static void VerifyApiRadar()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "spit-api-radar-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var projectPath = Path.Combine(root, "Api.csproj");
+        var sourcePath = Path.Combine(root, "PublicApi.cs");
+        var baselinePath = Path.Combine(root, "baseline.spit-api.json");
+
+        try
+        {
+            File.WriteAllText(projectPath,
+                """
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup>
+                    <TargetFramework>net10.0</TargetFramework>
+                  </PropertyGroup>
+                </Project>
+                """);
+            File.WriteAllText(sourcePath,
+                """
+                namespace Sample;
+                public sealed class Processor
+                {
+                    public string Run(string value) => value;
+                }
+                public interface IPlugin
+                {
+                    void Execute();
+                }
+                """);
+
+            var baseline = SpitApiRadar.AnalyzeProject(projectPath);
+            var repeated = SpitApiRadar.AnalyzeProject(projectPath);
+            Require(baseline.IsComplete, "A simple source tree must produce a complete API snapshot.");
+            Require(baseline.Digest == repeated.Digest, "Equivalent source must produce a deterministic API snapshot.");
+            File.WriteAllText(baselinePath, baseline.ToJson());
+            var loaded = SpitApiSnapshot.Read(baselinePath);
+            Require(loaded.Digest == baseline.Digest, "API snapshots must round-trip through JSON with digest verification.");
+
+            File.WriteAllText(sourcePath,
+                """
+                namespace Sample;
+                public sealed class Processor
+                {
+                    public string Run(string value) => value.Trim();
+                }
+                public interface IPlugin
+                {
+                    void Execute();
+                }
+                """);
+            var implementationOnly = SpitApiRadar.Compare(loaded, SpitApiRadar.AnalyzeProject(projectPath));
+            Require(implementationOnly.IsComplete, "The syntax-only API analysis must be complete for ordinary source.");
+            Require(implementationOnly.Changes.Count == 0,
+                "Changing a method body must not appear as a public API change.");
+
+            File.WriteAllText(sourcePath,
+                """
+                namespace Sample;
+                public sealed class Processor
+                {
+                    public string Run(int value) => value.ToString();
+                    public void Added() { }
+                }
+                public interface IPlugin
+                {
+                    void Execute();
+                    void Shutdown();
+                }
+                """);
+            var comparison = SpitApiRadar.Compare(loaded, SpitApiRadar.AnalyzeProject(projectPath));
+            Require(comparison.IsComplete, "A normal API change must not make the scan incomplete.");
+            Require(comparison.BreakingChangeCount >= 2,
+                "Removing a method signature and adding an abstract interface member must be reported as breaking.");
+            Require(comparison.Changes.Any(change => change.Code == "SPIT-API-B1001"),
+                "Removed public members must receive a stable breaking-change code.");
+            Require(comparison.Changes.Any(change => change.Code == "SPIT-API-B1003"),
+                "New abstract interface members must be treated as potentially breaking.");
+            Require(comparison.ToMarkdown().Contains("Breaking changes", StringComparison.Ordinal),
+                "API comparison must expose a readable Markdown report.");
         }
         finally
         {
