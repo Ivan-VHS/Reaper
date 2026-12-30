@@ -6,15 +6,7 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
-# Define before any test target uses it; CMake functions are not hoisted.
-function(reaper_enable_native_test_assertions target)
-    # Keep assert-based checks active in Windows Release and all other configurations.
-    if(MSVC)
-        target_compile_options(${target} PRIVATE /UNDEBUG)
-    else()
-        target_compile_options(${target} PRIVATE -UNDEBUG)
-    endif()
-endfunction()
+option(REAPER_BUILD_FUZZERS "Build Clang libFuzzer targets for native Reaper frontend inputs" OFF)
 
 # SHA-256 and repository content identity are independent C17 leaf modules.
 add_library(reaper_sha256 STATIC src/sha256.c)
@@ -729,6 +721,32 @@ else()
         -Wall -Wextra -Wpedantic -Wconversion -Wshadow
     )
 endif()
+
+# The optional libFuzzer build instruments the real C17 frontend objects.
+# Keep this out of ordinary builds and require upstream Clang's libFuzzer runtime.
+if(REAPER_BUILD_FUZZERS)
+    if(NOT CMAKE_C_COMPILER_ID STREQUAL "Clang")
+        message(FATAL_ERROR "REAPER_BUILD_FUZZERS requires upstream Clang with libFuzzer support")
+    endif()
+
+    foreach(target reaper_frontend_objects reaper_native_backend)
+        target_compile_options(${target} PRIVATE
+            -fsanitize=fuzzer-no-link,address,undefined
+            -fno-omit-frame-pointer
+        )
+    endforeach()
+
+    add_executable(reaper-native-frontend-fuzz tests/fuzz_native_frontend.c)
+    target_link_libraries(reaper-native-frontend-fuzz PRIVATE reaper_native_backend)
+    target_compile_options(reaper-native-frontend-fuzz PRIVATE
+        -fsanitize=fuzzer,address,undefined
+        -fno-omit-frame-pointer
+    )
+    target_link_options(reaper-native-frontend-fuzz PRIVATE
+        -fsanitize=fuzzer,address,undefined
+    )
+endif()
+
 
 # The static core is also linked into the optional shared ABI bridge.
 set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)

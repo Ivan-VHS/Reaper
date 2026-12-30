@@ -62,63 +62,61 @@
       "task_kind": "code"
     },
     {
+      "schema": "reaper.language-society-event.v1",
+      "sequence": 2,
+      "task_id": "native-frontend-fuzzing-v1",
+      "repository": "Ivan-VHS/Reaper",
+      "task_kind": "code",
+      "primary_workstream": "language-engineering",
+      "primary_language": "c",
+      "selected_languages": [
+        "c"
+      ],
+      "outcome": "partial",
+      "revision": "e1cc1311632e717864b09afe6d840a717c69f0e9",
+      "manifest_sha256": "ee002872bfa6c624a9a6952052d1155ff72d53307957a177efa3fda8287026fa",
+      "result_sha256": "ccccd9ad1171609cded6a7c209289ed9cc81b8cb34c569a415aca77f63a9e7f2",
       "checks": [
         {
-          "command": "cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -UNDEBUG -Iinclude src/hope_you_rise_architecture.c tests/test_hope_you_rise_architecture.c; execute test binary",
-          "id": "native-c17-architecture-guard",
-          "status": "passed"
+          "id": "branch-and-diff-review",
+          "status": "passed",
+          "command": "GitHub compare main...feat/native-frontend-fuzzing-v1: 1 commit ahead, 0 behind; 9 changed files reviewed."
         },
         {
-          "command": "python -m unittest tests.test_hope_you_rise_architecture -v; not run locally because the Reaper runtime package is unavailable in the execution container",
-          "id": "reaper-treewalk-vm-architecture-policy",
-          "status": "unknown"
+          "id": "native-frontend-fuzz-workflow",
+          "status": "unknown",
+          "command": "GitHub Actions run 51605627816 (Native Frontend Fuzz) was queued; no conclusion was available when recorded."
         },
         {
-          "command": "GitHub Actions run 51546906006; queued at evidence capture",
-          "id": "hope-you-rise-focused-contracts-workflow",
-          "status": "unknown"
+          "id": "local-native-build-and-tests",
+          "status": "skipped",
+          "command": "Not run: repository checkout unavailable because the execution environment could not resolve github.com."
         },
         {
-          "command": "GitHub Actions run 51546906713; queued at evidence capture",
-          "id": "reaper-native-c-workflow",
-          "status": "unknown"
+          "id": "bytecode-loader-fuzzing",
+          "status": "skipped",
+          "command": "Not implemented: no native bytecode deserializer/loader entry point was found in the inspected C17 frontend pipeline."
         },
         {
-          "command": "make verify-all; not run in this session",
-          "id": "full-reaper-verify-all",
-          "status": "skipped"
+          "id": "complete-v1.0.0-checklist",
+          "status": "skipped",
+          "command": "Not run: this change is one bounded native frontend fuzzing slice, not the complete 60-item release programme."
         }
       ],
-      "event_hash": "a539b832221e3e00546ac77941ea56db15386a55f4bd342bbc2ffd09797f60ff",
+      "observations": [
+        "Added an opt-in Clang/libFuzzer harness for the production C17 lexer, expression parser, complete-program parser and AST JSON writer, with a 1 MiB per-input cap.",
+        "Added seed corpus, ASan/UBSan instrumentation and CI budgets of 10,000 iterations for PR/push and 1,000,000 for scheduled runs.",
+        "PR #1144 remains draft until the instrumented build and fuzz workflow produce passing evidence."
+      ],
+      "recorded_at": "2026-12-24T14:35:37+00:00",
+      "previous_hash": "938be3b01fc017e2625dc86bc5214b3a711ad6d1e8189a5b87bd65160ff02cac",
       "insights": [
         "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
       ],
-      "manifest_sha256": "24bab3990570f953851608b0d935fe2d9009e0d5434dd174da30b6c5211f4caf",
-      "observations": [
-        "The new architecture C17 guard and native regression executable compiled and passed locally with strict warnings treated as errors.",
-        "The Reaper .rpr fixture and Tree-walk/VM differential test were added but have not yet been executed in this session.",
-        "Focused HopeYouRise, Reaper Native C and general Reaper CI workflows were queued when evidence was captured; no green workflow result is claimed.",
-        "The focused PR does not claim native GPU/window qualification, persistent replay serialization, or completed VentuSample runtime playback integration."
-      ],
-      "outcome": "partial",
-      "previous_hash": "938be3b01fc017e2625dc86bc5214b3a711ad6d1e8189a5b87bd65160ff02cac",
-      "primary_language": "reaper",
-      "primary_workstream": "domain-integration-engineering",
-      "recorded_at": "2026-12-24T08:37:29+00:00",
-      "repository": "Ivan-VHS/Reaper",
-      "result_sha256": "5c5ab966050a76361f0a42640ae1f082fc106e34a7051f01e6321c6ce338af3c",
-      "revision": "e64285af08af1c1ba76154a27c111c762a1b95bf",
-      "schema": "reaper.language-society-event.v1",
-      "selected_languages": [
-        "reaper",
-        "c"
-      ],
-      "sequence": 2,
-      "task_id": "hope-you-rise-architecture-v1",
-      "task_kind": "code"
+      "event_hash": "ede206e7e040888991d95dfe01b3f1fd5985573bd9b4050530e1200190cbb13a"
     }
   ],
-  "head_hash": "a539b832221e3e00546ac77941ea56db15386a55f4bd342bbc2ffd09797f60ff",
+  "head_hash": "ede206e7e040888991d95dfe01b3f1fd5985573bd9b4050530e1200190cbb13a",
   "schema": "reaper.language-society-journal.v1",
   "version": 1
 }
