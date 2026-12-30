@@ -1,128 +1,128 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import tempfile
 import unittest
+import sys
 from pathlib import Path
 
-from reaper.neko import NekoError
-from reaper.neko_runtime import NekoRuntime, crc32c, inspect_container, pack_files, unpack_container
+from reaper.neko_runtime import (
+    MAGIC, NekoRuntimeError, _HEADER, _launch_command,
+    create_package, load_package, run_package, verify_package,
+)
+from reaper.parser import parse
 
 
-class NekoContainerTests(unittest.TestCase):
-    def test_crc32c_known_vector_and_incremental_updates(self):
-        self.assertEqual(crc32c(b"123456789"), 0xE3069283)
-        self.assertEqual(crc32c(b"56789", crc32c(b"1234")), 0xE3069283)
+class NekoRuntimePackageTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.entry = self.root / "main.py"
+        self.companion = self.root / "payload.dat"
+        self.entry.write_bytes(b"print('neko-runtime-ok')\n")
+        self.companion.write_bytes(b"\x00\xffdata")
 
-    def test_pack_inspect_unpack_round_trip_is_byte_exact(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            first_dir, second_dir = root / "a", root / "b"
-            first_dir.mkdir()
-            second_dir.mkdir()
-            first = first_dir / "cover.JPEG"
-            second = second_dir / "archive.tar.GZ"
-            first_bytes = bytes(range(256)) * 7
-            second_bytes = b"\x00\xffbinary\x00payload"
-            first.write_bytes(first_bytes)
-            second.write_bytes(second_bytes)
+    def tearDown(self) -> None:
+        self.temporary.cleanup()
 
-            packed = pack_files(first, second, output_dir=root, output_name="media")
-            self.assertEqual(packed.extension_code, "jpgz")
-            self.assertEqual([part.name for part in packed.parts], ["cover.JPEG", "archive.tar.GZ"])
-            self.assertEqual(packed.total_bytes, len(first_bytes) + len(second_bytes))
+    def test_package_manifest_and_payload_are_verified(self) -> None:
+        artifact = create_package(self.entry, self.companion, output_dir=self.root, output_name="demo")
+        loaded, report = verify_package(artifact.output_path)
+        self.assertEqual(artifact.extension_code, "pyda")
+        self.assertEqual(loaded.manifest["entrypoint"], "first")
+        self.assertEqual([part["id"] for part in loaded.components], ["first", "second"])
+        self.assertTrue(all(part["verified"] for part in report["components"]))
+        raw = artifact.output_path.read_bytes()
+        magic, length = _HEADER.unpack(raw[:_HEADER.size])
+        self.assertEqual(magic, MAGIC)
+        manifest = json.loads(raw[_HEADER.size:_HEADER.size + length])
+        self.assertEqual(hashlib.sha256(raw[_HEADER.size:_HEADER.size + length]).hexdigest(), artifact.manifest_sha256)
+        self.assertEqual(raw[_HEADER.size + length:], self.entry.read_bytes() + self.companion.read_bytes())
 
-            inspected = inspect_container(packed.path)
-            self.assertEqual(inspected.extension_code, "jpgz")
-            self.assertEqual(inspected.parts[0].sha256, packed.parts[0].sha256)
-            self.assertEqual(inspected.parts[1].size, len(second_bytes))
+    def test_entrypoint_can_select_second_component(self) -> None:
+        artifact = create_package(self.entry, self.companion, output_dir=self.root, entrypoint="second")
+        loaded = load_package(artifact.output_path)
+        self.assertEqual(loaded.manifest["entrypoint"], "second")
 
-            unpacked = unpack_container(packed.path, output_dir=root / "out")
-            self.assertEqual(unpacked.parts[0].read_bytes(), first_bytes)
-            self.assertEqual(unpacked.parts[1].read_bytes(), second_bytes)
+    def test_payload_tampering_is_rejected(self) -> None:
+        artifact = create_package(self.entry, self.companion, output_dir=self.root)
+        raw = bytearray(artifact.output_path.read_bytes())
+        raw[-1] ^= 0x01
+        artifact.output_path.write_bytes(raw)
+        with self.assertRaisesRegex(NekoRuntimeError, "SHA-256 mismatch"):
+            verify_package(artifact.output_path)
 
-    def test_same_basenames_are_disambiguated_without_data_loss(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            left, right = root / "left", root / "right"
-            left.mkdir()
-            right.mkdir()
-            (left / "same.bin").write_bytes(b"left")
-            (right / "same.bin").write_bytes(b"right")
-            packed = pack_files(left / "same.bin", right / "same.bin", output_dir=root)
-            unpacked = unpack_container(packed.path, output_dir=root / "out")
-            self.assertNotEqual(unpacked.parts[0].name, unpacked.parts[1].name)
-            self.assertEqual(
-                {path.read_bytes() for path in unpacked.parts},
-                {b"left", b"right"},
-            )
+    def test_malformed_envelope_and_legacy_join_are_rejected(self) -> None:
+        legacy = self.root / "legacy.pyda"
+        legacy.write_bytes(self.entry.read_bytes() + self.companion.read_bytes())
+        with self.assertRaisesRegex(NekoRuntimeError, "legacy reaper-neko compose"):
+            load_package(legacy)
+        truncated = self.root / "truncated.pyda"
+        truncated.write_bytes(MAGIC + b"\x00\x00")
+        with self.assertRaisesRegex(NekoRuntimeError, "truncated NEKO runtime header"):
+            load_package(truncated)
 
-    def test_corrupt_header_and_payload_are_rejected(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            first, second = root / "a.txt", root / "b.bin"
-            first.write_bytes(b"alpha")
-            second.write_bytes(b"bravo")
-            packed = pack_files(first, second, output_dir=root, output_name="good")
+    def test_manifest_rejects_path_traversal(self) -> None:
+        artifact = create_package(self.entry, self.companion, output_dir=self.root)
+        raw = artifact.output_path.read_bytes()
+        _magic, length = _HEADER.unpack(raw[:_HEADER.size])
+        manifest = json.loads(raw[_HEADER.size:_HEADER.size + length])
+        manifest["components"][0]["name"] = "../main.py"
+        data = json.dumps(manifest, separators=(",", ":")).encode()
+        rebuilt = _HEADER.pack(MAGIC, len(data)) + data + raw[_HEADER.size + length:]
+        artifact.output_path.write_bytes(rebuilt)
+        with self.assertRaisesRegex(NekoRuntimeError, "unsafe component filename"):
+            load_package(artifact.output_path)
 
-            bad_header = root / "bad-header.copy"
-            data = bytearray(packed.path.read_bytes())
-            data[16] ^= 1
-            bad_header.write_bytes(data)
-            with self.assertRaisesRegex(NekoError, "CRC32C"):
-                inspect_container(bad_header)
+    def test_package_rejects_colliding_component_names_and_same_input(self) -> None:
+        duplicate = self.root / "other"
+        duplicate.mkdir()
+        other = duplicate / self.entry.name
+        other.write_bytes(b"second")
+        with self.assertRaisesRegex(NekoRuntimeError, "filenames collide"):
+            create_package(self.entry, other, output_dir=self.root)
+        with self.assertRaisesRegex(NekoRuntimeError, "different files"):
+            create_package(self.entry, self.entry, output_dir=self.root)
 
-            bad_payload = root / "bad-payload.copy"
-            data = bytearray(packed.path.read_bytes())
-            data[-1] ^= 1
-            bad_payload.write_bytes(data)
-            with self.assertRaisesRegex(NekoError, "integrity"):
-                inspect_container(bad_payload)
+    def test_output_collision_requires_explicit_overwrite(self) -> None:
+        first = create_package(self.entry, self.companion, output_dir=self.root, output_name="same")
+        with self.assertRaisesRegex(NekoRuntimeError, "already exists"):
+            create_package(self.entry, self.companion, output_dir=self.root, output_name="same")
+        second = create_package(self.entry, self.companion, output_dir=self.root, output_name="same", overwrite=True)
+        self.assertEqual(first.output_path, second.output_path)
 
-    def test_limits_collisions_and_same_file_are_rejected(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            first, second = root / "a.txt", root / "b.bin"
-            first.write_bytes(b"alpha")
-            second.write_bytes(b"bravo")
-            with self.assertRaisesRegex(NekoError, "byte limit"):
-                pack_files(first, second, output_dir=root, max_bytes=4)
-            with self.assertRaisesRegex(NekoError, "different files"):
-                pack_files(first, first, output_dir=root)
-            pack_files(first, second, output_dir=root, output_name="result")
-            with self.assertRaisesRegex(NekoError, "already exists"):
-                pack_files(first, second, output_dir=root, output_name="result")
+    def test_runtime_selection_requires_an_explicit_unknown_runtime(self) -> None:
+        entry = self.root / "unknown.zz"
+        with self.assertRaisesRegex(NekoRuntimeError, "explicitly"):
+            _launch_command(entry, runtime=None, runtime_args=(), program_args=(), max_steps=100)
 
-    def test_runtime_routes_only_registered_handlers_and_gates_execution(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            first, second = root / "notes.txt", root / "tool.bin"
-            first.write_text("notes", encoding="utf-8")
-            second.write_bytes(b"opaque")
-            packed = pack_files(first, second, output_dir=root, output_name="runtime")
-            calls = []
-            runtime = NekoRuntime()
-            runtime.register_handler(
-                "bin", lambda path, part: calls.append(path.read_bytes()) or "host accepted",
-                capability="execute",
-            )
+    def test_python_component_runs_from_verified_package(self) -> None:
+        artifact = create_package(self.entry, self.companion, output_dir=self.root)
+        status = run_package(artifact.output_path, timeout_seconds=10, memory_mib=256)
+        self.assertEqual(status, 0)
 
-            blocked = runtime.open(packed.path, output_dir=root / "blocked")
-            self.assertEqual(blocked.plan.mode, "document-and-payload-inspector")
-            self.assertEqual(blocked.adapters[1].status, "blocked")
-            self.assertEqual(calls, [])
+    def test_reaper_component_is_routed_to_the_verified_vm(self) -> None:
+        entry = self.root / "main.rpr"
+        command = _launch_command(
+            entry, runtime=None, runtime_args=(), program_args=("alpha",),
+            max_steps=321,
+        )
+        self.assertEqual(command[:4], [sys.executable, "-m", "reaper", str(entry)])
+        self.assertIn("--engine", command)
+        self.assertEqual(command[command.index("--engine") + 1], "vm")
+        self.assertEqual(command[command.index("--steps") + 1], "321")
+        self.assertEqual(
+            json.loads(command[command.index("--program-args-json") + 1]),
+            ["alpha"],
+        )
 
-            allowed = runtime.open(
-                packed.path, output_dir=root / "allowed", allow_execution=True
-            )
-            self.assertEqual(allowed.adapters[1].status, "handled")
-            self.assertEqual(calls, [b"opaque"])
-
-    def test_unsafe_registered_extension_and_handler_are_rejected(self):
-        runtime = NekoRuntime()
-        with self.assertRaisesRegex(NekoError, "simple ASCII"):
-            runtime.register_handler("../exe", lambda *_: None)
-        with self.assertRaisesRegex(NekoError, "callable"):
-            runtime.register_handler("txt", None)  # type: ignore[arg-type]
+    def test_reaper_language_facade_parses_as_native_source(self) -> None:
+        facade = Path(__file__).resolve().parents[1] / "reaper" / "stdlib" / "neko_runtime.rpr"
+        tree = parse(facade.read_text(encoding="utf-8"), str(facade))
+        exports = [node for node in tree.children or [] if node.kind == "export"]
+        self.assertEqual(len(exports), 3)
+        self.assertTrue(all(node.children and node.children[0].kind == "function" for node in exports))
 
 
 if __name__ == "__main__":

@@ -1,310 +1,293 @@
-"""NEKO v1: verified two-part containers and controlled adapter routing.
-
-The legacy compose API remains byte-exact concatenation. This module adds a
-self-describing option for cases where the original file boundaries, names,
-metadata and integrity checks must survive composition.
-"""
+"""Verified NEKO package format and explicit host-side execution environment."""
 from __future__ import annotations
 
+import argparse
 import hashlib
+import json
 import os
+import platform
 import re
 import shutil
+import signal
 import struct
+import subprocess
+import sys
 import tempfile
-import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Sequence
+from typing import Any, Sequence
 
-from .neko import (
-    NekoError,
-    _open_regular_file,
-    _safe_output_name,
-    compose_extension_codes,
-    extension_pair,
+from .neko import compose_file_extension
+
+SCHEMA = "reaper.neko.runtime.v1"
+MAGIC = b"RNEKO\r\n\x1a"
+_HEADER = struct.Struct(">8sI")
+MAX_MANIFEST_BYTES = 1 * 1024 * 1024
+DEFAULT_MAX_PACKAGE_BYTES = 512 * 1024 * 1024
+MAX_PACKAGE_BYTES = 4 * 1024 * 1024 * 1024
+CHUNK_SIZE = 1024 * 1024
+MAX_TIMEOUT_SECONDS = 300
+MAX_MEMORY_MIB = 4096
+_MAX_COMPONENT_NAME = 255
+_OUTPUT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z", re.ASCII)
+_SHA256 = re.compile(r"[0-9a-f]{64}\Z", re.ASCII)
+_ENVIRONMENT_KEYS = (
+    "PATH", "SystemRoot", "WINDIR", "COMSPEC", "PATHEXT",
+    "HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR",
+    "LANG", "LC_ALL", "LC_CTYPE",
 )
 
-_MAGIC = b"NEKO\x00\x01\x00\x00"
-_VERSION = 1
-_FIXED = struct.Struct("<8sII4s6I4Q32s32s3I")
-_MAX_NAME_BYTES = 1024
-_MAX_EXTENSION_BYTES = 255
-_MAX_HEADER_BYTES = 64 * 1024
-_MAX_U64 = (1 << 64) - 1
-_DEFAULT_CHUNK_SIZE = 1024 * 1024
-_CRC32C_POLYNOMIAL = 0x82F63B78
 
-
-def _make_crc32c_table() -> tuple[int, ...]:
-    table: list[int] = []
-    for value in range(256):
-        current = value
-        for _ in range(8):
-            current = (current >> 1) ^ (
-                _CRC32C_POLYNOMIAL if current & 1 else 0
-            )
-        table.append(current)
-    return tuple(table)
-
-
-_CRC32C_TABLE = _make_crc32c_table()
-
-
-def crc32c(data: bytes, previous: int = 0) -> int:
-    """Return CRC32C (Castagnoli), supporting incremental updates."""
-    value = previous ^ 0xFFFFFFFF
-    for byte in data:
-        value = _CRC32C_TABLE[(value ^ byte) & 0xFF] ^ (value >> 8)
-    return value ^ 0xFFFFFFFF
+class NekoRuntimeError(ValueError):
+    """A NEKO runtime package or launch request is invalid."""
 
 
 @dataclass(frozen=True, slots=True)
-class NekoPartInfo:
-    name: str
-    source_extension: str
-    extension_pair: str
-    size: int
-    sha256: str
-    crc32c: int
-    offset: int
+class PackageArtifact:
+    output_path: Path
+    extension_code: str
+    source_bytes: int
+    manifest_sha256: str
+    entrypoint: str
+
+    def report(self) -> dict[str, Any]:
+        return {
+            "package": str(self.output_path),
+            "extension": "." + self.extension_code,
+            "source_bytes": self.source_bytes,
+            "manifest_sha256": self.manifest_sha256,
+            "entrypoint": self.entrypoint,
+            "schema": SCHEMA,
+        }
 
 
 @dataclass(frozen=True, slots=True)
-class NekoContainerInfo:
+class LoadedPackage:
     path: Path
-    extension_code: str
-    version: int
-    parts: tuple[NekoPartInfo, NekoPartInfo]
-    total_bytes: int
+    manifest: dict[str, Any]
+    payload_offset: int
+    file_size: int
+
+    @property
+    def components(self) -> tuple[dict[str, Any], ...]:
+        return tuple(self.manifest["components"])
 
 
-@dataclass(frozen=True, slots=True)
-class NekoUnpackedArtifact:
-    directory: Path
-    parts: tuple[Path, Path]
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise NekoRuntimeError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
 
 
-@dataclass(frozen=True, slots=True)
-class NekoLaunchPlan:
-    container: Path
-    extension_code: str
-    mode: str
-    part_names: tuple[str, str]
-    requires_host_adapters: bool
-    automatic_execution: bool = False
+def _reject_constant(value: str) -> None:
+    raise NekoRuntimeError(f"non-finite JSON number is not permitted: {value}")
 
 
-@dataclass(frozen=True, slots=True)
-class NekoAdapterResult:
-    extension: str
-    capability: str
-    status: str
-    detail: str = ""
-
-
-@dataclass(frozen=True, slots=True)
-class NekoOpenResult:
-    plan: NekoLaunchPlan
-    unpacked: NekoUnpackedArtifact
-    adapters: tuple[NekoAdapterResult, ...]
-
-
-def _source_extension(name: str) -> str:
-    dot = name.rfind(".")
-    if dot <= 0 or dot == len(name) - 1:
-        return ""
-    return name[dot + 1:]
-
-
-def _safe_source_name(value: str, field: str) -> str:
+def _safe_component_name(value: Any) -> str:
+    if not isinstance(value, str) or not value:
+        raise NekoRuntimeError(f"unsafe component filename: {value!r}")
+    try:
+        encoded_length = len(value.encode("utf-8"))
+    except UnicodeError as error:
+        raise NekoRuntimeError("component filenames must be valid UTF-8") from error
     if (
-        not isinstance(value, str)
-        or not value
+        encoded_length > _MAX_COMPONENT_NAME
         or value in {".", ".."}
         or "/" in value
         or "\\" in value
-        or ":" in value
-        or any(ord(char) < 32 or ord(char) == 127 for char in value)
+        or any(ord(character) < 32 or ord(character) == 127 for character in value)
     ):
-        raise NekoError(f"container {field} is not a safe basename")
-    try:
-        encoded = value.encode("utf-8")
-    except UnicodeError as error:
-        raise NekoError(f"container {field} is not valid UTF-8") from error
-    if len(encoded) > _MAX_NAME_BYTES:
-        raise NekoError(f"container {field} exceeds {_MAX_NAME_BYTES} UTF-8 bytes")
+        raise NekoRuntimeError(f"unsafe component filename: {value!r}")
     return value
 
 
-def _validate_chunk_size(chunk_size: int) -> None:
-    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size < 1:
-        raise NekoError("chunk_size must be a positive integer")
-
-
-def _measure_file(path: Path, chunk_size: int) -> tuple[int, str, int]:
-    digest = hashlib.sha256()
-    checksum = 0
-    size = 0
-    with path.open("rb") as stream:
-        while True:
-            chunk = stream.read(chunk_size)
-            if not chunk:
-                break
-            size += len(chunk)
-            if size > _MAX_U64:
-                raise NekoError(f"input is too large for NEKO v1: {path}")
-            digest.update(chunk)
-            checksum = crc32c(chunk, checksum)
-    return size, digest.hexdigest(), checksum
-
-
-def _copy_and_measure(source: Path, output, chunk_size: int) -> tuple[int, str, int]:
-    digest = hashlib.sha256()
-    checksum = 0
-    size = 0
-    with source.open("rb") as stream:
-        while True:
-            chunk = stream.read(chunk_size)
-            if not chunk:
-                break
-            output.write(chunk)
-            size += len(chunk)
-            digest.update(chunk)
-            checksum = crc32c(chunk, checksum)
-    return size, digest.hexdigest(), checksum
-
-
-def _resolve_output_directory(
-    output_dir: str | os.PathLike[str] | None,
-    default: Path,
-) -> Path:
+def _source_file(path: str | os.PathLike[str]) -> Path:
     try:
-        directory = (
-            Path(output_dir).expanduser().resolve()
-            if output_dir is not None else default
+        candidate = Path(path).expanduser()
+        if candidate.is_symlink():
+            raise NekoRuntimeError(f"symbolic-link input is not permitted: {candidate}")
+        resolved = candidate.resolve(strict=True)
+        if not resolved.is_file():
+            raise NekoRuntimeError(f"input is not a regular file: {candidate}")
+        _safe_component_name(resolved.name)
+        return resolved
+    except (OSError, RuntimeError, TypeError) as error:
+        if isinstance(error, NekoRuntimeError):
+            raise
+        raise NekoRuntimeError(f"cannot resolve input file {path!s}: {error}") from error
+
+
+def _hash_file(path: Path) -> tuple[int, str]:
+    digest = hashlib.sha256()
+    size = 0
+    try:
+        with path.open("rb") as stream:
+            while True:
+                chunk = stream.read(CHUNK_SIZE)
+                if not chunk:
+                    break
+                size += len(chunk)
+                digest.update(chunk)
+    except OSError as error:
+        raise NekoRuntimeError(f"cannot read component {path}: {error}") from error
+    return size, digest.hexdigest()
+
+
+def _safe_output_name(value: str | None) -> str:
+    name = "combined" if value is None else value
+    if not isinstance(name, str) or _OUTPUT_NAME.fullmatch(name) is None:
+        raise NekoRuntimeError(
+            "output name must be 1..128 ASCII letters, digits, '.', '_' or '-' "
+            "and start with a letter or digit"
         )
-    except (OSError, RuntimeError, TypeError, ValueError) as error:
-        raise NekoError(f"cannot resolve output directory: {error}") from error
-    if not directory.is_dir():
-        raise NekoError(f"output directory does not exist: {directory}")
-    return directory
+    return name
 
 
-def pack_files(
+def _publish_atomically(temporary: Path, destination: Path, *, overwrite: bool) -> None:
+    try:
+        if overwrite:
+            os.replace(temporary, destination)
+        else:
+            os.link(temporary, destination)
+    except FileExistsError as error:
+        raise NekoRuntimeError(f"output already exists: {destination}") from error
+    except OSError as error:
+        raise NekoRuntimeError(f"cannot publish package {destination}: {error}") from error
+
+
+def create_package(
     first_path: str | os.PathLike[str],
     second_path: str | os.PathLike[str],
     *,
     output_dir: str | os.PathLike[str] | None = None,
     output_name: str | None = None,
+    entrypoint: str = "first",
     overwrite: bool = False,
-    chunk_size: int = _DEFAULT_CHUNK_SIZE,
-    max_bytes: int | None = None,
-) -> NekoContainerInfo:
-    """Create a verified, recoverable NEKO v1 container."""
-    _validate_chunk_size(chunk_size)
-    if max_bytes is not None and (
-        isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 0
-    ):
-        raise NekoError("max_bytes must be a non-negative integer or None")
-
-    first = _open_regular_file(first_path)
-    second = _open_regular_file(second_path)
+    max_bytes: int = DEFAULT_MAX_PACKAGE_BYTES,
+) -> PackageArtifact:
+    """Create a self-describing two-component NEKO package without changing legacy compose."""
+    if entrypoint not in {"first", "second"}:
+        raise NekoRuntimeError("entrypoint must be 'first' or 'second'")
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or not 0 <= max_bytes <= MAX_PACKAGE_BYTES:
+        raise NekoRuntimeError(f"max_bytes must be between 0 and {MAX_PACKAGE_BYTES}")
+    first = _source_file(first_path)
+    second = _source_file(second_path)
     try:
         if os.path.samefile(first, second):
-            raise NekoError("the two inputs must be different files")
+            raise NekoRuntimeError("the two package components must be different files")
     except OSError as error:
-        raise NekoError(f"cannot compare input file identities: {error}") from error
+        raise NekoRuntimeError(f"cannot compare package inputs: {error}") from error
+    if first.name.casefold() == second.name.casefold():
+        raise NekoRuntimeError(
+            "component filenames collide in the portable package namespace; rename one input first"
+        )
 
-    first_name = _safe_source_name(first.name, "first filename")
-    second_name = _safe_source_name(second.name, "second filename")
-    first_extension = _source_extension(first_name)
-    second_extension = _source_extension(second_name)
-    for label, extension in (("first", first_extension), ("second", second_extension)):
-        if len(extension.encode("utf-8")) > _MAX_EXTENSION_BYTES:
-            raise NekoError(
-                f"{label} source extension exceeds {_MAX_EXTENSION_BYTES} UTF-8 bytes"
-            )
+    first_size, first_hash = _hash_file(first)
+    second_size, second_hash = _hash_file(second)
+    total_size = first_size + second_size
+    if total_size > max_bytes:
+        raise NekoRuntimeError(f"combined input exceeds the {max_bytes}-byte package limit")
 
-    first_code = extension_pair(first_name)
-    second_code = extension_pair(second_name)
-    extension_code = compose_extension_codes(first_code, second_code)
-    first_size, first_sha, first_crc = _measure_file(first, chunk_size)
-    second_size, second_sha, second_crc = _measure_file(second, chunk_size)
-    total_bytes = first_size + second_size
-    if total_bytes > _MAX_U64 or (max_bytes is not None and total_bytes > max_bytes):
-        raise NekoError("combined input exceeds the configured byte limit")
-
-    metadata = (
-        first_name.encode("utf-8")
-        + second_name.encode("utf-8")
-        + first_extension.encode("utf-8")
-        + second_extension.encode("utf-8")
-    )
-    header_size = _FIXED.size + len(metadata)
-    offset_a = header_size
-    offset_b = offset_a + first_size
-    end_offset = offset_b + second_size
-    if header_size > _MAX_HEADER_BYTES or end_offset > _MAX_U64:
-        raise NekoError("NEKO v1 header or payload offsets exceed format limits")
-
-    fields = (
-        _MAGIC, header_size, _VERSION, extension_code.encode("ascii"),
-        0, 2,
-        len(first_name.encode("utf-8")), len(second_name.encode("utf-8")),
-        len(first_extension.encode("utf-8")), len(second_extension.encode("utf-8")),
-        offset_a, first_size, offset_b, second_size,
-        bytes.fromhex(first_sha), bytes.fromhex(second_sha),
-        first_crc, second_crc, 0,
-    )
-    header_crc = crc32c(_FIXED.pack(*fields) + metadata)
-    fixed_header = _FIXED.pack(*fields[:-1], header_crc)
-
-    directory = _resolve_output_directory(output_dir, first.parent)
-    destination = directory / f"{_safe_output_name(output_name)}.{extension_code}"
+    code = compose_file_extension(first, second)
+    directory = Path(output_dir).expanduser().resolve() if output_dir is not None else first.parent
+    if not directory.is_dir():
+        raise NekoRuntimeError(f"output directory does not exist: {directory}")
+    destination = directory / f"{_safe_output_name(output_name)}.{code}"
+    if destination.is_symlink():
+        raise NekoRuntimeError(f"refusing symbolic-link output: {destination}")
     for source in (first, second):
         if destination == source:
-            raise NekoError("NEKO container output must not overwrite an input")
+            raise NekoRuntimeError("package output must not overwrite an input")
         if destination.exists():
             try:
                 if os.path.samefile(destination, source):
-                    raise NekoError("NEKO container output must not refer to an input")
+                    raise NekoRuntimeError("package output must not refer to an input file")
             except OSError as error:
-                raise NekoError(f"cannot compare output and input identities: {error}") from error
+                raise NekoRuntimeError(f"cannot compare output and input identities: {error}") from error
     if destination.exists() and not overwrite:
-        raise NekoError(f"NEKO container already exists: {destination}")
+        raise NekoRuntimeError(f"output already exists: {destination}")
+
+    components = [
+        {
+            "id": "first",
+            "name": first.name,
+            "extension": first.suffix.casefold(),
+            "size": first_size,
+            "sha256": first_hash,
+            "offset": 0,
+        },
+        {
+            "id": "second",
+            "name": second.name,
+            "extension": second.suffix.casefold(),
+            "size": second_size,
+            "sha256": second_hash,
+            "offset": first_size,
+        },
+    ]
+    manifest = {
+        "schema": SCHEMA,
+        "version": 1,
+        "created_by": "Reaper NEKO",
+        "entrypoint": entrypoint,
+        "components": components,
+    }
+    manifest_bytes = json.dumps(
+        manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
+    if not manifest_bytes or len(manifest_bytes) > MAX_MANIFEST_BYTES:
+        raise NekoRuntimeError("runtime manifest exceeds the supported size limit")
+    header = _HEADER.pack(MAGIC, len(manifest_bytes))
 
     temporary: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
-            mode="wb", prefix=".neko-container-", suffix=".tmp",
-            dir=directory, delete=False
+            mode="wb", prefix=".neko-runtime-", suffix=".tmp",
+            dir=directory, delete=False,
         ) as output:
             temporary = Path(output.name)
-            output.write(fixed_header)
-            output.write(metadata)
-            for source, expected in (
-                (first, (first_size, first_sha, first_crc)),
-                (second, (second_size, second_sha, second_crc)),
+            output.write(header)
+            output.write(manifest_bytes)
+            for source, expected_size, expected_hash in (
+                (first, first_size, first_hash),
+                (second, second_size, second_hash),
             ):
-                actual = _copy_and_measure(source, output, chunk_size)
-                if actual != expected:
-                    raise NekoError(f"input changed while packing: {source}")
+                digest = hashlib.sha256()
+                copied = 0
+                with source.open("rb") as input_stream:
+                    while True:
+                        chunk = input_stream.read(CHUNK_SIZE)
+                        if not chunk:
+                            break
+                        copied += len(chunk)
+                        digest.update(chunk)
+                        output.write(chunk)
+                if copied != expected_size or digest.hexdigest() != expected_hash:
+                    raise NekoRuntimeError(
+                        f"component changed while packaging; retry with stable inputs: {source}"
+                    )
             output.flush()
             os.fsync(output.fileno())
-
-        if overwrite:
-            os.replace(temporary, destination)
-            temporary = None
-        else:
-            os.link(temporary, destination)
-        return inspect_container(destination, verify=True, chunk_size=chunk_size)
-    except FileExistsError as error:
-        raise NekoError(f"NEKO container already exists: {destination}") from error
-    except NekoError:
+        _publish_atomically(temporary, destination, overwrite=overwrite)
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
+        temporary = None
+        return PackageArtifact(
+            output_path=destination,
+            extension_code=code,
+            source_bytes=total_size,
+            manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest(),
+            entrypoint=entrypoint,
+        )
+    except NekoRuntimeError:
         raise
     except OSError as error:
-        raise NekoError(f"cannot publish NEKO container {destination}: {error}") from error
+        raise NekoRuntimeError(f"cannot create runtime package {destination}: {error}") from error
     finally:
         if temporary is not None:
             try:
@@ -313,500 +296,475 @@ def pack_files(
                 pass
 
 
-def _read_exact(stream, size: int, description: str) -> bytes:
-    value = stream.read(size)
-    if len(value) != size:
-        raise NekoError(f"truncated NEKO container while reading {description}")
+def _validate_manifest(value: Any, payload_size: int) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise NekoRuntimeError("runtime manifest must be a JSON object")
+    if set(value) != {"schema", "version", "created_by", "entrypoint", "components"}:
+        raise NekoRuntimeError("runtime manifest fields do not match reaper.neko.runtime.v1")
+    if value["schema"] != SCHEMA or type(value["version"]) is not int or value["version"] != 1:
+        raise NekoRuntimeError("unsupported NEKO runtime schema or version")
+    if value["created_by"] != "Reaper NEKO":
+        raise NekoRuntimeError("runtime manifest creator does not match Reaper NEKO")
+    entrypoint = value["entrypoint"]
+    if not isinstance(entrypoint, str) or entrypoint not in {"first", "second"}:
+        raise NekoRuntimeError("runtime manifest has an invalid entrypoint")
+    components = value["components"]
+    if not isinstance(components, list) or len(components) != 2:
+        raise NekoRuntimeError("NEKO runtime packages must contain exactly two components")
+
+    cursor = 0
+    seen_names: set[str] = set()
+    seen_ids: set[str] = set()
+    for index, component in enumerate(components):
+        if not isinstance(component, dict) or set(component) != {
+            "id", "name", "extension", "size", "sha256", "offset"
+        }:
+            raise NekoRuntimeError(f"component {index} has invalid manifest fields")
+        component_id = "first" if index == 0 else "second"
+        if component["id"] != component_id or component_id in seen_ids:
+            raise NekoRuntimeError("component order and IDs must be first, then second")
+        seen_ids.add(component_id)
+        name = _safe_component_name(component["name"])
+        if name.casefold() in seen_names:
+            raise NekoRuntimeError("component filenames collide in the portable package namespace")
+        seen_names.add(name.casefold())
+        extension = component["extension"]
+        if not isinstance(extension, str) or extension != Path(name).suffix.casefold():
+            raise NekoRuntimeError(f"component extension does not match filename: {name}")
+        size = component["size"]
+        offset = component["offset"]
+        if type(size) is not int or size < 0 or size > MAX_PACKAGE_BYTES:
+            raise NekoRuntimeError(f"component size is invalid: {name}")
+        if type(offset) is not int or offset != cursor:
+            raise NekoRuntimeError(f"component payload offsets are not contiguous: {name}")
+        digest = component["sha256"]
+        if not isinstance(digest, str) or _SHA256.fullmatch(digest) is None:
+            raise NekoRuntimeError(f"component SHA-256 is invalid: {name}")
+        cursor += size
+        if cursor > MAX_PACKAGE_BYTES:
+            raise NekoRuntimeError("package payload exceeds the supported size limit")
+    if value["entrypoint"] not in seen_ids:
+        raise NekoRuntimeError("entrypoint does not name a packaged component")
+    if cursor != payload_size:
+        raise NekoRuntimeError(
+            f"package payload length mismatch: manifest declares {cursor} bytes, file contains {payload_size}"
+        )
     return value
 
 
-def _decode_metadata(raw: bytes, description: str) -> str:
+def load_package(path: str | os.PathLike[str]) -> LoadedPackage:
+    candidate = Path(path).expanduser()
+    if candidate.is_symlink():
+        raise NekoRuntimeError(f"symbolic-link package is not permitted: {candidate}")
     try:
-        return raw.decode("utf-8")
-    except UnicodeError as error:
-        raise NekoError(f"NEKO {description} is not valid UTF-8") from error
+        resolved = candidate.resolve(strict=True)
+        if not resolved.is_file():
+            raise NekoRuntimeError(f"package is not a regular file: {candidate}")
+        file_size = resolved.stat().st_size
+        if file_size > MAX_PACKAGE_BYTES + MAX_MANIFEST_BYTES + _HEADER.size:
+            raise NekoRuntimeError("package exceeds the supported size limit")
+        with resolved.open("rb") as stream:
+            header_bytes = stream.read(_HEADER.size)
+            if len(header_bytes) != _HEADER.size:
+                raise NekoRuntimeError("truncated NEKO runtime header")
+            magic, manifest_length = _HEADER.unpack(header_bytes)
+            if magic != MAGIC:
+                raise NekoRuntimeError(
+                    "this is not a NEKO Runtime package; legacy reaper-neko compose output "
+                    "contains raw concatenated bytes and has no component manifest or entrypoint"
+                )
+            if manifest_length < 2 or manifest_length > MAX_MANIFEST_BYTES:
+                raise NekoRuntimeError("NEKO runtime manifest length is outside the supported bounds")
+            manifest_bytes = stream.read(manifest_length)
+            if len(manifest_bytes) != manifest_length:
+                raise NekoRuntimeError("truncated NEKO runtime manifest")
+        try:
+            manifest_value = json.loads(
+                manifest_bytes.decode("utf-8"),
+                object_pairs_hook=_unique_object,
+                parse_constant=_reject_constant,
+            )
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as error:
+            raise NekoRuntimeError(f"invalid UTF-8 NEKO runtime manifest: {error}") from error
+        payload_offset = _HEADER.size + manifest_length
+        manifest = _validate_manifest(manifest_value, file_size - payload_offset)
+        return LoadedPackage(resolved, manifest, payload_offset, file_size)
+    except (OSError, RuntimeError) as error:
+        if isinstance(error, NekoRuntimeError):
+            raise
+        raise NekoRuntimeError(f"cannot read runtime package {candidate}: {error}") from error
 
 
-def _verify_region(
-    stream,
-    offset: int,
-    size: int,
-    expected_sha: str,
-    expected_crc: int,
-    chunk_size: int,
-    description: str,
-) -> None:
-    stream.seek(offset)
+def _hash_component(package: LoadedPackage, component: dict[str, Any]) -> str:
     digest = hashlib.sha256()
-    checksum = 0
-    remaining = size
-    while remaining:
-        chunk = stream.read(min(chunk_size, remaining))
-        if not chunk:
-            raise NekoError(f"truncated NEKO payload: {description}")
-        remaining -= len(chunk)
-        digest.update(chunk)
-        checksum = crc32c(chunk, checksum)
-    if digest.hexdigest() != expected_sha or checksum != expected_crc:
-        raise NekoError(f"NEKO payload integrity check failed: {description}")
-
-
-def inspect_container(
-    path: str | os.PathLike[str],
-    *,
-    verify: bool = True,
-    chunk_size: int = _DEFAULT_CHUNK_SIZE,
-) -> NekoContainerInfo:
-    """Validate header, metadata, payload ranges and (optionally) both payload hashes."""
-    _validate_chunk_size(chunk_size)
+    remaining = component["size"]
     try:
-        container = Path(path).expanduser().resolve(strict=True)
-        if not container.is_file():
-            raise NekoError(f"NEKO container is not a regular file: {container}")
-        file_size = container.stat().st_size
-    except (OSError, RuntimeError, TypeError, ValueError) as error:
-        if isinstance(error, NekoError):
-            raise
-        raise NekoError(f"cannot open NEKO container {path!s}: {error}") from error
-
-    with container.open("rb") as stream:
-        fixed = _read_exact(stream, _FIXED.size, "fixed header")
-        fields = _FIXED.unpack(fixed)
-        (
-            magic, header_size, version, extension_raw, flags, source_count,
-            name_a_len, name_b_len, ext_a_len, ext_b_len,
-            offset_a, size_a, offset_b, size_b,
-            sha_a_raw, sha_b_raw, crc_a, crc_b, header_crc,
-        ) = fields
-
-        if magic != _MAGIC or version != _VERSION:
-            raise NekoError("unsupported NEKO container magic or version")
-        if flags != 0 or source_count != 2:
-            raise NekoError("unsupported NEKO v1 flags or source count")
-        if not _FIXED.size <= header_size <= _MAX_HEADER_BYTES:
-            raise NekoError("invalid NEKO header size")
-        if (
-            name_a_len < 1 or name_b_len < 1
-            or name_a_len > _MAX_NAME_BYTES or name_b_len > _MAX_NAME_BYTES
-            or ext_a_len > _MAX_EXTENSION_BYTES or ext_b_len > _MAX_EXTENSION_BYTES
-        ):
-            raise NekoError("NEKO metadata length is outside supported bounds")
-        metadata_size = name_a_len + name_b_len + ext_a_len + ext_b_len
-        if header_size != _FIXED.size + metadata_size:
-            raise NekoError("NEKO header size does not match metadata lengths")
-
-        metadata = _read_exact(stream, metadata_size, "metadata")
-        fixed_without_crc = _FIXED.pack(*fields[:-1], 0)
-        if crc32c(fixed_without_crc + metadata) != header_crc:
-            raise NekoError("NEKO header CRC32C check failed")
-
-        cursor = 0
-        name_a = _decode_metadata(metadata[cursor:cursor + name_a_len], "first filename")
-        cursor += name_a_len
-        name_b = _decode_metadata(metadata[cursor:cursor + name_b_len], "second filename")
-        cursor += name_b_len
-        ext_a = _decode_metadata(metadata[cursor:cursor + ext_a_len], "first extension")
-        cursor += ext_a_len
-        ext_b = _decode_metadata(metadata[cursor:cursor + ext_b_len], "second extension")
-        name_a = _safe_source_name(name_a, "first filename")
-        name_b = _safe_source_name(name_b, "second filename")
-        if _source_extension(name_a) != ext_a or _source_extension(name_b) != ext_b:
-            raise NekoError("NEKO source filename and extension metadata disagree")
-
-        try:
-            extension_code = extension_raw.decode("ascii")
-        except UnicodeError as error:
-            raise NekoError("NEKO extension code is not ASCII") from error
-        if re.fullmatch(r"[a-z]{4}", extension_code) is None:
-            raise NekoError("NEKO extension code must contain four lowercase ASCII letters")
-        expected_code = compose_extension_codes(extension_pair(name_a), extension_pair(name_b))
-        if extension_code != expected_code:
-            raise NekoError("NEKO extension code does not match source filenames")
-
-        if (
-            offset_a != header_size
-            or offset_b != offset_a + size_a
-            or offset_b > _MAX_U64 - size_b
-            or offset_b + size_b != file_size
-        ):
-            raise NekoError("NEKO payload offsets or sizes are invalid")
-
-        if verify:
-            _verify_region(
-                stream, offset_a, size_a, sha_a_raw.hex(), crc_a, chunk_size, "part A"
-            )
-            _verify_region(
-                stream, offset_b, size_b, sha_b_raw.hex(), crc_b, chunk_size, "part B"
-            )
-
-    part_a = NekoPartInfo(
-        name_a, ext_a, extension_pair(name_a), size_a, sha_a_raw.hex(), crc_a, offset_a
-    )
-    part_b = NekoPartInfo(
-        name_b, ext_b, extension_pair(name_b), size_b, sha_b_raw.hex(), crc_b, offset_b
-    )
-    return NekoContainerInfo(
-        container, extension_code, version, (part_a, part_b), size_a + size_b
-    )
-
-
-def _disambiguate_names(
-    parts: tuple[NekoPartInfo, NekoPartInfo],
-) -> tuple[str, str]:
-    if parts[0].name != parts[1].name:
-        return parts[0].name, parts[1].name
-
-    def with_marker(name: str, marker: str) -> str:
-        dot = name.rfind(".")
-        if dot > 0:
-            return f"{name[:dot]}.{marker}{name[dot:]}"
-        return f"{name}.{marker}"
-
-    return with_marker(parts[0].name, "a"), with_marker(parts[1].name, "b")
-
-
-def unpack_container(
-    path: str | os.PathLike[str],
-    *,
-    output_dir: str | os.PathLike[str] | None = None,
-    overwrite: bool = False,
-    chunk_size: int = _DEFAULT_CHUNK_SIZE,
-) -> NekoUnpackedArtifact:
-    """Verify then publish both original files into one directory atomically."""
-    _validate_chunk_size(chunk_size)
-    info = inspect_container(path, verify=True, chunk_size=chunk_size)
-    try:
-        directory = (
-            Path(output_dir).expanduser().resolve()
-            if output_dir is not None else info.path.parent
-        )
-        directory.mkdir(parents=True, exist_ok=True)
-    except (OSError, RuntimeError, TypeError, ValueError) as error:
-        raise NekoError(f"cannot prepare extraction directory: {error}") from error
-
-    base_name = _safe_output_name(info.path.stem)
-    destination = directory / base_name
-    if destination.exists() and not overwrite:
-        raise NekoError(f"NEKO extraction directory already exists: {destination}")
-    if destination.exists() and not destination.is_dir():
-        raise NekoError(f"NEKO extraction destination is not a directory: {destination}")
-
-    names = _disambiguate_names(info.parts)
-    stage = Path(tempfile.mkdtemp(prefix=f".{base_name}.neko-", dir=directory))
-    try:
-        with info.path.open("rb") as source:
-            for part, name in zip(info.parts, names):
-                target = stage / name
-                digest = hashlib.sha256()
-                checksum = 0
-                remaining = part.size
-                source.seek(part.offset)
-                with target.open("xb") as output:
-                    while remaining:
-                        chunk = source.read(min(chunk_size, remaining))
-                        if not chunk:
-                            raise NekoError(
-                                f"truncated NEKO payload while extracting {part.name}"
-                            )
-                        output.write(chunk)
-                        remaining -= len(chunk)
-                        digest.update(chunk)
-                        checksum = crc32c(chunk, checksum)
-                    output.flush()
-                    os.fsync(output.fileno())
-                if digest.hexdigest() != part.sha256 or checksum != part.crc32c:
-                    raise NekoError(
-                        f"NEKO payload integrity check failed while extracting {part.name}"
-                    )
-
-        backup: Path | None = None
-        if destination.exists():
-            backup = directory / f".{base_name}.backup-{uuid.uuid4().hex}"
-            os.replace(destination, backup)
-        try:
-            os.replace(stage, destination)
-        except OSError:
-            if backup is not None and backup.exists():
-                os.replace(backup, destination)
-            raise
-        if backup is not None:
-            shutil.rmtree(backup)
-        return NekoUnpackedArtifact(
-            destination,
-            (destination / names[0], destination / names[1]),
-        )
-    except NekoError:
-        raise
+        with package.path.open("rb") as stream:
+            stream.seek(package.payload_offset + component["offset"])
+            while remaining:
+                chunk = stream.read(min(CHUNK_SIZE, remaining))
+                if not chunk:
+                    raise NekoRuntimeError(f"truncated component payload: {component['name']}")
+                digest.update(chunk)
+                remaining -= len(chunk)
     except OSError as error:
-        raise NekoError(f"cannot extract NEKO container {info.path}: {error}") from error
-    finally:
-        if stage.exists():
-            shutil.rmtree(stage, ignore_errors=True)
+        raise NekoRuntimeError(f"cannot verify component {component['name']}: {error}") from error
+    return digest.hexdigest()
 
 
-def plan_launch(info: NekoContainerInfo) -> NekoLaunchPlan:
-    """Choose a stable presentation mode without executing payloads."""
-    image = {"png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff"}
-    audio = {"wav", "mp3", "flac", "ogg", "opus", "m4a", "aac", "aiff"}
-    video = {"mp4", "mkv", "mov", "avi", "webm", "m4v"}
-    text = {"txt", "md", "json", "csv", "xml", "yaml", "yml", "rpr", "py", "c", "h"}
-    extensions = [part.source_extension.casefold() for part in info.parts]
-    extension_set = set(extensions)
-    if extension_set & image and extension_set & audio:
-        mode = "synchronized-image-audio"
-    elif sum(extension in audio for extension in extensions) == 2:
-        mode = "dual-audio-inspector"
-    elif extension_set & video and extension_set & audio:
-        mode = "video-audio-inspector"
-    elif extension_set & text:
-        mode = "document-and-payload-inspector"
-    else:
-        mode = "dual-payload-inspector"
-    return NekoLaunchPlan(
-        info.path, info.extension_code, mode,
-        (info.parts[0].name, info.parts[1].name),
-        requires_host_adapters=True,
-        automatic_execution=False,
-    )
+def verify_package(path: str | os.PathLike[str]) -> tuple[LoadedPackage, dict[str, Any]]:
+    package = load_package(path)
+    components = []
+    for component in package.components:
+        actual = _hash_component(package, component)
+        if actual != component["sha256"]:
+            raise NekoRuntimeError(f"SHA-256 mismatch for component {component['name']}")
+        components.append({
+            "id": component["id"],
+            "name": component["name"],
+            "extension": component["extension"],
+            "size": component["size"],
+            "sha256": actual,
+            "verified": True,
+        })
+    report = {
+        "schema": SCHEMA,
+        "package": str(package.path),
+        "entrypoint": package.manifest["entrypoint"],
+        "components": components,
+        "integrity": "verified",
+        "authenticity": "unsigned; SHA-256 detects corruption but does not establish publisher identity",
+    }
+    return package, report
 
 
-class NekoRuntime:
-    """Explicit adapter router.
+def _extract_components(package: LoadedPackage, directory: Path) -> dict[str, Path]:
+    extracted: dict[str, Path] = {}
+    for component in package.components:
+        destination = directory / component["name"]
+        digest = hashlib.sha256()
+        remaining = component["size"]
+        try:
+            with package.path.open("rb") as source, destination.open("xb") as output:
+                source.seek(package.payload_offset + component["offset"])
+                while remaining:
+                    chunk = source.read(min(CHUNK_SIZE, remaining))
+                    if not chunk:
+                        raise NekoRuntimeError(f"component payload ended early: {component['name']}")
+                    output.write(chunk)
+                    digest.update(chunk)
+                    remaining -= len(chunk)
+                output.flush()
+                os.fsync(output.fileno())
+        except OSError as error:
+            raise NekoRuntimeError(f"cannot extract component {component['name']}: {error}") from error
+        if digest.hexdigest() != component["sha256"]:
+            raise NekoRuntimeError(f"SHA-256 mismatch during extraction: {component['name']}")
+        extracted[component["id"]] = destination
+    return extracted
 
-    This registry is a routing boundary, not an operating-system sandbox.
-    Trusted host adapters must use Reaper's existing capability authority.
-    No module is discovered or executed merely because it is inside a file.
-    """
 
-    def __init__(self) -> None:
-        self._handlers: dict[
-            str, tuple[Callable[[Path, NekoPartInfo], object], str]
-        ] = {}
+def _resolve_executable(command: str) -> str:
+    if not isinstance(command, str) or not command.strip():
+        raise NekoRuntimeError("runtime command must be non-empty text")
+    located = shutil.which(command)
+    if located is None:
+        candidate = Path(command).expanduser()
+        if candidate.is_file():
+            located = str(candidate.resolve())
+    if located is None:
+        raise NekoRuntimeError(f"required runtime is not installed or not executable: {command}")
+    return located
 
-    def register_handler(
-        self,
-        extension: str,
-        handler: Callable[[Path, NekoPartInfo], object],
-        *,
-        capability: str = "inspect",
-    ) -> None:
-        if not isinstance(extension, str):
-            raise NekoError("adapter extension must be text")
-        normalized = extension[1:] if extension.startswith(".") else extension
-        normalized = normalized.casefold()
-        if re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,254}", normalized, re.ASCII) is None:
-            raise NekoError("adapter extension must be a simple ASCII suffix")
-        if not callable(handler):
-            raise NekoError("adapter handler must be callable")
-        if capability not in {"inspect", "execute"}:
-            raise NekoError("adapter capability must be 'inspect' or 'execute'")
-        if normalized in self._handlers:
-            raise NekoError(f"adapter already registered for .{normalized}")
-        self._handlers[normalized] = (handler, capability)
 
-    def open(
-        self,
-        path: str | os.PathLike[str],
-        *,
-        output_dir: str | os.PathLike[str] | None = None,
-        overwrite: bool = False,
-        allow_execution: bool = False,
-    ) -> NekoOpenResult:
-        info = inspect_container(path)
-        plan = plan_launch(info)
-        unpacked = unpack_container(
-            info.path, output_dir=output_dir, overwrite=overwrite
+def _launch_command(
+    entry: Path,
+    *,
+    runtime: str | None,
+    runtime_args: Sequence[str],
+    program_args: Sequence[str],
+    max_steps: int,
+) -> list[str]:
+    if runtime is not None:
+        return [_resolve_executable(runtime), *runtime_args, str(entry), *program_args]
+
+    extension = entry.suffix.casefold()
+    if extension == ".rpr":
+        return [
+            sys.executable, "-m", "reaper", str(entry),
+            "--engine", "vm",
+            "--steps", str(max_steps),
+            "--program-args-json", json.dumps(list(program_args), ensure_ascii=False),
+        ]
+    if extension == ".py":
+        return [sys.executable, str(entry), *program_args]
+    runtime_by_extension = {
+        ".js": "node", ".mjs": "node", ".cjs": "node",
+        ".sh": "sh", ".bash": "bash", ".ps1": "pwsh",
+    }
+    command = runtime_by_extension.get(extension)
+    if command is None:
+        raise NekoRuntimeError(
+            f"no default runtime is registered for {extension or 'extensionless files'}; "
+            "select an installed interpreter explicitly with --runtime"
         )
-        results: list[NekoAdapterResult] = []
-        for part, extracted_path in zip(info.parts, unpacked.parts):
-            registered = self._handlers.get(part.source_extension.casefold())
-            if registered is None:
-                results.append(NekoAdapterResult(
-                    part.source_extension, "none", "unhandled",
-                    "no adapter is registered; payload was only extracted",
-                ))
-                continue
-            handler, capability = registered
-            if capability == "execute" and not allow_execution:
-                results.append(NekoAdapterResult(
-                    part.source_extension, capability, "blocked",
-                    "execution requires an explicit host grant",
-                ))
-                continue
+    if extension in {".sh", ".bash"} and os.name == "nt":
+        raise NekoRuntimeError("POSIX shell scripts require a POSIX host or an explicit compatible runtime")
+    if extension == ".ps1" and shutil.which(command) is None and os.name == "nt":
+        command = "powershell"
+    return [_resolve_executable(command), str(entry), *program_args]
+
+
+def _child_environment() -> dict[str, str]:
+    environment = {key: os.environ[key] for key in _ENVIRONMENT_KEYS if key in os.environ}
+    environment["PYTHONUTF8"] = "1"
+    environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    package_root = str(Path(__file__).resolve().parent.parent)
+    existing = environment.get("PYTHONPATH")
+    environment["PYTHONPATH"] = os.pathsep.join(
+        part for part in (package_root, existing) if part
+    )
+    return environment
+
+
+def _posix_resource_limits(timeout_seconds: float, memory_mib: int):
+    if os.name != "posix":
+        return None
+
+    def apply_limits() -> None:
+        import resource
+        cpu_seconds = max(1, int(timeout_seconds) + 1)
+        if hasattr(resource, "RLIMIT_CPU"):
+            resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds + 1))
+        if hasattr(resource, "RLIMIT_FSIZE"):
+            resource.setrlimit(resource.RLIMIT_FSIZE, (256 * 1024 * 1024, 256 * 1024 * 1024))
+        if hasattr(resource, "RLIMIT_NOFILE"):
+            resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
+        if hasattr(resource, "RLIMIT_AS"):
+            memory_bytes = memory_mib * 1024 * 1024
+            resource.setrlimit(resource.RLIMIT_AS, (memory_bytes, memory_bytes))
+    return apply_limits
+
+
+def _stop_process(process: subprocess.Popen[Any]) -> None:
+    if os.name == "posix":
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except OSError:
+            pass
+        try:
+            process.wait(timeout=1.0)
+        except subprocess.TimeoutExpired:
+            pass
+        # Also kill remaining descendants if the group leader exited first.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    else:
+        try:
+            process.terminate()
+            process.wait(timeout=1.0)
+        except (OSError, subprocess.TimeoutExpired):
             try:
-                detail = handler(extracted_path, part)
-                results.append(NekoAdapterResult(
-                    part.source_extension, capability, "handled", str(detail or "")
-                ))
-            except Exception as error:
-                results.append(NekoAdapterResult(
-                    part.source_extension, capability, "error", str(error)
-                ))
-        return NekoOpenResult(plan, unpacked, tuple(results))
+                process.kill()
+            except OSError:
+                pass
+    try:
+        process.wait(timeout=2.0)
+    except subprocess.TimeoutExpired:
+        pass
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    import argparse
+def run_package(
+    path: str | os.PathLike[str],
+    *,
+    component_id: str | None = None,
+    runtime: str | None = None,
+    runtime_args: Sequence[str] = (),
+    program_args: Sequence[str] = (),
+    timeout_seconds: float = 30.0,
+    max_steps: int = 1_000_000,
+    memory_mib: int = 1024,
+    native: bool = False,
+) -> int:
+    if not isinstance(timeout_seconds, (int, float)) or isinstance(timeout_seconds, bool) or not 0 < timeout_seconds <= MAX_TIMEOUT_SECONDS:
+        raise NekoRuntimeError(f"timeout must be greater than 0 and at most {MAX_TIMEOUT_SECONDS} seconds")
+    if isinstance(max_steps, bool) or not isinstance(max_steps, int) or max_steps < 1:
+        raise NekoRuntimeError("max_steps must be a positive integer")
+    if isinstance(memory_mib, bool) or not isinstance(memory_mib, int) or not 64 <= memory_mib <= MAX_MEMORY_MIB:
+        raise NekoRuntimeError(f"memory_mib must be between 64 and {MAX_MEMORY_MIB}")
+    if any(not isinstance(item, str) for item in (*runtime_args, *program_args)):
+        raise NekoRuntimeError("runtime and program arguments must be text values")
 
+    package, _report = verify_package(path)
+    selected = component_id or package.manifest["entrypoint"]
+    if selected not in {"first", "second"}:
+        raise NekoRuntimeError("component must be 'first' or 'second'")
+
+    if native and runtime is not None:
+        raise NekoRuntimeError("--native cannot be combined with --runtime")
+    with tempfile.TemporaryDirectory(prefix="reaper-neko-") as temporary:
+        workspace = Path(temporary)
+        extracted = _extract_components(package, workspace)
+        entry = extracted[selected]
+        if native:
+            if os.name != "nt":
+                try:
+                    entry.chmod(0o700)
+                except OSError as error:
+                    raise NekoRuntimeError(f"cannot mark native component executable: {error}") from error
+            command = [str(entry), *program_args]
+        else:
+            command = _launch_command(
+                entry,
+                runtime=runtime,
+                runtime_args=runtime_args,
+                program_args=program_args,
+                max_steps=max_steps,
+            )
+        options: dict[str, Any] = {
+            "args": command,
+            "cwd": str(workspace),
+            "env": _child_environment(),
+            "stdin": subprocess.DEVNULL,
+            "shell": False,
+            "close_fds": True,
+        }
+        if os.name == "posix":
+            options["start_new_session"] = True
+            options["preexec_fn"] = _posix_resource_limits(timeout_seconds, memory_mib)
+        elif os.name == "nt":
+            options["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+
+        print(
+            f"NEKO Runtime: launching {selected} component ({entry.name}) "
+            f"with {Path(command[0]).name}",
+            file=sys.stderr,
+        )
+        try:
+            process = subprocess.Popen(**options)
+        except OSError as error:
+            raise NekoRuntimeError(f"cannot start runtime {command[0]!r}: {error}") from error
+        try:
+            return process.wait(timeout=float(timeout_seconds))
+        except subprocess.TimeoutExpired:
+            _stop_process(process)
+            print(
+                f"NEKO Runtime: execution exceeded {timeout_seconds:g} seconds and was stopped",
+                file=sys.stderr,
+            )
+            return 124
+
+
+def runtime_environment() -> dict[str, Any]:
+    candidates = {
+        "reaper": (sys.executable, "Reaper VM and host CLI"),
+        "python": (sys.executable, "Python source"),
+        "node": ("node", "JavaScript source"),
+        "sh": ("sh", "POSIX shell source"),
+        "bash": ("bash", "Bash source"),
+        "pwsh": ("pwsh", "PowerShell source"),
+    }
+    installed = {}
+    for name, (command, purpose) in candidates.items():
+        installed[name] = {
+            "purpose": purpose,
+            "available": shutil.which(command) is not None or name in {"reaper", "python"},
+            "path": shutil.which(command) or (sys.executable if name in {"reaper", "python"} else None),
+        }
+    return {
+        "runtime": "Reaper NEKO Runtime",
+        "schema": SCHEMA,
+        "host": {
+            "system": platform.system(),
+            "release": platform.release(),
+            "machine": platform.machine(),
+            "python": sys.version.split()[0],
+            "python_executable": sys.executable,
+        },
+        "runtimes": installed,
+        "supervision": {
+            "shell": False,
+            "stdin": "closed",
+            "environment": "allowlisted host variables",
+            "timeout_max_seconds": MAX_TIMEOUT_SECONDS,
+            "posix_resource_limits": os.name == "posix",
+            "windows_job_object": False,
+            "network_isolation": False,
+            "security_boundary": "process supervision, not a security sandbox",
+        },
+    }
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="reaper-neko",
-        description="Create, inspect, unpack and route verified NEKO containers.",
+        prog="reaper neko",
+        description="Create, inspect and explicitly launch self-describing NEKO runtime packages.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
-    extension_parser = commands.add_parser("extension")
-    extension_parser.add_argument("path")
-    code_parser = commands.add_parser("combine-extension")
-    code_parser.add_argument("first")
-    code_parser.add_argument("second")
-    compose_parser = commands.add_parser("compose")
-    compose_parser.add_argument("first")
-    compose_parser.add_argument("second")
-    compose_parser.add_argument("--output-dir", type=Path)
-    compose_parser.add_argument("--name", dest="output_name")
-    compose_parser.add_argument("--overwrite", action="store_true")
-    compose_parser.add_argument("--chunk-size", type=int, default=_DEFAULT_CHUNK_SIZE)
-    compose_parser.add_argument("--max-bytes", type=int)
+    package = commands.add_parser("package", help="package two files with an integrity manifest and entrypoint")
+    package.add_argument("first")
+    package.add_argument("second")
+    package.add_argument("--output-dir", type=Path)
+    package.add_argument("--name", dest="output_name")
+    package.add_argument("--entry", choices=("first", "second"), default="first")
+    package.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_PACKAGE_BYTES)
+    package.add_argument("--overwrite", action="store_true")
 
-    pack_parser = commands.add_parser("pack")
-    pack_parser.add_argument("first")
-    pack_parser.add_argument("second")
-    pack_parser.add_argument("--output-dir", type=Path)
-    pack_parser.add_argument("--name", dest="output_name")
-    pack_parser.add_argument("--overwrite", action="store_true")
-    pack_parser.add_argument("--chunk-size", type=int, default=_DEFAULT_CHUNK_SIZE)
-    pack_parser.add_argument("--max-bytes", type=int)
+    inspect = commands.add_parser("inspect", help="validate and hash-check a runtime package without executing it")
+    inspect.add_argument("package", type=Path)
 
-    inspect_parser = commands.add_parser("inspect")
-    inspect_parser.add_argument("container")
-    inspect_parser.add_argument("--metadata-only", action="store_true")
+    run = commands.add_parser("run", help="explicitly execute a verified component through an installed runtime")
+    run.add_argument("package", type=Path)
+    run.add_argument("--component", choices=("first", "second"))
+    run.add_argument("--runtime", help="explicit interpreter executable for an otherwise unsupported extension")
+    run.add_argument("--native", action="store_true", help="explicitly execute the selected component as a host-native program")
+    run.add_argument("--runtime-arg", action="append", default=[], help="argument passed to the selected interpreter; may be repeated")
+    run.add_argument("--timeout", type=float, default=30.0)
+    run.add_argument("--memory-mib", type=int, default=1024)
+    run.add_argument("--steps", type=int, default=1_000_000, help="Reaper VM step limit for .rpr entrypoints")
+    run.add_argument("program_args", nargs=argparse.REMAINDER, help="arguments for the launched component; place after --")
 
-    unpack_parser = commands.add_parser("unpack")
-    unpack_parser.add_argument("container")
-    unpack_parser.add_argument("--output-dir", type=Path)
-    unpack_parser.add_argument("--overwrite", action="store_true")
+    commands.add_parser("env", help="show installed runtimes and host supervision limits")
+    return parser
 
-    open_parser = commands.add_parser("open")
-    open_parser.add_argument("container")
-    open_parser.add_argument("--output-dir", type=Path)
-    open_parser.add_argument("--overwrite", action="store_true")
 
-    catalog_parser = commands.add_parser("catalog")
-    catalog_commands = catalog_parser.add_subparsers(dest="catalog_command", required=True)
-    catalog_commands.add_parser("validate")
-    catalog_list = catalog_commands.add_parser("list")
-    catalog_list.add_argument("--category", choices=(
-        "core-runtime", "language-adapter", "runtime-domain"
-    ))
-    catalog_list.add_argument("--json", action="store_true", dest="as_json")
-    catalog_show = catalog_commands.add_parser("show")
-    catalog_show.add_argument("module_id")
-    catalog_show.add_argument("--json", action="store_true", dest="as_json")
-
-    args = parser.parse_args(argv)
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(list(argv) if argv is not None else None)
     try:
-        if args.command == "extension":
-            print(extension_pair(args.path))
-            return 0
-        if args.command == "combine-extension":
-            print(compose_extension_codes(extension_pair(args.first), extension_pair(args.second)))
-            return 0
-        if args.command == "compose":
-            from .neko import compose_files
-            artifact = compose_files(
+        if args.command == "package":
+            artifact = create_package(
                 args.first, args.second, output_dir=args.output_dir,
-                output_name=args.output_name, overwrite=args.overwrite,
-                chunk_size=args.chunk_size, max_bytes=args.max_bytes,
+                output_name=args.output_name, entrypoint=args.entry,
+                overwrite=args.overwrite, max_bytes=args.max_bytes,
             )
-            print(
-                f"output={artifact.output_path} bytes={artifact.source_bytes} "
-                f"extension=.{artifact.extension_code} "
-                f"first_sha256={artifact.source_hashes[0]} "
-                f"second_sha256={artifact.source_hashes[1]}"
-            )
-            return 0
-        if args.command == "pack":
-            info = pack_files(
-                args.first, args.second, output_dir=args.output_dir,
-                output_name=args.output_name, overwrite=args.overwrite,
-                chunk_size=args.chunk_size, max_bytes=args.max_bytes,
-            )
-            print(
-                f"container={info.path} extension=.{info.extension_code} "
-                f"bytes={info.total_bytes} parts=2 version={info.version}"
-            )
+            print(json.dumps(artifact.report(), ensure_ascii=False, indent=2))
             return 0
         if args.command == "inspect":
-            info = inspect_container(args.container, verify=not args.metadata_only)
-            print(
-                f"NEKO v{info.version} .{info.extension_code} "
-                f"bytes={info.total_bytes} verified={not args.metadata_only}"
-            )
-            for index, part in enumerate(info.parts):
-                print(
-                    f"part_{index}={part.name} source_ext=.{part.source_extension} "
-                    f"size={part.size} sha256={part.sha256} offset={part.offset}"
-                )
+            _package, report = verify_package(args.package)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
             return 0
-        if args.command == "unpack":
-            artifact = unpack_container(
-                args.container, output_dir=args.output_dir, overwrite=args.overwrite
-            )
-            print(f"directory={artifact.directory}")
-            for part in artifact.parts:
-                print(f"part={part}")
+        if args.command == "env":
+            print(json.dumps(runtime_environment(), ensure_ascii=False, indent=2))
             return 0
-        if args.command == "open":
-            result = NekoRuntime().open(
-                args.container, output_dir=args.output_dir, overwrite=args.overwrite
+        if args.command == "run":
+            program_args = list(args.program_args)
+            if program_args and program_args[0] == "--":
+                program_args.pop(0)
+            return run_package(
+                args.package, component_id=args.component, runtime=args.runtime,
+                runtime_args=args.runtime_arg, program_args=program_args,
+                timeout_seconds=args.timeout, max_steps=args.steps, memory_mib=args.memory_mib,
+                native=args.native,
             )
-            print(
-                f"mode={result.plan.mode} automatic_execution="
-                f"{str(result.plan.automatic_execution).lower()}"
-            )
-            for adapter in result.adapters:
-                print(
-                    f"adapter={adapter.extension or '(none)'} "
-                    f"capability={adapter.capability} status={adapter.status}"
-                )
-            return 0
-        if args.command == "catalog":
-            from .neko_profiles import NekoProfileRegistry, NekoProfileError
-
-            registry = NekoProfileRegistry.load()
-            if args.catalog_command == "validate":
-                print(
-                    f"NEKO profile catalog: {len(registry.modules)} modules; "
-                    f"{len(registry.adapter_modules())} adapter families catalog-only"
-                )
-                return 0
-            if args.catalog_command == "list":
-                modules = registry.list_modules(args.category)
-                if args.as_json:
-                    import json
-                    print(json.dumps(
-                        [item.as_dict() for item in modules],
-                        ensure_ascii=False, indent=2
-                    ))
-                else:
-                    for item in modules:
-                        print(f"{item.id:>5} [{item.category}] {item.title}")
-                return 0
-            module = registry.get(args.module_id)
-            if args.as_json:
-                import json
-                print(json.dumps(module.as_dict(), ensure_ascii=False, indent=2))
-            else:
-                print(f"{module.title} ({module.id})")
-                print(f"Worksheet: {module.sheet}")
-                print(f"Category: {module.category}")
-                print(f"Vocabulary: {', '.join(module.vocabulary)}")
-                print(f"Readiness: {module.adapter_readiness}")
-            return 0
-    except NekoError as error:
-        parser.exit(2, f"reaper-neko: {error}\n")
-    except Exception as error:
-        if args.command == "catalog":
-            parser.exit(2, f"reaper-neko catalog: {error}\n")
-        raise
+    except (NekoRuntimeError, OSError, UnicodeError, ValueError, TypeError, struct.error) as error:
+        print(f"reaper neko: {error}", file=sys.stderr)
+        return 1
     return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
