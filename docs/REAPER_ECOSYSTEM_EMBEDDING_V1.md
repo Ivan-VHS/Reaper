@@ -43,7 +43,7 @@ The `std.*` identifiers are namespace contracts. They become importable only whe
 
 ## Build and conformance workflow
 
-Each consumer branch adds `reaper-ecosystem.integration.v1.json` and `.github/workflows/reaper-toolchain-conformance.yml`. The workflow:
+Each consumer branch adds `reaper-ecosystem.integration.v1.json` (defined by [the integration manifest JSON Schema](../schemas/reaper-ecosystem-integration.v1.schema.json)) and `.github/workflows/reaper-toolchain-conformance.yml`. The workflow:
 
 1. obtains the complete pinned Reaper source tree at `ecosystem/Reaper`;
 2. installs its current Python reference package without resolving unpinned optional dependencies;
