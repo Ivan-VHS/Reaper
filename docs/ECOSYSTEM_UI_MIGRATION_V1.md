@@ -74,7 +74,7 @@ A shared builder at stdlib/ivhs_control_center.rpr defines a reusable Reaper con
 
 Two additional, more detailed product pilots are present: applications/duck/mora/desktop.rpr and applications/kaskad/matrix_studio.rpr. The existing examples/web_browser_conformance.rpr imports all eleven product sources and both Reaper conformance fixtures, so the current web package test compiles them through the normal Reaper reference-runtime path.
 
-These are real, source-controlled Reaper render-plan descriptors, not yet complete product integrations. Their buttons declare named host actions; they do not claim to execute those actions. Duck, Kaskad, Pytyliki, OPlague, VentuSample, Potreby, SAM and Kungen adapters must call the actual product APIs with the correct authorization and error semantics. The Kaskad starter matrix remains explicitly illustrative and does not run the solver. None of the product release builds has yet been switched to these sources.
+These are real, source-controlled Reaper render-plan descriptors, not yet complete product integrations. Their buttons declare named host actions; they do not claim to execute those actions. DAK, Kaskad, Pytyliki, OPlague, VentuSample, Potreby, SAM and Kungen adapters must call the actual product APIs with the correct authorization and error semantics. The Kaskad starter matrix remains explicitly illustrative and does not run the solver. None of the product release builds has yet been switched to these sources.
 
 ## Repository audit
 
@@ -103,7 +103,7 @@ Pytyliki owns future bounded native host mechanisms: windows, drawing, layout me
 
 Every product repository retains its own domain implementation, data formats, native source, ABI, license and security boundary. In particular:
 
-- Duck keeps its kernel, OS services and compositor implementation.
+- DAK keeps its kernel, OS services and compositor implementation.
 - Kaskad keeps matrix mathematics, research models and solver behavior.
 - OPlague keeps device/driver and hardware-inspection policy.
 - VentuSample keeps audio generation and DSP.
@@ -137,7 +137,7 @@ Not yet implemented by this increment:
 - in-browser resolution/execution of Reaper event handlers through a versioned typed event ABI;
 - production native Pytyliki RGUI renderer and cross-platform focus/input/accessibility adapter;
 - wiring all nine Reaper product application sources into their product release builds;
-- production host adapters for every Duck/Kaskad and remaining product action;
+- production host adapters for every DAK/Kaskad and remaining product action;
 - demonstrated visual, interactive and accessibility parity on target devices.
 
 ## Verification

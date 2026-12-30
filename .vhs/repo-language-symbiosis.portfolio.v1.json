@@ -37,7 +37,7 @@
           "maturity": "partial",
           "execution": "freestanding",
           "owner": "dak",
-          "summary": "Duck OS platform and early x86_64 boot/kernel foundation; host desktop and PWA surfaces are not kernel capabilities.",
+          "summary": "DAK OS platform and early x86_64 boot/kernel foundation; host desktop and PWA surfaces are not kernel capabilities.",
           "evidence": [
             "README.md",
             "AGENTS.md"
@@ -67,7 +67,7 @@
         }
       ],
       "preservation": [
-        "The operating system product name is Duck; the repository identifier remains Ivan-VHS/DAK.",
+        "The operating system product name is DAK; the repository identifier remains Ivan-VHS/DAK.",
         "DAK owns OS-specific boot, kernel, drivers, services and platform integration.",
         "Keep freestanding kernel, host applications and policy contracts separate; revalidate capabilities at execution."
       ]
@@ -693,7 +693,7 @@
       "effects": [
         "data-only"
       ],
-      "summary": "Planned Reaper-owned toolchain and policy interface for Duck OS; no automatic toolchain execution is implied.",
+      "summary": "Planned Reaper-owned toolchain and policy interface for DAK OS; no automatic toolchain execution is implied.",
       "evidence": [
         "Ivan-VHS/Ynifed/language/examples/ivan-vhs-federation.yni",
         "Ivan-VHS/DAK/.vhs/language-profile.v1.json"

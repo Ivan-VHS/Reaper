@@ -3,7 +3,7 @@
 import "frameworks/ivhs_ui_2027.rpr" as ui
 
 make heading := ui["text"]("dak.heading", "Mora desktop heading", 24, 18, 900, 36, "MORA DESKTOP", "primary", "bold")
-make subtitle := ui["text"]("dak.subtitle", "Mora desktop subtitle", 24, 58, 1200, 24, "Duck OS workspace · applications · files · system controls · DuckBridge", "secondary", "regular")
+make subtitle := ui["text"]("dak.subtitle", "Mora desktop subtitle", 24, 58, 1200, 24, "DAK OS workspace · applications · files · system controls · DAKBridge", "secondary", "regular")
 
 make app1 := ui["menu_item"]("dak.apps.files", "Files", 12, 18, 300, 40, "dak.app.launch.files", false, "")
 make app2 := ui["menu_item"]("dak.apps.kavun", "Kavun · Gallery", 12, 66, 300, 40, "dak.app.launch.kavun", false, "")

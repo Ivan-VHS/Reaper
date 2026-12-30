@@ -89,7 +89,7 @@ A product skin can override the accent and use its documented supporting colors.
 
 | Product | Primary identity | Supporting palette / signature |
 |---|---|---|
-| **Duck** (repository slug: `DAK`) | Boot Yellow `#FFD800` | Carbon, Chalk and Alloy; boot-deck plates and system-stage markers |
+| **DAK** (repository slug: `DAK`) | Boot Yellow `#FFD800` | Carbon, Chalk and Alloy; boot-deck plates and system-stage markers |
 | **Reaper** | Solar Punch `#FFE600` | Black/white technical shell; flow lines and compiler/editor structure |
 | **Pytyliki** | Signal Lime `#B6F36B` | Instrument Navy, Probe Teal, Warm Gauge and Caution Amber; calibrated measurement graphics |
 | **OPlague** | Imperial Blue `#0A2463` | Charcoal, Cerulean, Alabaster and Strawberry Red; evidence-first inspection surfaces |
@@ -100,7 +100,7 @@ A product skin can override the accent and use its documented supporting colors.
 
 The listed product palettes come from the existing product identity documents and tokens. Keep their logos, original marks and signature artwork local to their owning product. Do not copy a vinyl disc, gauge, proof map, boot plate, queue gate or KUNGEN mark into another product.
 
-For KUNGEN, keep the established Quiet Prism constraints: flat facets only, no continuous rainbow gradient, no text over prism facets, and a maximum 4% prism area per composition. For OPlague, keep evidence and dense inspection surfaces opaque; red and cerulean are not text-bearing fills. For VentuSample, audio meters and waveforms continue to represent audio data, not brand mood. For Kaskad, proof status and epistemic state remain explicit and cannot be represented by decoration alone. For SAM, the interface must not imply a successful merge before the GitHub host result is confirmed. For Duck, host-side shells must not be styled or described as proof of kernel-side functionality.
+For KUNGEN, keep the established Quiet Prism constraints: flat facets only, no continuous rainbow gradient, no text over prism facets, and a maximum 4% prism area per composition. For OPlague, keep evidence and dense inspection surfaces opaque; red and cerulean are not text-bearing fills. For VentuSample, audio meters and waveforms continue to represent audio data, not brand mood. For Kaskad, proof status and epistemic state remain explicit and cannot be represented by decoration alone. For SAM, the interface must not imply a successful merge before the GitHub host result is confirmed. For DAK, host-side shells must not be styled or described as proof of kernel-side functionality.
 
 ## 4. Shared foundations
 

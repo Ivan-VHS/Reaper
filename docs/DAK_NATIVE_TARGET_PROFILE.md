@@ -1,16 +1,16 @@
-# Duck Native Target Profile for Reaper
+# DAK Native Target Profile for Reaper
 
 **Version:** 0.1.0  
 **Date:** 24 November 2026  
 **Owner:** Reaper language and toolchain  
-**Status:** target-platform specification; no claim of a complete native Duck backend  
+**Status:** target-platform specification; no claim of a complete native DAK backend  
 **Related canonical plan:** https://github.com/Ivan-VHS/DAK/blob/main/docs/REAPER_DAK_FULL_MIGRATION.md
 
 ## 1. Purpose
 
-This document defines what Reaper must provide to support Duck as a first-class systems-programming target. Duck remains the owner of operating-system behavior, kernel ABI, syscalls, services, device policy and boot lifecycle. Reaper remains the owner of language semantics, compiler, runtime, standard library, target descriptions and developer tooling.
+This document defines what Reaper must provide to support DAK as a first-class systems-programming target. DAK remains the owner of operating-system behavior, kernel ABI, syscalls, services, device policy and boot lifecycle. Reaper remains the owner of language semantics, compiler, runtime, standard library, target descriptions and developer tooling.
 
-The relationship is deliberately one-way at the dependency level. Reaper must be useful as a general-purpose hosted and embedded language without Duck. DAK consumes a pinned Reaper SDK/toolchain and a versioned target profile; Reaper does not import DAK internals or require a DAK checkout to compile ordinary programs.
+The relationship is deliberately one-way at the dependency level. Reaper must be useful as a general-purpose hosted and embedded language without DAK. DAK consumes a pinned Reaper SDK/toolchain and a versioned target profile; Reaper does not import DAK internals or require a DAK checkout to compile ordinary programs.
 
 ## 2. Verified starting point
 
@@ -52,7 +52,7 @@ Kernel and driver profiles cannot permit unknown Any values at privileged bounda
 
 Ownership/lifetime checking is required for pages, mappings, DMA buffers, interrupt registrations, locks, file descriptors, process handles, device sessions and IPC endpoints. The checker must prevent double release, stale resource use and invalid aliasing in the supported safe subset. Unsafe blocks are local, annotated with invariants and excluded from privileged use unless separately audited.
 
-Effects such as file.read, file.write, process.spawn, ipc.send, net.socket, clock.read, mmio.read, mmio.write, irq.register, dma.map, memory.map, power.manage and unsafe are part of versioned language metadata. The checker propagates effects transitively across calls and imports. A package manifest declares requested capabilities, but only Duck can grant them to a process or module instance.
+Effects such as file.read, file.write, process.spawn, ipc.send, net.socket, clock.read, mmio.read, mmio.write, irq.register, dma.map, memory.map, power.manage and unsafe are part of versioned language metadata. The checker propagates effects transitively across calls and imports. A package manifest declares requested capabilities, but only DAK can grant them to a process or module instance.
 
 ## 6. Compiler stages
 
@@ -84,7 +84,7 @@ The native target pipeline must eventually produce a documented object format ac
 
 The compiler must support a freestanding profile with no implicit Python runtime, hosted filesystem, environment lookup, dynamic loader or process dependency. Runtime profiles are separate: hosted CLI, native user application, freestanding boot stage, kernel module, driver module, embedded firmware and simulator. Unsupported operations fail during analysis rather than silently linking to hosted helpers.
 
-## 8. Initial Duck target profile
+## 8. Initial DAK target profile
 
 The initial target should be one explicit x86_64 emulator-backed profile. The ADR must decide boot protocol, object format, calling convention, stack alignment, register preservation, data layout, relocation types, linker, page size, interrupt entry ABI, atomic baseline and supported CPU extensions. No second architecture is added before the first profile reaches repeatable emulator boot and ABI tests.
 
@@ -94,7 +94,7 @@ A machine profile does not grant access to hardware. It only determines how code
 
 ## 9. ABI and module descriptors
 
-Reaper must distinguish generic native module ABI from DAK-specific driver ABI (legacy DAK namespace). Duck defines kernel ABI, syscall ABI and driver ABI. The Reaper compiler consumes those specifications and emits compatible modules.
+Reaper must distinguish generic native module ABI from DAK-specific driver ABI (legacy DAK namespace). DAK defines kernel ABI, syscall ABI and driver ABI. The Reaper compiler consumes those specifications and emits compatible modules.
 
 A module descriptor should bind:
 - module identity and semantic version;
@@ -115,7 +115,7 @@ The loader must reject unknown major versions, incompatible target profiles, mis
 
 The standard library needs a deterministic core that builds without a hosted runtime: checked integer operations, memory-safe slices, byte parsing, serialization, result/error types, atomics abstraction, bounded collections, formatting and test support.
 
-OS operations are separate capability-gated modules. File, process, network, device, time, entropy, display, audio and power providers are injected through explicit host APIs. The same pure algorithm library can be used in host tests and in Duck without depending on the current machine.
+OS operations are separate capability-gated modules. File, process, network, device, time, entropy, display, audio and power providers are injected through explicit host APIs. The same pure algorithm library can be used in host tests and in DAK without depending on the current machine.
 
 Kora and current host helpers should be reviewed module by module. Pure functions can become core library modules; host-specific functionality becomes an adapter; features that depend on Python or arbitrary FFI remain unavailable in freestanding profiles until replaced.
 
@@ -145,15 +145,15 @@ The self-hosting lexer/parser samples are milestones, not proof of full compiler
 
 Reaper owns the canonical language corpus, parser fixtures, type/effect/ownership tests, IR verifier tests, VM/native parity tests, native target ABI fixtures, object/linker tests, self-hosting checks and toolchain provenance.
 
-DAK owns OS system tests, boot/driver/service tests and its application contracts. Duck CI checks every system .rpr file with the pinned Reaper toolchain, runs the kernel-policy contract suite on the reference runtime and VM, and adds native/emulator jobs only after the backend and target profile support them.
+DAK owns OS system tests, boot/driver/service tests and its application contracts. DAK CI checks every system .rpr file with the pinned Reaper toolchain, runs the kernel-policy contract suite on the reference runtime and VM, and adds native/emulator jobs only after the backend and target profile support them.
 
 Required cross-project evidence includes exact submodule commit, Reaper edition, IR version, target profile, ABI versions, compiler digest, test results and generated artifact hashes. A change to public language semantics, IR, ABI or module format must trigger appropriate tests on both repositories.
 
-The Duck integration must not follow mutable Reaper main. A pin update is a reviewed change in the DAK repository that also updates the federation registry and passes the cross-repository suite. Build pipelines do not advance pins automatically.
+The DAK integration must not follow mutable Reaper main. A pin update is a reviewed change in the DAK repository that also updates the federation registry and passes the cross-repository suite. Build pipelines do not advance pins automatically.
 
 ## 15. Acceptance gates
 
-**Gate R0 — Language baseline.** Grammar/edition, token aliases, AST and diagnostic codes are versioned; every Duck Reaper module parses deterministically.
+**Gate R0 — Language baseline.** Grammar/edition, token aliases, AST and diagnostic codes are versioned; every DAK Reaper module parses deterministically.
 
 **Gate R1 — Semantic parity.** Tree-walk and VM results, output, errors, resource accounting and side effects match for the supported corpus.
 
@@ -163,7 +163,7 @@ The Duck integration must not follow mutable Reaper main. A pin update is a revi
 
 **Gate R4 — Native host parity.** A documented native subset passes differential tests against the reference runtime; debug info and deterministic build reports are available.
 
-**Gate R5 — Freestanding object.** Reaper compiles and links a minimal freestanding program for the first Duck target without Python or hosted runtime dependency.
+**Gate R5 — Freestanding object.** Reaper compiles and links a minimal freestanding program for the first DAK target without Python or hosted runtime dependency.
 
 **Gate R6 — ABI conformance.** Calling convention, data layout, relocations, symbol exports, stack alignment and error return pass executable conformance tests.
 
@@ -197,7 +197,7 @@ Reaper CI remains runnable without the DAK repository source. DAK's build uses a
 - [ ] Define initial x86_64 target profile through an ADR.
 - [ ] Define object, relocation and linker contract.
 - [ ] Implement freestanding runtime and startup profile.
-- [ ] Publish Duck SDK compatibility metadata and module descriptor binding.
+- [ ] Publish DAK SDK compatibility metadata and module descriptor binding.
 - [ ] Add native DAP/debug symbol support.
 - [ ] Extend differential tests across reference, VM and native execution.
 - [ ] Prove clean-room bootstrap and reproducible self-hosting.
@@ -205,6 +205,6 @@ Reaper CI remains runnable without the DAK repository source. DAK's build uses a
 
 ## 19. Explicit non-goals
 
-This target profile does not claim that the current compiler emits a bootable DAK kernel; does not make every Reaper program privileged; does not require Duck for hosted Reaper programs; does not treat C17 emission as full native codegen; does not turn a capability declaration into a grant; does not equate a module descriptor with a loaded driver; and does not remove all C/assembly/JavaScript/HTML/CSS where those are the narrowest platform-specific or presentation boundaries.
+This target profile does not claim that the current compiler emits a bootable DAK kernel; does not make every Reaper program privileged; does not require DAK for hosted Reaper programs; does not treat C17 emission as full native codegen; does not turn a capability declaration into a grant; does not equate a module descriptor with a loaded driver; and does not remove all C/assembly/JavaScript/HTML/CSS where those are the narrowest platform-specific or presentation boundaries.
 
 The target is achieved by a sequence of independently verifiable engineering gates, not by changing a project description or replacing file extensions.

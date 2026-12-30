@@ -29,9 +29,9 @@ The service exposes `GET /v1/health`, `GET /v1/models` and `POST /v1/generate` o
 
 Request schema: `rvoid.local-inference-request.v1`. Result schema: `rvoid.local-inference-result.v1`. The result reports `safety_state=not_evaluated`; downstream applications must apply their own safety, factuality and review gates.
 
-## Duck OS boundary
+## DAK OS boundary
 
-`rvoid_fabric.rpr` can compile the `dak.neural-inference-request.v2` envelope and a DABI64 IPC action for `svc.neural.inference`. DAK resolves the model ID to a verified model-store binding and enforces process and resource policy. This is a host-action contract, not a kernel inference call or proof of an active Duck service.
+`rvoid_fabric.rpr` can compile the `dak.neural-inference-request.v2` envelope and a DABI64 IPC action for `svc.neural.inference`. DAK resolves the model ID to a verified model-store binding and enforces process and resource policy. This is a host-action contract, not a kernel inference call or proof of an active DAK service.
 
 ## Model artifact policy
 

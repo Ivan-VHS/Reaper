@@ -135,4 +135,4 @@ No catalog record or effect string is an executable capability. A future subsyst
 
 ## RPR-GF-025 — HopeYouRise combat rules
 
-The HopeYouRise integration adds a partial, versioned fighting-game policy module. Reaper owns move/decision/contact policy and sprite-presentation contracts; HYR owns the standalone C17 world runtime and software fallback renderer; Duck remains the user-space host for input, session rights and surface presentation. Native contact evidence and host providers remain separate implementation obligations.
+The HopeYouRise integration adds a partial, versioned fighting-game policy module. Reaper owns move/decision/contact policy and sprite-presentation contracts; HYR owns the standalone C17 world runtime and software fallback renderer; DAK remains the user-space host for input, session rights and surface presentation. Native contact evidence and host providers remain separate implementation obligations.

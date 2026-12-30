@@ -1,4 +1,4 @@
-# Duck / Mora Desktop — canonical Reaper frontend source.
+# DAK / Mora Desktop — canonical Reaper frontend source.
 # The generated browser package is a reference preview; the native compositor remains a separate host.
 
 import "../../../dom/web/frontend.rpr" as web
@@ -59,7 +59,7 @@ make kaskad_event := web["event"]("click", "open_kaskad")
 make notification_event := web["event"]("click", "open_notifications")
 
 make brand := web["node"]("heading", "duck-brand",
-    [["text", "DUCK"], ["accessible_name", "Duck operating system"]],
+    [["text", "DUCK"], ["accessible_name", "DAK operating system"]],
     title_style[1], [], [])
 make workspace_title := web["node"]("heading", "workspace-title",
     [["text", "Mora Desktop"], ["accessible_name", "Mora desktop workspace"]],
@@ -189,15 +189,15 @@ make dock := web["node"]("row", "application-dock",
     dock_style[1], [], [dock_files[1], dock_reaper[1], dock_kaskad[1], dock_launcher[1]])
 
 make root := web["node"]("screen", "duck-mora-app",
-    [["role", "main"], ["accessible_name", "Duck Mora desktop application"]],
+    [["role", "main"], ["accessible_name", "DAK Mora desktop application"]],
     canvas_style[1], [], [main_screen[1], settings_screen[1], dock[1]])
 
 make search_signal := web["create_signal"]("search_query", "", [])
 make search_binding := web["binding"]("search_query", "desktop-search", "value")
 make home_route := web["route"]("/", "home-screen")
 make settings_route := web["route"]("/settings", "settings-screen")
-assert(search_signal[0] and search_binding[0], "Duck desktop search state is valid")
-assert(home_route[0] and settings_route[0], "Duck desktop routes are valid")
+assert(search_signal[0] and search_binding[0], "DAK desktop search state is valid")
+assert(home_route[0] and settings_route[0], "DAK desktop routes are valid")
 
 make app := web["application"](
     "duck.mora.desktop",
@@ -207,7 +207,7 @@ make app := web["application"](
     [search_binding[1]],
     [home_route[1], settings_route[1]]
 )
-assert(app[0], "Duck Mora application validates")
+assert(app[0], "DAK Mora application validates")
 export make compiled_plan := web["render_plan"](app[1])
-assert(compiled_plan[0], "Duck Mora application compiles to a render plan")
-assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Duck render plan schema is canonical")
+assert(compiled_plan[0], "DAK Mora application compiles to a render plan")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "DAK render plan schema is canonical")
