@@ -1009,6 +1009,123 @@ static ReaperDabiStatus value_truthy(
     }
 }
 
+typedef struct ReaperDabiTextBuffer {
+    uint8_t *bytes;
+    size_t length;
+    size_t capacity;
+} ReaperDabiTextBuffer;
+
+static ReaperDabiStatus text_buffer_append(
+    ReaperDabiTextBuffer *buffer,
+    const uint8_t *bytes,
+    size_t length
+) {
+    size_t required;
+    if (buffer == NULL || (length != 0U && bytes == NULL))
+        return REAPER_DABI_INVALID_ARGUMENT;
+    if (length > (size_t)REAPER_DABI_LIR_MAX_TEXT_BYTES -
+            (buffer->length > (size_t)REAPER_DABI_LIR_MAX_TEXT_BYTES
+                ? (size_t)REAPER_DABI_LIR_MAX_TEXT_BYTES : buffer->length))
+        return REAPER_DABI_RANGE_ERROR;
+    if (length > SIZE_MAX - buffer->length - 1U)
+        return REAPER_DABI_RANGE_ERROR;
+    required = buffer->length + length + 1U;
+    if (required > buffer->capacity) {
+        size_t next = buffer->capacity == 0U ? 64U : buffer->capacity;
+        uint8_t *grown;
+        while (next < required) {
+            if (next > SIZE_MAX / 2U) {
+                next = required;
+                break;
+            }
+            next *= 2U;
+        }
+        if (next > (size_t)REAPER_DABI_LIR_MAX_TEXT_BYTES + 1U)
+            next = (size_t)REAPER_DABI_LIR_MAX_TEXT_BYTES + 1U;
+        if (next < required) return REAPER_DABI_RANGE_ERROR;
+        grown = realloc(buffer->bytes, next);
+        if (grown == NULL) return REAPER_DABI_OUT_OF_MEMORY;
+        buffer->bytes = grown;
+        buffer->capacity = next;
+    }
+    if (length != 0U)
+        memcpy(buffer->bytes + buffer->length, bytes, length);
+    buffer->length += length;
+    buffer->bytes[buffer->length] = 0U;
+    return REAPER_DABI_OK;
+}
+
+static ReaperDabiStatus text_buffer_format_value(
+    ReaperDabiRuntime *runtime,
+    ReaperDabiTextBuffer *buffer,
+    const ReaperDabiValue *value,
+    uint32_t depth
+) {
+    char number[64];
+    int count;
+    ReaperDabiStatus status;
+    if (depth > REAPER_DABI64_RUNTIME_MAX_DEPTH)
+        return REAPER_DABI_RANGE_ERROR;
+    switch (value->tag) {
+    case REAPER_DABI_TAG_UNIT:
+        return text_buffer_append(buffer, (const uint8_t *)"nothing", 7U);
+    case REAPER_DABI_TAG_I64:
+        count = snprintf(number, sizeof number, "%" PRId64, value->payload.i64);
+        if (count < 0 || (size_t)count >= sizeof number)
+            return REAPER_DABI_RANGE_ERROR;
+        return text_buffer_append(buffer, (const uint8_t *)number, (size_t)count);
+    case REAPER_DABI_TAG_BOOL:
+        return value->payload.boolean != 0U
+            ? text_buffer_append(buffer, (const uint8_t *)"true", 4U)
+            : text_buffer_append(buffer, (const uint8_t *)"false", 5U);
+    case REAPER_DABI_TAG_STRING: {
+        const uint8_t *bytes = NULL;
+        uint64_t length = 0U;
+        status = reaper_dabi_string_view(value, &bytes, &length);
+        if (status != REAPER_DABI_OK) return status;
+        if (length > SIZE_MAX) return REAPER_DABI_RANGE_ERROR;
+        return text_buffer_append(buffer, bytes, (size_t)length);
+    }
+    case REAPER_DABI_TAG_ARRAY: {
+        uint64_t length = 0U;
+        status = reaper_dabi_array_length(value, &length);
+        if (status != REAPER_DABI_OK) return status;
+        status = text_buffer_append(buffer, (const uint8_t *)"[", 1U);
+        for (uint64_t i = 0U; status == REAPER_DABI_OK && i < length; ++i) {
+            ReaperDabiValue item = reaper_dabi_unit();
+            if (i != 0U)
+                status = text_buffer_append(buffer, (const uint8_t *)", ", 2U);
+            if (status == REAPER_DABI_OK)
+                status = reaper_dabi_array_get(runtime, value, i, &item);
+            if (status == REAPER_DABI_OK)
+                status = text_buffer_format_value(runtime, buffer, &item, depth + 1U);
+            reaper_dabi_value_drop(runtime, &item);
+        }
+        if (status == REAPER_DABI_OK)
+            status = text_buffer_append(buffer, (const uint8_t *)"]", 1U);
+        return status;
+    }
+    default:
+        return REAPER_DABI_UNSUPPORTED;
+    }
+}
+
+static ReaperDabiStatus value_to_text(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiValue *value,
+    ReaperDabiValue *result
+) {
+    ReaperDabiTextBuffer buffer = {NULL, 0U, 0U};
+    ReaperDabiStatus status =
+        text_buffer_format_value(runtime, &buffer, value, 0U);
+    if (status == REAPER_DABI_OK) {
+        status = reaper_dabi_string_new(runtime, buffer.bytes,
+            (uint64_t)buffer.length, result);
+    }
+    free(buffer.bytes);
+    return status;
+}
+
 static ReaperDabiStatus builtin_call(
     ReaperDabiLirExecution *execution,
     uint32_t builtin_id,
@@ -1086,6 +1203,8 @@ static ReaperDabiStatus builtin_call(
         if (argument_count != 1U) return REAPER_DABI_ARITY_ERROR;
         if (arguments[0].tag == REAPER_DABI_TAG_STRING)
             return reaper_dabi_value_copy(runtime, &arguments[0], result);
+        if (arguments[0].tag == REAPER_DABI_TAG_ARRAY)
+            return value_to_text(runtime, &arguments[0], result);
         if (arguments[0].tag == REAPER_DABI_TAG_I64) {
             length = snprintf(buffer, sizeof buffer, "%" PRId64,
                               arguments[0].payload.i64);
