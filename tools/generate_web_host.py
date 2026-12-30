@@ -93,19 +93,72 @@ def generate(output_dir: Path) -> dict[str, object]:
       throw new Error("Reaper render plan schema/application identity does not match the manifest");
     }
 
+    let nativeApplicationPlan = null;
+    let nativeRuntime = null;
+    const nativeWasm = manifest.native_application && manifest.native_application.wasm;
+    if (nativeWasm !== undefined) {
+      if (!nativeWasm || typeof nativeWasm.path !== "string" ||
+          nativeWasm.path.length === 0 || nativeWasm.path.startsWith("/") ||
+          nativeWasm.path.includes("\\\\") || nativeWasm.path.split("/").includes("..") ||
+          typeof nativeWasm.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(nativeWasm.sha256) ||
+          nativeWasm.abi !== "reaper.web.native-ui-plan/1") {
+        throw new Error("Reaper native application WASM metadata is invalid");
+      }
+      const wasmUrl = new URL(nativeWasm.path, global.document.baseURI);
+      if (wasmUrl.origin !== global.location.origin) {
+        throw new Error("Reaper application WASM must be served from the application origin");
+      }
+      nativeRuntime = await global.ReaperWeb.loadWasm(
+        wasmUrl.href, {}, nativeWasm.sha256
+      );
+      if (!nativeRuntime.applicationPlan) {
+        throw new Error("Reaper application WASM did not expose a validated UI plan");
+      }
+      nativeApplicationPlan = nativeRuntime.applicationPlan;
+      const instructions = Array.isArray(plan[2]) ? plan[2] : [];
+      const expectedNodes = instructions.filter(item => Array.isArray(item) && item[0] === "create_node").length;
+      const expectedHandlers = new Set(
+        instructions.filter(item => Array.isArray(item) && item[0] === "bind_event").map(item => item[3])
+      ).size;
+      const expectedSignals = Array.isArray(plan[3]) ? plan[3].length : -1;
+      const expectedBindings = Array.isArray(plan[4]) ? plan[4].length : -1;
+      const expectedRoutes = Array.isArray(plan[5]) ? plan[5].length : -1;
+      if (nativeApplicationPlan.applicationId !== plan[1] ||
+          nativeApplicationPlan.nodeCount !== expectedNodes ||
+          nativeApplicationPlan.handlerCount !== expectedHandlers ||
+          nativeApplicationPlan.signalCount !== expectedSignals ||
+          nativeApplicationPlan.bindingCount !== expectedBindings ||
+          nativeApplicationPlan.routeCount !== expectedRoutes) {
+        throw new Error("Reaper JSON plan and native application document do not match");
+      }
+      global.ReaperWasmRuntime = nativeRuntime;
+    }
+
     const dispatch = event => {
       const adapter = global.ReaperEventHost;
       if (adapter && typeof adapter.dispatch === "function") {
         adapter.dispatch(event);
-        return;
+      } else {
+        global.dispatchEvent(new global.CustomEvent("reaper:action", { detail: event }));
       }
-      global.dispatchEvent(new global.CustomEvent("reaper:action", { detail: event }));
+      if (nativeRuntime && nativeRuntime.handlerRuntime) {
+        const result = nativeRuntime.handlerRuntime.dispatch(event);
+        global.dispatchEvent(new global.CustomEvent("reaper:handler-result", {
+          detail: {
+            handler: event.handler,
+            nodeId: event.nodeId,
+            result: result.toString()
+          }
+        }));
+        return result;
+      }
+      return null;
     };
 
     const application = global.ReaperWeb.mount(root, plan, { dispatch });
     global.ReaperApp = application;
     global.dispatchEvent(new global.CustomEvent("reaper:ready", {
-      detail: { applicationId: plan[1], schema: plan[0] }
+      detail: { applicationId: plan[1], schema: plan[0], nativeApplicationPlan }
     }));
   }
 
