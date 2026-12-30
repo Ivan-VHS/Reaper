@@ -10,7 +10,7 @@ make clean_one_shot := [
     24000, -4.0, -1.4, "itu-bs1770-5-4x", 0.0001, 0,
     true, true, "original", true, true, true,
     true, true, "preserve_source_dynamics", "procedural", false,
-    0.91, true, "universal"
+    0.91, true, "universal", "wav"
 ]
 
 assert(delivery["delivery_profile_valid"](one_shot_profile),
@@ -25,7 +25,7 @@ make estimated_peak := [
     24000, -4.0, -1.4, "ventu_inter_sample_estimate", 0.0001, 0,
     true, true, "original", true, true, true,
     true, true, "preserve_source_dynamics", "procedural", false,
-    0.91, true, "universal"
+    0.91, true, "universal", "wav"
 ]
 assert(delivery["delivery_release_decision"](one_shot_profile, estimated_peak) == "HOLD_TRUE_PEAK_METHOD_UNQUALIFIED",
        "an estimate cannot be promoted as a qualified true-peak measurement")
@@ -35,7 +35,7 @@ make clipped := [
     24000, 0.0, -0.2, "itu-bs1770-5-4x", 0.0001, 12,
     true, true, "original", true, true, true,
     true, true, "preserve_source_dynamics", "procedural", false,
-    0.91, true, "universal"
+    0.91, true, "universal", "wav"
 ]
 assert(delivery["delivery_release_decision"](one_shot_profile, clipped) == "FAIL_CLIPPING",
        "clipping is a hard release failure")
@@ -45,7 +45,7 @@ make rights_unknown := [
     24000, -4.0, -1.4, "itu-bs1770-5-4x", 0.0001, 0,
     true, true, "unknown", false, false, true,
     true, true, "preserve_source_dynamics", "procedural", false,
-    0.91, true, "universal"
+    0.91, true, "universal", "wav"
 ]
 assert(delivery["delivery_release_decision"](one_shot_profile, rights_unknown) == "FAIL_RIGHTS_NOT_CLEARED",
        "unknown rights cannot pass a commercial release gate")
@@ -55,7 +55,7 @@ make no_review := [
     24000, -4.0, -1.4, "itu-bs1770-5-4x", 0.0001, 0,
     true, true, "original", true, true, false,
     true, true, "preserve_source_dynamics", "procedural", false,
-    0.91, true, "universal"
+    0.91, true, "universal", "wav"
 ]
 assert(delivery["delivery_release_decision"](one_shot_profile, no_review) == "HOLD_HUMAN_LISTENING_REVIEW",
        "technical checks do not replace human listening approval")
@@ -70,7 +70,7 @@ make loop_without_grid := [
     384000, -4.0, -1.4, "itu-bs1770-5-4x", 0.0001, 0,
     true, true, "original", true, true, true,
     false, true, "preserve_source_dynamics", "human_recorded", false,
-    0.91, true, "universal"
+    0.91, true, "universal", "wav"
 ]
 assert(delivery["delivery_release_decision"](loop_profile, loop_without_grid) == "FAIL_LOOP_GRID",
        "loops need verified musical-grid metadata")
@@ -85,7 +85,7 @@ make stem_unaligned := [
     384000, -4.0, -1.4, "itu-bs1770-5-4x", 0.0001, 0,
     true, true, "original", true, true, true,
     true, false, "preserve_relative_stem_balance", "procedural", false,
-    0.91, true, "universal"
+    0.91, true, "universal", "wav"
 ]
 assert(delivery["delivery_release_decision"](stem_profile, stem_unaligned) == "FAIL_STEM_ALIGNMENT",
        "stem bundles must preserve exact frame alignment")
@@ -100,7 +100,7 @@ make ai_asset_for_splice := [
     24000, -4.0, -1.4, "itu-bs1770-5-4x", 0.0001, 0,
     true, true, "original", true, true, true,
     true, true, "preserve_source_dynamics", "ai_generated", true,
-    0.91, true, "splice_sounds"
+    0.91, true, "splice_sounds", "wav"
 ]
 assert(delivery["delivery_release_decision"](splice_profile, ai_asset_for_splice) == "FAIL_DESTINATION_AI_CONTENT_POLICY",
        "Splice destination must enforce its 2026 AI-origin restriction")
