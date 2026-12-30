@@ -1,0 +1,50 @@
+# Frontier Systems Frameworks — deterministic sample.
+# The sample models game/application state only; it does not perform host effects.
+
+import "../stdlib/frontier.rpr" as frontier
+
+make initial_state := [
+    "reaper.frontier.survival/v1",
+    0,
+    1000, 1000, 800, 700, 900
+]
+make forcing := [
+    "reaper.frontier.survival/v1",
+    [10, 8, 20, 15, 4],
+    [0, 0, 12, 25, 8]
+]
+make next_state := frontier["survival"]["frontier_survival_advance"](
+    initial_state, forcing, 5
+)
+
+make item := [
+    "reaper.frontier.item/v1",
+    "field_kit",
+    "container",
+    1, 1,
+    1000,
+    850
+]
+make item_is_valid := frontier["inventory"]["frontier_item_valid"](item)
+
+make scene_profile := [
+    "reaper.frontier.awareness/v1",
+    750, 900, 800, 250, 400
+]
+make scene_score := frontier["awareness"]["frontier_perception_score"](scene_profile)
+
+make lore_event := [
+    "reaper.frontier.folklore/v1",
+    1,
+    "totem",
+    "The raven marks the northern trail",
+    300,
+    ["raven", "trail", "winter"]
+]
+make lore_is_valid := frontier["folklore"]["frontier_folklore_event_valid"](lore_event)
+
+emit "Frontier Frameworks = " ++ text(frontier["FRONTIER_FRAMEWORKS_SCHEMA"])
+emit "Survival snapshot = " ++ text(next_state)
+emit "Item valid = " ++ text(item_is_valid)
+emit "Scene score = " ++ text(scene_score)
+emit "Folklore event valid = " ++ text(lore_is_valid)

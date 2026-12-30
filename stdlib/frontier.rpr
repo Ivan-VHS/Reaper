@@ -1,0 +1,25 @@
+# Reaper standard-library facade: Frontier Systems Frameworks v1.
+# Reaper owns policy and data models; bounded native primitives live in frontier_runtime.
+
+import "../frameworks/frontier/core.rpr" as core
+import "../frameworks/frontier/survival.rpr" as survival
+import "../frameworks/frontier/dice.rpr" as dice
+import "../frameworks/frontier/inventory.rpr" as inventory
+import "../frameworks/frontier/awareness.rpr" as awareness
+import "../frameworks/frontier/folklore.rpr" as folklore
+
+export make FRONTIER_FRAMEWORKS_SCHEMA := "reaper.frontier.frameworks/v1"
+export make frontier_framework_names := [
+    "core", "survival", "dice", "inventory", "awareness", "folklore"
+]
+
+export core
+export survival
+export dice
+export inventory
+export awareness
+export folklore
+
+export craft frontier_frameworks_validate() {
+    yield core["frontier_core_validate"]()
+}

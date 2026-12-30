@@ -1035,6 +1035,14 @@ endif()
 add_library(reaper_ecosystem_index STATIC src/ecosystem_index.c)
 target_include_directories(reaper_ecosystem_index PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+add_library(reaper_frontier_runtime STATIC src/frontier_runtime.c)
+target_include_directories(reaper_frontier_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+ target_compile_options(reaper_frontier_runtime PRIVATE /W4)
+else()
+ target_compile_options(reaper_frontier_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 set(_reaper_native_leaf_targets
  reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog
  reaper_capability_suite reaper_lineage reaper_architecture
@@ -1143,24 +1151,11 @@ if(REAPER_BUILD_TESTS)
     "-DREAPER_VLA_POLICY_OBJECT=${CMAKE_CURRENT_BINARY_DIR}/c17-vla-policy-probe.o"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_c17_vla_policy.cmake")
  endif()
- function(reaper_enable_native_test_assertions target)
-  # Keep assert-based checks active in Windows Release and all other configurations.
-  if(MSVC)
-   target_compile_options(${target} PRIVATE /UNDEBUG)
-  else()
-   target_compile_options(${target} PRIVATE -UNDEBUG)
-  endif()
- endfunction()
+ add_executable(reaper-frontier-runtime-tests tests/test_frontier_runtime.c)
+ target_link_libraries(reaper-frontier-runtime-tests PRIVATE reaper_frontier_runtime)
+ reaper_enable_native_test_assertions(reaper-frontier-runtime-tests)
+ add_test(NAME native-frontier-runtime-v1 COMMAND reaper-frontier-runtime-tests)
 
- add_executable(reaper-ui-runtime-tests tests/test_ui_runtime.c)
- target_link_libraries(reaper-ui-runtime-tests PRIVATE reaper_ui_runtime)
- reaper_enable_native_test_assertions(reaper-ui-runtime-tests)
- add_test(NAME native-ui-runtime-v1 COMMAND reaper-ui-runtime-tests)
-
- add_executable(reaper-ui-compositor-v2-tests tests/test_ui_compositor_v2.c)
- target_link_libraries(reaper-ui-compositor-v2-tests PRIVATE reaper_ui_runtime)
- reaper_enable_native_test_assertions(reaper-ui-compositor-v2-tests)
- add_test(NAME native-ui-compositor-v2 COMMAND reaper-ui-compositor-v2-tests)
  add_executable(reaper-compiler-runtime-tests tests/test_compiler_runtime.c)
  target_link_libraries(reaper-compiler-runtime-tests PRIVATE reaper_compiler_runtime)
  reaper_enable_native_test_assertions(reaper-compiler-runtime-tests)

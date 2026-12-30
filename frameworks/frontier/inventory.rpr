@@ -1,0 +1,63 @@
+# Inventory, equipment metadata and transactional resource vocabulary.
+# Items are inert records. This framework does not teach bypass or weapon operation.
+
+import "./core.rpr" as core
+
+export make FRONTIER_INVENTORY_SCHEMA := "reaper.frontier.inventory/v1"
+export make FRONTIER_ITEM_SCHEMA := "reaper.frontier.item/v1"
+export make FRONTIER_MAX_STACK := 999
+export make FRONTIER_MAX_WEIGHT_GRAMS := 1000000
+
+export craft frontier_item_valid(item) {
+    when kind(item) != "list" or size(item) != 7 {
+        yield false
+    }
+    when item[0] != FRONTIER_ITEM_SCHEMA or
+         kind(item[1]) != "text" or
+         not core["frontier_item_category_valid"](item[2]) {
+        yield false
+    }
+    when not core["frontier_integer_between"](item[3], 1, FRONTIER_MAX_STACK) or
+         not core["frontier_integer_between"](item[4], 1, FRONTIER_MAX_STACK) or
+         item[3] > item[4] {
+        yield false
+    }
+    when not core["frontier_integer_between"](item[5], 0, core["FRONTIER_METER_MAX"]) or
+         not core["frontier_integer_between"](item[6], 0, FRONTIER_MAX_WEIGHT_GRAMS) {
+        yield false
+    }
+    yield true
+}
+
+export craft frontier_items_stack_compatible(first, second) {
+    when not frontier_item_valid(first) or not frontier_item_valid(second) {
+        yield false
+    }
+    yield first[1] == second[1] and
+        first[2] == second[2] and
+        first[5] == second[5] and
+        first[6] == second[6]
+}
+
+export craft frontier_inventory_valid(items) {
+    when kind(items) != "list" or size(items) > core["FRONTIER_MAX_COLLECTION"] {
+        yield false
+    }
+    each item in items {
+        when not frontier_item_valid(item) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft frontier_inventory_weight(items) {
+    when not frontier_inventory_valid(items) {
+        yield -1
+    }
+    vary total := 0
+    each item in items {
+        change total := total + item[3] * item[6]
+    }
+    yield total
+}

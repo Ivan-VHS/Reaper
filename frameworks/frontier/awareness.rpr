@@ -1,0 +1,67 @@
+# Scene-awareness scoring and non-privileged simulation state machines.
+# Perception scores are for fictional agents and rendering/AI tests only.
+
+import "./core.rpr" as core
+
+export make FRONTIER_AWARENESS_SCHEMA := "reaper.frontier.awareness/v1"
+export make FRONTIER_PATROL_STATES := [
+    "idle", "observe", "investigate", "alert", "cooldown"
+]
+
+export craft frontier_perception_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 6 {
+        yield false
+    }
+    when profile[0] != FRONTIER_AWARENESS_SCHEMA {
+        yield false
+    }
+    each value in [profile[1], profile[2], profile[3], profile[4], profile[5]] {
+        when not core["frontier_integer_between"](value, 0, core["FRONTIER_METER_MAX"]) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft frontier_perception_score(profile) {
+    when not frontier_perception_profile_valid(profile) {
+        yield -1
+    }
+    yield (
+        profile[1] * 250 +
+        profile[2] * 200 +
+        profile[3] * 200 +
+        profile[4] * 150 +
+        (core["FRONTIER_METER_MAX"] - profile[5]) * 200
+    ) // 1000
+}
+
+export craft frontier_patrol_state_valid(state) {
+    yield core["frontier_member"](state, FRONTIER_PATROL_STATES)
+}
+
+export craft frontier_patrol_transition_valid(previous, next) {
+    when not frontier_patrol_state_valid(previous) or
+         not frontier_patrol_state_valid(next) {
+        yield false
+    }
+    when previous == next {
+        yield true
+    }
+    when previous == "idle" {
+        yield next == "observe"
+    }
+    when previous == "observe" {
+        yield next == "investigate" or next == "idle"
+    }
+    when previous == "investigate" {
+        yield next == "alert" or next == "observe"
+    }
+    when previous == "alert" {
+        yield next == "cooldown"
+    }
+    when previous == "cooldown" {
+        yield next == "observe" or next == "idle"
+    }
+    yield false
+}

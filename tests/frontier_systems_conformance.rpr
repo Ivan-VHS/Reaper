@@ -1,0 +1,56 @@
+# Frontier Systems Frameworks v1 — Reaper-level conformance.
+import "../frameworks/frontier/core.rpr" as core
+import "../frameworks/frontier/survival.rpr" as survival
+import "../frameworks/frontier/dice.rpr" as dice
+import "../frameworks/frontier/inventory.rpr" as inventory
+import "../frameworks/frontier/awareness.rpr" as awareness
+import "../frameworks/frontier/folklore.rpr" as folklore
+
+assert(core["frontier_core_validate"](), "core catalog has stable cardinality")
+assert(core["frontier_archetype_valid"]("scout"), "scout archetype is known")
+assert(not core["frontier_archetype_valid"]("unbounded_admin"), "unknown archetype is rejected")
+
+make initial := ["reaper.frontier.survival/v1", 10, 1000, 900, 700, 500, 800]
+make forcing := ["reaper.frontier.survival/v1", [10, 20, 30, 40, 50], [0, 0, 50, 80, 10]]
+make advanced := survival["frontier_survival_advance"](initial, forcing, 2)
+assert(survival["frontier_survival_state_valid"](advanced), "advanced snapshot remains valid")
+assert(advanced[1] == 12, "tick advances deterministically")
+assert(advanced[2] == 980, "water meter drain is applied")
+assert(advanced[4] == 740, "energy meter recovers after drain")
+assert(nothing == survival["frontier_survival_advance"](initial, forcing, 0),
+       "zero-length step is rejected")
+assert(not survival["frontier_survival_state_valid"]([
+    "reaper.frontier.survival/v1", 10, 1001, 900, 700, 500, 800
+]), "meter values above one thousand are rejected")
+
+assert(dice["frontier_dice_pool_valid"](3, 6, 2), "bounded dice pool is valid")
+assert(dice["frontier_die_value_valid"](6, 6), "maximum die face is valid")
+assert(not dice["frontier_die_value_valid"](6, 7), "out-of-range die face is rejected")
+assert(dice["frontier_dice_total_valid"](3, 6, 2, 14), "valid total is accepted")
+assert(not dice["frontier_dice_total_valid"](3, 6, 2, 40), "impossible total is rejected")
+assert(dice["frontier_dice_outcome"](18, 15) == "success", "threshold result succeeds")
+
+make kit := ["reaper.frontier.item/v1", "field_kit", "container", 1, 1, 1000, 850]
+make invalid_kit := ["reaper.frontier.item/v1", "field_kit", "container", 2, 1, 1000, 850]
+assert(inventory["frontier_item_valid"](kit), "well-formed item record is accepted")
+assert(not inventory["frontier_item_valid"](invalid_kit), "stack limit is enforced")
+assert(inventory["frontier_inventory_weight"]([kit]) == 850, "inventory weight is exact")
+
+make clear_scene := ["reaper.frontier.awareness/v1", 1000, 1000, 1000, 1000, 0]
+make blocked_scene := ["reaper.frontier.awareness/v1", 0, 0, 0, 0, 1000]
+assert(awareness["frontier_perception_score"](clear_scene) == 1000,
+       "fully visible simulation scene reaches the ceiling")
+assert(awareness["frontier_perception_score"](blocked_scene) == 0,
+       "fully occluded simulation scene reaches zero")
+assert(awareness["frontier_patrol_transition_valid"]("idle", "observe"),
+       "valid state transition is accepted")
+assert(not awareness["frontier_patrol_transition_valid"]("idle", "alert"),
+       "skipped state transition is rejected")
+
+make omen := ["reaper.frontier.folklore/v1", 1, "omen", "Raven at dusk", 250, ["raven", "dusk"]]
+assert(folklore["frontier_folklore_event_valid"](omen), "symbolic narrative event is valid")
+assert(folklore["frontier_folklore_sequence_valid"]([omen]), "single-event sequence is valid")
+assert(not folklore["frontier_folklore_sequence_valid"]([omen, omen]),
+       "duplicate event sequence is rejected")
+
+emit "FRONTIER_SYSTEMS_CONFORMANCE:PASS"

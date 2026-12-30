@@ -1,0 +1,43 @@
+# Seeded probability and dice contracts.
+# The C17 runtime owns reproducible random draws; this module validates game-level results.
+
+import "./core.rpr" as core
+
+export make FRONTIER_DICE_SCHEMA := "reaper.frontier.dice/v1"
+export make FRONTIER_DICE_MAX_COUNT := 128
+export make FRONTIER_DICE_MAX_FACES := 100
+
+export craft frontier_dice_pool_valid(count, faces, modifier) {
+    when not core["frontier_integer_between"](count, 1, FRONTIER_DICE_MAX_COUNT) or
+         not core["frontier_integer_between"](faces, 2, FRONTIER_DICE_MAX_FACES) or
+         not core["frontier_integer_between"](modifier, -100000, 100000) {
+        yield false
+    }
+    yield true
+}
+
+export craft frontier_die_value_valid(faces, value) {
+    when not core["frontier_integer_between"](faces, 2, FRONTIER_DICE_MAX_FACES) {
+        yield false
+    }
+    yield core["frontier_integer_between"](value, 1, faces)
+}
+
+export craft frontier_dice_total_valid(count, faces, modifier, total) {
+    when not frontier_dice_pool_valid(count, faces, modifier) or
+         not core["frontier_integer_between"](total, -100000, 112800) {
+        yield false
+    }
+    yield total >= count + modifier and total <= count * faces + modifier
+}
+
+export craft frontier_dice_outcome(total, target) {
+    when not core["frontier_integer_between"](total, -100000, 112800) or
+         not core["frontier_integer_between"](target, -100000, 112800) {
+        yield "invalid"
+    }
+    when total >= target {
+        yield "success"
+    }
+    yield "failure"
+}
