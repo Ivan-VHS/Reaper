@@ -37,18 +37,25 @@ class Dabi64LirDifferentialTests(unittest.TestCase):
         self.assertEqual(native.stderr, "")
         self.assertEqual(native.stdout.splitlines(), reference_output)
 
-    def test_unsupported_f64_fails_closed_without_reference_fallback(self) -> None:
-        unsupported = ROOT / "tests" / "fixtures" / "dabi64_lir_unsupported_f64.rpr"
-        native = subprocess.run(
-            [str(self.compiler), "--run-dabi64-program", str(unsupported)],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
+    def test_unsupported_native_semantics_fail_closed_without_fallback(self) -> None:
+        fixtures = (
+            "dabi64_lir_unsupported_f64.rpr",
+            "dabi64_lir_unsupported_division.rpr",
+            "dabi64_lir_unsupported_lazy_logic.rpr",
         )
-        self.assertNotEqual(native.returncode, 0)
-        self.assertIn("DABI64", native.stderr)
-        self.assertEqual(native.stdout, "")
+        for name in fixtures:
+            with self.subTest(fixture=name):
+                unsupported = ROOT / "tests" / "fixtures" / name
+                native = subprocess.run(
+                    [str(self.compiler), "--run-dabi64-program", str(unsupported)],
+                    cwd=ROOT,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertNotEqual(native.returncode, 0)
+                self.assertIn("DABI64", native.stderr)
+                self.assertEqual(native.stdout, "")
 
 
 if __name__ == "__main__":
