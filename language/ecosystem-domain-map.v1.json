@@ -2,7 +2,7 @@
   "schema": "reaper.ecosystem-domain-map.v1",
   "version": "1.0.0",
   "snapshot_date": "2026-12-30",
-  "repository_scope": "Ivan-VHS: 12 repositories currently visible to the connected GitHub account",
+  "repository_scope": "Ivan-VHS",
   "language": {
     "name": "Reaper",
     "source_extension": ".rpr",
