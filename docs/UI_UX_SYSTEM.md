@@ -18,7 +18,7 @@ Reaper Studio is a programming workbench for the MOST/Reaper language. Its core 
 
 | Environment | UI direction | Implementation boundary |
 |---|---|---|
-| Windows | Native ttk base with Fluent-like spacing and blue focus/action states | Tkinter desktop shell |
+| Windows | Native ttk controls, Sovereign graphite surfaces, gold action/focus states | Tkinter desktop shell |
 | macOS | Aqua ttk base in light appearance; high-contrast fallback palette in dark appearance | No claim of full Liquid Glass integration |
 | GNOME/Linux | Consistent ttk widgets and Libadwaita-inspired spacing and hierarchy | Not a GTK/Libadwaita application |
 | Web dashboards | Not applicable to the editor shell | Metrics belong in dedicated reports, not decorative cards |
@@ -66,7 +66,7 @@ These tests cover the four-axis root, exactly two levels, type/granularity adapt
 
 ## Shared visual contract
 
-The shared [Ivan-VHS Technical Atlas Visual System](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md) defines semantic colors, spacing, technical labels, opaque surfaces, callout geometry and accessibility rules. Reaper's adapter remains editor-first: source text is dominant, while diagnostics, output, variables and call stack remain secondary but immediately reachable. The legacy Mora atmospheric preset remains available as an optional compatibility choice; it is not the default visual grammar.
+The shared [Ivan-VHS Technical Atlas Visual System](https://github.com/Ivan-VHS/DAK/blob/main/docs/TECHNICAL_ATLAS_VISUAL_SYSTEM_V1.md) defines semantic colors, spacing, technical labels, opaque surfaces, callout geometry and accessibility rules. Reaper's adapter remains editor-first: source text is dominant, while diagnostics, output, variables and call stack remain secondary but immediately reachable. The Sovereign semantic contract is the default visual grammar. Legacy AETHER-ANAS / white-blue-red appearance presets are retired; the accessible light variant uses the same gold action and status semantics as the dark variant.
 
 The interface standard is presentation-only. It does not define the language, alter parser/compiler/runtime semantics or change execution permissions.
 
@@ -92,4 +92,4 @@ See [UI_UX_2026_CONVERGENCE.md](UI_UX_2026_CONVERGENCE.md) for semantic tokens, 
 
 ## Dak desktop visual refinement
 
-The Studio shell carries a restrained 5 px white-blue-red identity band. The code editor, syntax tokens, caret, selection and line-number gutter must follow the active light/dark palette together; no fixed light-theme labels or gutter colors may leak into dark mode. Keep the editor the primary surface and retain all keyboard shortcuts and runtime behavior.
+The Studio shell uses the Sovereign graphite/white structure and gold identity accent. The code editor, syntax tokens, caret, selection and line-number gutter derive from the active Sovereign light/dark palette; no legacy cobalt/blue identity band or fixed light-theme labels may leak into dark mode. Keep the editor the primary surface and retain all keyboard shortcuts and runtime behavior.

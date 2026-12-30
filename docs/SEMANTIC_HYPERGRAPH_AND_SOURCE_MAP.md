@@ -94,9 +94,9 @@ The Psychoporter corpus is an engineering specification, not a count of implemen
 
 The source's strong/weak typing discussion maps to AST/IR contracts, explicit numeric operations, unambiguous conversions and graph-port compatibility. The maxim compendium's epistemology, systems, strategy, social and prevention themes become review heuristics: verify evidence, avoid local-optimum tuning, contain cascades, keep feedback actionable, distribute responsibility and prevent defects at boundaries. Heuristics never override tests or source evidence.
 
-## 9. Tri-Color DAK UI
+## 9. Sovereign application appearance
 
-Use the shared 65/25/10 palette: porcelain white (#FFFFFF / #F4F7FB), cobalt/azure (#0052CC / #0A1F44) and signal red (#E62E2D / #FF4D4F). Maintain contrast, keyboard navigation, visible focus, localization and reduced-motion support. Motion never replaces a textual status.
+Use the shared Sovereign semantic palette: canvas #0A0A0A, surface #1A1A1A, raised surface #2A2A2A, white primary text, gray secondary text and gold primary accent #D4AF37. Red is reserved for errors and destructive actions; success, warning and information retain distinct status tokens. Maintain contrast, keyboard navigation, visible focus, localization and reduced-motion support. Motion never replaces a textual status.
 
 ## 10. Acceptance criteria
 

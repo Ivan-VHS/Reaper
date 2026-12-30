@@ -80,11 +80,6 @@
         "path": "./themes/reaper-mora-light-color-theme.json"
       },
       {
-        "label": "MOST White Red Blue",
-        "uiTheme": "vs",
-        "path": "./themes/most-white-red-blue-color-theme.json"
-      },
-      {
         "label": "Reaper Spectrum Dark",
         "uiTheme": "vs-dark",
         "path": "./themes/reaper-spectrum-dark-color-theme.json"

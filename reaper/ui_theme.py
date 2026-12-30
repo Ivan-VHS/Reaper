@@ -189,11 +189,10 @@ def _load_theme(app_key: str) -> str:
     try:
         payload = json.loads(_settings_path(app_key).read_text(encoding="utf-8"))
         theme = payload.get("theme") if isinstance(payload, dict) else None
-        if theme == "mora" and app_key == "reaper-studio":
-            return "reaper2027"
-        return theme if theme in PALETTES else fallback
+        default_theme = "mora"
+        return theme if theme in PALETTES else default_theme
     except (OSError, ValueError, TypeError):
-        return fallback
+        return "mora"
 
 
 def _save_theme(app_key: str, theme: str) -> None:

@@ -54,7 +54,7 @@ These are presentation roles, not a request to add new product features. A term 
 
 ## 5. Visual and interaction rules
 
-- Retain the existing white-blue-red semantic palette and each project's documented light/dark behavior. The Anatidae vocabulary does not authorize new status colors.
+- Follow the Sovereign semantic palette and each project's documented light/dark behavior. Gold is the shared primary accent; status colors keep their dedicated semantic roles. The Anatidae vocabulary does not authorize extra decorative or status colors.
 - A feather or wing motif may appear as a small outline, divider detail or quiet illustration. It must not compete with the product title, selected state, warning or primary action.
 - Use existing icon/text conventions. An emoji or animal silhouette must never be the only representation of a control, state or action.
 - Keep contrast, keyboard focus, tab order, hit areas, responsive behavior and reduced-motion support at least as strong as the current design contract.

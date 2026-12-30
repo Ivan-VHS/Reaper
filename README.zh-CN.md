@@ -4,7 +4,6 @@
 <p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
 <p align="center"><sub>SOVEREIGN EDITION 2027 · REAPER</sub></p>
 
-## 1. 🜏 本体契约
 
 Reaper 是语言基础设施，将人工编写的源代码转换为结构化、可检查的程序意图；编辑器、编译器、运行时和集成是同一契约驱动工具链中的独立阶段。
 

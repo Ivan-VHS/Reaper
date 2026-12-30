@@ -4,7 +4,6 @@
 <p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
 <p align="center"><sub>SOVEREIGN EDITION 2027 · REAPER</sub></p>
 
-## 1. 🜏 ОНТОЛОГІЧНИЙ КОНТРАКТ
 
 Reaper — мовна основа, що перетворює авторський код на структурований і перевірюваний намір програми; редактор, компілятор, runtime та інтеграції є окремими етапами одного контрактного toolchain.
 

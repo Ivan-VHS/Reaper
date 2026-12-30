@@ -4,15 +4,16 @@ This document translates the Motion Lab and Botanical Atlas references into a pr
 
 ## Visual direction
 
-The product keeps the Ivan-VHS / AETHER-ANAS semantic identity: blue is navigation and primary action, red is warning / destructive / safety feedback, and neutral surfaces carry the visual atmosphere. Dawn, Sunset and Night change the temperature and depth of surfaces; they do not redefine the meaning of status colors.
+The product follows the Sovereign Interface System: graphite/white structure, gold primary action and focus, and separate semantic status roles. Dark is the first-run default; an accessible light variant preserves the same action and status meanings.
 
 | Profile | Page | Surface | Text | Primary |
 |---|---|---|---|---|
-| Dawn | cool porcelain #F3F6FA | white #FFFFFF | deep navy #10243A | blue #0039A6 |
-| Sunset | warm ivory #F5EFE8 | cream #FFF9F2 | charcoal #322B2A | blue #0039A6 |
-| Night | deep navy #081522 | slate navy #10263B | near-white #EDF4FA | sky blue #73B7FF |
+| Profile | Page | Surface | Text | Primary |
+|---|---|---|---|---|
+| Sovereign Dark | #0A0A0A | #1A1A1A | #FFFFFF | #D4AF37 |
+| Sovereign Light | #FAFAFA | #FFFFFF | #171717 | #D4AF37 |
 
-Red stays reserved for warnings and destructive / safety signals (#B51A10 in light profiles, accessible coral #FF7D78 in Night). Never use red as routine decoration. The legacy Light and Dark preferences remain supported and map to the closest new profile.
+Red #DC2626 is reserved for errors and destructive actions; success, warning and information retain their own semantic tokens. Light and dark modes share the same semantic action and status meanings.
 
 ## Layout and information hierarchy
 
@@ -64,6 +65,6 @@ The native Studio surface now uses a compact, keyboard-first toolbar: New / Open
 
 Typography is deliberately utilitarian. System UI fonts label controls and panes; Cascadia Code remains reserved for source, console output, identifiers and line references. Script/display fonts are not used for IDE section headings. Tree rows and tabs use compact rhythm so more project and diagnostic context remains visible.
 
-The Reaper palette retains its own semantic identity: blue is navigation / primary action, red is error / destructive feedback, and green / amber remain success / warning. The MORA profile is a separate DAK companion appearance: black / white / yellow, with red kept available for real error states. A host-provided \`MORA_THEME_MODE=light|dark\` is honored when the Studio process starts, while a Reaper-specific theme can still be selected explicitly.
+Reaper Studio uses Sovereign as its application identity: gold #D4AF37 for primary action and focus, graphite/white work surfaces, and dedicated success/warning/error/information roles. The accessible light profile preserves the same gold action semantics. `REAPER_UI_THEME=light|dark` and `MORA_THEME_MODE=light|dark` remain compatibility inputs, but both resolve to Sovereign tokens.
 
 Editor syntax colors remain readable but subordinate to source structure. The line-number gutter, caret, selection, diagnostics and focus ring derive from the active semantic palette rather than a hard-coded light gutter or a brand-color override.
