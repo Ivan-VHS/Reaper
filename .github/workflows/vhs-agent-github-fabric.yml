@@ -132,7 +132,7 @@ jobs:
             workflow_run)
               require_action "read.workflow_runs"
               run_name="$(jq -r '.workflow_run.name // ""' <<< "$event_data")"
-              if [[ "$run_name" == "VHS Agent x GitHub Fabric"* ]]; then
+              if [[ "$run_name" == "VHS Agent × GitHub Fabric"* || "$run_name" == "ChatGPT x GitHub Fabric"* ]]; then
                 echo "Assistant workflow run ignored to prevent recursive dispatch."
                 exit 0
               fi
