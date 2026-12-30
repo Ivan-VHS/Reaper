@@ -1,5 +1,6 @@
 #include "assistant_guard.h"
 
+#include <stdint.h>
 #include <string.h>
 
 static int ascii_lower(int value) {
@@ -38,6 +39,34 @@ static int is_value_end(char value) {
     return value == '"' || value == '\'' || value == ',' ||
            value == '}' || value == ']' || value == '\n' ||
            value == '\r' || value == ' ' || value == '\t';
+}
+
+static int ranges_overlap(const void *left,
+                           size_t left_size,
+                           const void *right,
+                           size_t right_size) {
+    uintptr_t left_start;
+    uintptr_t right_start;
+    uintptr_t left_end;
+    uintptr_t right_end;
+
+    if (left_size == 0u || right_size == 0u) {
+        return 0;
+    }
+    if (left == NULL || right == NULL) {
+        return 1;
+    }
+
+    left_start = (uintptr_t)left;
+    right_start = (uintptr_t)right;
+    if ((uintmax_t)left_size > (uintmax_t)(UINTPTR_MAX - left_start) ||
+        (uintmax_t)right_size > (uintmax_t)(UINTPTR_MAX - right_start)) {
+        return 1;
+    }
+
+    left_end = left_start + (uintptr_t)left_size;
+    right_end = right_start + (uintptr_t)right_size;
+    return left_start < right_end && right_start < left_end;
 }
 
 static int append_bytes(char *output,
@@ -88,10 +117,11 @@ static int sensitive_key_at(const char *input,
                             size_t offset,
                             size_t *key_end) {
     static const char *const keys[] = {
-        "authorization", "api_key", "api-key", "openai_api_key",
-        "github_token", "gh_token", "access_token", "refresh_token",
-        "token", "password", "secret", "private_key", "private-key",
-        "gh_app_private_key", "client_secret"
+        "authorization", "api_key", "api-key", "x-api-key", "x_api_key",
+        "openai_api_key", "github_token", "gh_token", "access_token",
+        "refresh_token", "token", "password", "secret", "private_key",
+        "private-key", "gh_app_private_key", "client_secret",
+        "aws_secret_access_key", "aws_session_token", "cookie", "set-cookie"
     };
     size_t key_start = offset;
     size_t index;
@@ -173,12 +203,15 @@ int assistant_guard_sanitize(const char *input,
         output_capacity == 0u) {
         return -1;
     }
+    *output_size = 0u;
     if (input_size > ASSISTANT_GUARD_MAX_INPUT) {
         return -2;
     }
+    if (ranges_overlap(input, input_size, output, output_capacity)) {
+        return -1;
+    }
 
     output[0] = '\0';
-    *output_size = 0u;
 
     while (index < input_size) {
         size_t prefix_size = 0u;
