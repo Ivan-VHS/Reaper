@@ -1,0 +1,22 @@
+@mode flow
+craft left() -> Result<Int, Text> {
+    yield ok(1)
+}
+
+craft right() -> Result<Float, Text> {
+    yield ok(2.5)
+}
+
+craft accept(values: Result<List<Float>, Text>) -> Bool {
+    yield result_is_ok(values)
+}
+
+make pair := zip_ok(left(), right())
+make triple := zip3_ok(left(), right(), right())
+make piped_pair := left() :: zip_ok(right())
+make piped_triple := left() :: zip3_ok(right(), right())
+
+emit accept(pair)
+emit accept(triple)
+emit accept(piped_pair)
+emit accept(piped_triple)

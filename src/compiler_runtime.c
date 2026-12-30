@@ -21,6 +21,12 @@ int rpr_sub_i64(int64_t left, int64_t right, int64_t *output) {
     return 1;
 }
 
+int rpr_neg_i64(int64_t value, int64_t *output) {
+    if (output == NULL || value == INT64_MIN) return 0;
+    *output = -value;
+    return 1;
+}
+
 int rpr_mul_i64(int64_t left, int64_t right, int64_t *output) {
     if (output == NULL) return 0;
     if (left == 0 || right == 0) {

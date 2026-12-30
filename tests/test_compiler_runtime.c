@@ -19,6 +19,16 @@ static void test_add_subtract(void) {
     assert(!rpr_add_i64(1, 1, NULL));
 }
 
+static void test_negate(void) {
+    int64_t result = 19;
+    assert(rpr_neg_i64(42, &result) && result == -42);
+    assert(rpr_neg_i64(0, &result) && result == 0);
+    assert(rpr_neg_i64(INT64_MAX, &result) && result == -INT64_MAX);
+    result = 19;
+    assert(!rpr_neg_i64(INT64_MIN, &result) && result == 19);
+    assert(!rpr_neg_i64(1, NULL));
+}
+
 static void test_multiply(void) {
     int64_t result = 17;
     assert(rpr_mul_i64(-7, 6, &result) && result == -42);
@@ -62,6 +72,7 @@ static void test_floor_division_modulo(void) {
 
 int main(void) {
     test_add_subtract();
+    test_negate();
     test_multiply();
     test_floor_division_modulo();
     test_format_i64();
