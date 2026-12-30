@@ -1,0 +1,68 @@
+import "../studio/spatial_shell_v1.rpr" as shell
+import "../frameworks/ui_spatial_v1.rpr" as spatial
+
+assert(shell["spatial_shell_valid"](), "all spatial shell geometry, materials and lights must be valid")
+assert(shell["SPATIAL_STUDIO_SHELL_SCHEMA"] == "clo-reaper.studio-spatial-shell.v1",
+       "the spatial shell schema is versioned")
+
+make profile := shell["spatial_shell_profile"]()
+assert(profile["product"] == "Clo Reaper Studio", "platform product identity")
+assert(profile["language"] == "Reaper", "the programming language remains Reaper")
+assert(profile["scene_owner"] == "Reaper .rpr", "Reaper source owns scene policy")
+assert(profile["depth_model"] == "beveled-extruded-rounded-mesh", "actual geometry has volume")
+assert(profile["native_render_core"] == "C17 bounded spatial mesh rasterizer",
+       "native renderer ownership is explicit")
+
+make materials := shell["spatial_shell_materials"]()
+assert(size(materials) == 5, "five bounded PBR materials")
+assert(spatial["spatial_ui_material_valid"](materials[3]["pbr"]),
+       "signal gold has a valid PBR material")
+
+make geometry := shell["spatial_shell_geometry"]()
+assert(size(geometry) == 8, "the shell has eight canonical geometry classes")
+assert(spatial["spatial_ui_geometry_valid"](geometry[0][1], geometry[0][2],
+       geometry[0][3], geometry[0][4], geometry[0][5], geometry[0][6]),
+       "the chassis is a valid beveled 3D mesh")
+assert(spatial["spatial_ui_geometry_valid"](geometry[7][1], geometry[7][2],
+       geometry[7][3], geometry[7][4], geometry[7][5], geometry[7][6]),
+       "action islands are valid extrusions")
+
+make lights := shell["spatial_shell_lights"]()
+assert(size(lights) == 3, "three-point key/fill/rim lighting")
+each light in lights {
+    assert(spatial["spatial_ui_light_valid"](light), "every spatial light must validate")
+}
+
+make motion := shell["spatial_shell_motion_profile"](false)
+assert(motion[0] == "OK", "full motion profile validates")
+assert(motion[1]["hover_depth_scale"] == 1.12, "hover increases physical depth")
+assert(motion[1]["pressed_depth_scale"] == 0.72, "press sinks the control")
+assert(motion[1]["continuous_background_motion"] == false,
+       "the background never animates continuously")
+
+make reduced := shell["spatial_shell_motion_profile"](true)
+assert(reduced[0] == "OK", "reduced motion profile validates")
+assert(reduced[1]["hover_duration_ms"] == 0, "reduced motion removes hover spring")
+assert(reduced[1]["pressed_duration_ms"] == 0, "reduced motion removes press spring")
+assert(reduced[1]["pointer_parallax"] == false, "reduced motion removes parallax")
+
+make fallback := shell["spatial_shell_render_policy"](
+    [false, false, false, false, false, false, false, false, false, false],
+    true, 16000
+)
+assert(fallback[0] == "OK", "software/native fallback remains valid")
+assert(fallback[1]["fallback"] == "native-opaque-high-contrast",
+       "unsupported hardware uses the safe fallback")
+assert(fallback[1]["reduced_motion"] == true, "fallback keeps accessibility policy")
+
+make accelerated := shell["spatial_shell_render_policy"](
+    [true, true, true, false, true, true, true, true, true, true],
+    false, 8000
+)
+assert(accelerated[0] == "OK", "capability-gated spatial path validates")
+assert(accelerated[1]["spatial_plan"][2] == "vulkan-1.3-pbr",
+       "full capabilities admit the Vulkan PBR render plan")
+assert(accelerated[1]["spatial_plan"][3] == "variance-shadow-map",
+       "VSM is selected when ray-tracing is not qualified")
+
+emit "CLO_REAPER_SPATIAL_STUDIO_SHELL_V1:PASS"
