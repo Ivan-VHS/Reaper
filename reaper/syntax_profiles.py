@@ -152,8 +152,7 @@ CLASSIC_KEYWORD_ALIASES = {
     "raise": "throw", "fail": "throw",
 }
 
-# The Russian MOST profile uses the canonical Russian alias table shared by
-# the .rpr language profile; keep the explicit public name used by the lexer.
+# The Russian MOST surface keeps the established Russian alias spellings.
 MOST_RU_KEYWORD_ALIASES = REAPER_KEYWORD_ALIASES
 
 MOST_UK_KEYWORD_ALIASES = {
@@ -417,7 +416,7 @@ register_syntax_profile(SyntaxProfile(
     "Flow-first Reaper syntax, including canonical pipeline expressions.",
 ))
 register_syntax_profile(SyntaxProfile(
-    "most-ru", "0.4.0", (".most",), REAPER_KEYWORD_ALIASES,
+    "most-ru", "0.3.0", (".most",), MOST_RU_KEYWORD_ALIASES,
     "Russian MOST surface vocabulary mapped to canonical Reaper tokens.",
     unicode_identifiers=True,
 ))

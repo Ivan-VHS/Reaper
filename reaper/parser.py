@@ -8,7 +8,7 @@ from typing import Any
 from .errors import FAILURE_KINDS, ParseError
 from .morph import MORPH_ROLES
 from .lexer import Token, tokenize
-from .source import SourceBuffer, SourceSpan
+from .source import SourceBuffer, SourceSpan, Span
 from .source_profile import localize_parse_message, span_for_token
 from .mood import build_mood_profile, is_mood_modifier
 
@@ -33,7 +33,18 @@ class Node:
 
     @property
     def span(self) -> SourceSpan | None:
-        return self._span_override
+        if self._span_override is not None:
+            return self._span_override
+        spans: list[SourceSpan | None] = [
+            getattr(self.start_token or self.token, "span", None)
+        ]
+        if self.children:
+            spans.extend(
+                child.span for child in self.children
+                if isinstance(child, Node)
+            )
+        spans.append(getattr(self.end_token, "span", None))
+        return Span.cover(*spans)
 
     @span.setter
     def span(self, value: SourceSpan | None) -> None:
@@ -75,10 +86,6 @@ def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
     )
 
 
-# Bound recursive descent before Python's own recursion limit is reached.
-MAX_EXPRESSION_DEPTH = 256
-MAX_BLOCK_DEPTH = 256
-
 _PRECEDENCE = {
     "::": 1,
     "OR": 2,
@@ -90,7 +97,6 @@ _PRECEDENCE = {
     "*": 7, "/": 7, "//": 7, "%": 7,
     "**": 8,
 }
-
 
 class Parser:
     def __init__(

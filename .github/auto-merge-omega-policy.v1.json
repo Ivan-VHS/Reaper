@@ -14,11 +14,10 @@
   "required_workflows": [
     "Reaper CI",
     "Reaper Native C",
-    "CodeQL Security Analysis",
+    "Architecture Contract",
     "Unified BAV security gate",
-    "Repository completeness contract",
-    "Secret history scan",
-    "Fast Feedback Quality Gate",
+    "CodeQL Security Analysis",
+    "Quality, Repeatability and Native Contract",
     "Orchestration Contract"
   ],
   "require_copilot_approval": true
