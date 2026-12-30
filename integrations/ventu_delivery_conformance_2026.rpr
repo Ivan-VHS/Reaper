@@ -32,7 +32,7 @@ export craft delivery_profile_valid(profile) {
 }
 
 export craft delivery_evidence_valid(evidence) {
-    when kind(evidence) != "list" or size(evidence) != 27 { yield false }
+    when kind(evidence) != "list" or size(evidence) != 28 { yield false }
     when evidence[0] != "ventu.delivery-evidence.v1" or evidence[1] != 1 { yield false }
     when kind(evidence[2]) != "text" or
          kind(evidence[3]) != "number" or
@@ -58,7 +58,8 @@ export craft delivery_evidence_valid(evidence) {
          kind(evidence[23]) != "boolean" or
          kind(evidence[24]) != "number" or
          kind(evidence[25]) != "boolean" or
-         kind(evidence[26]) != "text" {
+         kind(evidence[26]) != "text" or
+         kind(evidence[27]) != "text" {
         yield false
     }
     when not contains(["one_shot", "loop", "stem"], evidence[2]) { yield false }
@@ -79,6 +80,7 @@ export craft delivery_evidence_valid(evidence) {
     ], evidence[22]) { yield false }
     when evidence[24] < 0 or evidence[24] > 1 { yield false }
     when not contains(["universal", "splice_sounds"], evidence[26]) { yield false }
+    when evidence[27] != "wav" { yield false }
     yield true
 }
 
