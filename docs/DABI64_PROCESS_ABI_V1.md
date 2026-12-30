@@ -1,23 +1,34 @@
 # DABI64 Process ABI v1
 
-**Status:** fixed x86-64 syscall register-frame contract and validators implemented in Reaper. DAK syscall entry, ring-3 transition, process switching and kernel-enforced isolation are not yet implemented.
+**Status:** transport-neutral 160-byte x86-64 process-frame contract and validators implemented in Reaper. DAK's integration branch adds a single-shot Ring 3 bootstrap using INT 0x80/iretq; exact-head BIOS/UEFI QEMU qualification is pending. General process switching, preemption and kernel-enforced multi-process isolation remain incomplete.
 
 ## Purpose and boundary
 
-DABI64 Process ABI v1 defines the user-to-kernel syscall convention and a kernel-owned snapshot of the register state. The snapshot is not supplied by user memory and contains no user-provided capability mask, PID, kernel pointer or authority token.
+DABI64 Process ABI v1 defines a transport-neutral, kernel-owned snapshot of x86-64 user process state. Architecture-specific entry stubs convert their hardware state into this canonical 160-byte frame. The snapshot is not supplied by user memory and contains no user-provided capability mask, PID, kernel pointer or authority token.
 
 Reaper's System Runtime operation catalogue supplies stable operation IDs and capability requirements. The kernel derives process identity, address-space ownership, handle tables and capability grants from trusted task state, then dispatches only an operation admitted by the current process.
 
-## Register convention
+## Register convention and architecture transports
+
+The canonical frame below is independent of the instruction used to enter the kernel. DABI64 v1 currently defines these two transport profiles separately:
+
+### Interrupt-gate transport (the current Duck bootstrap)
+
+- User code invokes the DPL3 IDT vector 0x80 with INT.
+- The CPU pushes the privilege-return frame: RIP, CS, RFLAGS, RSP and SS.
+- The assembly stub saves the general registers and converts this hardware layout into the canonical DABI64 frame.
+- The dispatcher returns through IRETQ using the validated hardware frame.
+- The current Duck first-process bootstrap uses this profile. Interrupts remain disabled in that single-shot smoke process until a qualified timer/IRQ path exists.
+
+### SYSCALL transport (a separate future adapter)
 
 - RAX: Reaper System operation ID.
 - RDI, RSI, RDX, R10, R8, R9: six 64-bit arguments, in that order.
-- RCX and R11: architecturally overwritten by SYSCALL with the return RIP and user RFLAGS; original caller values are volatile and are not preserved.
-- RAX: result on return; errors use the DABI64 status convention defined by the kernel host.
-- User RIP is captured from RCX and user RFLAGS from R11 by the architecture entry stub.
-- User RSP must be saved before switching to the per-CPU kernel stack.
+- SYSCALL overwrites RCX with the return RIP and R11 with user RFLAGS; original caller values in those registers are volatile.
+- The entry adapter must save user RSP before switching to a trusted per-CPU kernel stack. A configured GS/per-CPU entry protocol, STAR/LSTAR/FMASK setup and a safe SWAPGS policy are required before enabling this transport.
+- The return adapter validates the canonical state and uses SYSRETQ only when its selector and address preconditions are met; otherwise it must use a safe IRETQ path.
 
-The kernel entry stub must not call C or dereference user pointers until it has switched to a trusted kernel stack and saved the complete register state.
+Both transports put the operation ID in canonical RAX and return the result/status in RAX. An architecture adapter must not pretend that an INT hardware frame and a SYSCALL register frame have the same physical stack layout. The kernel must not call C or dereference user pointers until it has saved all volatile state and switched to a trusted kernel stack.
 
 ## Kernel-owned frame v1
 
@@ -46,7 +57,7 @@ The C representation is exactly 160 bytes:
 | 144 | 8 | user CS |
 | 152 | 8 | user SS |
 
-v1 uses fixed user selectors CS=0x23 and SS=0x1b. User RIP and RSP must lie in the lower canonical half; RSP must be 8-byte aligned. A syscall may occur with RSP at 8 modulo 16 under the ordinary x86-64 function-entry convention, so the kernel must not impose a 16-byte boundary here. RFLAGS bit 1 must be set and IOPL, NT and VM must remain clear.
+v1 uses fixed user selectors CS=0x23 and SS=0x1b. User RIP and RSP must lie in the lower canonical half; RSP must be 8-byte aligned. An entry may occur with RSP at 8 modulo 16 under the ordinary x86-64 function-entry convention, so the kernel must not impose a 16-byte boundary here. RFLAGS bit 1 must be set; IOPL, NT and VM must remain clear. A particular bootstrap profile may enforce stricter IF policy while interrupt routing is unavailable.
 
 ## User memory
 
@@ -56,10 +67,11 @@ Every syscall operation must validate its own argument lengths, access direction
 
 ## Implementation gates
 
-1. DAK provides an owned GDT/TSS, per-CPU kernel stack and user-return path.
-2. A syscall entry stub preserves all registers, switches stacks before calling C and validates the return state before SYSRET.
-3. The task model supplies PID, address space, handle table and capability grants from kernel-owned state.
-4. The dispatcher validates operation-specific payloads, quotas, cancellation and status mapping.
-5. QEMU tests enter ring 3, exercise valid calls, reject malformed state and prove that kernel addresses and ungranted operations are inaccessible.
+1. DAK provides an owned GDT/TSS, trusted kernel stack and user-return path.
+2. The INT 0x80/IRETQ bootstrap path preserves the hardware frame and passes a Ring 3 write/exit smoke test.
+3. A separate SYSCALL/SYSRET adapter is implemented only after per-CPU entry-stack, MSR and SWAPGS policy is tested.
+4. The task model supplies PID, address space, handle table and capability grants from kernel-owned state.
+5. The dispatcher validates production System operation IDs, operation-specific payloads, quotas, cancellation and status mapping.
+6. QEMU tests enter ring 3, exercise valid calls, reject malformed state and prove that kernel addresses and ungranted operations are inaccessible.
 
-This Reaper contract is not evidence that any of those DAK kernel gates are complete.
+The current bootstrap's local console.write/process.exit IDs are not aliases for Reaper System operation IDs. The first-process smoke path does not yet prove that the production Reaper System catalogue is dispatched by the kernel.
