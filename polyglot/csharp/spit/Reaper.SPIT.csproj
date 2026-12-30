@@ -21,6 +21,6 @@
     <PackageReleaseNotes>Project Compass, Impact Radar and Atomic State Weave package refresh.</PackageReleaseNotes>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="../../docs/SPIT_NUGET_README.md" Pack="true" PackagePath="README.md" />
+    <None Include="../../../docs/SPIT_NUGET_README.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
 </Project>
