@@ -7,7 +7,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>Reaper.SPIT</AssemblyName>
     <RootNamespace>Reaper.SPIT</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <PackageId>Reaper.SPIT</PackageId>
     <Title>.SPIT — Project Compass &amp; Impact Radar</Title>
     <Authors>Ivan-VHS</Authors>
@@ -18,7 +18,7 @@
     <RepositoryUrl>https://github.com/Ivan-VHS/Reaper</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>Initial public packaging of Project Compass, Impact Radar and Atomic State Weave.</PackageReleaseNotes>
+    <PackageReleaseNotes>Project Compass, Impact Radar and Atomic State Weave package refresh.</PackageReleaseNotes>
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../docs/SPIT_NUGET_README.md" Pack="true" PackagePath="README.md" />
