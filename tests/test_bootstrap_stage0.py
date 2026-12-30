@@ -1,56 +1,62 @@
 from __future__ import annotations
 
+import io
 import subprocess
 import sys
-import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
+
+from reaper.cli import build_parser
+from reaper.parser import parse
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-class BootstrapStage0SmokeTests(unittest.TestCase):
-    def test_function_loop_list_import_and_emit_work_together(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="reaper-stage0-") as folder:
-            project = Path(folder)
-            helper = project / "helper.rpr"
-            source = project / "main.rpr"
+class BootstrapStage0RegressionTests(unittest.TestCase):
+    def test_operator_flags_are_registered_once_and_are_mutually_exclusive(self) -> None:
+        parser = build_parser()
 
-            helper.write_text(
-                "export craft double(value) {\n"
-                "    yield value * 2\n"
-                "}\n",
-                encoding="utf-8",
-            )
-            source.write_text(
-                'import "helper.rpr" as helper\n'
-                "make values := [1, 2, 3]\n"
-                "vary index := 0\n"
-                "vary total := 0\n"
-                "loop while index < size(values) {\n"
-                '    change total := total + helper["double"](values[index])\n'
-                "    change index := index + 1\n"
-                "}\n"
-                "emit total\n",
-                encoding="utf-8",
-            )
+        self.assertTrue(parser.parse_args(["--operators"]).operators)
+        self.assertTrue(parser.parse_args(["--operators-json"]).operators_json)
 
-            result = subprocess.run(
-                [sys.executable, "-m", "reaper", str(source)],
-                cwd=ROOT,
-                capture_output=True,
-                text=True,
-                check=False,
-                timeout=30,
-            )
+        with redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as raised:
+                parser.parse_args(["--operators", "--operators-json"])
+        self.assertEqual(raised.exception.code, 2)
 
-            self.assertEqual(
-                result.returncode,
-                0,
-                msg=f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}",
-            )
-            self.assertEqual(result.stdout.strip(), "12")
+    def test_function_and_control_flow_blocks_use_the_shared_block_parser(self) -> None:
+        source = """
+craft count_to(limit) {
+    vary total := 0
+    loop while total < limit {
+        change total := total + 1
+    }
+    yield total
+}
+"""
+        tree = parse(source)
+        function = tree.children[0]
+        self.assertEqual(function.kind, "function")
+        self.assertEqual(function.children[0].kind, "block")
+        self.assertEqual(function.children[0].children[1].kind, "while")
+
+    def test_selfhost_compiler_pipeline_runs_and_emits_golden_markers(self) -> None:
+        result = subprocess.run(
+            [sys.executable, "-m", "reaper", "selfhost/compiler_pipeline.rpr"],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(
+            result.returncode,
+            0,
+            msg=f"self-hosted compiler pipeline failed:\n{result.stdout}\n{result.stderr}",
+        )
+        self.assertIn("SELFHOST_COMPILER_PIPELINE_OK", result.stdout)
+        self.assertIn("SELFHOST_COMPILER_CFG_C17_OK", result.stdout)
 
 
 if __name__ == "__main__":
