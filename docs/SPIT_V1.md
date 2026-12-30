@@ -165,6 +165,33 @@ The package-free smoke suite covers deterministic graph identity, transaction co
 
 The GitHub Actions workflow is configured to run these checks on Linux, Windows and macOS with the .NET 10 SDK.
 
+
+## 11. Official .NET distribution
+
+.SPIT is distributed as two NuGet packages, the standard package feed used by the .NET CLI:
+
+- `Reaper.SPIT` exposes the `Reaper.SPIT` C# library API.
+- `Reaper.SPIT.Tool` installs the `spit` cross-platform .NET global command.
+
+Install the library into an application:
+
+~~~sh
+dotnet add package Reaper.SPIT --version 0.1.0
+~~~
+
+Install the global tool:
+
+~~~sh
+dotnet tool install --global Reaper.SPIT.Tool --version 0.1.0
+spit doctor .
+spit impact . src/Core/Core.csproj
+spit plan .
+~~~
+
+Both packages target .NET 10 and carry the repository's Apache-2.0 license. The global tool depends on the library package rather than embedding a separate copy of the runtime.
+
+The repository builds both packages in CI. Publishing is gated by a `spit-v<version>` Git tag and the GitHub Actions secret `NUGET_API_KEY`; see [SPIT NuGet distribution](SPIT_NUGET.md). A tag does not bypass NuGet.org package-ID ownership, validation or acceptance. The source repository and CI workflow prepare a public release but do not impersonate a Microsoft-maintained C# component or modify the C# compiler.
+
 ## 10. Maturity and exclusions
 
 The current implementation is a usable static project-inspection and planning slice, not a universal .NET IDE or MSBuild replacement.
