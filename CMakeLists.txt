@@ -2,6 +2,10 @@ cmake_minimum_required(VERSION 3.16)
 
 project(Reaper VERSION 0.2.0 LANGUAGES C)
 
+if(WIN32)
+    enable_language(RC)
+endif()
+
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
