@@ -183,8 +183,25 @@ export craft axiom_verifier_report_valid(report) {
     when report.valid and kind(report.true_peak_dbtp) != "number" {
         yield false
     }
+    when kind(report.true_peak_dbtp) == "number" and
+         report.true_peak_dbtp > report.true_peak_ceiling_dbtp + 0.01 and
+         report.compliant {
+        yield false
+    }
     when kind(report.target_integrated_lufs) == "number" and
          kind(report.integrated_lufs) == "nothing" and report.compliant {
+        yield false
+    }
+    when kind(report.target_integrated_lufs) == "number" and
+         kind(report.integrated_lufs) == "number" and report.compliant and
+         (report.integrated_lufs - report.target_integrated_lufs > report.loudness_tolerance_lu or
+          report.target_integrated_lufs - report.integrated_lufs > report.loudness_tolerance_lu) {
+        yield false
+    }
+    when report.profile == "axiom.spotify-streaming-master.v1" and
+         (kind(report.target_integrated_lufs) != "number" or
+          report.target_integrated_lufs != -14 or
+          report.true_peak_ceiling_dbtp > -1) {
         yield false
     }
     when not report.valid and report.compliant {
