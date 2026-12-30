@@ -1,0 +1,4 @@
+# Stable row shape used by the Atlas project view model.
+export craft atlas_module(path, import_count, effect_count, is_valid) {
+    yield [path, import_count, effect_count, is_valid]
+}

@@ -1,522 +1,260 @@
-"""Generate a self-contained visual atlas for a checked Reaper project.
+"""Offline HTML projection for a statically checked Reaper project."""
 
-The atlas is a presentation layer over the existing project checker. It never
-executes project code, invokes a compiler, or claims that unrun stages passed.
-"""
 from __future__ import annotations
 
-import argparse
-from collections import deque
 import html
 import json
+import os
 from pathlib import Path
-import webbrowser
 from typing import Any
 
-from .project_cli import REPORT_SCHEMA, ProjectCheckError, check_project
-
-ATLAS_SCHEMA = "reaper.project-atlas/v1"
-_NOT_RUN = "not_run"
+ATLAS_SCHEMA = "reaper.project-atlas.v1"
 
 
-def _escape(value: Any) -> str:
-    return html.escape(str(value), quote=True)
-
-
-def _pipeline(check: dict[str, Any], modules: list[dict[str, Any]]) -> list[dict[str, str]]:
-    entrypoints = check.get("entrypoints", [])
-    graph_ok = bool(modules) and all(item.get("error") is None for item in entrypoints)
-    types_ok = bool(modules) and all(item.get("ok", False) for item in modules)
-    denied = set(check.get("denied_effects", []))
-    used = set(check.get("effect_closure", []))
-    effects_status = (
-        "blocked" if denied & used
-        else "passed" if graph_ok and types_ok
-        else _NOT_RUN
-    )
-    return [
-        {"id": "manifest", "label": "Project manifest", "status": "passed"},
-        {
-            "id": "imports",
-            "label": "Import graph",
-            "status": "passed" if graph_ok else "failed",
-        },
-        {
-            "id": "types",
-            "label": "Syntax & static analysis",
-            "status": "passed" if types_ok else "failed",
-        },
-        {
-            "id": "effects",
-            "label": "Effect policy",
-            "status": effects_status,
-        },
-        {"id": "backend", "label": "Native backend", "status": _NOT_RUN},
-        {"id": "tests", "label": "Conformance tests", "status": _NOT_RUN},
-        {"id": "runtime", "label": "Runtime execution", "status": _NOT_RUN},
-    ]
-
-
-def build_atlas(manifest_path: str | Path) -> dict[str, Any]:
-    """Build a JSON-serializable atlas from the authoritative static checker."""
-    check = check_project(manifest_path)
-    entrypoints = sorted(
-        item["entrypoint"] for item in check.get("entrypoints", [])
-        if isinstance(item.get("entrypoint"), str)
-    )
-    modules = []
-    for path, record in sorted(check.get("modules", {}).items()):
-        modules.append({
+def _module_rows(report: dict[str, Any]) -> list[dict[str, Any]]:
+    rows = report.get("modules", [])
+    if not isinstance(rows, list):
+        raise ValueError("project report modules field must be an array")
+    result: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("project report contains a malformed module row")
+        path = row.get("path")
+        imports = row.get("imports", [])
+        effects = row.get("local_effects", [])
+        size_bytes = row.get("size_bytes", 0)
+        if not isinstance(path, str) or not path or path in seen:
+            raise ValueError("project report contains an invalid or duplicate module path")
+        if not isinstance(imports, list) or any(not isinstance(x, str) for x in imports):
+            raise ValueError(f"module {path!r} has an invalid imports list")
+        if not isinstance(effects, list) or any(not isinstance(x, str) for x in effects):
+            raise ValueError(f"module {path!r} has an invalid effects list")
+        if type(size_bytes) is not int or size_bytes < 0:
+            raise ValueError(f"module {path!r} has an invalid size")
+        seen.add(path)
+        result.append({
             "path": path,
-            "source_sha256": record.get("source_sha256"),
-            "size_bytes": record.get("size_bytes", 0),
-            "local_effects": sorted(record.get("local_effects", [])),
-            "imports": sorted(record.get("imports", [])),
-            "ok": bool(record.get("ok", False)),
-            "entrypoint": path in entrypoints,
+            "imports": sorted(set(imports)),
+            "local_effects": sorted(set(effects)),
+            "size_bytes": size_bytes,
+            "source_sha256": row.get("source_sha256"),
+            "ok": row.get("ok") is True,
+            "entrypoint": row.get("entrypoint") is True,
         })
-
-    edges = sorted(
-        (
-            {"from": edge["from"], "to": edge["to"]}
-            for edge in check.get("edges", [])
-            if isinstance(edge, dict)
-            and isinstance(edge.get("from"), str)
-            and isinstance(edge.get("to"), str)
-        ),
-        key=lambda item: (item["from"], item["to"]),
-    )
-    atlas = {
-        "schema": ATLAS_SCHEMA,
-        "report_schema": REPORT_SCHEMA,
-        "project": check.get("project", Path(manifest_path).parent.name),
-        "manifest": check.get("manifest", str(manifest_path)),
-        "status": "check_passed" if check.get("ok") else "issues",
-        "check": {
-            "ok": bool(check.get("ok")),
-            "module_count": int(check.get("module_count", len(modules))),
-            "total_source_bytes": int(check.get("total_source_bytes", 0)),
-            "effect_closure": sorted(check.get("effect_closure", [])),
-            "denied_effects": sorted(check.get("denied_effects", [])),
-            "graph_sha256": check.get("graph_sha256"),
-        },
-        "entrypoints": entrypoints,
-        "modules": modules,
-        "edges": edges,
-        "pipeline": _pipeline(check, modules),
-        "errors": list(check.get("errors", [])),
-    }
-    return atlas
+    known = {row["path"] for row in result}
+    for row in result:
+        missing = sorted(set(row["imports"]) - known)
+        if missing:
+            raise ValueError(
+                f"module {row['path']!r} references missing graph node(s): {', '.join(missing)}"
+            )
+    return sorted(result, key=lambda row: row["path"])
 
 
-def failed_atlas(manifest_path: str | Path, message: str) -> dict[str, Any]:
-    """Represent a manifest-level failure without fabricating project data."""
+def build_atlas_model(report: dict[str, Any]) -> dict[str, Any]:
+    """Normalize a project-check report into the stable Atlas view model."""
+    if report.get("schema") != "reaper.project-check-report/v1":
+        raise ValueError("unsupported project-check report schema")
+    errors = report.get("errors", [])
+    entries = report.get("entrypoints", [])
+    effects = report.get("effect_closure", [])
+    denied = report.get("denied_effects", [])
+    if not isinstance(errors, list) or any(not isinstance(x, str) for x in errors):
+        raise ValueError("project report contains an invalid errors list")
+    if not isinstance(entries, list):
+        raise ValueError("project report entrypoints field must be an array")
+    if not isinstance(effects, list) or any(not isinstance(x, str) for x in effects):
+        raise ValueError("project report contains an invalid effect closure")
+    if not isinstance(denied, list) or any(not isinstance(x, str) for x in denied):
+        raise ValueError("project report contains an invalid denied-effects list")
+    modules = _module_rows(report)
+    ok = report.get("ok") is True and not errors
     return {
         "schema": ATLAS_SCHEMA,
-        "report_schema": REPORT_SCHEMA,
-        "project": Path(manifest_path).expanduser().parent.name,
-        "manifest": str(Path(manifest_path).expanduser()),
-        "status": "invalid",
-        "check": {
-            "ok": False,
-            "module_count": 0,
-            "total_source_bytes": 0,
-            "effect_closure": [],
-            "denied_effects": [],
-            "graph_sha256": None,
-        },
-        "entrypoints": [],
-        "modules": [],
-        "edges": [],
-        "pipeline": [
-            {"id": "manifest", "label": "Project manifest", "status": "failed"},
-            {"id": "imports", "label": "Import graph", "status": _NOT_RUN},
-            {"id": "types", "label": "Syntax & static analysis", "status": _NOT_RUN},
-            {"id": "effects", "label": "Effect policy", "status": _NOT_RUN},
-            {"id": "backend", "label": "Native backend", "status": _NOT_RUN},
-            {"id": "tests", "label": "Conformance tests", "status": _NOT_RUN},
-            {"id": "runtime", "label": "Runtime execution", "status": _NOT_RUN},
-        ],
-        "errors": [message],
+        "project": str(report.get("project", "Reaper Project")),
+        "state": "READY" if ok else "ATTENTION",
+        "ok": ok,
+        "entrypoints": entries,
+        "modules": modules,
+        "module_count": len(modules),
+        "entrypoint_count": len(entries),
+        "total_source_bytes": report.get("total_source_bytes", 0),
+        "effect_closure": sorted(set(effects)),
+        "denied_effects": sorted(set(denied)),
+        "graph_sha256": report.get("graph_sha256"),
+        "errors": errors,
     }
 
 
-def _graph_svg(atlas: dict[str, Any]) -> str:
-    nodes = atlas.get("modules", [])
-    edges = atlas.get("edges", [])
-    if not nodes:
-        return (
-            '<div class="empty-graph">No resolved modules to draw. '
-            'The manifest may be invalid or the import scan may have failed.</div>'
+def render_atlas_html(model: dict[str, Any]) -> str:
+    """Render a self-contained dashboard with no remote assets or requests."""
+    title = html.escape(str(model.get("project", "Reaper Project")), quote=True)
+    payload = json.dumps(model, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    payload = payload.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
+    modules = model.get("modules", [])
+    cards = []
+    for index, row in enumerate(modules):
+        search_text = " ".join([row["path"], *row["imports"], *row["local_effects"]]).lower()
+        cards.append(
+            '<button type="button" class="module" data-index="' + str(index) +
+            '" data-search="' + html.escape(search_text, quote=True) +
+            '" data-state="' + ("clean" if row["ok"] else "issues") +
+            '" data-entrypoint="' + ("yes" if row["entrypoint"] else "no") + '">' +
+            '<span><strong>' + html.escape(row["path"]) + '</strong>' +
+            '<small>' + str(len(row["imports"])) + ' imports · ' +
+            format(row["size_bytes"], ",") + ' bytes · ' +
+            ("entrypoint" if row["entrypoint"] else "dependency") + '</small></span>' +
+            '<em class="' + ("clean" if row["ok"] else "issues") + '">' +
+            ("CLEAN" if row["ok"] else "ISSUES") + '</em></button>'
         )
-
-    entrypoints = set(atlas.get("entrypoints", []))
-    by_path = {item["path"]: item for item in nodes}
-    adjacency: dict[str, list[str]] = {path: [] for path in by_path}
-    for edge in edges:
-        source, target = edge["from"], edge["to"]
-        if source in by_path and target in by_path:
-            adjacency[source].append(target)
-
-    distance: dict[str, int] = {}
-    queue: deque[str] = deque()
-    for path in sorted(entrypoints):
-        if path in by_path and path not in distance:
-            distance[path] = 0
-            queue.append(path)
-    while queue:
-        source = queue.popleft()
-        for target in sorted(adjacency.get(source, [])):
-            if target not in distance:
-                distance[target] = distance[source] + 1
-                queue.append(target)
-
-    for path in sorted(by_path):
-        if path not in distance:
-            distance[path] = 0
-
-    layers: dict[int, list[str]] = {}
-    for path, depth in distance.items():
-        layers.setdefault(depth, []).append(path)
-    for paths in layers.values():
-        paths.sort()
-
-    node_width = 232
-    node_height = 72
-    x_gap = 310
-    y_gap = 106
-    margin_x = 28
-    margin_y = 30
-    positions: dict[str, tuple[int, int]] = {}
-    for depth in sorted(layers):
-        for row, path in enumerate(layers[depth]):
-            positions[path] = (margin_x + depth * x_gap, margin_y + row * y_gap)
-
-    width = max(x + node_width for x, _ in positions.values()) + margin_x
-    height = max(y + node_height for _, y in positions.values()) + margin_y
-    chunks = [
-        f'<svg class="graph-svg" viewBox="0 0 {width} {height}" role="img" '
-        'aria-label="Reaper module import graph">',
-        '<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" '
-        'orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#777"/></marker></defs>',
-    ]
-
-    for edge in edges:
-        source, target = edge["from"], edge["to"]
-        if source not in positions or target not in positions:
-            continue
-        sx, sy = positions[source]
-        tx, ty = positions[target]
-        start_x, start_y = sx + node_width, sy + node_height // 2
-        end_x, end_y = tx, ty + node_height // 2
-        if end_x > start_x + 12:
-            mid_x = (start_x + end_x) // 2
-            path_data = (
-                f"M {start_x} {start_y} C {mid_x} {start_y}, "
-                f"{mid_x} {end_y}, {end_x} {end_y}"
-            )
-        else:
-            bend_x = start_x + 22
-            path_data = (
-                f"M {start_x} {start_y} H {bend_x} V {end_y} H {end_x}"
-            )
-        chunks.append(
-            f'<path class="edge" d="{path_data}" marker-end="url(#arrow)"/>'
-        )
-
-    for path in sorted(by_path):
-        x, y = positions[path]
-        item = by_path[path]
-        entry = bool(item.get("entrypoint"))
-        ok = bool(item.get("ok"))
-        classes = "node entry" if entry else "node"
-        if not ok:
-            classes += " failed"
-        label = path
-        if len(label) > 30:
-            label = "…" + label[-29:]
-        subtitle = (
-            f'{len(item.get("imports", []))} imports · '
-            f'{len(item.get("local_effects", []))} local effects'
-        )
-        chunks.extend([
-            f'<g class="{classes}"><title>{_escape(path)}</title>',
-            f'<rect x="{x}" y="{y}" width="{node_width}" height="{node_height}" rx="13"/>',
-            f'<text class="node-title" x="{x + 15}" y="{y + 29}">{_escape(label)}</text>',
-            f'<text class="node-subtitle" x="{x + 15}" y="{y + 51}">{_escape(subtitle)}</text>',
-            '</g>',
-        ])
-    chunks.append("</svg>")
-    return "".join(chunks)
-
-
-def render_atlas_html(atlas: dict[str, Any]) -> str:
-    """Render a self-contained, network-free HTML dashboard."""
-    check = atlas["check"]
-    project = _escape(atlas.get("project", "Reaper project"))
-    status = atlas.get("status", "issues")
-    status_label = "CHECK PASSED" if status == "check_passed" else (
-        "MANIFEST INVALID" if status == "invalid" else "CHECK HAS ISSUES"
-    )
-    status_class = "good" if status == "check_passed" else "bad"
-    bytes_label = f'{check.get("total_source_bytes", 0):,}'.replace(",", " ")
-    digest = check.get("graph_sha256") or "not available"
-
-    stats = [
-        ("Modules", check.get("module_count", 0)),
-        ("Entrypoints", len(atlas.get("entrypoints", []))),
-        ("Source bytes", bytes_label),
-        ("Import edges", len(atlas.get("edges", []))),
-    ]
-    stat_html = "".join(
-        f'<article class="stat"><span>{_escape(label)}</span>'
-        f'<strong>{_escape(value)}</strong></article>'
-        for label, value in stats
-    )
-
-    stages = []
-    for stage in atlas.get("pipeline", []):
-        state = stage.get("status", _NOT_RUN)
-        state_label = {
-            "passed": "VERIFIED",
-            "failed": "FAILED",
-            "blocked": "BLOCKED",
-            _NOT_RUN: "NOT RUN",
-        }.get(state, state.upper())
-        stages.append(
-            f'<div class="stage"><span class="stage-dot { _escape(state) }"></span>'
-            f'<div><strong>{_escape(stage.get("label", ""))}</strong>'
-            f'<small>{_escape(state_label)}</small></div></div>'
-        )
-
-    module_cards = []
-    for item in atlas.get("modules", []):
-        state = "PASS" if item.get("ok") else "ISSUES"
-        flags = []
-        if item.get("entrypoint"):
-            flags.append('<span class="pill accent">ENTRY</span>')
-        flags.append(
-            f'<span class="pill {"good" if item.get("ok") else "bad"}">{state}</span>'
-        )
-        local_effects = ", ".join(item.get("local_effects", [])) or "none"
-        imports = item.get("imports", [])
-        import_label = ", ".join(imports) if imports else "no imports"
-        digest_short = (item.get("source_sha256") or "—")[:16]
-        module_cards.append(
-            '<article class="module-card">'
-            f'<div class="module-top"><strong>{_escape(item.get("path"))}</strong>'
-            f'<div>{"".join(flags)}</div></div>'
-            f'<p>{len(imports)} imports · {_escape(item.get("size_bytes", 0))} bytes</p>'
-            f'<p class="muted">Effects: {_escape(local_effects)}</p>'
-            f'<p class="muted">Imports: {_escape(import_label)}</p>'
-            f'<code>sha256 · {_escape(digest_short)}…</code>'
-            '</article>'
-        )
-
-    errors = atlas.get("errors", [])
-    error_html = (
-        '<div class="issue-list">' + "".join(
-            f'<div class="issue">{_escape(message)}</div>' for message in errors
-        ) + '</div>'
-        if errors else '<div class="clean-state">No project-check issues reported.</div>'
-    )
-    effects = check.get("effect_closure", [])
-    denied = check.get("denied_effects", [])
-    effect_html = (
-        "".join(f'<span class="pill">{_escape(effect)}</span>' for effect in effects)
-        if effects else '<span class="muted">No effects reported</span>'
-    )
-    denied_html = (
-        "".join(f'<span class="pill bad">{_escape(effect)}</span>' for effect in denied)
-        if denied else '<span class="muted">No denied effects configured</span>'
-    )
-
+    if not cards:
+        cards.append('<p class="empty">No module records were returned.</p>')
+    effects = "".join('<span class="chip">' + html.escape(x) + '</span>' for x in model["effect_closure"])
+    if not effects:
+        effects = '<p class="empty">No effects observed in the checked import closure.</p>'
+    errors = "".join('<p class="error">' + html.escape(x) + '</p>' for x in model["errors"])
+    if not errors:
+        errors = '<p class="empty">No project-check errors.</p>'
+    state = model["state"]
+    fingerprint = html.escape(str(model.get("graph_sha256") or "unavailable")[:16])
     return f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Reaper Atlas — {project}</title>
+<meta name="description" content="Offline dependency atlas for a checked Reaper project">
+<title>Reaper Atlas · {title}</title>
 <style>
-:root{{--bg:#0b0b0b;--panel:#141414;--panel-2:#1b1b1b;--line:#303030;
---text:#f5f5f2;--muted:#a2a29c;--accent:#f4d321;--green:#91d5a5;
---red:#ff9b91;--grey:#777;}}
-*{{box-sizing:border-box}}
-body{{margin:0;background:var(--bg);color:var(--text);font:14px/1.5
-Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}}
-main{{max-width:1440px;margin:0 auto;padding:34px 26px 64px}}
-header{{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;
-border-bottom:1px solid var(--line);padding-bottom:24px}}
-.eyebrow{{color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.18em;
-text-transform:uppercase}}
-h1{{font-size:clamp(32px,5vw,58px);line-height:1;margin:12px 0 10px;letter-spacing:-.055em}}
-.subtitle,.muted{{color:var(--muted)}}
-.status{{padding:9px 13px;border:1px solid var(--line);border-radius:999px;
-font-size:11px;font-weight:800;letter-spacing:.08em;white-space:nowrap}}
-.status.good{{color:var(--green);border-color:#45664d}}
-.status.bad{{color:var(--red);border-color:#70433e}}
-.stats{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0 32px}}
-.stat,.panel{{background:var(--panel);border:1px solid var(--line);border-radius:16px}}
-.stat{{padding:17px 18px}}.stat span{{display:block;color:var(--muted);font-size:12px}}
-.stat strong{{display:block;font-size:27px;margin-top:3px;letter-spacing:-.04em}}
-section{{margin-top:30px}}.section-head{{display:flex;justify-content:space-between;
-align-items:baseline;gap:16px;margin-bottom:13px}}
-h2{{font-size:17px;margin:0;letter-spacing:-.02em}}.hint{{color:var(--muted);font-size:12px}}
-.panel{{padding:18px;overflow:auto}}.graph-svg{{display:block;min-width:100%;height:auto;
-max-height:760px}}.edge{{fill:none;stroke:#777;stroke-width:1.5;opacity:.75}}
-.node rect{{fill:#191919;stroke:#555;stroke-width:1.2}}
-.node.entry rect{{stroke:var(--accent);stroke-width:2}}
-.node.failed rect{{stroke:var(--red)}}
-.node-title{{fill:var(--text);font-size:13px;font-weight:700}}
-.node-subtitle{{fill:var(--muted);font-size:10px}}
-.empty-graph,.clean-state{{padding:20px;color:var(--muted);border:1px dashed var(--line);
-border-radius:12px}}
-.pipeline{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}}
-.stage{{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);
-border-radius:12px;padding:13px}}.stage strong{{display:block;font-size:12px}}
-.stage small{{display:block;color:var(--muted);font-size:10px;letter-spacing:.08em;margin-top:3px}}
-.stage-dot{{width:9px;height:9px;border-radius:50%;background:var(--grey);flex:none}}
-.stage-dot.passed{{background:var(--green)}}.stage-dot.failed,.stage-dot.blocked{{background:var(--red)}}
-.module-grid{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
-.module-card{{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px;
-min-width:0}}.module-top{{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}}
-.module-top strong{{overflow-wrap:anywhere;font-size:13px}}.module-card p{{margin:7px 0 0;
-font-size:11px;color:var(--muted);overflow-wrap:anywhere}}
-.module-card code{{display:block;margin-top:10px;color:#d7d7cf;font-size:10px}}
-.pill{{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 7px;
-font-size:9px;letter-spacing:.06em;margin:2px;white-space:nowrap}}
-.pill.accent{{border-color:#8a7911;color:var(--accent)}}.pill.good{{color:var(--green)}}
-.pill.bad{{color:var(--red);border-color:#70433e}}
-.issue-list{{display:grid;gap:8px}}.issue{{padding:12px 14px;background:#211413;
-border:1px solid #56312e;border-radius:10px;color:#ffd0ca;overflow-wrap:anywhere}}
-.split{{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
-.mini-panel{{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px}}
-.mini-panel h3{{margin:0 0 10px;font-size:12px;color:var(--muted);text-transform:uppercase;
-letter-spacing:.1em}}.digest{{font:11px ui-monospace,SFMono-Regular,Consolas,monospace;
-color:var(--muted);overflow-wrap:anywhere}}footer{{margin-top:42px;padding-top:16px;
-border-top:1px solid var(--line);font-size:11px;color:var(--muted)}}
-@media(max-width:850px){{.stats{{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.pipeline{{grid-template-columns:repeat(2,minmax(0,1fr))}}}}
-@media(max-width:600px){{main{{padding:24px 14px}}header{{align-items:flex-start;flex-direction:column}}
-.module-grid,.split{{grid-template-columns:1fr}}}}
-</style>
-</head>
-<body><main>
-<header>
-  <div><div class="eyebrow">Reaper · Project Intelligence</div>
-  <h1>Atlas<span style="color:var(--accent)">.</span></h1>
-  <div class="subtitle">{project} · {len(atlas.get("entrypoints", []))} entrypoint(s)</div></div>
-  <div class="status {status_class}">{status_label}</div>
-</header>
-<div class="stats">{stat_html}</div>
-<section>
-  <div class="section-head"><h2>01 / Module topology</h2>
-  <span class="hint">Solid arrows = declared imports · yellow border = entrypoint</span></div>
-  <div class="panel">{_graph_svg(atlas)}</div>
+:root{{--bg:#090a0c;--panel:#14161a;--panel2:#1b1e23;--line:#2b3038;--ink:#f2f1eb;--muted:#9da2ab;--yellow:#f2d34f;--green:#c7e68b;--red:#ff8888}}
+*{{box-sizing:border-box}}body{{margin:0;background:radial-gradient(ellipse at 10% 0%,#24242a 0,transparent 35%),var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}}
+.shell{{max-width:1380px;margin:auto;padding:28px clamp(16px,3vw,42px) 52px}}
+header{{display:flex;justify-content:space-between;align-items:center;padding-bottom:22px;border-bottom:1px solid var(--line);gap:16px}}
+.brand{{display:flex;align-items:center;gap:11px;font-size:11px;font-weight:850;letter-spacing:.17em;text-transform:uppercase}}
+.mark{{display:grid;place-items:center;width:35px;height:35px;border-radius:10px;background:var(--yellow);color:#151515;font-weight:950;font-size:16px}}
+.muted,.eyebrow{{color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}}
+.hero{{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;padding:42px 0 30px}}
+h1{{margin:8px 0;font-size:clamp(40px,6vw,70px);line-height:.96;letter-spacing:-.065em}}
+h2{{margin:0;font-size:20px;letter-spacing:-.035em}}
+.subtitle{{max-width:680px;margin:0;color:var(--muted);font-size:15px}}
+.status{{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:8px 12px;color:var(--green);font-size:10px;font-weight:850;letter-spacing:.12em}}
+.status.bad{{color:var(--yellow)}}.dot{{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 12px currentColor}}
+button,input,select{{font:inherit}}button{{cursor:pointer}}button:focus-visible,input:focus-visible,select:focus-visible{{outline:2px solid var(--yellow);outline-offset:3px}}
+.actions{{display:flex;align-items:center;gap:9px;flex-wrap:wrap}}
+.action{{border:1px solid var(--line);border-radius:10px;padding:10px 13px;background:var(--panel2);color:var(--ink);font-size:11px;font-weight:800}}
+.action.primary{{background:var(--yellow);border-color:var(--yellow);color:#151515}}
+.metrics{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:32px}}
+.metric{{min-height:110px;padding:17px;border:1px solid var(--line);border-radius:17px;background:linear-gradient(145deg,#1a1c21,var(--panel))}}
+.metric strong{{display:block;font-size:30px;letter-spacing:-.05em;line-height:1.1}}
+.metric span{{display:block;margin-top:10px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}}
+.section-head{{display:flex;justify-content:space-between;align-items:flex-end;gap:15px;margin:28px 0 13px}}
+.workspace{{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(290px,.75fr);gap:14px;align-items:start}}
+.panel{{min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:17px;background:var(--panel)}}
+.panel-head{{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 17px;border-bottom:1px solid var(--line)}}
+.controls{{display:flex;gap:8px;flex-wrap:wrap}}input,select{{min-width:0;width:min(245px,46vw);padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#0c0e11;color:var(--ink);font-size:11px}}select{{width:auto}}
+.modules{{display:grid;gap:8px;max-height:680px;overflow:auto;padding:12px}}
+.module{{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;width:100%;padding:13px;border:1px solid transparent;border-radius:11px;background:#1a1d22;color:var(--ink);text-align:left}}
+.module:hover,.module[aria-pressed="true"]{{border-color:#655b30;background:#202226}}
+.module strong{{display:block;overflow-wrap:anywhere;font-size:12px}}.module small{{display:block;margin-top:6px;color:var(--muted);font-size:10px}}
+.module em,.pill{{flex:none;padding:4px 7px;border-radius:999px;background:#293120;color:var(--green);font-size:9px;font-style:normal;font-weight:900;letter-spacing:.08em}}
+.module em.issues,.pill.issues{{background:#352f1e;color:var(--yellow)}}
+.detail{{padding:18px}}.detail-path{{margin:8px 0 16px;overflow-wrap:anywhere;font:700 14px/1.5 ui-monospace,Consolas,monospace}}
+.label{{margin:17px 0 7px;color:var(--muted);font-size:10px;font-weight:850;letter-spacing:.13em;text-transform:uppercase}}
+.chips{{display:flex;flex-wrap:wrap;gap:6px}}.chip{{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#1b1e23;color:#e2e0d8;font:10px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}}
+.hash{{color:var(--muted);overflow-wrap:anywhere;font:10px/1.5 ui-monospace,Consolas,monospace}}
+.empty{{padding:20px;color:var(--muted);text-align:center;font-size:12px}}.error{{margin:7px 0;padding:10px 12px;border-left:3px solid var(--red);border-radius:8px;background:#1e1b1d;font-size:11px;overflow-wrap:anywhere}}
+.footer{{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:24px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:10px}}
+@media(max-width:880px){{.workspace{{grid-template-columns:1fr}}}}@media(max-width:620px){{.hero{{display:block}}.actions{{margin-top:18px}}.metrics{{grid-template-columns:repeat(2,minmax(0,1fr))}}header .muted{{display:none}}.section-head{{align-items:flex-start;flex-direction:column}}}}
+@media(prefers-reduced-motion:reduce){{*{{scroll-behavior:auto!important;transition:none!important;animation:none!important}}}}
+</style></head><body><main class="shell">
+<header><div class="brand"><span class="mark">R/</span><span>Reaper · Project Atlas</span></div><span class="muted">Offline project intelligence / v1</span></header>
+<section class="hero"><div><div class="eyebrow">One project · one dependency map · one source of truth</div><h1>Project Atlas</h1><p class="subtitle">A readable view of the checked .rpr module closure: entrypoints, imports, effects, diagnostics and source provenance in one place.</p></div>
+<div class="actions"><span class="status {'bad' if state != 'READY' else ''}"><span class="dot"></span>{state}</span><button class="action primary" id="copy-report">Copy report JSON</button></div></section>
+<section class="metrics" aria-label="Project metrics">
+<div class="metric"><strong>{model['module_count']}</strong><span>Modules in closure</span></div>
+<div class="metric"><strong>{model['entrypoint_count']}</strong><span>Entrypoints</span></div>
+<div class="metric"><strong>{model['total_source_bytes']:,}</strong><span>Source bytes</span></div>
+<div class="metric"><strong>{len(model['effect_closure'])}</strong><span>Observed effects</span></div>
 </section>
-<section>
-  <div class="section-head"><h2>02 / Pipeline integrity</h2>
-  <span class="hint">Unexecuted stages remain explicitly unverified</span></div>
-  <div class="pipeline">{"".join(stages)}</div>
-</section>
-<section>
-  <div class="section-head"><h2>03 / Module registry</h2>
-  <span class="hint">{len(atlas.get("modules", []))} resolved source module(s)</span></div>
-  <div class="module-grid">{"".join(module_cards) if module_cards else '<div class="empty-graph">No module records.</div>'}</div>
-</section>
-<section>
-  <div class="section-head"><h2>04 / Effects & policy</h2><span class="hint">Static declaration/inference summary</span></div>
-  <div class="split">
-    <div class="mini-panel"><h3>Effect closure</h3>{effect_html}</div>
-    <div class="mini-panel"><h3>Denied by manifest</h3>{denied_html}</div>
-  </div>
-</section>
-<section>
-  <div class="section-head"><h2>05 / Findings</h2><span class="hint">{len(errors)} item(s)</span></div>
-  {error_html}
-</section>
-<section>
-  <div class="section-head"><h2>06 / Provenance</h2><span class="hint">Deterministic graph identity</span></div>
-  <div class="panel digest">SHA-256 · {_escape(digest)}</div>
-</section>
-<footer>
-  Generated by Reaper Project Atlas · {ATLAS_SCHEMA}<br>
-  Read-only analysis. No project code was executed. Native build, conformance tests and runtime
-  remain NOT RUN until their own verified services are connected.
-</footer>
-</main></body></html>
+<div class="section-head"><div><div class="eyebrow">01 / Composition</div><h2>{title}</h2></div><span class="muted">Graph fingerprint · {fingerprint}</span></div>
+<section class="workspace"><div class="panel"><div class="panel-head"><div><div class="eyebrow">Module graph</div><strong>Import closure</strong></div>
+<div class="controls"><input type="search" id="module-search" placeholder="Find module or effect…" aria-label="Find module or effect"><select id="module-filter" aria-label="Filter modules"><option value="all">All modules</option><option value="clean">Clean</option><option value="issues">With issues</option><option value="entrypoint">Entrypoints</option></select></div></div>
+<div class="modules" id="module-list">{''.join(cards)}</div></div>
+<aside class="panel" aria-live="polite"><div class="panel-head"><div><div class="eyebrow">Selected module</div><strong id="detail-status">Module detail</strong></div></div><div class="detail" id="module-detail"><p class="empty">Select a module to inspect imports, effects and its source fingerprint.</p></div></aside></section>
+<div class="section-head"><div><div class="eyebrow">02 / Runtime boundary</div><h2>Effects & diagnostics</h2></div><span class="muted">Static analysis only · source is not executed</span></div>
+<section class="workspace"><div class="panel"><div class="panel-head"><strong>Observed effect closure</strong></div><div class="detail"><div class="chips">{effects}</div></div></div>
+<div class="panel"><div class="panel-head"><strong>Diagnostics</strong><span class="pill {'issues' if model['errors'] else ''}">{len(model['errors'])} issues</span></div><div class="detail">{errors}</div></div></section>
+<footer class="footer"><span>REAPER PROJECT ATLAS · {ATLAS_SCHEMA}</span><span>Generated from a static project-check report · no network requests</span></footer>
+</main>
+<script id="atlas-data" type="application/json">{payload}</script>
+<script>
+(() => {{
+ const data = JSON.parse(document.getElementById('atlas-data').textContent);
+ const list = document.getElementById('module-list');
+ const detail = document.getElementById('module-detail');
+ const search = document.getElementById('module-search');
+ const filter = document.getElementById('module-filter');
+ const make = (tag, cls, value) => {{ const node=document.createElement(tag); if(cls) node.className=cls; if(value!==undefined) node.textContent=String(value); return node; }};
+ function selected(module) {{
+   detail.replaceChildren();
+   document.getElementById('detail-status').textContent = module.ok ? 'CLEAN' : 'ISSUES';
+   detail.append(make('div','eyebrow',module.entrypoint ? 'Project entrypoint' : 'Imported module'));
+   detail.append(make('div','detail-path',module.path));
+   for (const [label,values,empty] of [['Imports',module.imports,'No imports · leaf module'],['Local effects',module.local_effects,'No local effects reported']]) {{
+     detail.append(make('div','label',label));
+     const chips=make('div','chips');
+     if(!values.length) chips.append(make('span','muted',empty));
+     for(const value of values) chips.append(make('span','chip',value));
+     detail.append(chips);
+   }}
+   detail.append(make('div','label','Source fingerprint'));
+   detail.append(make('div','hash',module.source_sha256 || 'unavailable'));
+   detail.append(make('div','label','Source size'));
+   detail.append(make('div','hash',module.size_bytes.toLocaleString()+' bytes'));
+ }}
+ function refresh() {{
+   const query=search.value.trim().toLowerCase(), mode=filter.value;
+   for(const button of list.querySelectorAll('.module')) {{
+     const text=button.dataset.search || '';
+     const state=button.dataset.state, entry=button.dataset.entrypoint;
+     const modeOk=mode==='all' || (mode==='clean'&&state==='clean') || (mode==='issues'&&state==='issues') || (mode==='entrypoint'&&entry==='yes');
+     button.hidden=!modeOk || !text.includes(query);
+   }}
+ }}
+ for(const button of list.querySelectorAll('.module')) {{
+   button.addEventListener('click',() => {{
+     for(const sibling of list.querySelectorAll('.module')) sibling.setAttribute('aria-pressed','false');
+     button.setAttribute('aria-pressed','true');
+     selected(data.modules[Number(button.dataset.index)]);
+   }});
+ }}
+ search.addEventListener('input',refresh); filter.addEventListener('change',refresh);
+ document.getElementById('copy-report').addEventListener('click',async () => {{
+   const button=document.getElementById('copy-report');
+   try {{ await navigator.clipboard.writeText(JSON.stringify(data,null,2)); button.textContent='Copied'; }}
+   catch (_) {{ button.textContent='Clipboard unavailable'; }}
+ }});
+ if(data.modules.length) {{ const first=list.querySelector('.module'); if(first) {{ first.setAttribute('aria-pressed','true'); selected(data.modules[0]); }} }}
+}})();
+</script></body></html>
 """
 
 
-def _atomic_write(path: Path, content: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    try:
-        temporary.write_text(content, encoding="utf-8", newline="\n")
-        temporary.replace(path)
-    finally:
+def write_project_atlas(report: dict[str, Any], output_dir: str | Path) -> dict[str, str]:
+    """Write the normalized report and offline dashboard."""
+    model = build_atlas_model(report)
+    destination = Path(output_dir).expanduser().resolve()
+    destination.mkdir(parents=True, exist_ok=True)
+    outputs = {"html": destination / "index.html", "json": destination / "report.json"}
+    contents = {
+        outputs["html"]: render_atlas_html(model),
+        outputs["json"]: json.dumps(model, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+    }
+    for path, content in contents.items():
+        temporary = path.with_name(path.name + ".tmp")
         try:
-            temporary.unlink()
-        except FileNotFoundError:
-            pass
-
-
-def write_atlas(atlas: dict[str, Any], output_dir: str | Path) -> tuple[Path, Path]:
-    """Atomically write the HTML dashboard and its machine-readable source report."""
-    root = Path(output_dir).expanduser()
-    root.mkdir(parents=True, exist_ok=True)
-    if root.is_symlink() or not root.is_dir():
-        raise OSError("atlas output path must be a real directory")
-    root = root.resolve()
-    html_path = root / "index.html"
-    json_path = root / "project-atlas.json"
-    serialized = json.dumps(
-        atlas, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False
-    ) + "\n"
-    _atomic_write(json_path, serialized)
-    _atomic_write(html_path, render_atlas_html(atlas))
-    return html_path, json_path
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="reaper project atlas",
-        description="Create a self-contained visual map of a Reaper project.",
-    )
-    parser.add_argument("manifest", type=Path, help="path to reaper.project.json")
-    parser.add_argument(
-        "--out", type=Path, default=Path("build/reaper-atlas"),
-        help="output directory (default: build/reaper-atlas)",
-    )
-    parser.add_argument(
-        "--open", action="store_true",
-        help="open the generated local HTML atlas in the default browser",
-    )
-    args = parser.parse_args(argv)
-
-    try:
-        atlas = build_atlas(args.manifest)
-    except (ProjectCheckError, OSError, UnicodeError, ValueError) as error:
-        atlas = failed_atlas(args.manifest, f"{type(error).__name__}: {error}")
-
-    try:
-        html_path, json_path = write_atlas(atlas, args.out)
-    except OSError as error:
-        parser.error(f"cannot write atlas: {error}")
-
-    ok = bool(atlas.get("check", {}).get("ok"))
-    print(
-        f"Reaper Atlas: {atlas.get('project', args.manifest.parent.name)} · "
-        f"{atlas.get('check', {}).get('module_count', 0)} module(s)"
-    )
-    print(f"HTML: {html_path}")
-    print(f"JSON: {json_path}")
-    print("REAPER_PROJECT_ATLAS_V1:" + ("PASS" if ok else "FAIL"))
-    if args.open:
-        webbrowser.open(html_path.resolve().as_uri())
-    return 0 if ok else 1
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+            temporary.write_text(content, encoding="utf-8", newline="\n")
+            os.replace(temporary, path)
+        finally:
+            if temporary.exists():
+                temporary.unlink()
+    return {name: str(path) for name, path in outputs.items()}

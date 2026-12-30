@@ -36,14 +36,17 @@ The generated HTML connects the .rpr module graph, static checks, effects, expor
 
 ## Quick start
 
-Use Python 3.10 or newer from the repository root:
+Install the source package, check an example, or build an offline project map:
 
-~~~bash
-python -m reaper --version
-python -m reaper --repl
+~~~sh
+python -m pip install -e .
+python -m reaper --check examples/flow.rpr
+python -m reaper project atlas projects/reaper-atlas/reaper.project.json
 ~~~
 
-Check a source file without executing it:
+The Atlas command writes a local `.reaper/atlas/index.html` dashboard and a normalized JSON report from the static project checker. See [Reaper Project Atlas v1](docs/REAPER_PROJECT_ATLAS_V1.md).
+
+## Status
 
 ~~~bash
 python -m reaper --check path/to/program.rpr
