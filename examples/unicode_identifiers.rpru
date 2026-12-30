@@ -1,0 +1,7 @@
+craft удвоїти(значення) {
+    yield значення * 2
+}
+
+make café := 21
+make 结果 := удвоїти(café)
+emit "Unicode identifiers: " ++ text(结果)

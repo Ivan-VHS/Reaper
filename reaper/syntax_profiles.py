@@ -413,6 +413,11 @@ register_syntax_profile(SyntaxProfile(
     "Canonical Reaper syntax with backward-compatible exact MOST aliases.",
 ))
 register_syntax_profile(SyntaxProfile(
+    "reaper-unicode", "1.0.0", (".rpru",), REAPER_KEYWORD_ALIASES,
+    "Opt-in canonical Reaper profile with pinned Unicode XID identifiers.",
+    unicode_identifiers=True,
+))
+register_syntax_profile(SyntaxProfile(
     "reaper-flow", "0.1", (".rflow",), REAPER_KEYWORD_ALIASES,
     "Flow-first Reaper syntax, including canonical pipeline expressions.",
 ))

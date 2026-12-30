@@ -22,7 +22,8 @@
         "extensions": [
           ".most",
           ".rpr",
-          ".rpr2"
+          ".rpr2",
+          ".rpru"
         ],
         "configuration": "./language-configuration.json"
       },

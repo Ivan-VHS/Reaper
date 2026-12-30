@@ -26,7 +26,7 @@ from .backend_service import API_VERSION, BackendService
 from .errors import ReaperError
 from .runtime import Interpreter
 from .parser import parse
-_REAPER_SOURCE_EXTENSIONS = frozenset({'.rpr', '.most', '.most-uk', '.rclass', '.rflow'})
+_REAPER_SOURCE_EXTENSIONS = frozenset({'.rpr', '.rpru', '.most', '.most-uk', '.rclass', '.rflow'})
 
 PROJECT_SCHEMA = "reaper.studio-project.v1"
 DOCUMENT_SCHEMA = "reaper.studio-document.v1"

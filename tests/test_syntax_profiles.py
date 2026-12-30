@@ -12,7 +12,7 @@ from reaper.language_service import LanguageService
 from reaper.native_compiler import compile_source
 from reaper.parser import parse
 from reaper.lexer import tokenize
-from reaper.errors import ParseError
+from reaper.errors import LexError, ParseError
 from reaper.typecheck import check_source
 from reaper.runtime import Interpreter
 from reaper.syntax_profiles import (
@@ -30,6 +30,7 @@ class SyntaxProfileTests(unittest.TestCase):
     def test_builtin_profiles_are_versioned_and_extension_selected(self) -> None:
         profiles = {item.profile_id: item for item in available_syntax_profiles()}
         self.assertIn("reaper", profiles)
+        self.assertIn("reaper-unicode", profiles)
         self.assertIn("reaper-flow", profiles)
         self.assertIn("reaper-expressive-v2", profiles)
         self.assertIn("most-ru", profiles)
@@ -39,6 +40,8 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(resolve_syntax_profile(filename="main.most").profile_id, "most-ru")
         self.assertEqual(resolve_syntax_profile(filename="main.rclass").profile_id, "classic")
         self.assertEqual(resolve_syntax_profile(filename="main.rflow").profile_id, "reaper-flow")
+        self.assertEqual(resolve_syntax_profile(filename="main.rpru").profile_id, "reaper-unicode")
+        self.assertTrue(profiles["reaper-unicode"].unicode_identifiers)
         self.assertEqual(resolve_syntax_profile(filename="main.rpr2").profile_id, "reaper-expressive-v2")
         self.assertEqual(resolve_syntax_profile(filename="main.rpr2").grammar_id, "reaper-expressive-v2")
         self.assertEqual(resolve_syntax_profile(filename="main.most-uk").profile_id, "most-uk")
@@ -47,6 +50,40 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(resolve_syntax_profile(filename="main.ka").default_locale, "uk")
         self.assertTrue(profiles["ka"].unicode_identifiers)
         self.assertFalse(profiles["reaper"].unicode_identifiers)
+
+    def test_reaper_unicode_identifiers_execute_in_both_reference_engines(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / "main.rpru"
+            source = (
+                "craft удвоїти(значення) { yield значення * 2 }\n"
+                "make café := 21\n"
+                "make 结果 := удвоїти(café)\n"
+                'emit "Unicode identifiers: " ++ text(结果)\n'
+            )
+            entry.write_text(source, encoding="utf-8")
+
+            for engine in ("treewalk", "vm"):
+                output: list[str] = []
+                Interpreter(output=output.append).run(
+                    source, str(entry), engine=engine
+                )
+                self.assertEqual(output, ["Unicode identifiers: 42"])
+
+        tokens = tokenize(
+            "make café := 1\nmake e\u0301 := 2", "exact.rpru"
+        )
+        identifiers = [token.value for token in tokens if token.kind == "IDENT"]
+        self.assertEqual(identifiers, ["café", "e\u0301"])
+
+        # The canonical .rpr profile remains ASCII-first and is not widened.
+        with self.assertRaises(LexError):
+            tokenize("make café := 1", "legacy.rpr")
+
+        # Unicode punctuation, emoji and a leading combining mark are not names.
+        for invalid_name in ("😀name", "★name", "\u0301name"):
+            with self.subTest(invalid_name=invalid_name):
+                with self.assertRaises(LexError):
+                    tokenize(f"make {invalid_name} := 1", "invalid.rpru")
 
     def test_explicit_profile_overrides_extension_without_content_guessing(self) -> None:
         profile = resolve_syntax_profile("most-uk", "ordinary.rpr")
@@ -215,6 +252,12 @@ class SyntaxProfileTests(unittest.TestCase):
             ["нехай", "вивести"],
         )
         self.assertIn(".ka", SOURCE_EXTENSIONS)
+        self.assertIn(".rpru", SOURCE_EXTENSIONS)
+        unicode_spans = highlight_spans(
+            "craft удвоїти(значення) { yield значення }",
+            "file:///project/main.rpru",
+        )
+        self.assertTrue(unicode_spans)
         ordinary_spans = highlight_spans("і у нехай", "file:///project/main.rpr")
         self.assertEqual([source for source in ordinary_spans], [])
     def test_duplicate_extensions_are_rejected(self) -> None:

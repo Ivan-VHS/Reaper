@@ -452,6 +452,25 @@
       "selection": "Default for .rpr and explicit selection."
     },
     {
+      "id": "reaper-unicode",
+      "kind": "unicode-identifiers",
+      "status": "partial",
+      "source_extension": ".rpru",
+      "identifier_rule": "Pinned Unicode XID_Start / XID_Continue from reaper-xid-snapshot-v1; exact spelling preserved.",
+      "grammar_id": "reaper-core-v1",
+      "normalization": "No identifier normalization, transliteration, case folding, stemming or spelling inference.",
+      "implementation": {
+        "reference_lexer": true,
+        "reference_parser": true,
+        "treewalk_runtime": true,
+        "bytecode_vm": true,
+        "native_c17_lexer": false,
+        "native_parser": false,
+        "native_aot": false
+      },
+      "selection": "Automatically selected by .rpru; explicit profile selection is also supported."
+    },
+    {
       "id": "ka",
       "kind": "exact-keyword-alias",
       "status": "partial",

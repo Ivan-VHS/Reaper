@@ -7,7 +7,7 @@
 
 Inspect the versioned capability map with `python -m reaper --language-capabilities`; search a capability or Russian trait with `python -m reaper --language-capability QUERY`. Each entry states its maturity, implementation mechanism, evidence and scope limit.
 
-Reaper is one language with one semantic core. The canonical source extension is `.rpr`; the canonical flow operator is `::`. The Russian МОСТ (`.most`) and Ukrainian КА (`.ka`) profiles supply exact aliases for the same Reaper tokens and do not create separate grammars. Both use the same pinned Unicode XID identifier rules in the Python frontend and C17 lexer; see [Unicode identifier contract](docs/UNICODE_IDENTIFIERS.md).
+Reaper is one language with one semantic core. The canonical source extension is `.rpr`; the canonical flow operator is `::`. The Russian МОСТ (`.most`) and Ukrainian КА (`.ka`) profiles supply exact aliases for the same Reaper tokens and do not create separate grammars. The opt-in Unicode identifier profile uses `.rpru` and the same pinned Unicode XID table, while ordinary `.rpr` files remain ASCII-first. All profiles retain one canonical parser and semantic model; native C17 parity for `.rpru` is not yet claimed. See [Unicode identifier contract](docs/UNICODE_IDENTIFIERS.md).
 
 ## Core syntax
 

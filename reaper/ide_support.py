@@ -10,7 +10,7 @@ from typing import Any, Iterator
 from .syntax_profiles import CORE_KEYWORDS, keyword_spellings, resolve_syntax_profile
 from .typecheck import BUILTIN_ARITY
 
-SOURCE_EXTENSIONS = frozenset({".rpr", ".rpr2", ".most", ".most-uk", ".rclass", ".rflow", ".ka", ".js", ".mjs", ".cjs"})
+SOURCE_EXTENSIONS = frozenset({".rpr", ".rpru", ".rpr2", ".most", ".most-uk", ".rclass", ".rflow", ".ka", ".js", ".mjs", ".cjs"})
 IGNORED_DIRECTORIES = frozenset({"__pycache__", "node_modules", "build", "dist", ".venv"})
 KEYWORDS = frozenset({
     "make", "vary", "change", "craft", "yield", "emit", "when", "otherwise",
@@ -347,8 +347,8 @@ def highlight_spans(
     """
     extension = Path(filename).suffix.casefold()
     selected = str(syntax or "").casefold()
-    if extension in {".rpr", ".rpr2", ".most", ".most-uk", ".rflow"} or selected in {
-        "reaper", "reaper-flow", "reaper-expressive-v2", "most-ru", "most-uk"
+    if extension in {".rpr", ".rpru", ".rpr2", ".most", ".most-uk", ".rflow"} or selected in {
+        "reaper", "reaper-unicode", "reaper-flow", "reaper-expressive-v2", "most-ru", "most-uk"
     }:
         return _reaper_highlight_spans(source, filename, syntax)
 
