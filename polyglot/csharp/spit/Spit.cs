@@ -6,8 +6,8 @@ namespace Reaper.SPIT;
 public static class SPIT
 {
     public const string ProductName = ".SPIT";
-    public const string Version = "0.1.0";
-    public const string SignatureFeature = "Project Compass & Impact Radar";
+    public const string Version = "0.2.0";
+    public const string SignatureFeature = "Project Compass, Impact Radar & Roslyn API Radar";
 
     public static SpitBuilder CreateBuilder() => new();
 
