@@ -39,7 +39,7 @@ export craft audio_loudness_report_valid(report) {
         yield false
     }
     when kind(report.algorithm) != "text" or
-         report.algorithm != "itu-r.bs.1770-5" {
+         not contains(["itu-r.bs.1770-5", "itu-r.bs.1770-6"], report.algorithm) {
         yield false
     }
     when kind(report.mode) != "text" or report.mode != "ebu-r128" {
