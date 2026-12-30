@@ -24,7 +24,7 @@ The application UI does not use HTML, CSS, JavaScript, a browser runtime or a we
 - camera skew and lift;
 - pointer-parallax distance;
 - ambient pulse rate and bloom strength;
-- hover lift and shadow strengths.
+- hover lift, emissive response, shadow strengths and spring mass/stiffness/damping.
 
 The exact `.rpr` file is embedded as a Win32 RCDATA resource. At startup the host reads the resource bytes and passes them to `reaper_studio_spatial_manifest_parse`. The parser accepts only the declared `export make KEY := value` data subset, enforces a 64 KiB source limit and 512-byte line limit, rejects unknown and duplicate keys, validates all values and commits the output only after the complete manifest passes validation. If resource loading or parsing fails, the host uses the bounded C17 default manifest instead of reading an external file.
 
@@ -43,10 +43,13 @@ Implemented visual layers:
 5. **Contact shadows:** bounded, soft falloff under raised surfaces.
 6. **Emissive accents:** signal-gold edges feed a small separable glow pass.
 7. **Bloom composite:** glow is composited after scene shading in linear RGB before sRGB output conversion.
-8. **Pointer depth:** pointer movement shifts scene planes by a small parallax amount; hovered command islands gain actual extrusion depth and shadow weight.
-9. **Reduced motion:** a system-level reduced-motion preference disables the refresh animation timer, parallax and ambient pulse.
+8. **Pointer depth:** pointer movement shifts scene planes by a small parallax amount.
+9. **Spring-driven interaction:** hover state is integrated with a bounded mass/stiffness/damping spring; the resulting amount changes actual button extrusion depth, contact shadow and emissive strength.
+10. **Responsive scene topology:** the renderer receives the exact project-tree/inspector visibility decisions from the shared Reaper Studio layout function, so hidden panes do not leave empty spatial panels.
+11. **Native command surfaces:** Win32 owner-drawn buttons use rounded clipped gradients, a dark undercut/shadow, a bevel highlight, text shadow and independent keyboard-focus outlines. Native command semantics and tab navigation remain intact.
+12. **Reduced motion:** a system-level animation preference disables the refresh timer, parallax, hover springs and ambient pulse.
 
-The image is rendered to a bounded half-resolution software surface (maximum edge 2048) and stretched by the native host. This is a stylized spatial/2.5D interface renderer intended for an interactive IDE, not a photorealistic glass simulator.
+The image is rendered to a bounded half-resolution software surface (maximum edge 2048), refreshed on a 20 Hz Win32 timer and stretched by the native host. This is a deliberate CPU workload budget, not a GPU frame-rate claim. This is a stylized spatial/2.5D interface renderer intended for an interactive IDE, not a photorealistic glass simulator.
 
 ## Honest rendering boundary
 
@@ -66,4 +69,4 @@ cmake --build build --target reaper-studio-native reaper-ui-spatial-tests reaper
 ctest --test-dir build -R 'native-ui-spatial-mesh-material-plan|native-studio-spatial-renderer' --output-on-failure
 ~~~
 
-The renderer tests load the actual Reaper scene manifest, check failure-atomic parsing, verify deterministic frames, confirm pointer parallax changes pixels, verify reduced-motion stability, and exercise resize/invalid-input handling. A Windows build and visual review on actual display hardware are still required before calling the shell production-verified.
+The renderer tests load the actual Reaper scene manifest, check failure-atomic parsing, verify deterministic frames, confirm pointer parallax changes pixels, verify reduced-motion stability, exercise spring-driven hover, check responsive pane visibility and exercise resize/invalid-input handling. A Windows build and visual review on actual display hardware are still required before calling the shell production-verified.
