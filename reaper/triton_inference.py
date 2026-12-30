@@ -276,7 +276,7 @@ class TritonGenerateClient:
         if "\x00" in text_input:
             raise ValueError("text_input must not contain NUL characters")
 
-        identifier = request_id or str(uuid.uuid4())
+        identifier = str(uuid.uuid4()) if request_id is None else request_id
         if not isinstance(identifier, str) or not identifier or len(identifier) > 128:
             raise ValueError("request_id must contain 1..128 characters")
 
