@@ -1050,6 +1050,13 @@ if(REAPER_BUILD_TESTS)
    set_tests_properties(native-reaper-cli-executable-runs
     PROPERTIES FIXTURES_REQUIRED reaper_native_aot_cli_image)
 
+   add_test(NAME native-reaper-cli-rejects-unsupported-source
+    COMMAND ${Python3_EXECUTABLE}
+     "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_aot_cli_reject.py"
+     "$<TARGET_FILE:reaper-native-aot>"
+     "${CMAKE_CURRENT_SOURCE_DIR}/examples/native/aot_unsupported.rpr"
+     "${CMAKE_CURRENT_BINARY_DIR}/native-aot-cli-unsupported.elf")
+
    add_test(NAME native-reaper-source-to-elf64-execution
     COMMAND ${Python3_EXECUTABLE}
      "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_expression_elf64.py"
