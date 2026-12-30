@@ -5,6 +5,19 @@ import unittest
 from reaper.runtime import Interpreter
 
 
+
+LOUDNESS_V5_V6_SOURCE = r'''
+import "../stdlib/audio_loudness.rpr" as loudness
+import "../reaper/stdlib/json.rpr" as jsonlib
+
+make v5 := jsonlib["decode_json"]("{\\"schema\\":\\"pytyliki.audio-loudness.v1\\",\\"algorithm\\":\\"itu-r.bs.1770-5\\",\\"mode\\":\\"ebu-r128\\",\\"sample_rate\\":48000,\\"channels\\":2,\\"frames\\":48000,\\"momentary_valid\\":true,\\"momentary_lufs_milli\\":-23000,\\"short_term_valid\\":false,\\"short_term_lufs_milli\\":0,\\"integrated_valid\\":false,\\"integrated_lufs_milli\\":0,\\"integrated_blocks_total\\":0,\\"integrated_blocks_used\\":0}")
+make v6 := jsonlib["decode_json"]("{\\"schema\\":\\"pytyliki.audio-loudness.v1\\",\\"algorithm\\":\\"itu-r.bs.1770-6\\",\\"mode\\":\\"ebu-r128\\",\\"sample_rate\\":48000,\\"channels\\":2,\\"frames\\":48000,\\"momentary_valid\\":true,\\"momentary_lufs_milli\\":-23000,\\"short_term_valid\\":false,\\"short_term_lufs_milli\\":0,\\"integrated_valid\\":false,\\"integrated_lufs_milli\\":0,\\"integrated_blocks_total\\":0,\\"integrated_blocks_used\\":0}")
+assert(loudness["audio_loudness_report_valid"](v5), "legacy BS.1770-5 evidence stays compatible")
+assert(loudness["audio_loudness_report_valid"](v6), "new BS.1770-6 evidence is accepted")
+emit "REAPER_AUDIO_LOUDNESS_V5_V6:PASS"
+'''
+
+
 SOURCE = r'''
 import "../stdlib/axiom_verifier.rpr" as axiom
 import "../reaper/stdlib/json.rpr" as jsonlib
@@ -50,6 +63,19 @@ class AxiomReportPolicyTests(unittest.TestCase):
         )
         self.assertIsNone(result)
         return output
+
+
+    def test_audio_loudness_adapter_accepts_v5_and_v6(self) -> None:
+        expected = ["REAPER_AUDIO_LOUDNESS_V5_V6:PASS"]
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            result = Interpreter(output=output.append).run(
+                LOUDNESS_V5_V6_SOURCE,
+                "tests/axiom_loudness_compatibility.rpr",
+                engine=engine,
+            )
+            self.assertIsNone(result)
+            self.assertEqual(output, expected)
 
     def test_treewalk_and_vm_enforce_identical_read_only_policy(self) -> None:
         expected = ["REAPER_AXIOM_REPORT_POLICY_V1:PASS"]
