@@ -291,8 +291,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
                 "size_bytes": size_bytes,
                 "local_effects": module["local_effects"],
                 "imports": module["imports"],
-                "exports": module.get("exports", []),
-                "diagnostics": module.get("diagnostics", []),
+                "exports": module["exports"],
+                "diagnostics": module["diagnostics"],
                 "ok": module["ok"],
             }
             for diagnostic in module["diagnostics"]:
@@ -335,38 +335,65 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         for report in entry_reports
         for effect in report["effect_closure"]
     })
-    def module_label(filename: str) -> str:
+    def portable_module_id(filename: str) -> str | None:
         path = Path(filename).resolve()
         if _inside(path, root):
             return path.relative_to(root).as_posix()
         if _inside(path, package_stdlib):
-            return "reaper-stdlib/" + path.relative_to(package_stdlib).as_posix()
-        raise ProjectCheckError(f"module is outside the project and standard library: {filename}")
+            return "@stdlib/" + path.relative_to(package_stdlib).as_posix()
+        return None
 
-    module_payload: dict[str, dict[str, Any]] = {}
-    edge_set: set[tuple[str, str]] = set()
+    def portable_text(value: Any) -> Any:
+        if isinstance(value, str):
+            return value.replace(str(root), ".").replace(str(package_stdlib), "@stdlib")
+        if isinstance(value, list):
+            return [portable_text(item) for item in value]
+        if isinstance(value, dict):
+            return {key: portable_text(item) for key, item in value.items()}
+        return value
+
+    module_ids = {
+        filename: portable_module_id(filename)
+        for filename in all_modules
+    }
+    portable_modules: dict[str, dict[str, Any]] = {}
     for filename, record in sorted(all_modules.items()):
-        module_id = module_label(filename)
-        imports = sorted({module_label(target) for target in record["imports"]})
-        module_payload[module_id] = {
+        module_id = module_ids.get(filename)
+        if module_id is None:
+            continue
+        imports = sorted({
+            module_ids.get(str(Path(item).resolve()))
+            for item in record["imports"]
+        } - {None})
+        portable_modules[module_id] = portable_text({
             **record,
+            "kind": "stdlib" if module_id.startswith("@stdlib/") else "project",
             "imports": imports,
-        }
-        for target in imports:
-            edge_set.add((module_id, target))
+        })
 
     edges = [
-        {"from": source, "to": target}
-        for source, target in sorted(edge_set)
+        {"from": module_id, "to": dependency}
+        for module_id, record in sorted(portable_modules.items())
+        for dependency in record["imports"]
+    ]
+
+    portable_entry_reports = [
+        {
+            "entrypoint": item["entrypoint"],
+            "ok": item["ok"],
+            "error": portable_text(item.get("error")),
+            "effect_closure": item["effect_closure"],
+            "module_count": item["module_count"],
+            "errors": portable_text(item.get("errors", [])),
+        }
+        for item in entry_reports
     ]
     graph_payload = {
         "schema": REPORT_SCHEMA,
-        "entrypoints": [
-            {key: value for key, value in item.items() if key != "graph_sha256"}
-            for item in entry_reports
-        ],
-        "modules": module_payload,
-        "edges": edges,
+        "entrypoints": portable_entry_reports,
+        "effect_closure": effect_closure,
+        "denied_effects": sorted(denied_effects),
+        "modules": portable_modules,
     }
     graph_sha256 = hashlib.sha256(
         json.dumps(
@@ -410,8 +437,9 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
-        "modules": module_inventory,
-        "errors": errors,
+        "modules": portable_modules,
+        "edges": edges,
+        "errors": portable_text(errors),
     }
 
 
@@ -431,25 +459,32 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
-
     atlas = commands.add_parser(
-        "atlas", help="generate an offline visual atlas from the static project-check report"
+        "atlas", help="generate a self-contained visual map of a Reaper project"
     )
     atlas.add_argument("manifest", type=Path, help="path to reaper.project.json")
     atlas.add_argument(
-        "--output", type=Path,
-        help="output directory (default: .reaper/atlas next to the manifest)",
+        "--output", type=Path, default=Path("build/reaper-atlas.html"),
+        help="HTML artifact destination (default: build/reaper-atlas.html)",
     )
-    atlas.add_argument("--json", action="store_true", help="emit artifact paths and state as JSON")
     args = parser.parse_args(argv)
 
     if args.command == "atlas":
-        from .project_atlas import main as atlas_main
+        try:
+            from .project_atlas import write_atlas
 
-        atlas_args = [str(args.manifest), "--out", str(args.out)]
-        if args.open:
-            atlas_args.append("--open")
-        return atlas_main(atlas_args)
+            report, output = write_atlas(args.manifest, args.output)
+        except (ProjectCheckError, OSError, UnicodeError, ValueError) as error:
+            print(f"ERROR: {error}", file=sys.stderr)
+            print("REAPER_PROJECT_ATLAS_V1:FAIL")
+            return 1
+        state = "PASS" if report["ok"] else "FAIL"
+        print(
+            f"Reaper Atlas: {output} — "
+            f"{report.get('module_count', 0)} module(s)"
+        )
+        print(f"REAPER_PROJECT_ATLAS_V1:{state}")
+        return 0 if report["ok"] else 1
 
     try:
         report = check_project(args.manifest)

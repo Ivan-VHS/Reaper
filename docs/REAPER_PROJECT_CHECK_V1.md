@@ -17,6 +17,17 @@ python -m reaper project check path/to/reaper.project.json --json
 
 It parses each entrypoint and its transitive imports, runs the existing static type checker through `ModuleLoader.scan_contracts`, computes the effect closure and emits a deterministic report. It does **not** execute a Reaper program, invoke a native compiler, access a device, or grant host capabilities.
 
+## Visual project artifact
+
+The same static report can be turned into a portable, interactive project map:
+
+~~~sh
+python -m reaper project atlas path/to/reaper.project.json
+python -m reaper project atlas path/to/reaper.project.json --output build/reaper-atlas.html
+~~~
+
+See [Reaper Atlas v1](REAPER_PROJECT_ATLAS_V1.md) for its module graph, export/effect inspector, evidence view, portability and security contract. Atlas does not introduce a second parser: it consumes the existing project-check result and preserves a failing check as a failing artifact/exit status.
+
 ## Manifest
 
 ~~~json

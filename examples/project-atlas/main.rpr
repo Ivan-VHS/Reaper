@@ -1,0 +1,3 @@
+import "policy.rpr" as policy
+
+make ready := policy["policy_ready"]()

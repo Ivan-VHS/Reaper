@@ -19,7 +19,7 @@
 - Explicit language syntax and typed program structures.
 - Diagnostics and conformance tests for language behavior.
 - Command-line workflows and a desktop Studio environment.
-- **Reaper Project Hub:** one offline view of .rpr source inventory, the checked import graph, project diagnostics, package identity and lock integrity.
+- **Reaper Atlas:** portable, interactive dependency map for multi-file `.rpr` projects, generated from the real static-analysis report.
 - Shared contracts and integrations across the Ivan-VHS project family.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
 - **Visual Intelligence:** structured creative briefs, deterministic prompt compilation, visual QC, bounded repair planning and curated feedback events.
@@ -41,7 +41,9 @@ Install the source package, check an example, or build an offline project map:
 ~~~sh
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
-python -m reaper project atlas projects/reaper-atlas/reaper.project.json
+
+# For a multi-file project with reaper.project.json:
+python -m reaper project atlas examples/project-atlas/reaper.project.json --output build/reaper-atlas.html
 ~~~
 
 The Atlas command writes a local `.reaper/atlas/index.html` dashboard and a normalized JSON report from the static project checker. See [Reaper Project Atlas v1](docs/REAPER_PROJECT_ATLAS_V1.md).
@@ -52,4 +54,4 @@ The Atlas command writes a local `.reaper/atlas/index.html` dashboard and a norm
 python -m reaper --check path/to/program.rpr
 ~~~
 
-**Explore:** [Project Hub](docs/REAPER_PROJECT_HUB_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE)
+**Explore:** [Reaper Atlas](docs/REAPER_PROJECT_ATLAS_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE)
