@@ -614,8 +614,10 @@ reaper_add_source_module(reaper_ir_objects
 )
 
 # Keep the standalone compiler-IR implementation in the native core object graph.
+# Canonical HIR/MIR/LIR verification and native AST-to-HIR frontend.
 reaper_add_source_module(reaper_compiler_ir_objects
     src/compiler_ir.c
+    src/compiler_frontend.c
 )
 
 # Bounded caller-workspace CFG dominance analysis for canonical SSA verification.
@@ -677,6 +679,17 @@ if(MSVC)
     target_compile_options(reaper_elf64_writer PRIVATE /W4)
 else()
     target_compile_options(reaper_elf64_writer PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+# Reaper-owned static ELF64 linker: ET_REL objects -> ET_EXEC image.
+add_library(reaper_elf64_linker STATIC src/elf64_link.c)
+target_include_directories(reaper_elf64_linker PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_elf64_linker PUBLIC reaper_elf64_writer)
+set_target_properties(reaper_elf64_linker PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_elf64_linker PRIVATE /W4)
+else()
+    target_compile_options(reaper_elf64_linker PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 add_library(reaper_native_x86_64_backend STATIC src/native_x86_64_backend.c)
@@ -879,6 +892,25 @@ target_link_libraries(reaper_native_backend PUBLIC reaper_core reaper_dabi64_run
 add_library(reaper_compiler_pipeline STATIC src/compiler_pipeline.c)
 target_include_directories(reaper_compiler_pipeline PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_compiler_pipeline PUBLIC reaper_core)
+
+# Full bounded source-to-process-executable route for Reaper i64 expressions.
+# All source semantics stay in Reaper's verified frontend/IR contracts;
+# x86-64 encoding and ELF64 writing/linking are explicit target components.
+add_library(reaper_native_expression_elf64 STATIC src/native_expression_elf64.c)
+target_include_directories(reaper_native_expression_elf64 PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+target_link_libraries(reaper_native_expression_elf64 PUBLIC
+    reaper_core
+    reaper_native_x86_64_backend
+    reaper_elf64_linker
+)
+set_target_properties(reaper_native_expression_elf64 PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_native_expression_elf64 PRIVATE /W4)
+else()
+    target_compile_options(reaper_native_expression_elf64 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 add_library(reaper_facade STATIC src/facade.c)
 target_include_directories(reaper_facade PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_facade PUBLIC reaper_core reaper_compiler_pipeline)
@@ -969,6 +1001,34 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
+
+ # Verify the complete bounded Reaper source -> x86-64 ELF64 process image.
+ set(REAPER_NATIVE_EXPRESSION_FIXTURE_DIR "${CMAKE_CURRENT_BINARY_DIR}/native-expression-elf64-fixtures")
+ file(MAKE_DIRECTORY "${REAPER_NATIVE_EXPRESSION_FIXTURE_DIR}")
+ add_executable(reaper-native-expression-elf64-tests tests/test_native_expression_elf64.c)
+ target_link_libraries(reaper-native-expression-elf64-tests PRIVATE reaper_native_expression_elf64)
+ target_compile_definitions(reaper-native-expression-elf64-tests PRIVATE
+  REAPER_NATIVE_EXPRESSION_FIXTURE_DIR=\\"${REAPER_NATIVE_EXPRESSION_FIXTURE_DIR}\\"
+ )
+ reaper_enable_native_test_assertions(reaper-native-expression-elf64-tests)
+ add_test(NAME native-reaper-source-to-elf64-image
+  COMMAND reaper-native-expression-elf64-tests)
+ set_tests_properties(native-reaper-source-to-elf64-image
+  PROPERTIES FIXTURES_SETUP reaper_native_expression_elf64_images)
+
+ if(CMAKE_SYSTEM_NAME STREQUAL "Linux"
+    AND NOT CMAKE_CROSSCOMPILING
+    AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+  find_package(Python3 COMPONENTS Interpreter QUIET)
+  if(Python3_Interpreter_FOUND)
+   add_test(NAME native-reaper-source-to-elf64-execution
+    COMMAND ${Python3_EXECUTABLE}
+     "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_expression_elf64.py"
+     "${REAPER_NATIVE_EXPRESSION_FIXTURE_DIR}")
+   set_tests_properties(native-reaper-source-to-elf64-execution
+    PROPERTIES FIXTURES_REQUIRED reaper_native_expression_elf64_images)
+  endif()
+ endif()
 
  # The object writer emits an x86-64 ELF fixture on any build host.
  # Execution of that fixture is qualified only on native Linux x86-64.
