@@ -49,6 +49,12 @@ make motion := shell["spatial_shell_motion_profile"](false)
 assert(motion[0] == "OK", "full motion profile validates")
 assert(motion[1]["hover_depth_scale"] == 1.12, "hover increases physical depth")
 assert(motion[1]["pressed_depth_scale"] == 0.72, "press sinks the control")
+assert(motion[1]["hover_emission"] == scene["HOVER_EMISSION"],
+       "hover glow strength is owned by the Reaper scene")
+assert(motion[1]["spring"][0] == scene["HOVER_SPRING_MASS"] and
+       motion[1]["spring"][1] == scene["HOVER_SPRING_STIFFNESS"] and
+       motion[1]["spring"][2] == scene["HOVER_SPRING_DAMPING"],
+       "hover dynamics are owned by the Reaper scene")
 assert(motion[1]["continuous_background_motion"] == false,
        "the background never animates continuously")
 
