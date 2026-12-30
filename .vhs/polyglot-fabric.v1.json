@@ -1,0 +1,123 @@
+{
+  "schema": "vhs.polyglot-fabric.registry.v1",
+  "version": "1.0.0",
+  "owner": "Ivan-VHS/Reaper",
+  "engine": "Reaper/.polyglot-fabric/runner.py",
+  "contract": "polyglot.fabric.json schema_version 1",
+  "health_policy": {
+    "on_push": true,
+    "on_pull_request": true,
+    "scheduled_cron": "17 */6 * * *",
+    "manual_dispatch": true,
+    "long_lived_services": "managed by a dedicated service supervisor, not by CI"
+  },
+  "repositories": [
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "manifest": "polyglot.fabric.json",
+      "integration": "local-reusable-workflow",
+      "lanes": [
+        "python",
+        "node",
+        "c-cpp-assembly"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "manifest": "polyglot.fabric.json",
+      "integration": "reusable-workflow",
+      "lanes": [
+        "python",
+        "c11"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "manifest": "polyglot.fabric.json",
+      "integration": "reusable-workflow",
+      "lanes": [
+        "rust",
+        "python"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "manifest": "polyglot.fabric.json",
+      "integration": "reusable-workflow",
+      "lanes": [
+        "python",
+        "cpp20"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/DAK",
+      "manifest": "polyglot.fabric.json",
+      "integration": "reusable-workflow",
+      "lanes": [
+        "python",
+        "c-cpp",
+        "node"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "manifest": "polyglot.fabric.json",
+      "integration": "reusable-workflow",
+      "lanes": [
+        "python",
+        "reaper-rpr"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Kungen",
+      "manifest": "polyglot.fabric.json",
+      "integration": "reusable-workflow",
+      "lanes": [
+        "python"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Potreby",
+      "manifest": "polyglot.fabric.json",
+      "integration": "reusable-workflow",
+      "lanes": [
+        "c-cpp",
+        "node",
+        "python"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/DIND",
+      "manifest": "polyglot.fabric.json",
+      "integration": "reusable-workflow",
+      "lanes": [
+        "python",
+        "reaper-rpr"
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "manifest": "polyglot.fabric.json",
+      "integration": "existing-polyglot-contracts-rollup",
+      "workflow": ".github/workflows/polyglot-contracts.yml",
+      "lanes": [
+        "c11",
+        "python",
+        "go",
+        "rust",
+        "typescript",
+        "csharp",
+        "kotlin",
+        "swift",
+        "php",
+        "sql",
+        "bash-lua",
+        "zig",
+        "haskell",
+        "erlang",
+        "malbolge",
+        "reaper"
+      ]
+    }
+  ]
+}

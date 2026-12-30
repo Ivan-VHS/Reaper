@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/polyglot-fabric.v1.schema.json",
+  "title": "VHS Polyglot Fabric repository manifest",
+  "type": "object",
+  "required": ["schema_version", "project", "discovery", "interoperability", "runtimes", "build", "services"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "project": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "model": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "discovery": {
+      "type": "object",
+      "properties": {
+        "exclude_dirs": { "type": "array", "items": { "type": "string" } },
+        "extensions": { "type": "object", "additionalProperties": { "type": "string" } }
+      },
+      "additionalProperties": true
+    },
+    "interoperability": {
+      "type": "object",
+      "properties": {
+        "contracts": { "type": "array", "items": { "type": "string" } },
+        "artifact_root": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "runtimes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "command": { "$ref": "#/$defs/command" },
+          "compile": { "$ref": "#/$defs/command" },
+          "run": { "$ref": "#/$defs/command" },
+          "timeout": { "type": "number", "exclusiveMinimum": 0 }
+        },
+        "additionalProperties": true
+      }
+    },
+    "build": {
+      "type": "object",
+      "required": ["targets"],
+      "properties": {
+        "targets": {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "array", "items": { "$ref": "#/$defs/step" } },
+              {
+                "type": "object",
+                "required": ["steps"],
+                "properties": {
+                  "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } }
+                },
+                "additionalProperties": true
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["command"],
+        "properties": {
+          "name": { "type": "string" },
+          "command": { "$ref": "#/$defs/command" },
+          "cwd": { "type": "string" },
+          "env": { "type": "object", "additionalProperties": { "type": "string" } }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "$defs": {
+    "command": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" }
+    },
+    "step": {
+      "type": "object",
+      "required": ["command"],
+      "properties": {
+        "id": { "type": "string" },
+        "command": { "$ref": "#/$defs/command" },
+        "depends_on": { "type": "array", "items": { "type": "string" } },
+        "cwd": { "type": "string" },
+        "env": { "type": "object", "additionalProperties": { "type": "string" } },
+        "timeout": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

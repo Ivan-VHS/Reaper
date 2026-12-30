@@ -1,0 +1,150 @@
+name: VHS Polyglot Fabric (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      manifest_path:
+        description: Path to the calling repository's polyglot.fabric.json.
+        required: true
+        type: string
+      engine_ref:
+        description: Reviewed Reaper commit providing the shared Fabric runner.
+        required: true
+        type: string
+      build_target:
+        description: Manifest build target to execute.
+        required: false
+        default: default
+        type: string
+      workers:
+        description: Maximum independent local build steps.
+        required: false
+        default: 8
+        type: number
+      submodules:
+        description: Recursively check out repository submodules when required.
+        required: false
+        default: false
+        type: boolean
+      git_object_format:
+        description: Git object format of the calling repository.
+        required: false
+        default: sha1
+        type: string
+      system_packages:
+        description: Optional Ubuntu packages required by this repository's native build.
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  execute:
+    name: Parallel language fabric
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Configure caller repository Git object format
+        if: inputs.git_object_format == 'sha256'
+        run: git config --global init.defaultObjectFormat sha256
+      - name: Check out the calling repository
+        uses: actions/checkout@v4
+        with:
+          submodules: ${{ inputs.submodules }}
+      - name: Restore SHA-1 default for shared engine checkout
+        if: inputs.git_object_format == 'sha256'
+        run: git config --global --unset init.defaultObjectFormat
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Check out the Reaper-owned Fabric engine
+        uses: actions/checkout@v4
+        with:
+          repository: Ivan-VHS/Reaper
+          ref: ${{ inputs.engine_ref }}
+          path: .polyglot-fabric-engine
+          persist-credentials: false
+      - name: Install repository-specific native dependencies
+        if: inputs.system_packages != ''
+        env:
+          FABRIC_APT_PACKAGES: ${{ inputs.system_packages }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y $FABRIC_APT_PACKAGES
+      - name: Verify the shared runner's contracts
+        run: python -m unittest discover -s .polyglot-fabric-engine/tests -p test_polyglot_fabric.py -v
+      - name: Install the Reaper language runtime
+        run: python -m pip install --disable-pip-version-check -e .polyglot-fabric-engine --no-deps
+      - name: Validate the project fabric contract
+        env:
+          FABRIC_MANIFEST: ${{ inputs.manifest_path }}
+        run: |
+          set -euo pipefail
+          python .polyglot-fabric-engine/.polyglot-fabric/runner.py \
+            --root "$GITHUB_WORKSPACE" \
+            --manifest "$GITHUB_WORKSPACE/$FABRIC_MANIFEST" check
+      - name: Discover live source-language inventory
+        env:
+          FABRIC_MANIFEST: ${{ inputs.manifest_path }}
+        run: |
+          set -euo pipefail
+          python .polyglot-fabric-engine/.polyglot-fabric/runner.py \
+            --root "$GITHUB_WORKSPACE" \
+            --manifest "$GITHUB_WORKSPACE/$FABRIC_MANIFEST" scan --json | tee "$RUNNER_TEMP/polyglot-fabric-inventory.json"
+          echo "## Polyglot Fabric inventory" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/polyglot-fabric-inventory.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Execute independent build and language lanes in parallel
+        env:
+          FABRIC_MANIFEST: ${{ inputs.manifest_path }}
+          FABRIC_TARGET: ${{ inputs.build_target }}
+          FABRIC_WORKERS: ${{ inputs.workers }}
+        run: |
+          set -euo pipefail
+          python .polyglot-fabric-engine/.polyglot-fabric/runner.py \
+            --root "$GITHUB_WORKSPACE" \
+            --manifest "$GITHUB_WORKSPACE/$FABRIC_MANIFEST" \
+            build "$FABRIC_TARGET" --workers "$FABRIC_WORKERS" 2>&1 | tee "$RUNNER_TEMP/polyglot-fabric-build.log"
+          echo "## Parallel build report" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/polyglot-fabric-build.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify concurrent Python and JavaScript execution
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/polyglot-fabric-smoke.poly" <<'POLY'
+          %% python name=python_worker
+          print("python worker ready")
+          %% end
+          %% javascript name=javascript_worker
+          console.log("javascript worker ready")
+          %% end
+          POLY
+          python .polyglot-fabric-engine/.polyglot-fabric/runner.py \
+            --root "$GITHUB_WORKSPACE" \
+            --manifest "$GITHUB_WORKSPACE/${{ inputs.manifest_path }}" \
+            poly "$RUNNER_TEMP/polyglot-fabric-smoke.poly" --workers 2
+      - name: Validate Fabric runner syntax
+        run: python -m py_compile .polyglot-fabric-engine/.polyglot-fabric/runner.py
+      - name: Upload Fabric evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: polyglot-fabric-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/polyglot-fabric-inventory.json
+            ${{ runner.temp }}/polyglot-fabric-build.log
+          if-no-files-found: warn
+          retention-days: 14
