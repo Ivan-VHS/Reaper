@@ -286,6 +286,18 @@ static void test_policy_evidence_bridge_fails_closed(void)
         &profile, &pack, &report, &review, true, true, &evidence));
     assert(evidence.result == REAPER_VENTU_RESULT_FAIL);
     assert(!evidence.manifest_sha256_valid);
+
+    asset = base_asset();
+    pack = base_pack(&asset, 1u);
+    assert(reaper_ventu_validate_pack(&profile, &pack, &report));
+    assert(report.result == REAPER_VENTU_RESULT_PASS);
+    report.error_count = 0u;
+    report.hold_count = 0u;
+    report.issue_count = 0u;
+    pack.reopened_manifest_sha256 = kHashA;
+    assert(reaper_ventu_build_policy_evidence(
+        &profile, &pack, &report, &review, true, true, &evidence));
+    assert(evidence.result == REAPER_VENTU_RESULT_FAIL);
 }
 
 static void test_readback_hash_and_peak_fail_closed(void)
