@@ -181,7 +181,7 @@
       "minProperties": 1,
       "additionalProperties": {
         "type": "string",
-        "minLength": 5
+        "minLength": 1
       }
     }
   }
