@@ -424,6 +424,8 @@ static void test_file_read_limits_and_host_contract_failures(void) {
     assert(reaper_dabi_string_new(&runtime, (const uint8_t *)"/tmp/limits",
         11U, &path) == REAPER_DABI_OK);
     assert(reaper_dabi_file_open(&runtime, &path, 0U, &handle) == REAPER_DABI_OK);
+    assert(reaper_dabi_file_read(&runtime, &handle, 0U, &output) ==
+        REAPER_DABI_RANGE_ERROR);
     assert(reaper_dabi_file_read(&runtime, &handle,
         (uint64_t)REAPER_DABI_RUNTIME_MAX_FILE_READ_BYTES + 1U,
         &output) == REAPER_DABI_RANGE_ERROR);
