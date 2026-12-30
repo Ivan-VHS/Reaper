@@ -8,7 +8,7 @@
 #include <string.h>
 
 #define MANIFEST_MAX_LINE_BYTES 512u
-#define MANIFEST_FIELD_COUNT 22u
+#define MANIFEST_FIELD_COUNT 26u
 #define MANIFEST_ALL_FIELDS ((1u << MANIFEST_FIELD_COUNT) - 1u)
 
 typedef enum {
@@ -19,6 +19,10 @@ typedef enum {
     FIELD_PULSE_RATE,
     FIELD_BLOOM_STRENGTH,
     FIELD_HOVER_LIFT,
+    FIELD_HOVER_EMISSION,
+    FIELD_HOVER_SPRING_MASS,
+    FIELD_HOVER_SPRING_STIFFNESS,
+    FIELD_HOVER_SPRING_DAMPING,
     FIELD_HOVER_SHADOW,
     FIELD_IDLE_SHADOW,
     FIELD_KEY_DIRECTION,
@@ -50,6 +54,10 @@ static const ManifestFieldDescriptor fields[MANIFEST_FIELD_COUNT] = {
     {"PULSE_RATE", FIELD_PULSE_RATE, 1u},
     {"BLOOM_STRENGTH", FIELD_BLOOM_STRENGTH, 1u},
     {"HOVER_LIFT", FIELD_HOVER_LIFT, 1u},
+    {"HOVER_EMISSION", FIELD_HOVER_EMISSION, 1u},
+    {"HOVER_SPRING_MASS", FIELD_HOVER_SPRING_MASS, 1u},
+    {"HOVER_SPRING_STIFFNESS", FIELD_HOVER_SPRING_STIFFNESS, 1u},
+    {"HOVER_SPRING_DAMPING", FIELD_HOVER_SPRING_DAMPING, 1u},
     {"HOVER_SHADOW", FIELD_HOVER_SHADOW, 1u},
     {"IDLE_SHADOW", FIELD_IDLE_SHADOW, 1u},
     {"KEY_DIRECTION", FIELD_KEY_DIRECTION, 3u},
@@ -133,6 +141,10 @@ static void assign_field(ReaperStudioSpatialManifest *manifest,
         case FIELD_PULSE_RATE: manifest->pulse_rate = values[0]; break;
         case FIELD_BLOOM_STRENGTH: manifest->bloom_strength = values[0]; break;
         case FIELD_HOVER_LIFT: manifest->hover_lift = values[0]; break;
+        case FIELD_HOVER_EMISSION: manifest->hover_emission = values[0]; break;
+        case FIELD_HOVER_SPRING_MASS: manifest->hover_spring_mass = values[0]; break;
+        case FIELD_HOVER_SPRING_STIFFNESS: manifest->hover_spring_stiffness = values[0]; break;
+        case FIELD_HOVER_SPRING_DAMPING: manifest->hover_spring_damping = values[0]; break;
         case FIELD_HOVER_SHADOW: manifest->hover_shadow = values[0]; break;
         case FIELD_IDLE_SHADOW: manifest->idle_shadow = values[0]; break;
         case FIELD_KEY_DIRECTION:
@@ -207,6 +219,10 @@ void reaper_studio_spatial_manifest_default(ReaperStudioSpatialManifest *manifes
     manifest->pulse_rate = 0.65f;
     manifest->bloom_strength = 0.42f;
     manifest->hover_lift = 1.8f;
+    manifest->hover_emission = 0.12f;
+    manifest->hover_spring_mass = 1.0f;
+    manifest->hover_spring_stiffness = 260.0f;
+    manifest->hover_spring_damping = 28.0f;
     manifest->hover_shadow = 1.0f;
     manifest->idle_shadow = 0.48f;
     manifest->key_direction[0] = -0.31f;
@@ -244,6 +260,10 @@ int reaper_studio_spatial_manifest_validate(const ReaperStudioSpatialManifest *m
         !in_range(manifest->pulse_rate, 0.0f, 2.0f) ||
         !in_range(manifest->bloom_strength, 0.0f, 2.0f) ||
         !in_range(manifest->hover_lift, 0.0f, 5.0f) ||
+        !in_range(manifest->hover_emission, 0.0f, 2.0f) ||
+        !in_range(manifest->hover_spring_mass, 0.05f, 100.0f) ||
+        !in_range(manifest->hover_spring_stiffness, 0.0f, 10000.0f) ||
+        !in_range(manifest->hover_spring_damping, 0.0f, 1000.0f) ||
         !in_range(manifest->hover_shadow, 0.0f, 2.0f) ||
         !in_range(manifest->idle_shadow, 0.0f, 2.0f) ||
         !in_range(manifest->key_intensity, 0.0f, 8.0f) ||
