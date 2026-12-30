@@ -173,6 +173,12 @@ static void test_caller_owned_workspace_is_allocation_free(void) {
     }
 
     reaper_dabi_value_drop(&runtime, &result);
+    assert(reaper_dabi_program_execute_with_workspace(
+        &runtime, &program, &result, &error, workspace, 3u
+    ) == REAPER_DABI_OK);
+    assert(result.tag == REAPER_DABI_TAG_I64 && result.payload.i64 == 42);
+    assert(runtime.allocated_bytes == 0u);
+    reaper_dabi_value_drop(&runtime, &result);
     assert(reaper_dabi_runtime_destroy(&runtime) == REAPER_DABI_OK);
 }
 
