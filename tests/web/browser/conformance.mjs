@@ -20,7 +20,10 @@ const packageManifest = JSON.parse(await readFile(manifestPath, "utf-8"));
 const planPath = resolve(packageRoot, packageManifest.render_plan.path);
 const plan = JSON.parse(await readFile(planPath, "utf-8"));
 assert.equal(packageManifest.schema, "reaper.web.package.v1", "browser package manifest is versioned");
-assert.equal(plan[0], "reaper.web.render-plan.v1", "browser plan uses the canonical schema");
+assert.equal(packageManifest.render_plan_schema, "reaper.web.render-plan.v2",
+  "package manifest identifies the v2 action plan");
+assert.equal(packageManifest.render_plan.schema, plan[0], "plan entry and package schema agree");
+assert.equal(plan[0], "reaper.web.render-plan.v2", "browser plan uses the typed action schema");
 assert.equal(plan[1], "browser.conformance", "browser plan came from the Reaper conformance source");
 assert.equal(packageManifest.render_plan.application_id, plan[1], "manifest identifies the Reaper application");
 assert.equal(packageManifest.wasm.abi, "reaper.web.wasm/1", "WASM artifact declares its ABI");
@@ -89,6 +92,11 @@ async function runBrowser(name, browserType, baseUrl) {
       name + ": no markup injection occurred");
 
     await page.getByRole("button", { name: "Run action" }).click();
+    assert.equal(
+      await page.locator("[data-rpr-node=counter]").inputValue(),
+      "1",
+      name + ": Reaper action increments its numeric signal"
+    );
     await page.getByRole("textbox", { name: "Search" }).fill("reaper compiler");
     const dispatched = await page.evaluate(() => window.reaperEvents);
     assert.deepEqual(dispatched.map(event => event.handler), ["run_action", "search_changed"],
@@ -97,8 +105,10 @@ async function runBrowser(name, browserType, baseUrl) {
     assert.equal(dispatched[1].payload.value, "reaper compiler");
 
     assert.equal(await page.locator("#search").count(), 0, name + ": node ids stay data-bound");
-    assert.equal(await page.locator("[data-rpr-node=search]").inputValue(), "initial",
-      name + ": the signal's initial value is applied");
+    assert.equal(await page.locator("[data-rpr-node=search]").inputValue(), "reaper compiler",
+      name + ": Reaper input action writes the event value back into the signal");
+    const wrongTypeSignalUpdate = await page.evaluate(() => window.ReaperApp.setSignal("query", 42));
+    assert.equal(wrongTypeSignalUpdate, false, name + ": signal API rejects a value with the wrong type");
     const signalUpdated = await page.evaluate(() => window.ReaperApp.setSignal("query", "updated"));
     assert.equal(signalUpdated, true);
     assert.equal(await page.locator("[data-rpr-node=search]").inputValue(), "updated",
@@ -157,6 +167,20 @@ async function runBrowser(name, browserType, baseUrl) {
     }, unsafePlan);
     assert.equal(invalidMount.rejected, true, name + ": unsafe URL is rejected");
     assert.equal(invalidMount.childCount, 0, name + ": failed validation does not partially mount DOM");
+
+    const unsafeActionPlan = structuredClone(plan);
+    unsafeActionPlan[6][0][2] = [["eval", "window.reaperInjected = true"]];
+    const invalidActionMount = await page.evaluate(renderPlan => {
+      const target = document.createElement("div");
+      try {
+        window.ReaperWeb.mount(target, renderPlan, { dispatch: () => {} });
+        return { rejected: false, childCount: target.childElementCount };
+      } catch (error) {
+        return { rejected: true, childCount: target.childElementCount };
+      }
+    }, unsafeActionPlan);
+    assert.equal(invalidActionMount.rejected, true, name + ": unknown action opcodes are rejected");
+    assert.equal(invalidActionMount.childCount, 0, name + ": invalid action table cannot partially mount");
 
     const wasm = await page.evaluate(async expectedSha256 => {
       const runtime = await window.ReaperWeb.loadWasm("./reaper_web_plan.wasm", {}, expectedSha256);

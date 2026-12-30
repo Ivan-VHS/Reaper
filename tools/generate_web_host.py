@@ -58,11 +58,11 @@ def generate(output_dir: Path) -> dict[str, object]:
     if (!manifestResponse.ok) throw new Error("Reaper package manifest could not be loaded");
     const manifest = await manifestResponse.json();
     if (!manifest || manifest.schema !== "reaper.web.package.v1" ||
-        manifest.render_plan_schema !== "reaper.web.render-plan.v1") {
+        !["reaper.web.render-plan.v1", "reaper.web.render-plan.v2"].includes(manifest.render_plan_schema)) {
       throw new Error("Reaper package manifest schema is unsupported");
     }
     const entry = manifest.render_plan;
-    if (!entry || entry.schema !== "reaper.web.render-plan.v1" ||
+    if (!entry || entry.schema !== manifest.render_plan_schema ||
         typeof entry.path !== "string" || entry.path.length === 0 ||
         entry.path.startsWith("/") || entry.path.includes("\\\\") ||
         entry.path.split("/").includes("..") ||
@@ -88,7 +88,7 @@ def generate(output_dir: Path) -> dict[str, object]:
     }
     const planText = new global.TextDecoder("utf-8", { fatal: true }).decode(planBytes);
     const plan = JSON.parse(planText);
-    if (plan[0] !== "reaper.web.render-plan.v1" ||
+    if (plan[0] !== entry.schema || plan[0] !== manifest.render_plan_schema ||
         plan[1] !== entry.application_id) {
       throw new Error("Reaper render plan schema/application identity does not match the manifest");
     }
