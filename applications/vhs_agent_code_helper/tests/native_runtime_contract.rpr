@@ -18,9 +18,9 @@ assert(not runtime_gate.may_remove_bootstrap(baseline), "Python/C bootstrap must
 
 assert(source_policy.application_logic_path_allowed("main.rpr"), "Reaper source must be canonical")
 assert(not source_policy.application_logic_path_allowed("main.py"), "Python application source must be rejected")
-assert(not source_policy.application_logic_path_allowed("native/chatgpt_host.c"), "C host adapter is not application logic")
-assert(source_policy.platform_bootstrap_path_allowed("native/chatgpt_host.c"), "temporary platform adapter must be classified separately")
-assert(source_policy.classify_source("reaper_eel2/chatgpt_code_helper.eel") == "retired-ui-language", "EEL2 must remain retired")
+assert(not source_policy.application_logic_path_allowed("native/vhs_agent_host.c"), "C host adapter is not application logic")
+assert(source_policy.platform_bootstrap_path_allowed("native/vhs_agent_host.c"), "temporary platform adapter must be classified separately")
+assert(source_policy.classify_source("reaper_eel2/vhs_agent_code_helper.eel") == "retired-ui-language", "EEL2 must remain retired")
 
 make built := request_contract.build_request("gpt-6.3-astra", "Be a precise coding assistant.", "Review this Reaper module.", "")
 assert(built[0] == "ok", "valid Responses request should be constructed")
@@ -29,4 +29,4 @@ assert(not contains(built[1], "api_key"), "API key value must never enter Reaper
 make unsafe := map_alter(built[1], "endpoint", "http://example.invalid")
 assert(not request_contract.request_contract_valid(unsafe), "non-fixed or non-HTTPS endpoint must fail")
 
-emit "CHATGPT_CODE_HELPER_NATIVE_RUNTIME_CONTRACT:PASS"
+emit "VHS_AGENT_CODE_HELPER_NATIVE_RUNTIME_CONTRACT:PASS"
