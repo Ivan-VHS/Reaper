@@ -1,3 +1,9 @@
+## Unreleased
+
+- Add Reaper-native lifecycle metrics, loss coefficients, nearest-rank percentiles, retry guards and correlation checks.
+- Add explicit opt-in telemetry, redacted crash-report, developer-feedback, reproduction-ticket, release and project-site gates.
+- Package the new Reaper operations module and test it on the reference runtime and bytecode VM.
+
 # Changelog
 
 Notable changes to Reaper are recorded here. This file records delivered behavior and compatibility changes, not plans. Release versions follow Semantic Versioning; entries follow Keep a Changelog.

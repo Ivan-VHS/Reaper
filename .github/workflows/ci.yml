@@ -133,6 +133,16 @@ jobs:
           "$venv/bin/reaper" --engine vm "$GITHUB_WORKSPACE/tests/repository_fabric_v1.rpr"
           "$venv/bin/reaper" "$GITHUB_WORKSPACE/examples/flow.rpr"
           "$venv/bin/reaper" --engine vm "$GITHUB_WORKSPACE/examples/flow.rpr"
+      - name: Check and execute lifecycle metrics on both Reaper engines
+        run: |
+          set -euo pipefail
+          python -m reaper --check reaper/operations/lifecycle_metrics.v1.rpr
+          python -m reaper --check tests/lifecycle_metrics.v1.rpr
+          python -m reaper tests/lifecycle_metrics.v1.rpr | tee lifecycle-reference.txt
+          grep -qx "REAPER_LIFECYCLE_METRICS_V1:PASS" lifecycle-reference.txt
+          python -m reaper --engine vm tests/lifecycle_metrics.v1.rpr | tee lifecycle-vm.txt
+          grep -qx "REAPER_LIFECYCLE_METRICS_V1:PASS" lifecycle-vm.txt
+
       - name: Run Semantic Core conformance seed (treewalk, VM, AST/IR goldens, native subset)
         run: python -m unittest tests.test_conformance -v
       - name: Validate and execute Reaper-native service runtime contracts

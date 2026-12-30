@@ -1,0 +1,66 @@
+# Reaper lifecycle metrics and privacy regression checks.
+import "../reaper/operations/lifecycle_metrics.v1.rpr" as lifecycle
+
+assert(lifecycle["ratio_basis_points"](1, 3) == 3333, "ratio rounding must be deterministic")
+assert(lifecycle["ratio_basis_points"](3, 8) == 3750, "ratio must use basis points")
+assert(lifecycle["ratio_basis_points"](0, 4) == 0, "zero numerator must remain zero")
+assert(lifecycle["ratio_basis_points"](1, 0) == -1, "zero denominator must fail closed")
+assert(lifecycle["ratio_basis_points"](5, 4) == -1, "ratio above one must fail closed")
+assert(lifecycle["loss_coefficient_basis_points"](1, 4) == 2500, "loss coefficient must be normalized")
+assert(lifecycle["loss_within_budget"](1, 100, 150), "loss under budget must pass")
+assert(not lifecycle["loss_within_budget"](2, 100, 150), "loss above budget must fail")
+assert(not lifecycle["loss_within_budget"](1, 100, 10001), "invalid loss budget must fail")
+
+make sample_values := [9, 1, 5, 3, 7]
+assert(lifecycle["percentile_nearest_rank"](sample_values, 0) == 1, "minimum percentile must choose minimum")
+assert(lifecycle["percentile_nearest_rank"](sample_values, 5000) == 5, "median percentile must use nearest rank")
+assert(lifecycle["percentile_nearest_rank"](sample_values, 9500) == 9, "tail percentile must choose upper rank")
+assert(lifecycle["percentile_nearest_rank"](sample_values, 10000) == 9, "maximum percentile must choose maximum")
+assert(lifecycle["percentile_nearest_rank"]([], 5000) == -1, "empty samples must fail closed")
+assert(lifecycle["percentile_nearest_rank"](sample_values, 10001) == -1, "invalid percentile must fail closed")
+
+assert(lifecycle["telemetry_permitted"](true, true, true, true, false, 30, 90), "explicit bounded aggregate opt-in must pass")
+assert(not lifecycle["telemetry_permitted"](false, true, true, true, false, 30, 90), "missing consent must deny telemetry")
+assert(not lifecycle["telemetry_permitted"](true, true, true, true, true, 30, 90), "opt-out must always win")
+assert(not lifecycle["telemetry_permitted"](true, false, true, true, false, 30, 90), "missing purpose must deny telemetry")
+assert(not lifecycle["telemetry_permitted"](true, true, false, true, false, 30, 90), "identifying telemetry must be denied by default")
+assert(not lifecycle["telemetry_permitted"](true, true, true, true, false, 91, 90), "retention cap must be enforced")
+
+assert(lifecycle["crash_report_permitted"](true, true, false, 512, 4096), "redacted consented report must pass")
+assert(not lifecycle["crash_report_permitted"](false, true, false, 512, 4096), "crash upload requires consent")
+assert(not lifecycle["crash_report_permitted"](true, false, false, 512, 4096), "unredacted report must be denied")
+assert(not lifecycle["crash_report_permitted"](true, true, true, 512, 4096), "memory dumps must not be attached by default")
+assert(not lifecycle["crash_report_permitted"](true, true, false, 4097, 4096), "crash report byte limit must be enforced")
+
+assert(lifecycle["release_gate"](4, 4, 0, 0, true, true, true, true), "complete verified release gate must pass")
+assert(not lifecycle["release_gate"](4, 3, 1, 0, true, true, true, true), "pending checks must block release")
+assert(not lifecycle["release_gate"](4, 4, 0, 1, true, true, true, true), "failed checks must block release")
+assert(not lifecycle["release_gate"](4, 4, 0, 0, true, true, false, true), "unsigned artifact must block release")
+
+assert(lifecycle["retry_permitted"](0, 3, true, true), "bounded idempotent transient retry may pass")
+assert(not lifecycle["retry_permitted"](3, 3, true, true), "retry count must be bounded")
+assert(not lifecycle["retry_permitted"](0, 3, true, false), "non-idempotent operation must not retry automatically")
+assert(not lifecycle["retry_permitted"](0, 3, false, true), "permanent failure must not retry")
+
+assert(lifecycle["correlation_fields_valid"]("trace-1", "span-1", "event-1"), "correlation identifiers must be present")
+assert(not lifecycle["correlation_fields_valid"]("", "span-1", "event-1"), "empty correlation identifiers must fail")
+assert(not lifecycle["correlation_fields_valid"]("trace-1", "", "event-1"), "missing span identifiers must fail")
+
+assert(lifecycle["feedback_submission_permitted"](true, true, true, true, false, false, false, false, 512, 4096), "redacted explicit feedback may be submitted")
+assert(not lifecycle["feedback_submission_permitted"](false, true, true, true, false, false, false, false, 512, 4096), "feedback requires explicit user action")
+assert(not lifecycle["feedback_submission_permitted"](true, true, false, true, false, false, false, false, 512, 4096), "unredacted feedback must fail")
+assert(not lifecycle["feedback_submission_permitted"](true, true, true, false, false, false, false, false, 512, 4096), "secret scan failure must block feedback")
+assert(not lifecycle["feedback_submission_permitted"](true, true, true, true, true, false, false, false, 512, 4096), "contact details need separate consent")
+assert(not lifecycle["feedback_submission_permitted"](true, true, true, true, false, false, true, false, 512, 4096), "log attachment needs separate consent")
+assert(not lifecycle["feedback_submission_permitted"](true, true, true, true, false, false, false, false, 4097, 4096), "feedback payload must be bounded")
+
+assert(lifecycle["reproduction_ticket_ready"](true, true, true, true, true, 128, 4096), "minimal reproducible ticket may be ready")
+assert(not lifecycle["reproduction_ticket_ready"](false, true, true, true, true, 128, 4096), "project version is required")
+assert(not lifecycle["reproduction_ticket_ready"](true, false, true, true, false, 0, 4096), "reproduction steps are required")
+assert(not lifecycle["reproduction_ticket_ready"](true, true, true, true, true, 4097, 4096), "fixture size must be bounded")
+
+assert(lifecycle["project_site_publish_permitted"](true, true, true, true, true, true), "reviewed project site may publish")
+assert(not lifecycle["project_site_publish_permitted"](true, true, false, true, true, true), "accessibility review is mandatory")
+assert(not lifecycle["project_site_publish_permitted"](true, true, true, true, false, true), "security check is mandatory")
+
+emit "REAPER_LIFECYCLE_METRICS_V1:PASS"
