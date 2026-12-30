@@ -95,6 +95,7 @@ typedef struct ReaperDabiFrame {
     ReaperDabiValue *values;
     uint64_t count;
     uint64_t capacity;
+    uint32_t owns_values;
 } ReaperDabiFrame;
 
 typedef enum ReaperDabiCallId {
@@ -207,6 +208,13 @@ const char *reaper_dabi_status_name(ReaperDabiStatus status);
 ReaperDabiStatus reaper_dabi_frame_init(
     ReaperDabiFrame *frame,
     ReaperDabiRuntime *runtime
+);
+/* Uses caller-owned storage; the frame never reallocates or frees it. */
+ReaperDabiStatus reaper_dabi_frame_init_with_storage(
+    ReaperDabiFrame *frame,
+    ReaperDabiRuntime *runtime,
+    ReaperDabiValue *storage,
+    uint64_t storage_capacity
 );
 ReaperDabiStatus reaper_dabi_frame_hold(
     ReaperDabiFrame *frame,
