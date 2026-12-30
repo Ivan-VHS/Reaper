@@ -7,7 +7,7 @@ make one_shot_profile := [
 ]
 make clean_one_shot := [
     "ventu.delivery-evidence.v1", 1, "one_shot", 48000, 2, 24, "integer_pcm",
-    24000, -4.0, -1.4, "itu-bs1770-5-4x", 0.0001, 0,
+    24000, -4.0, -1.4, "itu-bs1770-6-annex2-4x", 0.0001, 0,
     true, true, "original", true, true, true,
     true, true, "preserve_source_dynamics", "procedural", false,
     0.91, true, "universal", "wav"
@@ -32,7 +32,7 @@ assert(delivery["delivery_release_decision"](one_shot_profile, estimated_peak) =
 
 make clipped := [
     "ventu.delivery-evidence.v1", 1, "one_shot", 48000, 2, 24, "integer_pcm",
-    24000, 0.0, -0.2, "itu-bs1770-5-4x", 0.0001, 12,
+    24000, 0.0, -0.2, "itu-bs1770-6-annex2-4x", 0.0001, 12,
     true, true, "original", true, true, true,
     true, true, "preserve_source_dynamics", "procedural", false,
     0.91, true, "universal", "wav"
@@ -42,7 +42,7 @@ assert(delivery["delivery_release_decision"](one_shot_profile, clipped) == "FAIL
 
 make rights_unknown := [
     "ventu.delivery-evidence.v1", 1, "one_shot", 48000, 2, 24, "integer_pcm",
-    24000, -4.0, -1.4, "itu-bs1770-5-4x", 0.0001, 0,
+    24000, -4.0, -1.4, "itu-bs1770-6-annex2-4x", 0.0001, 0,
     true, true, "unknown", false, false, true,
     true, true, "preserve_source_dynamics", "procedural", false,
     0.91, true, "universal", "wav"
@@ -52,7 +52,7 @@ assert(delivery["delivery_release_decision"](one_shot_profile, rights_unknown) =
 
 make no_review := [
     "ventu.delivery-evidence.v1", 1, "one_shot", 48000, 2, 24, "integer_pcm",
-    24000, -4.0, -1.4, "itu-bs1770-5-4x", 0.0001, 0,
+    24000, -4.0, -1.4, "itu-bs1770-6-annex2-4x", 0.0001, 0,
     true, true, "original", true, true, false,
     true, true, "preserve_source_dynamics", "procedural", false,
     0.91, true, "universal", "wav"
@@ -67,7 +67,7 @@ make loop_profile := [
 ]
 make loop_without_grid := [
     "ventu.delivery-evidence.v1", 1, "loop", 48000, 2, 24, "integer_pcm",
-    384000, -4.0, -1.4, "itu-bs1770-5-4x", 0.0001, 0,
+    384000, -4.0, -1.4, "itu-bs1770-6-annex2-4x", 0.0001, 0,
     true, true, "original", true, true, true,
     false, true, "preserve_source_dynamics", "human_recorded", false,
     0.91, true, "universal", "wav"
@@ -82,7 +82,7 @@ make stem_profile := [
 ]
 make stem_unaligned := [
     "ventu.delivery-evidence.v1", 1, "stem", 48000, 2, 24, "integer_pcm",
-    384000, -4.0, -1.4, "itu-bs1770-5-4x", 0.0001, 0,
+    384000, -4.0, -1.4, "itu-bs1770-6-annex2-4x", 0.0001, 0,
     true, true, "original", true, true, true,
     true, false, "preserve_relative_stem_balance", "procedural", false,
     0.91, true, "universal", "wav"
@@ -97,7 +97,7 @@ make splice_profile := [
 ]
 make ai_asset_for_splice := [
     "ventu.delivery-evidence.v1", 1, "one_shot", 48000, 2, 24, "integer_pcm",
-    24000, -4.0, -1.4, "itu-bs1770-5-4x", 0.0001, 0,
+    24000, -4.0, -1.4, "itu-bs1770-6-annex2-4x", 0.0001, 0,
     true, true, "original", true, true, true,
     true, true, "preserve_source_dynamics", "ai_generated", true,
     0.91, true, "splice_sounds", "wav"
