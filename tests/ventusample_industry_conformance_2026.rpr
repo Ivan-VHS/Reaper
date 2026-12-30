@@ -12,7 +12,7 @@ assert(quality["sample_pack_release_decision"](ready_native)[0] == "READY",
 assert(quality["sample_pack_release_decision"](ready_licensed)[0] == "READY",
        "machine-readable imported-source rights records may pass")
 assert(quality["sample_pack_release_decision"](missing_rights)[0] == "REJECT",
-       "missing imported-source provenance blocks without a review state")
+       "missing imported-source provenance is automatically blocked")
 assert(quality["sample_pack_release_decision"](blocked)[0] == "REJECT",
        "technical failure and blocked assets reject the release")
 assert(quality["sample_pack_release_decision"](warning)[0] == "REJECT",
