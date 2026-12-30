@@ -1253,6 +1253,11 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-memory-tests)
  add_test(NAME native-memory-kernel-v1 COMMAND reaper-memory-tests)
 
+ add_executable(reaper-sovereign-bootstrap-tests tests/test_sovereign_bootstrap.c)
+ target_link_libraries(reaper-sovereign-bootstrap-tests PRIVATE reaper_memory reaper_graphics_renderer)
+ reaper_enable_native_test_assertions(reaper-sovereign-bootstrap-tests)
+ add_test(NAME native-sovereign-api-bootstrap-v1 COMMAND reaper-sovereign-bootstrap-tests)
+
  add_executable(reaper-federation-gate-tests tests/test_federation_gate.c)
  target_link_libraries(reaper-federation-gate-tests PRIVATE reaper_federation_gate)
  reaper_enable_native_test_assertions(reaper-federation-gate-tests)
