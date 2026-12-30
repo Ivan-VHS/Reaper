@@ -287,7 +287,6 @@ int reaper_studio_spatial_manifest_parse(const char *source, size_t source_lengt
         char *assign;
         const ManifestFieldDescriptor *descriptor;
         float values[9] = {0};
-        const uint32_t bit_limit = 1u << MANIFEST_FIELD_COUNT;
 
         while (offset < source_length && source[offset] != '\n') {
             if (line_length + 1u >= sizeof line) return 0;
@@ -317,7 +316,6 @@ int reaper_studio_spatial_manifest_parse(const char *source, size_t source_lengt
         }
         assign_field(&candidate, descriptor->field, values);
         seen |= 1u << descriptor->field;
-        (void)bit_limit;
     }
 
     if (seen != MANIFEST_ALL_FIELDS ||
