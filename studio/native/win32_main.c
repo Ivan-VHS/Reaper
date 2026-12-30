@@ -1891,11 +1891,11 @@ static void create_controls(HWND window) {
         L"DOCUMENT\r\nNo file open\r\n\r\nENGINE\r\nReaper reference runtime\r\n\r\nSHELL\r\nC17 + Win32",
         WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY,
         1040, 50, 220, 600, window, (HMENU)(INT_PTR)ID_INSPECTOR, g_instance, NULL);
-    g_studio.status = CreateWindowExW(0, L"STATIC", L"Ready - Native Win32 shell",
+    g_studio.status = CreateWindowExW(0, L"STATIC", L"Ready - Reaper spatial shell",
         WS_CHILD | WS_VISIBLE | SS_LEFTNOWORDWRAP,
         0, 760, 1200, 26, window, (HMENU)(INT_PTR)ID_STATUS, g_instance, NULL);
     g_studio.open_button = CreateWindowExW(0, L"BUTTON", L"Open",
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW | BS_NOTIFY,
         12, 6, 80, 44, window, (HMENU)(INT_PTR)ID_BUTTON_OPEN, g_instance, NULL);
     g_studio.save_button = CreateWindowExW(0, L"BUTTON", L"Save",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
