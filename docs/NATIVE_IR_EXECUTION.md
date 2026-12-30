@@ -1,5 +1,7 @@
 # Native typed compiler IR v1
 
+> **Universum IR migration:** this C17 HIR/MIR/LIR API remains the bounded scalar-expression frontend slice. The canonical interchange contract is now [`Universum IR v1`](UNIVERSUM_IR_V1.md). The native producer is not yet connected to that schema; the first executable Universum adapter is the reference scalar/CFG bridge in `reaper/universum_ir_v1.py`.
+
 The native C17 core now exposes a shared typed HIR/MIR/LIR contract in:
 
 - `include/reaper/compiler_ir.h`
