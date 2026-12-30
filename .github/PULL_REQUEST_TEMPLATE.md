@@ -11,6 +11,7 @@
 ## Reaper APEX participation
 
 - **Canonical Reaper scan:** <!-- list relevant source, architecture, contracts, tests and CI paths inspected -->
+- **Reaper contribution:** <!-- what Reaper-owned capability became stronger? -->
 - **Reaper participation:** <!-- implementation / compiler / IR / runtime / backend / ABI / policy / adapter / tooling / test / evidence-backed no-op -->
 - **Reaper artifacts changed or reused:**
 - **Infrastructure layers changed:** <!-- frontend / semantics / IR / verifier / runtime / stdlib / backend / ABI / loader / OS boundary / build / tests -->
