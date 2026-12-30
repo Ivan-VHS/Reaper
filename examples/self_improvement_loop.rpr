@@ -1,0 +1,25 @@
+# Reaper-native self-improvement lifecycle example.
+# Git worktree, patch application, actual test processes and model calls are
+# explicit host effects. Their results must return as CHECKS_V1 evidence.
+
+import "../selfhost/self_improvement_loop.rpr" as evolution
+
+make baseline := [
+    ["clean_checkout", "passed", "clean detached baseline"],
+    ["baseline_source_syntax", "passed", "baseline syntax passed"],
+    ["baseline_regression_tests", "passed", "baseline tests passed"],
+    ["baseline_selfhost_suite", "passed", "baseline Reaper suite passed"]
+]
+
+make opened := evolution["si_loop_new"](
+    "example-parser-improvement",
+    "0123456789abcdef0123456789abcdef01234567",
+    2,
+    baseline
+)
+assert(opened[0] == "OK", "baseline gate failed")
+
+make context := evolution["si_loop_prompt_context"](opened[1])
+assert(context[0] == "OK", "proposal context could not be created")
+
+emit "REAPER_SELF_IMPROVEMENT_LOOP_EXAMPLE:READY_FOR_PROVIDER"

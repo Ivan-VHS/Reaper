@@ -1,0 +1,174 @@
+# Positive, negative and lifecycle tests for the Reaper self-improvement loop.
+import "self_improvement_loop.rpr" as evolution
+
+make baseline_checks := [
+    ["clean_checkout", "passed", "clean isolated checkout at pinned revision"],
+    ["baseline_source_syntax", "passed", "baseline Reaper source parsed"],
+    ["baseline_regression_tests", "passed", "baseline regression suite passed"],
+    ["baseline_selfhost_suite", "passed", "baseline Reaper-authored suite passed"]
+]
+
+make candidate_checks := [
+    ["patch_integrity", "passed", "adapter verified SHA-256 over exact UTF-8 patch bytes"],
+    ["worktree_isolated", "passed", "candidate ran in a disposable detached worktree"],
+    ["scope_integrity", "passed", "applied diff matches the selfhost-only change manifest"],
+    ["source_syntax", "passed", "changed Reaper sources parsed"],
+    ["regression_tests", "passed", "repository regression tests passed"],
+    ["selfhost_suite", "passed", "Reaper self-host suite passed"],
+    ["changed_rpr_tests", "passed", "every changed Reaper test fixture passed"]
+]
+
+make failed_candidate_checks := [
+    ["patch_integrity", "passed", "digest matched"],
+    ["worktree_isolated", "passed", "isolated worktree"],
+    ["scope_integrity", "passed", "scope verified"],
+    ["source_syntax", "passed", "source parsed"],
+    ["regression_tests", "failed", "one regression was detected"],
+    ["selfhost_suite", "passed", "self-host runner completed"],
+    ["changed_rpr_tests", "passed", "focused fixture passed"]
+]
+
+make proposal_a := [
+    "reaper.patch-proposal.v1",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "Improve parser recovery without changing syntax",
+    "diff --git a/selfhost/parser.rpr b/selfhost/parser.rpr\n+change recovery path\n",
+    88,
+    24,
+    [
+        ["selfhost/parser.rpr", "modify", "source"],
+        ["selfhost/parser_tests.rpr", "add", "test"]
+    ]
+]
+
+make proposal_b := [
+    "reaper.patch-proposal.v1",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "Add a negative parser recovery fixture",
+    "diff --git a/selfhost/parser.rpr b/selfhost/parser.rpr\n+change recovery path\n",
+    88,
+    24,
+    [
+        ["selfhost/parser.rpr", "modify", "source"],
+        ["selfhost/parser_tests.rpr", "modify", "test"]
+    ]
+]
+
+# Baseline is required before the provider is allowed to propose anything.
+make new_loop := evolution["si_loop_new"](
+    "parser-recovery-cycle",
+    "0123456789abcdef0123456789abcdef01234567",
+    3,
+    baseline_checks
+)
+assert(new_loop[0] == "OK", "valid baseline did not open an evolution loop")
+assert(evolution["si_loop_valid"](new_loop[1]), "new loop failed its own validator")
+assert(evolution["si_loop_prompt_context"](new_loop[1])[0] == "OK", "proposal context was not produced")
+assert(evolution["si_loop_new"]("bad-baseline", "0123456789abcdef0123456789abcdef01234567", 2, [])[0] == "ERR", "missing baseline evidence was accepted")
+
+make failing_baseline := [
+    ["clean_checkout", "passed", "clean"],
+    ["baseline_source_syntax", "failed", "syntax failure"],
+    ["baseline_regression_tests", "passed", "tests passed"],
+    ["baseline_selfhost_suite", "passed", "selfhost passed"]
+]
+assert(evolution["si_loop_new"]("blocked-loop", "0123456789abcdef0123456789abcdef01234567", 2, failing_baseline)[0] == "BLOCKED", "failed baseline did not block evolution")
+assert(evolution["si_loop_new"]("bad-budget", "0123456789abcdef0123456789abcdef01234567", 9, baseline_checks)[0] == "ERR", "oversized cycle budget was accepted")
+
+# Proposal validation rejects paths outside the Reaper-owned selfhost tree.
+make outside_scope := [
+    "reaper.patch-proposal.v1",
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "Attempt to change a host-side file",
+    "diff --git a/reaper/cli.py b/reaper/cli.py\n+forbidden\n",
+    64,
+    2,
+    [
+        ["reaper/cli.py", "modify", "source"],
+        ["selfhost/parser_tests.rpr", "modify", "test"]
+    ]
+]
+assert(evolution["si_proposal_valid"](outside_scope)[0] == "ERR", "host-side path escaped the selfhost-only boundary")
+
+make delete_attempt := [
+    "reaper.patch-proposal.v1",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "Delete an old implementation",
+    "diff --git a/selfhost/parser.rpr b/selfhost/parser.rpr\n-deleted\n",
+    64,
+    2,
+    [
+        ["selfhost/parser.rpr", "delete", "source"],
+        ["selfhost/parser_tests.rpr", "modify", "test"]
+    ]
+]
+assert(evolution["si_proposal_valid"](delete_attempt)[0] == "ERR", "deletion operation was accepted")
+
+make missing_test := [
+    "reaper.patch-proposal.v1",
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "Change without a regression fixture",
+    "diff --git a/selfhost/parser.rpr b/selfhost/parser.rpr\n+unsafe\n",
+    64,
+    2,
+    [
+        ["selfhost/parser.rpr", "modify", "source"],
+        ["selfhost/lexer.rpr", "modify", "source"]
+    ]
+]
+assert(evolution["si_proposal_valid"](missing_test)[0] == "ERR", "proposal without a test was accepted")
+
+# Candidate failure is recorded and can inform the next bounded attempt.
+make staged_a := evolution["si_loop_submit_candidate"](new_loop[1], proposal_a)
+assert(staged_a[0] == "OK", "valid proposal could not enter verification")
+assert(staged_a[1][5] == "VERIFY", "candidate was not staged for verification")
+assert(evolution["si_loop_valid"](staged_a[1]), "staged loop failed validation")
+assert(evolution["si_loop_record_candidate_result"](staged_a[1], "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", candidate_checks)[0] == "ERR", "wrong digest was allowed to resolve the active candidate")
+
+make rejected_a := evolution["si_loop_record_candidate_result"](staged_a[1], proposal_a[1], failed_candidate_checks)
+assert(rejected_a[0] == "OK", "failed candidate result could not be recorded")
+assert(rejected_a[1][5] == "PROPOSE", "failed candidate should return to PROPOSE when budget remains")
+assert(size(rejected_a[1][6]) == 0, "failed candidate was incorrectly accepted")
+assert(rejected_a[1][8][0][2] == "REJECTED", "failed candidate history was not retained")
+assert(evolution["si_loop_valid"](rejected_a[1]), "rejected loop failed validation")
+
+# A passing candidate is retained for subsequent context and human review.
+make staged_b := evolution["si_loop_submit_candidate"](rejected_a[1], proposal_b)
+assert(staged_b[0] == "OK", "next bounded proposal could not be staged")
+make accepted_b := evolution["si_loop_record_candidate_result"](staged_b[1], proposal_b[1], candidate_checks)
+assert(accepted_b[0] == "OK", "passing candidate result could not be recorded")
+assert(size(accepted_b[1][6]) == 1, "passing candidate was not added to the accepted ledger")
+assert(accepted_b[1][5] == "PROPOSE", "loop should continue while budget remains")
+make accepted_context := evolution["si_loop_prompt_context"](accepted_b[1])
+assert(accepted_context[0] == "OK" and size(accepted_context[1][6]) == 1, "next provider context omitted the accepted patch")
+make review_patches := evolution["si_loop_accepted_patches"](accepted_b[1])
+assert(review_patches[0] == "OK" and size(review_patches[1]) == 1, "review output did not contain the accepted patch")
+assert(evolution["si_loop_valid"](accepted_b[1]), "accepted loop failed validation")
+
+# Repeated proposals stop deterministically without losing previous accepted work.
+make repeated := evolution["si_loop_submit_candidate"](accepted_b[1], proposal_b)
+assert(repeated[0] == "STOPPED", "repeated patch digest did not stop the loop")
+assert(evolution["si_loop_ready_for_review"](repeated[1]), "previously accepted patch was lost after duplicate stop")
+assert(repeated[1][5] == "REVIEW", "duplicate after an accepted candidate must leave a reviewable state")
+assert(evolution["si_loop_valid"](repeated[1]), "duplicate-stop state failed validation")
+
+# Candidate checks must be complete; skipped checks never count as passing.
+make missing_candidate_check := [
+    ["patch_integrity", "passed", "digest matched"],
+    ["worktree_isolated", "passed", "isolated worktree"],
+    ["scope_integrity", "passed", "scope verified"]
+]
+assert(evolution["si_check_assess"](missing_candidate_check, evolution["si_candidate_required_checks"]())[0] == "ERR", "missing required evidence was accepted")
+
+# A clean run with no proposal can finish without claiming an improvement.
+make empty_loop := evolution["si_loop_new"]("no-change", "0123456789abcdef0123456789abcdef01234567", 1, baseline_checks)
+make no_change := evolution["si_loop_finish"](empty_loop[1], "Provider found no justified change.")
+assert(no_change[0] == "OK" and no_change[1][5] == "NO_CHANGE", "no-change termination was not recorded")
+assert(not evolution["si_loop_ready_for_review"](no_change[1]), "empty improvement was marked review-ready")
+
+# Snapshot is stable and distinguishes review-ready from no-change.
+make final_snapshot := evolution["si_loop_snapshot"](repeated[1])
+assert(final_snapshot[0] == "OK", "review snapshot could not be produced")
+assert(final_snapshot[1][5] == "REVIEW" and final_snapshot[1][6] == 1, "snapshot status or accepted count is wrong")
+
+emit "REAPER_SELF_IMPROVEMENT_LOOP_V1:PASS"
