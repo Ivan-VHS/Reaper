@@ -151,6 +151,10 @@ typedef struct {
     bool decoded_metadata_matches_manifest;
 
     double sample_peak_dbfs;
+    double rms_dbfs;
+    double duration_seconds;
+    bool integrated_lufs_available;
+    double integrated_lufs;
     double true_peak_dbtp;
     double absolute_dc_offset;
     uint64_t clipped_sample_count;
