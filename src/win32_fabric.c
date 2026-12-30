@@ -1,6 +1,5 @@
 #include "reaper/win32_fabric.h"
 
-#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -70,8 +69,10 @@ static const SymbolEntry symbol_catalog[] = {
 static int ascii_case_equal(const char *left, const char *right) {
     if (left == NULL || right == NULL) return 0;
     while (*left != '\0' && *right != '\0') {
-        const int a = tolower((unsigned char)*left);
-        const int b = tolower((unsigned char)*right);
+        unsigned char a = (unsigned char)*left;
+        unsigned char b = (unsigned char)*right;
+        if (a >= (unsigned char)'A' && a <= (unsigned char)'Z') a = (unsigned char)(a + ('a' - 'A'));
+        if (b >= (unsigned char)'A' && b <= (unsigned char)'Z') b = (unsigned char)(b + ('a' - 'A'));
         if (a != b) return 0;
         ++left;
         ++right;
