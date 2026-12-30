@@ -74,6 +74,19 @@ class Node:
         self._span_override = value
 
 
+@dataclass(frozen=True, slots=True)
+class ParseReport:
+    """A partial program plus all syntax diagnostics collected during recovery."""
+
+    tree: Node
+    diagnostics: tuple[ParseError, ...]
+    diagnostics_dropped: int = 0
+
+    @property
+    def ok(self) -> bool:
+        return not self.diagnostics and self.diagnostics_dropped == 0
+
+
 def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
     """Return a half-open source span covering the supplied source locations."""
     present = [span for span in spans if span is not None]
@@ -138,6 +151,10 @@ class Parser:
         self._pattern_depth = 0
         self._type_depth = 0
         self.loop_depth = 0
+        self._recovering = False
+        self._recovery_limit = 64
+        self._recovery_diagnostics: list[ParseError] = []
+        self._recovery_dropped = 0
 
     def parse(self) -> Node:
         statements = self._parse_statements("EOF")
@@ -150,21 +167,106 @@ class Parser:
             source_buffer=self.source_buffer,
         )
 
+    def parse_recovering(self, max_diagnostics: int = 64) -> ParseReport:
+        """Parse as much as possible, retaining valid statements and diagnostics.
+
+        Unlike :meth:`parse`, this mode synchronizes at statement boundaries
+        and continues inside nested blocks when delimiter structure is sound.
+        Lexical errors are still raised by the lexer before this method runs.
+        """
+        if self.current != 0:
+            raise RuntimeError("parse_recovering() must be called before parsing starts")
+        if max_diagnostics < 0:
+            raise ValueError("max_diagnostics cannot be negative")
+        self._recovering = True
+        self._recovery_limit = 64 if max_diagnostics == 0 else min(max_diagnostics, 256)
+        self._recovery_diagnostics.clear()
+        self._recovery_dropped = 0
+        tree = self.parse()
+        return ParseReport(
+            tree=tree,
+            diagnostics=tuple(self._recovery_diagnostics),
+            diagnostics_dropped=self._recovery_dropped,
+        )
+
     def _parse_statements(self, terminator: str) -> list[Node]:
         statements: list[Node] = []
         self._skip_newlines()
         while not self._check(terminator) and not self._check("EOF"):
-            if self._check("PIPE"):
-                raise self._error(
-                    self._peek(),
-                    "flow step requires a preceding expression",
-                )
-            statement = self._statement()
-            statement.end_token = self._previous()
-            self._attach_flow_continuations(statement)
-            statements.append(statement)
-            self._statement_end()
+            statement_start = self.current
+            try:
+                if self._check("PIPE"):
+                    raise self._error(
+                        self._peek(),
+                        "flow step requires a preceding expression",
+                    )
+                statement = self._statement()
+                statement.end_token = self._previous()
+                self._attach_flow_continuations(statement)
+                self._statement_end()
+                statements.append(statement)
+            except ParseError as error:
+                if not self._recovering:
+                    raise
+                self._record_recovery_error(error)
+                self._synchronize_statement(statement_start, terminator)
         return statements
+
+    def _record_recovery_error(self, error: ParseError) -> None:
+        if len(self._recovery_diagnostics) >= self._recovery_limit:
+            self._recovery_dropped += 1
+            return
+        if getattr(error, "code", None) is None:
+            error.code = "RPR-E0013"
+        if getattr(error, "stage", None) is None:
+            error.stage = "parse"
+        self._recovery_diagnostics.append(error)
+
+    def _synchronize_statement(self, statement_start: int, terminator: str) -> None:
+        """Skip one malformed statement without crossing its enclosing block.
+
+        Delimiter state is reconstructed from the already-consumed part of the
+        statement. This matters when the error is raised after an opening
+        parenthesis, bracket, or brace has already been consumed.
+        """
+        opening_to_closing = {"(": ")", "[": "]", "{": "}"}
+        closing_to_opening = {value: key for key, value in opening_to_closing.items()}
+        stack: list[str] = []
+
+        for token in self.tokens[statement_start:self.current]:
+            kind = token.kind
+            if kind in opening_to_closing:
+                stack.append(kind)
+            elif kind in closing_to_opening and stack and stack[-1] == closing_to_opening[kind]:
+                stack.pop()
+
+        start = self.current
+        while not self._check("EOF"):
+            kind = self._peek().kind
+            if not stack:
+                if kind == terminator:
+                    return
+                if kind in {"NEWLINE", ";"}:
+                    while self._match("NEWLINE", ";"):
+                        pass
+                    return
+                if kind in closing_to_opening:
+                    # Leave the current block's closing brace for its owner.
+                    if kind == "}" and terminator == "}":
+                        return
+                    self._advance()
+                    return
+
+            token = self._advance()
+            kind = token.kind
+            if kind in opening_to_closing:
+                stack.append(kind)
+            elif kind in closing_to_opening and stack and stack[-1] == closing_to_opening[kind]:
+                stack.pop()
+
+        # A malformed statement must never trap the recovery loop in place.
+        if self.current == start and not self._check(terminator) and not self._check("EOF"):
+            self._advance()
 
     def _attach_flow_continuations(self, statement: Node) -> None:
         """Attach indented, line-leading flow steps to the previous expression."""
@@ -461,6 +563,8 @@ class Parser:
                 trait_bounds[parameter.value] = tuple(bounds)
                 if not self._match(","):
                     break
+                if self._check(">"):
+                    break
             self._consume(">", "expected '>' after generic type parameters")
 
         self._consume("(", "expected '(' after function name")
@@ -482,6 +586,8 @@ class Parser:
                     break
 
                 self._skip_newlines()
+                if self._check(")"):
+                    break
 
         self._consume(")", "expected ')' after parameters")
 
@@ -502,6 +608,8 @@ class Parser:
                     if not self._match(","):
                         break
                     self._skip_newlines()
+                    if self._check(")"):
+                        break
             self._consume(")", "expected ')' after effects")
             effects = tuple(declared_effects)
 
@@ -545,6 +653,8 @@ class Parser:
                 if not self._match(","):
                     break
                 self._skip_newlines()
+                if self._check(">"):
+                    break
             self._consume(">", "expected '>' after generic type arguments")
             type_name = f"{type_name}<{', '.join(arguments)}>"
         if borrowed:
@@ -890,6 +1000,8 @@ class Parser:
                     break
 
                 self._skip_newlines()
+                if self._check(")"):
+                    break
         closing = self._consume(")", "expected ')' after arguments")
         return Node(
             "call", token, children=[callee, *arguments],
@@ -960,6 +1072,8 @@ class Parser:
                     if not self._match(","):
                         break
                     self._skip_newlines()
+                    if self._check("]"):
+                        break
             closing = self._consume("]", "expected ']' after list")
             return Node(
                 "list",
@@ -984,6 +1098,8 @@ class Parser:
                     if not self._match(",", ";"):
                         break
                     self._skip_newlines()
+                    if self._check("}"):
+                        break
             closing = self._consume("}", "expected '}' after dictionary")
             return Node(
                 "map",
@@ -1063,3 +1179,25 @@ def parse(source: str, filename: str = "<memory>", syntax: str | None = None) ->
         filename,
         source_buffer=buffer,
     ).parse()
+
+
+def parse_recovering(
+    source: str,
+    filename: str = "<memory>",
+    syntax: str | None = None,
+    *,
+    max_diagnostics: int = 64,
+) -> ParseReport:
+    """Return a partial AST and bounded syntax diagnostics for editor workflows.
+
+    The strict :func:`parse` API remains unchanged and still raises on the first
+    syntax error. This entry point is intended for IDEs, formatters and source
+    inspection tools that benefit from retaining later valid statements.
+    """
+    buffer = SourceBuffer.from_text(source, filename)
+    parser = Parser(
+        tokenize(source, filename, syntax=syntax),
+        filename,
+        source_buffer=buffer,
+    )
+    return parser.parse_recovering(max_diagnostics=max_diagnostics)
