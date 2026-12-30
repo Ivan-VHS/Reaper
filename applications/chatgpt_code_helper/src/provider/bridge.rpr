@@ -7,14 +7,14 @@ export craft open_bridge(library_path) {
         yield ["error", "Путь к нативной библиотеке не задан."]
     }
     make library := ffi_open(absolute_path(library_path))
-    make create_request := ffi_bind(library, "reaper_chatgpt_responses_create", "i32", "cstr,cstr,cstr,cstr")
-    make response_id := ffi_bind(library, "reaper_chatgpt_last_response_id", "cstr")
-    make output_text := ffi_bind(library, "reaper_chatgpt_last_output_text", "cstr")
-    make last_error := ffi_bind(library, "reaper_chatgpt_last_error", "cstr")
-    make http_status := ffi_bind(library, "reaper_chatgpt_last_http_status", "i32")
-    make elapsed_ms := ffi_bind(library, "reaper_chatgpt_last_elapsed_ms", "u64")
-    make epoch_seconds := ffi_bind(library, "reaper_chatgpt_epoch_seconds", "u64")
-    make write_under := ffi_bind(library, "reaper_chatgpt_write_text_under", "i32", "cstr,cstr,cstr")
+    make create_request := ffi_bind(library, "reaper_vhs_agent_responses_create", "i32", "cstr,cstr,cstr,cstr")
+    make response_id := ffi_bind(library, "reaper_vhs_agent_last_response_id", "cstr")
+    make output_text := ffi_bind(library, "reaper_vhs_agent_last_output_text", "cstr")
+    make last_error := ffi_bind(library, "reaper_vhs_agent_last_error", "cstr")
+    make http_status := ffi_bind(library, "reaper_vhs_agent_last_http_status", "i32")
+    make elapsed_ms := ffi_bind(library, "reaper_vhs_agent_last_elapsed_ms", "u64")
+    make epoch_seconds := ffi_bind(library, "reaper_vhs_agent_epoch_seconds", "u64")
+    make write_under := ffi_bind(library, "reaper_vhs_agent_write_text_under", "i32", "cstr,cstr,cstr")
     yield ["ok", library, create_request, response_id, output_text, last_error, http_status, elapsed_ms, epoch_seconds, write_under]
 }
 
