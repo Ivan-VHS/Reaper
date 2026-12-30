@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Configure
         run: cmake -S native/function_access -B build/function-access -DCMAKE_BUILD_TYPE=Release
       - name: Build
@@ -35,7 +35,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Configure MSVC build
         run: cmake -S native/function_access -B build/function-access -A x64
       - name: Build C CLI and Win32 GUI

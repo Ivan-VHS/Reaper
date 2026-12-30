@@ -369,7 +369,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Pin SOURCE_DATE_EPOCH to the source commit
         shell: bash
         run: |

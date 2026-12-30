@@ -21,7 +21,7 @@ jobs:
     steps:
       - name: Configure SHA-256 Git object format
         run: git config --global init.defaultObjectFormat sha256
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-python@v7

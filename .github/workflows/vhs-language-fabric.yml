@@ -19,34 +19,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: Ivan-VHS/Pytyliki
           ref: feat/vhs-language-stack-v1
           path: _deps/Pytyliki
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: Ivan-VHS/OPlague
           ref: feat/vhs-language-stack-v1
           path: _deps/OPlague
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: Ivan-VHS/VentuSample
           ref: feat/vhs-language-stack-v1
           path: _deps/VentuSample
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: Ivan-VHS/DAK
           ref: feat/vhs-language-stack-v1
           path: _deps/DAK
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: Ivan-VHS/Kaskad
           ref: feat/vhs-language-stack-v1
