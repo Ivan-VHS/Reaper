@@ -249,6 +249,14 @@ public sealed class SpitRuntime : IAsyncDisposable
     public SpitSdkDiscovery Sdk { get; }
     public SpitDotnetToolchain Toolchain { get; }
 
+    public SpitCompassReport ExamineWorkspace(
+        string workspacePath,
+        SpitCompassOptions? options = null)
+    {
+        ThrowIfDisposed();
+        return SPIT.ExamineWorkspace(workspacePath, options);
+    }
+
     public ValueTask StartAsync(CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();

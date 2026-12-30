@@ -9,6 +9,7 @@ internal static class Program
             VerifyDeterministicGraphIdentity();
             VerifyAtomicTransactionsAndRollback();
             VerifyFrameworkDiscovery();
+            VerifyProjectCompass();
             VerifySensitiveDataRedaction();
             VerifyNativeUiTreeValidation();
             await VerifyServiceLifecycleAsync();
@@ -178,6 +179,132 @@ internal static class Program
         finally
         {
             DeleteTemporaryProject(maliciousProject);
+        }
+    }
+
+
+    private static void VerifyProjectCompass()
+    {
+        var root = Path.Combine(
+            Path.GetTempPath(),
+            $"reaper-spit-compass-{Guid.NewGuid():N}");
+
+        var coreDirectory = Path.Combine(root, "src", "Core");
+        var apiDirectory = Path.Combine(root, "src", "Api");
+        var hostDirectory = Path.Combine(root, "apps", "Host");
+
+        Directory.CreateDirectory(coreDirectory);
+        Directory.CreateDirectory(apiDirectory);
+        Directory.CreateDirectory(hostDirectory);
+
+        var corePath = Path.Combine(coreDirectory, "Core.csproj");
+        var apiPath = Path.Combine(apiDirectory, "Api.csproj");
+        var hostPath = Path.Combine(hostDirectory, "Host.csproj");
+
+        try
+        {
+            File.WriteAllText(
+                Path.Combine(root, "Directory.Packages.props"),
+                """
+                <Project>
+                  <ItemGroup>
+                    <PackageVersion Include="Serilog" Version="3.1.0" />
+                  </ItemGroup>
+                </Project>
+                """);
+
+            File.WriteAllText(
+                corePath,
+                """
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup>
+                    <TargetFramework>net10.0</TargetFramework>
+                  </PropertyGroup>
+                  <ItemGroup>
+                    <PackageReference Include="Serilog" />
+                  </ItemGroup>
+                </Project>
+                """);
+
+            File.WriteAllText(
+                apiPath,
+                """
+                <Project Sdk="Microsoft.NET.Sdk.Web">
+                  <PropertyGroup>
+                    <TargetFramework>net10.0</TargetFramework>
+                  </PropertyGroup>
+                  <ItemGroup>
+                    <ProjectReference Include="..\Core\Core.csproj" />
+                    <PackageReference Include="Serilog" Version="3.1.0" />
+                  </ItemGroup>
+                </Project>
+                """);
+
+            File.WriteAllText(
+                hostPath,
+                """
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup>
+                    <TargetFramework>net10.0</TargetFramework>
+                  </PropertyGroup>
+                  <ItemGroup>
+                    <ProjectReference Include="..\..\src\Api\Api.csproj" />
+                    <PackageReference Include="Serilog" Version="2.12.0" />
+                  </ItemGroup>
+                </Project>
+                """);
+
+            var report = SPIT.ExamineWorkspace(root);
+            var secondReport = SPIT.ExamineWorkspace(root);
+
+            Require(report.Projects.Count == 3,
+                "Project Compass must find all three projects.");
+            Require(report.Digest == secondReport.Digest,
+                "Project Compass digest must be deterministic.");
+            Require(report.Graph.Validate().IsValid,
+                "The project and package graph must be acyclic.");
+
+            var drift = report.Findings.FirstOrDefault(
+                finding => finding.Code == "SPIT-W2010");
+
+            Require(drift is not null,
+                "Project Compass must detect package version drift.");
+            Require(drift.RelatedPaths.Count == 3,
+                "Package drift must identify every affected project.");
+
+            var coreImpact = report.AnalyzeImpact(corePath);
+
+            Require(
+                coreImpact.Select(item => item.ProjectPath).SequenceEqual(
+                    new[]
+                    {
+                        "src/Api/Api.csproj",
+                        "apps/Host/Host.csproj"
+                    },
+                    StringComparer.Ordinal),
+                "Impact Radar must find direct and transitive project consumers.");
+
+            Require(
+                coreImpact.Select(item => item.Depth).SequenceEqual(new[] { 1, 2 }),
+                "Impact Radar must distinguish direct and transitive impact depth.");
+
+            var plan = report.CreateEvolutionPlan();
+
+            Require(plan.WorkspaceDigest == report.Digest,
+                "Evolution plan must bind to the inspected workspace digest.");
+            Require(plan.Actions.Any(action => action.FindingCode == "SPIT-W2010"),
+                "Evolution plan must carry the package drift recommendation.");
+            Require(plan.Digest == secondReport.CreateEvolutionPlan().Digest,
+                "Equivalent workspaces must produce identical evolution plan digests.");
+
+            Require(
+                File.ReadAllText(corePath).Contains("<PackageReference Include=\"Serilog\" />", StringComparison.Ordinal),
+                "Project Compass must not modify inspected project files.");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
         }
     }
 

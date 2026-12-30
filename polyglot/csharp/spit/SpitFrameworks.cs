@@ -4,6 +4,16 @@ using System.Xml.Linq;
 
 namespace Reaper.SPIT;
 
+public sealed record SpitPackageReference(
+    string Id,
+    string? Version,
+    string? VersionOverride,
+    string? Condition);
+
+public sealed record SpitProjectReference(
+    string Include,
+    string? Condition);
+
 public sealed record SpitFrameworkDescriptor(
     string Id,
     string DisplayName,
@@ -15,7 +25,9 @@ public sealed record SpitProjectDescriptor(
     string Sdk,
     IReadOnlyDictionary<string, string> Properties,
     IReadOnlyCollection<string> PackageReferences,
-    IReadOnlyList<string> TargetFrameworks);
+    IReadOnlyList<string> TargetFrameworks,
+    IReadOnlyList<SpitPackageReference>? DetailedPackageReferences = null,
+    IReadOnlyList<SpitProjectReference>? ProjectReferences = null);
 
 /// <summary>
 /// The catalog identifies framework usage. It does not claim to implement those frameworks.
@@ -190,16 +202,60 @@ public static class SpitProjectInspector
                 properties[property.Name.LocalName] = property.Value.Trim();
         }
 
-        var packageReferences = root
+        static string? ReadElementValue(XElement element, string name)
+        {
+            var child = element.Elements().FirstOrDefault(
+                candidate => candidate.Name.LocalName == name);
+
+            return child?.Value.Trim();
+        }
+
+        var detailedPackages = root
             .Descendants()
             .Where(element => element.Name.LocalName == "PackageReference")
             .Select(element =>
-                (string?)element.Attribute("Include") ??
-                (string?)element.Attribute("Update"))
-            .Where(value => !string.IsNullOrWhiteSpace(value))
-            .Select(value => value!)
+            {
+                var id = (string?)element.Attribute("Include") ??
+                         (string?)element.Attribute("Update");
+
+                if (string.IsNullOrWhiteSpace(id))
+                    return null;
+
+                return new SpitPackageReference(
+                    id.Trim(),
+                    (string?)element.Attribute("Version") ?? ReadElementValue(element, "Version"),
+                    (string?)element.Attribute("VersionOverride") ?? ReadElementValue(element, "VersionOverride"),
+                    (string?)element.Attribute("Condition") ??
+                    (string?)element.Parent?.Attribute("Condition"));
+            })
+            .Where(item => item is not null)
+            .Select(item => item!)
+            .OrderBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(item => item.Version, StringComparer.Ordinal)
+            .ToArray();
+
+        var packageReferences = detailedPackages
+            .Select(item => item.Id)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        var projectReferences = root
+            .Descendants()
+            .Where(element => element.Name.LocalName == "ProjectReference")
+            .Select(element =>
+            {
+                var include = (string?)element.Attribute("Include");
+                return string.IsNullOrWhiteSpace(include)
+                    ? null
+                    : new SpitProjectReference(
+                        include.Trim(),
+                        (string?)element.Attribute("Condition") ??
+                    (string?)element.Parent?.Attribute("Condition"));
+            })
+            .Where(item => item is not null)
+            .Select(item => item!)
+            .OrderBy(item => item.Include, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
         var targetFrameworks = new List<string>();
@@ -223,6 +279,8 @@ public static class SpitProjectInspector
             sdk,
             new ReadOnlyDictionary<string, string>(properties),
             Array.AsReadOnly(packageReferences),
-            targetFrameworks.Distinct(StringComparer.Ordinal).ToArray());
+            targetFrameworks.Distinct(StringComparer.Ordinal).ToArray(),
+            Array.AsReadOnly(detailedPackages),
+            Array.AsReadOnly(projectReferences));
     }
 }

@@ -38,7 +38,7 @@ A managed C# assembly is not an ordinary native DLL. Use P/Invoke for managed-to
 
 ## .SPIT — one managed C# framework
 
-`.SPIT` is the unified C# framework for Reaper, shipped as one `Reaper.SPIT` assembly targeting .NET 10 / C# 14. Its signature feature is **Atomic State Weave**: an immutable application graph with deterministic SHA-256 identity, optimistic generation-checked transactions, snapshots, diffs and explicit restore.
+`.SPIT` is the unified C# framework for Reaper, shipped as one `Reaper.SPIT` assembly targeting .NET 10 / C# 14. Its signature capability is **Project Compass & Impact Radar**: inspect a .NET workspace as data, map project/package dependencies, trace direct and transitive blast radius, detect statically visible package-version drift and missing project references, then create a deterministic digest-bound evolution plan. **Atomic State Weave** supplies the immutable graph, optimistic generation-checked transactions, snapshots, diffs and restore.
 
 The earlier Conclone, Sobessiod, Bare Pare FE, Palm Tree Tree and Sensitive Injury concepts are internal responsibilities in this one assembly, not separate runtime products. The catalog detects project references to ASP.NET Core, Blazor, WPF, Windows Forms, WinUI 3, .NET MAUI, Avalonia, Uno Platform, Entity Framework Core and Microsoft Orleans. Detection is metadata-only; it is not framework implementation or API parity.
 

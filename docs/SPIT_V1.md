@@ -1,149 +1,144 @@
 # .SPIT v1 — Unified C# Framework for Reaper
 
-**Product:** `.SPIT`  
-**Assembly:** `Reaper.SPIT`  
+**Product:** .SPIT  
+**Assembly:** Reaper.SPIT  
 **Owner:** Reaper  
 **Implementation:** C# 14 / .NET 10  
-**Initial status:** managed implementation slice; smoke suite added, execution pending CI  
-**Signature feature:** Atomic State Weave
+**Signature capability:** Project Compass & Impact Radar  
+**Consistency substrate:** Atomic State Weave
 
-`.SPIT` is one managed C# framework. It brings state, service lifecycle, declarative native UI descriptions, framework discovery, protection policies and the .NET command toolchain behind one public entry point.
+.SPIT is one managed C# assembly with one runtime facade. It is not a replacement for the Reaper language/compiler and does not create a second Reaper runtime. Its purpose is to make existing .NET workspaces easier to understand, change and govern without silently executing their code.
 
-It is not a replacement for the Reaper language or compiler. It does not create a second Reaper runtime, and it does not reimplement external .NET frameworks.
+## 1. Project Compass & Impact Radar
 
-## 1. The signature feature — Atomic State Weave
+Project Compass is the product's defining capability.
 
-Atomic State Weave is the framework's defining operation.
+Given a workspace directory or a .sln/.slnx file, it performs bounded static inspection of C# project files and produces one consistent workspace model:
 
-An application is represented as one immutable, typed graph of nodes and directed dependencies. Nodes can describe state, services, UI surfaces, data contracts, events, operations or external framework requirements.
+- project paths, SDK declarations and statically declared target frameworks;
+- project-to-project references;
+- package references and literal versions;
+- nearest Directory.Packages.props entries;
+- recognized framework usage from the existing ten-entry metadata catalog;
+- package-version drift across projects;
+- unresolved project references and statically visible dependency cycles;
+- projects that do not have a neighboring packages.lock.json file.
 
-A transaction starts from a committed graph generation, stages a new graph, validates the whole graph and attempts one compare-and-commit operation:
+The result is a deterministic dependency graph. Package nodes point to the projects that consume them. Project dependency edges point from the referenced project to its consumer, so the graph's topological order matches the dependency-first build direction.
 
-1. Read the current immutable snapshot and its generation.
-2. Stage node and edge changes without mutating committed state.
-3. Validate endpoint identity, uniqueness and acyclic execution order.
-4. Calculate deterministic SHA-256 identities over canonical graph content.
-5. Commit only if the original generation is still current.
-6. On a stale generation, reject the transaction with `SPIT-E1101`.
-7. Retain the previous immutable snapshot for explicit restoration.
+### Impact Radar
 
-This gives the managed framework a single consistency boundary for its own application model. It does not claim distributed transactions across databases, external framework runtimes, operating systems or remote services. External effects must be represented as explicit operations and require separate host authorization and compensation policy.
+Call AnalyzeImpact with a project's workspace-relative path or absolute path. It returns the direct and transitive consumers of that project, ordered by dependency depth.
 
-### Why it is recognizable
+This gives a practical answer to questions such as:
 
-The same graph identity is independent of insertion order. Two equivalent graphs produce the same digest, so builds, previews, review diffs and state checkpoints can refer to a stable application identity.
+- Which applications depend on this library?
+- Which projects should be included in a change review?
+- How far can a package or contract change propagate?
+- Is this project a leaf, a shared foundation or a high-blast-radius dependency?
 
-`SpitSnapshotDiff` reports added, removed and changed nodes as well as added and removed dependency edges. Snapshot restoration is compare-and-swap guarded: an operator cannot silently overwrite a newer generation.
+The result contains project paths and impact depth. It does not pretend to know which source-level APIs are semantically affected; that requires compiler/Roslyn-level analysis and is a separate future capability.
 
-## 2. One assembly, bounded internal responsibilities
+### Findings and evolution plan
 
-The public namespace is `Reaper.SPIT`. The runtime exposes the SDK inventory and authorized dotnet toolchain through the same application object. Internal implementation files are part of one assembly, not separately shipped peer frameworks.
+Every finding has a stable diagnostic code, severity, source path, affected paths and a recommended next action. CreateEvolutionPlan produces reviewable actions with deterministic IDs, a digest of the inspected workspace and a digest of the plan.
 
-| Earlier concept | Internal responsibility |
+The plan does not select a NuGet version on the user's behalf. For package drift, it asks the maintainer to choose a version compatible with the affected target frameworks before alignment. It does not edit project files, install packages or run migrations.
+
+The health score is a transparent heuristic derived from finding severities. It is not a build result, security certification or release gate.
+
+## 2. Static inspection and safety boundary
+
+Project Compass is deliberately read-only:
+
+- it reads .csproj and the nearest Directory.Packages.props as XML data;
+- DTD processing is prohibited and the XML resolver is disabled;
+- individual project and central package files are limited to 2 MB;
+- symlink workspace roots and project files are not followed;
+- traversal skips VCS metadata and generated/build folders;
+- the number of visited entries and discovered projects is bounded;
+- it does not evaluate imported MSBuild targets, conditions, property functions or arbitrary expressions;
+- it does not download packages, execute project code or mutate source files.
+
+A solution-file argument selects its containing directory as the scan root. The first version scans bounded .csproj files below that root; it does not evaluate the solution's configuration-specific project selection.
+
+Conditional and dynamically generated references may not be represented in the static graph. Findings must therefore be read as statically visible evidence, not a full MSBuild evaluation.
+
+## 3. Atomic State Weave
+
+Atomic State Weave remains the consistency substrate shared by the managed runtime.
+
+An application model is represented as an immutable typed graph with deterministic SHA-256 identity. A transaction stages changes against a base generation, validates node/edge identity and graph acyclicity, then commits only if the current generation still matches.
+
+Snapshots, node/edge diffs and compare-and-swap restoration preserve explicit change history in the in-memory graph store.
+
+Project Compass uses the same graph primitives to anchor its workspace identity. An evolution plan carries that graph digest, so a plan can be rejected as stale by a host if the workspace is re-inspected and has changed. The current version exposes the binding, but does not yet implement a file-edit apply engine.
+
+## 4. One assembly, bounded internal responsibilities
+
+The public namespace is Reaper.SPIT. The internal responsibilities are part of one assembly:
+
+| Internal area | Responsibility |
 |---|---|
-| Conclone | Immutable nodes, snapshots, graph identity and state diffs |
-| Sobessiod | Service registry, lifecycle, cancellation and runtime composition |
-| Bare Pare FE | Declarative UI tree and native renderer interface |
-| Palm Tree Tree | Deterministic graph, dependency validation and topological ordering |
-| Sensitive Injury | Data classification and diagnostic redaction |
-| C# Forge | SDK discovery, project inspection, external framework catalog and dotnet command supervision |
+| Project Compass | Workspace inventory, project/package map, findings and recommendations |
+| Impact Radar | Direct and transitive dependency blast radius |
+| Atomic State Weave | Immutable graph, deterministic identity, transactions and snapshots |
+| Service registry | Service construction, lifecycle, cancellation and reverse-order shutdown |
+| Framework catalog | Metadata-only detection of external .NET framework usage |
+| Project inspector | Safe .csproj and Directory.Packages.props XML inspection |
+| Toolchain supervisor | SDK discovery and explicitly authorized dotnet child processes |
+| Native UI contract | Declarative UI tree and host-provided renderer interface |
+| Protection policy | Data classification and diagnostic redaction |
 
-No second scheduler, object store, compiler or UI runtime is introduced by these internal capabilities.
+The five earlier concepts (Conclone, Sobessiod, Bare Pare FE, Palm Tree Tree and Sensitive Injury) are internal responsibilities, not separate runtime products.
 
-## 3. External C# framework integration
+## 5. External C# framework integration
 
-The built-in catalog recognizes project references for:
+The built-in catalog recognizes project metadata for:
 
-- ASP.NET Core
-- Blazor
-- WPF
-- Windows Forms
-- WinUI 3
-- .NET MAUI
-- Avalonia UI
-- Uno Platform
-- Entity Framework Core
-- Microsoft Orleans
+- ASP.NET Core and Blazor;
+- WPF, Windows Forms and WinUI 3;
+- .NET MAUI, Avalonia UI and Uno Platform;
+- Entity Framework Core and Microsoft Orleans.
 
-The first implementation detects these projects through SDK declarations, project properties and NuGet package references.
+Detection is not implementation. A catalog entry does not install workloads, render an application, run migrations, start a distributed cluster or guarantee API parity.
 
-**Detection is not framework implementation.** A catalog entry does not install an SDK, prove a platform workload exists, generate a UI backend, execute a database migration or establish compatibility with every version of the framework. Those capabilities need independently versioned adapters and target conformance.
+## 6. .NET toolchain boundary
 
-The catalog is intentionally metadata-only and dependency-free. It can grow without giving `.SPIT` ownership of the external frameworks.
+SpitSdkDiscovery calls the installed dotnet --list-sdks command with a short timeout.
 
-## 4. Project inspection
+SpitDotnetToolchain supports restore, build, test, run and publish through ProcessStartInfo.ArgumentList. Output is bounded, commands have timeouts, and project execution is denied by default through ISpitExecutionAuthorizer.
 
-`SpitProjectInspector` reads `.csproj` files as data.
+The process supervisor is not an operating-system sandbox. Untrusted project code must only run inside a separately configured OS isolation boundary with resource and network policy.
 
-- XML DTD processing is prohibited.
-- XML resolver is disabled.
-- Project files over 2 MB are rejected.
-- Symbolic-link project files are rejected.
-- SDK, declared properties, package references and target frameworks are extracted.
-- Inspection never invokes MSBuild or evaluates imported project targets.
-
-MSBuild evaluation is a separate, explicit toolchain operation. The basic inspector is not a complete MSBuild project evaluator.
-
-## 5. .NET toolchain boundary
-
-`SpitSdkDiscovery` calls the locally installed `dotnet --list-sdks` command with a short timeout.
-
-`SpitDotnetToolchain` supervises official `dotnet` commands using `ProcessStartInfo.ArgumentList`; it does not invoke a shell. Output is bounded and commands have a configured timeout.
-
-Supported operations in v1:
-
-- `restore`
-- `build`
-- `test`
-- `run`
-- `publish`
-
-Project execution is **denied by default** through `ISpitExecutionAuthorizer`. A host must explicitly authorize a project and operation. The supervisor validates the project path and controls process lifetime, but it is not an operating-system sandbox. Untrusted project code must only run inside a separately configured OS isolation boundary with resource and network policy.
-
-## 6. Native UI boundary
-
-`SpitUiTree` provides a declarative, immutable UI description with unique IDs, a maximum node count and maximum nesting depth. `ISpitUiBackend` is the platform boundary.
-
-The assembly does not include an invented cross-platform renderer. A Windows, Linux or macOS implementation must use the host's existing native windowing/compositor infrastructure and pass platform-specific rendering, input, accessibility and lifecycle tests.
-
-No HTML, CSS or JavaScript is required by the `.SPIT` runtime.
-
-## 7. Reaper integration boundary
-
-The existing `polyglot/csharp` smoke consumer uses the repository's versioned C ABI for managed-to-native interoperability.
-
-`.SPIT` remains a managed .NET assembly. It must not be loaded as if it were an ordinary native DLL. Use P/Invoke for managed-to-native calls, verified NativeAOT exports only after ABI tests, or a versioned out-of-process protocol.
-
-Hyter remains Reaper's existing framework descriptor planner and deterministic plan publisher. `.SPIT` does not rename, replace or duplicate Hyter. The C# framework consumes the existing integration boundary and keeps its own managed application graph.
-
-## 8. Public API sketch
+## 7. Public API
 
 ~~~csharp
 using Reaper.SPIT;
 
-await using var app = SPIT.CreateBuilder()
-    .AddService(() => new ProjectService())
-    .WithProtectionPolicy(SpitProtectionPolicy.Default)
-    .Build();
+var report = SPIT.ExamineWorkspace("./src");
 
-using (var transaction = app.Graph.BeginTransaction())
+Console.WriteLine(report.ToMarkdown());
+
+var impacted = report.AnalyzeImpact("src/Core/Core.csproj");
+foreach (var project in impacted)
 {
-    transaction
-        .Add(SpitNode.Create("project", SpitNodeKind.Data, "project/v1"))
-        .Add(SpitNode.Create("build", SpitNodeKind.Service, "build/v1"))
-        .Connect("project", "build", "input");
-
-    var result = transaction.Commit();
-    if (result.Status != SpitCommitStatus.Committed)
-        throw new InvalidOperationException(result.Diagnostics[0].Message);
+    Console.WriteLine($"{project.Depth}: {project.ProjectPath}");
 }
 
-await app.StartAsync();
+var plan = report.CreateEvolutionPlan();
+Console.WriteLine($"Workspace: {plan.WorkspaceDigest}");
+Console.WriteLine($"Plan: {plan.Digest}");
 ~~~
 
-The UI backend and explicit command authorizer are host-provided. No untrusted source is executed by constructing a graph or inspecting a project.
+The same operation is available through a live runtime:
 
-## 9. Build and verify
+~~~csharp
+await using var app = SPIT.CreateBuilder().Build();
+var report = app.ExamineWorkspace("./src");
+~~~
+
+## 8. Build and verify
 
 From the repository root:
 
@@ -152,25 +147,24 @@ dotnet build polyglot/csharp/spit/Reaper.SPIT.csproj --configuration Release
 dotnet run --project polyglot/csharp/spit-smoke/Reaper.SPIT.Smoke.csproj --configuration Release
 ~~~
 
-The smoke project has no third-party test packages. It checks deterministic graph identity, valid and invalid graph commits, stale transaction rejection, snapshot diff and restoration, all ten metadata detections, DTD rejection, secret redaction, UI-tree validation, service lifecycle, default-deny execution and an explicitly authorized local build.
+The package-free smoke suite covers deterministic graph identity, transaction conflicts and restoration, dependency impact depth, package-version drift, central package version lookup, static framework detection, DTD rejection, secret redaction, UI-tree validation, service lifecycle, SDK discovery and deny-by-default tool execution.
 
 The GitHub Actions workflow is configured to run these checks on Linux, Windows and macOS with the .NET 10 SDK.
 
-## 10. Maturity and exclusions
+## 9. Maturity and exclusions
 
-The initial implementation is an executable managed foundation, not a completed universal C# IDE or platform runtime.
+The current implementation is a usable static project-inspection and planning slice, not a universal .NET IDE or MSBuild replacement.
 
-Not claimed by v1:
+Not claimed:
 
-- full semantic evaluation of arbitrary MSBuild imports and conditions;
-- automatic SDK/workload installation;
-- Roslyn language-server parity or integrated debugger;
+- full MSBuild evaluation or condition/property-function execution;
+- exact parsing of solution filters and configuration-specific solution membership;
+- semantic API impact analysis or Roslyn analyzer parity;
+- automatic source/project-file edits or a transactional file-apply engine;
+- automatic NuGet version selection, restore, vulnerability feeds or package installation;
 - production WPF, WinUI, MAUI, Avalonia or Uno renderers;
-- ORM migrations or database provider execution;
-- live Orleans cluster orchestration;
-- NativeAOT ABI exports;
+- EF Core migrations or Orleans cluster operations;
 - operating-system sandbox implementation;
-- distributed atomic transactions or durable crash-safe graph storage;
-- complete feature parity with all versions of the ten catalogued frameworks.
+- distributed atomic transactions or durable crash-safe graph storage.
 
-Each future capability requires a concrete owner, versioned contract, positive/negative/boundary tests and target-specific evidence.
+Future automatic changes must use a digest-pinned plan, explicit operator approval, a same-volume backup/restore strategy and post-change validation. Until that is implemented, the evolution plan remains advisory and cannot modify the workspace.

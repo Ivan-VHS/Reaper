@@ -12,7 +12,9 @@ public enum SpitNodeKind
     Data,
     Event,
     Framework,
-    Operation
+    Operation,
+    Project,
+    Package
 }
 
 public enum SpitDiagnosticSeverity
