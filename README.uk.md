@@ -1,11 +1,11 @@
-# Reaper: потоково-орієнтована мова програмування
+# Clo Reaper — платформа мови програмування Reaper
 
-<p align="center"><strong>ЯДРО МОВИ / TOOLCHAIN / STUDIO</strong></p>
+<p align="center"><strong>CLO REAPER / ЯДРО МОВИ / TOOLCHAIN / STUDIO</strong></p>
 <p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
-<p align="center"><sub>SOVEREIGN EDITION 2027 · REAPER</sub></p>
+<p align="center"><sub>SOVEREIGN EDITION 2027 · CLO REAPER</sub></p>
 
 
-Reaper — мовна основа, що перетворює авторський код на структурований і перевірюваний намір програми; редактор, компілятор, runtime та інтеграції є окремими етапами одного контрактного toolchain.
+Clo Reaper — інтегрована платформа, побудована навколо мови програмування Reaper: редактор, компілятор, runtime та інтеграції утворюють єдиний контрактний toolchain.
 
 ## 2. ⚔️ ДЕКЛАРАЦІЯ СУВЕРЕНІТЕТУ
 
