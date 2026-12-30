@@ -288,6 +288,7 @@ static void generated_contract_order_test(void)
     const int logical_or = reaper_contract_precedence("or", 1);
     const int logical_and = reaper_contract_precedence("and", 1);
     const int equality = reaper_contract_precedence("==", 1);
+    const int membership = reaper_contract_precedence("in", 1);
     const int concat = reaper_contract_precedence("++", 1);
     const int sum = reaper_contract_precedence("+", 1);
     const int product = reaper_contract_precedence("*", 1);
@@ -297,7 +298,8 @@ static void generated_contract_order_test(void)
     assert(pipeline < logical_or);
     assert(logical_or < logical_and);
     assert(logical_and < equality);
-    assert(equality < concat);
+    assert(equality <= membership);
+    assert(membership < concat);
     assert(concat < sum);
     assert(sum < product);
     assert(product < power);
