@@ -1,6 +1,8 @@
 # Reaper: Flow-First Programming Language
 
-> Reaper is a flow-first programming language with a Python reference runtime, explicit module system, developer tooling and an evolving native C17 implementation.
+> Portfolio map: [Ivan-VHS project portfolio](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_INDEX.md).
+> **Portfolio design adoption:** [Cross-project design system and project-specific guardrails](docs/IVAN_VHS_PORTFOLIO_DESIGN_ADOPTION_V1.md) · [Parent brand standard](docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md)
+
 
 **English** · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
