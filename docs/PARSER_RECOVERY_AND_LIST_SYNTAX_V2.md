@@ -35,7 +35,7 @@ The diagnostic limit defaults to 64, accepts zero as the default, and is capped 
 
 Recovery is delimiter-aware. It reconstructs the open-delimiter stack from the portion of the failing statement already consumed, then synchronizes at a newline or semicolon only after that stack is balanced. A nested block owns its own statement recovery, so a malformed statement inside a valid block does not discard valid sibling statements. If a delimiter is left open, recovery deliberately skips to a safe closing point or EOF rather than reinterpreting text inside an incomplete call or collection as top-level statements.
 
-Lexical failures remain lexer failures and are never hidden by parser recovery. The partial AST is for editor feedback and inspection; callers must not treat a report with diagnostics as a successful compilation.
+The parser constructor also rejects empty token streams, streams without a final EOF token, and streams containing an interior EOF token. Lexical failures remain lexer failures and are never hidden by parser recovery. The partial AST is for editor feedback and inspection; callers must not treat a report with diagnostics as a successful compilation.
 
 ## Trailing commas
 
@@ -47,7 +47,8 @@ The shared parser accepts a trailing comma in:
 - generic type argument lists;
 - function calls;
 - list literals;
-- map/dictionary literals.
+- map/dictionary literals;
+- list, map, and variant match patterns.
 
 A trailing comma does not create an extra argument or collection item. The AST shape remains the same as the corresponding form without the trailing comma.
 
