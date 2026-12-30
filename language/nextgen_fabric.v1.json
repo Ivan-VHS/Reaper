@@ -1,0 +1,156 @@
+{
+  "schema": "reaper.nextgen-fabric.v1",
+  "version": "1.0.0",
+  "authority": "Reaper language contracts; this catalogue is not an implementation inventory",
+  "stage_order": [
+    "specified",
+    "parsed",
+    "typed",
+    "verified",
+    "lowered",
+    "executed"
+  ],
+  "domains": [
+    "semantics",
+    "streaming",
+    "neural",
+    "tensor",
+    "crypto",
+    "proof",
+    "hardware",
+    "memory",
+    "machine-code",
+    "verification",
+    "security",
+    "delivery"
+  ],
+  "effects": [
+    "native",
+    "model.infer",
+    "network",
+    "device",
+    "crypto",
+    "unsafe",
+    "allocate",
+    "clock",
+    "filesystem",
+    "process"
+  ],
+  "target_features": [
+    "simd",
+    "matrix",
+    "npu",
+    "tpu",
+    "cxl",
+    "cheri",
+    "fpga",
+    "cgra",
+    "photonic",
+    "neuromorphic",
+    "amx",
+    "sve2",
+    "riscv.custom",
+    "fp4",
+    "fp8"
+  ],
+  "capabilities": [
+    {
+      "id": "NGF-01",
+      "name": "grammar-and-syntax",
+      "owner": "Reaper",
+      "maturity": "contract-only",
+      "scope": "Preserve implemented-v1; keep grammar-v2 opt-in until parser and conformance work lands."
+    },
+    {
+      "id": "NGF-02",
+      "name": "unified-semantic-graph",
+      "owner": "Reaper",
+      "maturity": "typed-contract",
+      "scope": "Canonical AST, provenance, graph normalization, SSA-facing FlowIR and deterministic rewrites."
+    },
+    {
+      "id": "NGF-03",
+      "name": "types-and-effects",
+      "owner": "Reaper",
+      "maturity": "contract-only",
+      "scope": "Linear and affine ownership, dependent constraints and algebraic effects require a sound checker and backend parity."
+    },
+    {
+      "id": "NGF-04",
+      "name": "streaming-and-dataflow",
+      "owner": "Reaper",
+      "maturity": "typed-contract",
+      "scope": "Declarative streams, bounded backpressure, deterministic ordering and resource budgets."
+    },
+    {
+      "id": "NGF-05",
+      "name": "neural-model-runtime",
+      "owner": "Reaper-adapter",
+      "maturity": "adapter-required",
+      "scope": "Pinned model identity, weights, provenance, inference receipt and explicit model.infer effect."
+    },
+    {
+      "id": "NGF-06",
+      "name": "tensor-and-quantized-kernels",
+      "owner": "Pytyliki",
+      "maturity": "target-evidence-required",
+      "scope": "Tensor shape and dtype contracts; FP4 and FP8 require measured target-specific kernels."
+    },
+    {
+      "id": "NGF-07",
+      "name": "post-quantum-cryptography",
+      "owner": "provider-adapter",
+      "maturity": "provider-required",
+      "scope": "ML-KEM, ML-DSA and SLH-DSA are algorithm identifiers here, not implementations."
+    },
+    {
+      "id": "NGF-08",
+      "name": "zero-knowledge-and-private-compute",
+      "owner": "provider-adapter",
+      "maturity": "provider-required",
+      "scope": "ZK-SNARK, ZK-STARK, FHE and MPC require independent protocol and implementation audits."
+    },
+    {
+      "id": "NGF-09",
+      "name": "native-isa-and-accelerators",
+      "owner": "Pytyliki",
+      "maturity": "target-evidence-required",
+      "scope": "RISC-V extensions, AMX, SVE2, SIMD, NPU, TPU, FPGA and CGRA require exact target profiles."
+    },
+    {
+      "id": "NGF-10",
+      "name": "memory-and-capability-hardware",
+      "owner": "Pytyliki+DAK",
+      "maturity": "target-evidence-required",
+      "scope": "CXL, CHERI, tagged memory, zero-copy and DMA remain target- and OS-owned mechanisms."
+    },
+    {
+      "id": "NGF-11",
+      "name": "machine-code-and-lowering",
+      "owner": "Reaper",
+      "maturity": "partial-pipeline",
+      "scope": "Verified IR, target lowering, object emission, ABI and disassembly maps need per-backend conformance."
+    },
+    {
+      "id": "NGF-12",
+      "name": "proof-and-formal-verification",
+      "owner": "Reaper",
+      "maturity": "contract-only",
+      "scope": "A proof claim requires a named verifier, source-bound evidence digest and reproducible verification."
+    },
+    {
+      "id": "NGF-13",
+      "name": "secure-execution-and-cryptographic-boundaries",
+      "owner": "Reaper+DAK",
+      "maturity": "contract-only",
+      "scope": "Capabilities, sandboxing, constant-time and side-channel claims require reviewed host enforcement."
+    },
+    {
+      "id": "NGF-14",
+      "name": "reproducible-build-and-live-update",
+      "owner": "Reaper",
+      "maturity": "typed-contract",
+      "scope": "Artifact provenance, signed modules, atomic snapshots and incremental updates require replayable receipts."
+    }
+  ]
+}

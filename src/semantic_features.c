@@ -34,6 +34,9 @@ const char *reaper_semantic_status_name(ReaperSemanticStatus status) {
         case REAPER_SEMANTIC_INVALID_STATE: return "invalid state";
         case REAPER_SEMANTIC_NOT_FOUND: return "not found";
         case REAPER_SEMANTIC_CAPACITY: return "capacity exceeded";
+        case REAPER_SEMANTIC_EVIDENCE_REQUIRED: return "evidence required";
+        case REAPER_SEMANTIC_TARGET_UNSUPPORTED: return "target unsupported";
+        case REAPER_SEMANTIC_INVALID_CONTRACT: return "invalid contract";
     }
     return "unknown semantic status";
 }

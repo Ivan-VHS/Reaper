@@ -1,0 +1,144 @@
+# Reaper Next-Generation Semantic Fabric NGF-14 v1.
+# Contract catalogue and deterministic profile preflight; no implicit device or provider effects.
+
+export make NGF_SCHEMA := "reaper.nextgen-fabric.v1"
+export make NGF_MAX_PROFILES := 32
+export make NGF_STAGE_SPECIFIED := 0
+export make NGF_STAGE_PARSED := 1
+export make NGF_STAGE_TYPED := 2
+export make NGF_STAGE_VERIFIED := 3
+export make NGF_STAGE_LOWERED := 4
+export make NGF_STAGE_EXECUTED := 5
+
+export craft ngf_catalog() {
+    yield [
+        ["NGF-01", "grammar-and-syntax", "Reaper", "contract-only", "Keep implemented-v1 stable; grammar-v2 remains opt-in until parser and conformance work lands."],
+        ["NGF-02", "unified-semantic-graph", "Reaper", "typed-contract", "Canonical AST, provenance, graph normalization, SSA-facing FlowIR and deterministic rewrites."],
+        ["NGF-03", "types-and-effects", "Reaper", "contract-only", "Linear and affine ownership, dependent constraints and algebraic effects need sound checker and backend parity."],
+        ["NGF-04", "streaming-and-dataflow", "Reaper", "typed-contract", "Declarative streams, bounded backpressure, deterministic ordering and resource budgets."],
+        ["NGF-05", "neural-model-runtime", "Reaper-adapter", "adapter-required", "Pinned model identity, weights, provenance, inference receipt and explicit model.infer effect."],
+        ["NGF-06", "tensor-and-quantized-kernels", "Pytyliki", "target-evidence-required", "Tensor shape and dtype contracts; FP4 and FP8 require measured target-specific kernels."],
+        ["NGF-07", "post-quantum-cryptography", "provider-adapter", "provider-required", "ML-KEM, ML-DSA and SLH-DSA are algorithm identifiers here, not implementations."],
+        ["NGF-08", "zero-knowledge-and-private-compute", "provider-adapter", "provider-required", "ZK-SNARK, ZK-STARK, FHE and MPC require independent protocol and implementation audits."],
+        ["NGF-09", "native-isa-and-accelerators", "Pytyliki", "target-evidence-required", "RISC-V extensions, AMX, SVE2, SIMD, NPU, TPU, FPGA and CGRA require exact target profiles."],
+        ["NGF-10", "memory-and-capability-hardware", "Pytyliki+DAK", "target-evidence-required", "CXL, CHERI, tagged memory, zero-copy and DMA remain target- and OS-owned mechanisms."],
+        ["NGF-11", "machine-code-and-lowering", "Reaper", "partial-pipeline", "Verified IR, target lowering, object emission, ABI and disassembly maps need per-backend conformance."],
+        ["NGF-12", "proof-and-formal-verification", "Reaper", "contract-only", "A proof claim requires a named verifier, source-bound evidence digest and reproducible verification."],
+        ["NGF-13", "secure-execution-and-cryptographic-boundaries", "Reaper+DAK", "contract-only", "Capabilities, sandboxing, constant-time and side-channel claims require reviewed host enforcement."],
+        ["NGF-14", "reproducible-build-and-live-update", "Reaper", "typed-contract", "Artifact provenance, signed modules, atomic snapshots and incremental updates require replayable receipts."]
+    ]
+}
+
+export craft ngf_has(values, candidate) {
+    when kind(values) != "list" { yield false }
+    vary found := false
+    each value in values {
+        when value == candidate { change found := true }
+    }
+    yield found
+}
+
+export craft ngf_catalog_valid() {
+    make rows := ngf_catalog()
+    vary ids := []
+    vary names := []
+    vary valid := size(rows) == 14
+    each row in rows {
+        when kind(row) != "list" or size(row) != 5 { change valid := false }
+        when size(row) == 5 {
+            when kind(row[0]) != "text" or size(row[0]) == 0 { change valid := false }
+            when kind(row[1]) != "text" or size(row[1]) == 0 { change valid := false }
+            when kind(row[2]) != "text" or size(row[2]) == 0 { change valid := false }
+            when kind(row[3]) != "text" or size(row[3]) == 0 { change valid := false }
+            when kind(row[4]) != "text" or size(row[4]) == 0 { change valid := false }
+            when ngf_has(ids, row[0]) { change valid := false }
+            when ngf_has(names, row[1]) { change valid := false }
+            change ids := push(ids, row[0])
+            change names := push(names, row[1])
+        }
+    }
+    yield valid
+}
+
+export craft ngf_integer(value) {
+    yield kind(value) == "number" and value % 1 == 0
+}
+
+export craft ngf_known_domain(value) {
+    yield ngf_has([
+        "semantics", "streaming", "neural", "tensor", "crypto", "proof",
+        "hardware", "memory", "machine-code", "verification", "security", "delivery"
+    ], value)
+}
+
+export craft ngf_known_effect(value) {
+    yield ngf_has([
+        "native", "model.infer", "network", "device", "crypto", "unsafe",
+        "allocate", "clock", "filesystem", "process"
+    ], value)
+}
+
+export craft ngf_known_target(value) {
+    yield ngf_has([
+        "simd", "matrix", "npu", "tpu", "cxl", "cheri", "fpga", "cgra",
+        "photonic", "neuromorphic", "amx", "sve2", "riscv.custom", "fp4", "fp8"
+    ], value)
+}
+
+export craft ngf_text_list_valid(values, maximum) {
+    when kind(values) != "list" or size(values) > maximum { yield false }
+    vary seen := []
+    vary valid := true
+    each value in values {
+        when kind(value) != "text" or size(value) == 0 { change valid := false }
+        when ngf_has(seen, value) { change valid := false }
+        change seen := push(seen, value)
+    }
+    yield valid
+}
+
+export craft ngf_vocabulary_valid(values, vocabulary) {
+    when not ngf_text_list_valid(values, 32) { yield false }
+    vary valid := true
+    each value in values {
+        when vocabulary == "effect" and not ngf_known_effect(value) { change valid := false }
+        when vocabulary == "target" and not ngf_known_target(value) { change valid := false }
+    }
+    yield valid
+}
+
+export craft ngf_subset(required, available) {
+    when kind(required) != "list" or kind(available) != "list" { yield false }
+    vary valid := true
+    each item in required {
+        when not ngf_has(available, item) { change valid := false }
+    }
+    yield valid
+}
+
+# Profile tuple:
+# id, name, domain, stage, required-effects, granted-effects,
+# required-target-features, available-target-features, target-profile,
+# verifier, SHA-256 evidence digest, execution receipt, benchmark, baseline,
+# claims-hardware-execution, claims-speedup.
+export craft ngf_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 16 { yield false }
+    when kind(profile[0]) != "text" or size(profile[0]) == 0 { yield false }
+    when kind(profile[1]) != "text" or size(profile[1]) == 0 { yield false }
+    when not ngf_known_domain(profile[2]) { yield false }
+    when not ngf_integer(profile[3]) or profile[3] < NGF_STAGE_SPECIFIED or profile[3] > NGF_STAGE_EXECUTED { yield false }
+    when not ngf_vocabulary_valid(profile[4], "effect") or not ngf_vocabulary_valid(profile[5], "effect") { yield false }
+    when not ngf_vocabulary_valid(profile[6], "target") or not ngf_vocabulary_valid(profile[7], "target") { yield false }
+    when not ngf_subset(profile[4], profile[5]) { yield false }
+    when not ngf_subset(profile[6], profile[7]) { yield false }
+    when kind(profile[8]) != "text" or kind(profile[9]) != "text" or kind(profile[10]) != "text" { yield false }
+    when kind(profile[11]) != "text" or kind(profile[12]) != "text" or kind(profile[13]) != "text" { yield false }
+    when kind(profile[14]) != "boolean" or kind(profile[15]) != "boolean" { yield false }
+    when size(profile[6]) > 0 and size(profile[8]) == 0 { yield false }
+    when profile[3] >= NGF_STAGE_VERIFIED and (size(profile[9]) == 0 or size(profile[10]) != 64) { yield false }
+    when profile[3] >= NGF_STAGE_LOWERED and size(profile[8]) == 0 { yield false }
+    when profile[3] >= NGF_STAGE_EXECUTED and size(profile[11]) == 0 { yield false }
+    when profile[14] and (profile[3] != NGF_STAGE_EXECUTED or size(profile[8]) == 0 or size(profile[11]) == 0) { yield false }
+    when profile[15] and (profile[3] != NGF_STAGE_EXECUTED or size(profile[12]) == 0 or size(profile[13]) == 0) { yield false }
+    yield true
+}
