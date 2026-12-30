@@ -1,0 +1,190 @@
+# Reaper Spec-to-Reality v1 conformance fixture.
+# Inputs are explicit snapshots; this test does not read or mutate the host workspace.
+import "stdlib/spec_to_reality_core.rpr" as reality
+
+craft component_record(component_id, path, component_kind, dependencies) {
+    vary language := "Reaper"
+    when component_kind == "docs" { change language := "Markdown" }
+    yield {
+        "id": component_id,
+        "path": path,
+        "domain": "general",
+        "owner": "Reaper",
+        "language": language,
+        "kind": component_kind,
+        "state": "active",
+        "entrypoint": false,
+        "protected": false,
+        "size_bytes": 128,
+        "signature": "",
+        "depends_on": dependencies,
+        "effects": [],
+        "targets": [],
+        "description": "Bounded Spec-to-Reality conformance fixture component."
+    }
+}
+
+make components := [
+    component_record("doc.readme", "README.md", "docs", []),
+    component_record("doc.reference", "docs/reference.md", "docs", []),
+    component_record("doc.specified", "docs/specified.md", "docs", []),
+    component_record("doc.partial", "docs/partial.md", "docs", []),
+    component_record("doc.implemented", "docs/implemented.md", "docs", []),
+    component_record("doc.verified", "docs/verified.md", "docs", []),
+    component_record("impl.runtime", "reaper/stdlib/example.rpr", "source", []),
+    component_record("test.contract", "tests/example_contract.rpr", "test", ["impl.runtime"])
+]
+
+make evidence := {
+    "source": "github-actions",
+    "workflow_path": ".github/workflows/ci.yml",
+    "run_id": 123456,
+    "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "conclusion": "success"
+}
+
+make specifications := [
+    {
+        "id": "guide.readme",
+        "doc_component_id": "doc.readme",
+        "class": "readme",
+        "status": "informational",
+        "implementation_ids": [],
+        "test_ids": [],
+        "evidence": {}
+    },
+    {
+        "id": "guide.reference",
+        "doc_component_id": "doc.reference",
+        "class": "reference",
+        "status": "informational",
+        "implementation_ids": [],
+        "test_ids": [],
+        "evidence": {}
+    },
+    {
+        "id": "contract.behavior",
+        "doc_component_id": "doc.specified",
+        "class": "behavior",
+        "status": "specified",
+        "implementation_ids": [],
+        "test_ids": [],
+        "evidence": {}
+    },
+    {
+        "id": "contract.partial",
+        "doc_component_id": "doc.partial",
+        "class": "interface",
+        "status": "partial",
+        "implementation_ids": ["impl.runtime"],
+        "test_ids": ["test.contract"],
+        "evidence": {}
+    },
+    {
+        "id": "contract.implemented",
+        "doc_component_id": "doc.implemented",
+        "class": "configuration",
+        "status": "implemented",
+        "implementation_ids": ["impl.runtime"],
+        "test_ids": ["test.contract"],
+        "evidence": {}
+    },
+    {
+        "id": "contract.verified",
+        "doc_component_id": "doc.verified",
+        "class": "invariant",
+        "status": "verified",
+        "implementation_ids": ["impl.runtime"],
+        "test_ids": ["test.contract"],
+        "evidence": evidence
+    }
+]
+
+make report := reality["validate_specs"](specifications, components)
+assert(report[0] == "ok", "valid specifications and component references must pass")
+assert(report[1]["schema"] == "reaper.spec-to-reality-report.v1", "report schema must be versioned")
+assert(report[1]["specification_count"] == 6, "all supplied specification records must be counted")
+assert(report[1]["informational_count"] == 2, "informational documentation must remain valid without code")
+assert(report[1]["specified_count"] == 1, "specified work must remain distinct from implementation")
+assert(report[1]["partial_count"] == 1, "partial implementation must be reported separately")
+assert(report[1]["implemented_count"] == 1, "implemented work must be reported separately")
+assert(report[1]["verified_count"] == 1, "verified work must require explicit CI evidence")
+assert(report[1]["implementation_reference_count"] == 3, "implementation references must be counted")
+assert(report[1]["test_reference_count"] == 3, "test references must be counted")
+assert(report[1]["execution"] == "analysis_only", "validation must not mutate the host")
+assert(report[1]["ci_evidence_authentication"] == "not_performed", "host-supplied evidence must not be misrepresented as authenticated")
+
+make missing_implementation := reality["validate_specs"]([{
+    "id": "bad.missing-implementation",
+    "doc_component_id": "doc.partial",
+    "class": "behavior",
+    "status": "implemented",
+    "implementation_ids": ["impl.missing"],
+    "test_ids": ["test.contract"],
+    "evidence": {}
+}], components)
+assert(missing_implementation[0] == "err", "unknown implementation references must fail")
+
+make missing_tests := reality["validate_specs"]([{
+    "id": "bad.missing-tests",
+    "doc_component_id": "doc.partial",
+    "class": "behavior",
+    "status": "implemented",
+    "implementation_ids": ["impl.runtime"],
+    "test_ids": [],
+    "evidence": {}
+}], components)
+assert(missing_tests[0] == "err", "implemented status without test references must fail")
+
+make false_readme_claim := reality["validate_specs"]([{
+    "id": "bad.readme-claim",
+    "doc_component_id": "doc.readme",
+    "class": "readme",
+    "status": "implemented",
+    "implementation_ids": ["impl.runtime"],
+    "test_ids": ["test.contract"],
+    "evidence": {}
+}], components)
+assert(false_readme_claim[0] == "err", "informational documentation must not be forced into executable status")
+
+make invalid_evidence := reality["validate_specs"]([{
+    "id": "bad.evidence",
+    "doc_component_id": "doc.verified",
+    "class": "invariant",
+    "status": "verified",
+    "implementation_ids": ["impl.runtime"],
+    "test_ids": ["test.contract"],
+    "evidence": {
+        "source": "github-actions",
+        "workflow_path": ".github/workflows/ci.yml",
+        "run_id": 0,
+        "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "conclusion": "success"
+    }
+}], components)
+assert(invalid_evidence[0] == "err", "invalid CI evidence must fail")
+
+make duplicate_document := [
+    {
+        "id": "duplicate.one",
+        "doc_component_id": "doc.specified",
+        "class": "behavior",
+        "status": "specified",
+        "implementation_ids": [],
+        "test_ids": [],
+        "evidence": {}
+    },
+    {
+        "id": "duplicate.two",
+        "doc_component_id": "doc.specified",
+        "class": "invariant",
+        "status": "specified",
+        "implementation_ids": [],
+        "test_ids": [],
+        "evidence": {}
+    }
+]
+make duplicate_result := reality["validate_specs"](duplicate_document, components)
+assert(duplicate_result[0] == "err", "one document must not acquire competing canonical records")
+
+emit "REAPER_SPEC_TO_REALITY_V1:PASS"
