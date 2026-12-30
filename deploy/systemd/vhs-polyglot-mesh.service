@@ -1,0 +1,21 @@
+[Unit]
+Description=VHS Polyglot Mesh runtime coordinator
+After=network.target
+
+[Service]
+Type=simple
+User=vhsmesh
+Group=vhsmesh
+WorkingDirectory=/opt/ivan-vhs/Reaper
+EnvironmentFile=-/etc/vhs/polyglot-mesh.env
+ExecStart=/usr/bin/python3 -m reaper.polyglot_mesh --manifest /opt/ivan-vhs/Reaper/.vhs/polyglot-mesh.workspace.v1.json serve
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadOnlyPaths=/opt/ivan-vhs
+
+[Install]
+WantedBy=multi-user.target
