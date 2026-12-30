@@ -1,5 +1,7 @@
 # Reaper: Flow-First Programming Language
 
+> **Product experience:** [IVHS Modern Product System 2027](docs/IVHS_MODERN_PRODUCT_SYSTEM_2027.md)
+
 > Portfolio map: [Ivan-VHS project portfolio](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_INDEX.md).
 > **Portfolio design adoption:** [Cross-project design system and project-specific guardrails](docs/IVAN_VHS_PORTFOLIO_DESIGN_ADOPTION_V1.md) · [Parent brand standard](docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md)
 
