@@ -77,7 +77,7 @@ cmake --build build --target reaper-native-aot --parallel
 ./build/answer.elf
 ~~~
 
-The sample exits with status 42. The CLI rejects unsupported expressions without leaving a partial executable and refuses an identical source/output path.
+The sample exits with status 42. Negative CLI tests verify that unsupported operators, embedded NUL bytes, identical paths and symlink aliases are rejected without producing an executable or modifying the source.
 
 On native Linux x86-64:
 
