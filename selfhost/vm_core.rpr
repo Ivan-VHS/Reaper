@@ -48,7 +48,7 @@ craft vm_function_find(module, name) {
 }
 
 craft vm_run_function_with_limits(module, function_name, arguments, source_length, max_steps, max_outputs, inherited_outputs, inherited_steps, depth, max_call_depth, max_collection_items) {
-    when depth >= max_call_depth {
+    when depth > max_call_depth {
         yield ["ERR", "RPR-VM-DEPTH", "maximum craft call depth exceeded"]
     }
     make function_found := vm_function_find(module, function_name)
