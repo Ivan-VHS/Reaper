@@ -37,7 +37,7 @@ Each domain has three dedicated operations. Exact finite checks, numerical appro
 | 14 | Beal | Checked integer-power equality | Common prime-factor search | Candidate counterexample screen |
 | 15 | Perfect Cuboid | Exact cuboid check | Face-diagonal roots | Budgeted edge search |
 | 16 | Tate | Frobenius fixed-vector check | Invariant-space dimension | Cycle-vector rank mod p |
-| 17 | Matrix exponent ω = 2 | Dense matrix product | Product verification | Empirical two-size scaling estimate |
+| 17 | Matrix multiplication exponent estimate: 2 | Dense matrix product | Product verification | Empirical two-size scaling estimate |
 
 The full machine-readable argument and result descriptors are in `language/mathematical_research.v1.json`. A byte-identical packaged copy is shipped as `reaper/mathematical_research.v1.json`; the test suite checks that the copies remain synchronized. JSON Schema: `schemas/mathematical-research-contracts.v1.schema.json`.
 
