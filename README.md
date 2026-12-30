@@ -24,6 +24,7 @@ CLI and Studio run locally, but the current toolchain requires its documented Py
 - **NEKO:** one language/runtime namespace for legacy byte joining and the lossless NEKO v2 indexed container; neko.pack, neko.verify, neko.inspect and neko.unpack are available from Reaper source and the reaper-neko CLI.
 - **RPR File Editor:** a multi-document `.rpr` source workbench integrated into Reaper Studio, with canonical syntax/type diagnostics, syntax highlighting, safe saves and formatting.
 - **Hyter:** a Reaper-native framework unifier with deterministic semantic pruning, `workframe.lock`, verified `wfplan.bin`, and explicit promote/rollback snapshots. v1 compiles bounded framework descriptors into plans; it does not claim universal cross-language source fusion or native executable code generation.
+- **.SPIT:** one managed C# 14 / .NET 10 framework assembly with Atomic State Weave, deterministic application graphs, generation-checked transactions, snapshots, project inspection and bounded dotnet process supervision. Its ten external framework entries are detection metadata, not claims of full framework parity. [Specification](docs/SPIT_V1.md).
 - Shared contracts and integrations across the Ivan-VHS project family.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for DAK, Potreby and DIND.
 
@@ -59,7 +60,7 @@ python -m reaper --help
 
 Use language examples, parser/type diagnostics, regression fixtures, editor file-safety tests, and CLI checks. No compiler or self-hosting pass rate is claimed without the matching test suite and CI run.
 
-**Explore:** [NEKO v2 container and language API](docs/NEKO_V2.md) · [NEKO compatibility](docs/NEKO_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
+**Explore:** [NEKO v2 container and language API](docs/NEKO_V2.md) · [NEKO compatibility](docs/NEKO_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [.SPIT C# Framework](docs/SPIT_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
 
 The commands below define the reproducibility route. They are not a universal pass-rate promise; use the CI run attached to the exact commit for current status.
 

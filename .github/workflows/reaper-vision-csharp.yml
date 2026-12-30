@@ -61,6 +61,24 @@ jobs:
       - run: dotnet build vision/Reaper.Vision.sln --configuration Release --no-restore
       - run: dotnet test vision/Reaper.Vision.sln --configuration Release --no-build --logger "console;verbosity=normal"
 
+  spit-managed:
+    name: .SPIT Atomic State Weave on Linux, Windows and macOS
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the unified framework
+        run: dotnet build polyglot/csharp/spit/Reaper.SPIT.csproj --configuration Release
+      - name: Run Atomic State Weave and boundary smoke checks
+        run: dotnet run --project polyglot/csharp/spit-smoke/Reaper.SPIT.Smoke.csproj --configuration Release
+
   native-managed-abi:
     name: C17 ABI conformance consumed by C#
     runs-on: ubuntu-24.04
