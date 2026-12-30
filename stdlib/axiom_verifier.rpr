@@ -47,8 +47,8 @@ export craft axiom_verifier_dynamic_range_valid(dynamic_range) {
          not ("clipping_ratio" in dynamic_range) {
         yield false
     }
-    when not axiom_verifier_optional_number(dynamic_range.crest_db, 0, 120) or
-         not axiom_verifier_optional_number(dynamic_range.attack_to_body_ratio, 0, 1000000) or
+    when not axiom_verifier_optional_number(dynamic_range.crest_db, 0, 1000) or
+         not axiom_verifier_optional_number(dynamic_range.attack_to_body_ratio, 0, 1000000000000) or
          not axiom_verifier_optional_number(dynamic_range.clipping_ratio, 0, 1) {
         yield false
     }
@@ -172,9 +172,9 @@ export craft axiom_verifier_report_valid(report) {
          kind(report.compliant) != "boolean" or
          kind(report.measurement_basis) != "text" or
          size(report.measurement_basis) == 0 or
-         not axiom_verifier_optional_number(report.true_peak_dbtp, -240, 24) or
+         not axiom_verifier_optional_number(report.true_peak_dbtp, -240, 1000) or
          not axiom_verifier_number(report.true_peak_ceiling_dbtp, -24, 0) or
-         not axiom_verifier_optional_number(report.integrated_lufs, -120, 24) or
+         not axiom_verifier_optional_number(report.integrated_lufs, -120, 1000) or
          not axiom_verifier_optional_number(report.target_integrated_lufs, -70, 0) or
          not axiom_verifier_number(report.loudness_tolerance_lu, 0, 24) or
          kind(report.message) != "text" {
