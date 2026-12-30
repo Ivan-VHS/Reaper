@@ -8,7 +8,6 @@
 #include <string.h>
 
 #define REAPER_DABI_LIR_NO_SLOT UINT64_MAX
-#define REAPER_DABI_LIR_BUILTIN_LIMIT (UINT64_C(1) << 63)
 
 typedef struct ReaperDabiLirExecution {
     ReaperDabiRuntime *runtime;
@@ -839,19 +838,6 @@ static ReaperDabiStatus apply_binary(
         }
         return REAPER_DABI_OK;
     }
-    if (strcmp(op, "and") == 0 || strcmp(op, "&&") == 0 ||
-        strcmp(op, "or") == 0 || strcmp(op, "||") == 0) {
-        if (left->tag != REAPER_DABI_TAG_BOOL ||
-            right->tag != REAPER_DABI_TAG_BOOL) return REAPER_DABI_TYPE_ERROR;
-        if (strcmp(op, "and") == 0 || strcmp(op, "&&") == 0)
-            *result = reaper_dabi_bool(
-                left->payload.boolean != 0U && right->payload.boolean != 0U);
-        else
-            *result = reaper_dabi_bool(
-                left->payload.boolean != 0U || right->payload.boolean != 0U);
-        return REAPER_DABI_OK;
-    }
-
     if (strcmp(op, "==") == 0 || strcmp(op, "!=") == 0) {
         int equal = 0;
         ReaperDabiStatus status = value_equal(runtime, left, right, 0U, &equal);
@@ -891,8 +877,7 @@ static ReaperDabiStatus apply_binary(
     } else if (strcmp(op, "*") == 0) {
         if (!mul_i64(a, b, &value)) return REAPER_DABI_RANGE_ERROR;
         *result = reaper_dabi_i64(value);
-    } else if (strcmp(op, "/") == 0 || strcmp(op, "//") == 0 ||
-               strcmp(op, "%") == 0) {
+    } else if (strcmp(op, "//") == 0 || strcmp(op, "%") == 0) {
         int64_t quotient;
         int64_t remainder;
         if (b == 0 || (a == INT64_MIN && b == -1))
