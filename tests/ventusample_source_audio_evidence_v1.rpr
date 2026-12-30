@@ -1,0 +1,106 @@
+import "../ecosystem/ventusample/source_audio_evidence_v1.rpr" as source
+
+make no_origin_metadata := [
+    ["not_present", nothing],
+    ["not_present", nothing],
+    ["not_present", nothing],
+    ["not_present", nothing],
+    ["not_present", nothing]
+]
+
+# Synthetic measured fixture: stereo for the first measured second, then dual mono.
+# Windows are frame-based. They are not mapped to bars, beats or a guessed BPM.
+make stereo_then_mono := [
+    "ventu.source-audio-evidence.v1", 1, 48000, 2, 72000,
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pcm24",
+    no_origin_metadata,
+    [
+        [0, 12000, "stereo", 49.8, 0.01, true, 0.18],
+        [12000, 12000, "stereo", 50.2, -0.01, true, 0.18],
+        [24000, 12000, "stereo", 49.9, 0.02, true, 0.18],
+        [36000, 12000, "stereo", 50.1, 0.00, true, 0.18],
+        [48000, 12000, "mono-dominant", 0.0, 1.0, true, 0.18],
+        [60000, 12000, "mono-dominant", 0.0, 1.0, true, 0.18]
+    ]
+]
+
+assert(source["source_audio_evidence_valid"](stereo_then_mono),
+       "complete read-only source evidence must validate")
+assert(source["first_stereo_to_mono_transition"](stereo_then_mono)[0],
+       "a measured stereo-to-mono boundary must be detected")
+assert(source["first_stereo_to_mono_transition"](stereo_then_mono)[1] == 48000,
+       "the first mono-dominant window begins at the measured frame")
+assert(source["first_stereo_to_mono_transition"](stereo_then_mono)[2] == 1.0,
+       "the boundary is reported as one second at 48 kHz, not a musical beat")
+
+make plan := source["build_source_repair_plan"](stereo_then_mono)
+assert(source["source_repair_plan_valid"](plan), "read-only repair plan must validate")
+assert(plan[2] == "read-only-analysis", "the plan must not claim an executed audio transform")
+assert(contains(plan[5], "flag-mono-dominant-boundary-for-listening-review"),
+       "measured boundary must be routed to a listening review")
+assert(contains(plan[5], "preserve-original-audio"), "original samples must remain unchanged")
+assert(plan[7][0][1] == "not_present" and plan[7][1][1] == "not_present" and
+       plan[7][2][1] == "not_present" and plan[7][3][1] == "not_present" and
+       plan[7][4][1] == "not_present",
+       "missing seed, BPM, key, generator version and transient map remain explicitly missing")
+assert(contains(plan[6], "no-destructive-chops"), "destructive chopping must be forbidden")
+assert(contains(plan[6], "no-stereo-widening"), "stereo widening must be forbidden")
+assert(contains(plan[6], "no-beat-grid-or-quantization"), "musical-grid guessing must be forbidden")
+assert(contains(plan[6], "no-seed-invention") and contains(plan[6], "no-transient-map-invention"),
+       "unknown generation provenance must never be fabricated")
+
+make inconsistent_missing_seed := [
+    "ventu.source-audio-evidence.v1", 1, 48000, 2, 72000,
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "pcm24",
+    [["not_present", 1234], ["not_present", nothing], ["not_present", nothing],
+     ["not_present", nothing], ["not_present", nothing]],
+    stereo_then_mono[8]
+]
+assert(not source["source_audio_evidence_valid"](inconsistent_missing_seed),
+       "a missing field must carry nothing, not a fabricated fallback value")
+
+make incomplete_windows := [
+    "ventu.source-audio-evidence.v1", 1, 48000, 2, 72000,
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "pcm24",
+    no_origin_metadata,
+    [[0, 12000, "stereo", 50.0, 0.0, true, 0.18],
+     [12000, 12000, "mono-dominant", 0.0, 1.0, true, 0.18]]
+]
+assert(not source["source_audio_evidence_valid"](incomplete_windows),
+       "uncovered source frames must reject the evidence map")
+
+make false_mono_claim := [
+    "ventu.source-audio-evidence.v1", 1, 48000, 2, 12000,
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "pcm24",
+    no_origin_metadata,
+    [[0, 12000, "mono-dominant", 0.0, -0.8, true, 0.18]]
+]
+assert(not source["source_audio_evidence_valid"](false_mono_claim),
+       "low side energy with negative correlation must not be called mono-dominant")
+
+make actual_mono_source := [
+    "ventu.source-audio-evidence.v1", 1, 48000, 1, 12000,
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "pcm16",
+    no_origin_metadata,
+    [[0, 12000, "mono-source", 0.0, 1.0, false, 0.22]]
+]
+assert(source["source_audio_evidence_valid"](actual_mono_source),
+       "a physically single-channel source must remain distinct from a stereo file containing dual mono")
+assert(source["first_stereo_to_mono_transition"](actual_mono_source)[0] == false,
+       "single-channel sources do not claim a stereo-to-mono transition")
+
+make measured_transients := [
+    ["not_present", nothing], ["not_present", nothing], ["not_present", nothing],
+    ["not_present", nothing], ["present", [[120, 0.9, 0.8], [960, 0.75, 0.7]]]
+]
+make transient_evidence := [
+    "ventu.source-audio-evidence.v1", 1, 48000, 1, 12000,
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "pcm16",
+    measured_transients,
+    [[0, 12000, "mono-source", 0.0, 1.0, false, 0.2]]
+]
+assert(source["source_audio_evidence_valid"](transient_evidence),
+       "an explicitly measured transient map may be carried as evidence")
+
+emit "REAPER_VENTUSAMPLE_SOURCE_AUDIO_EVIDENCE_V1:PASS"
