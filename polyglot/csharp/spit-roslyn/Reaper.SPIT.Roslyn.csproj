@@ -23,6 +23,6 @@
   <ItemGroup>
     <ProjectReference Include="../spit/Reaper.SPIT.csproj" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
-    <None Include="../../docs/SPIT_NUGET_README.md" Pack="true" PackagePath="README.md" />
+    <None Include="../../../docs/SPIT_NUGET_README.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
 </Project>
