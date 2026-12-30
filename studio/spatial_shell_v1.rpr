@@ -98,10 +98,9 @@ export craft spatial_shell_render_policy(host, reduced_motion, frame_time_us) {
     when plan[0] != "OK" {
         yield plan
     }
-    make target_fps := 60
-    when host[0] and host[8] {
-        change target_fps := 120
-    }
+    # The shipped host uses the bounded 20 Hz CPU backdrop path. GPU capability
+    # plans are advisory only until a real swapchain/pipeline backend is integrated.
+    make target_fps := 20
     make budget := visual.frame_budget(frame_time_us, target_fps)
     when budget[0] != "OK" {
         yield budget
@@ -117,7 +116,9 @@ export craft spatial_shell_render_policy(host, reduced_motion, frame_time_us) {
         "reduced_motion": reduced_motion,
         "motion_profile": motion[1],
         "fallback": "native-opaque-high-contrast",
-        "renderer_status": "host-adapter-capability-required"
+        "renderer_status": "native-c17-software-renderer",
+        "gpu_acceleration": false,
+        "capability_plan_advisory": true
     }]
 }
 
