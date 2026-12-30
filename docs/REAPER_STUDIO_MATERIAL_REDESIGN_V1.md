@@ -1,7 +1,7 @@
-# Reaper Studio — Material Instrument Redesign v1.3
+# Clo Reaper Studio — Material Instrument Redesign v1.3
 
 **Status:** native Tk material implementation  
-**Host:** existing Reaper Studio desktop application  
+**Host:** existing Clo Reaper Studio desktop application  
 **Scope:** command deck, nameplate, project bay, editor bezel, output bus and status strip
 
 ## Visual correction
@@ -34,7 +34,7 @@ The visual hierarchy now has a visible three-dimensional structure:
 ## Real interaction behavior
 
 - `HardwareButton` is a real focusable Tk Canvas widget. Pointer-down depresses the keycap; pointer-up inside invokes the supplied command. Space and Enter trigger the same command.
-- Existing Reaper Studio command callbacks remain the source of behavior. The material layer introduces no mock commands or simulated compiler state.
+- Existing Clo Reaper Studio command callbacks remain the source of behavior. The material layer introduces no mock commands or simulated compiler state.
 - Focus is drawn independently of hover; moving away while pressed cancels the visual depression and does not fire the action.
 - Toolbar commands wrap into multiple rows when the available desktop width narrows, instead of disappearing beyond the 16:9 window.
 - All material widgets receive the active theme palette when the user changes theme.
