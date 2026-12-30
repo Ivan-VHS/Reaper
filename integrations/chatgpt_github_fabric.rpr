@@ -1,12 +1,12 @@
-# ChatGPT x GitHub Fabric v1 - deterministic policy and module catalog.
+# VHS Agent x GitHub Fabric v1 - deterministic policy and module catalog.
 # This Reaper module has no implicit network, filesystem, clock or process effects.
 # A trusted host adapter performs explicitly granted GitHub/OpenAI transport.
 
-export make CGHF_SCHEMA := "vhs.chatgpt-github-profile.v1"
-export make CGHF_REPOSITORY := "Ivan-VHS/Reaper"
-export make CGHF_DOMAIN := "language_compiler_and_repository_orchestration"
+export make VAGF_SCHEMA := "vhs.vhs-agent-github-profile.v1"
+export make VAGF_REPOSITORY := "Ivan-VHS/Reaper"
+export make VAGF_DOMAIN := "language_compiler_and_repository_orchestration"
 
-export make CGHF_MODULES := [
+export make VAGF_MODULES := [
     "repo_sentinel",
     "pull_request_reviewer",
     "issue_triage",
@@ -23,7 +23,7 @@ export make CGHF_MODULES := [
     "interactive_repository_assistant"
 ]
 
-export make CGHF_TRIGGERS := [
+export make VAGF_TRIGGERS := [
     "pull_request",
     "issues",
     "issue_comment",
@@ -32,7 +32,7 @@ export make CGHF_TRIGGERS := [
     "schedule"
 ]
 
-export make CGHF_ALLOWED_ACTIONS := [
+export make VAGF_ALLOWED_ACTIONS := [
     "read.repository",
     "read.pull_requests",
     "read.issues",
@@ -42,7 +42,7 @@ export make CGHF_ALLOWED_ACTIONS := [
     "write.step_summary"
 ]
 
-export make CGHF_DENIED_ACTIONS := [
+export make VAGF_DENIED_ACTIONS := [
     "write.repository_content",
     "push.branch",
     "merge.pull_request",
@@ -55,7 +55,7 @@ export make CGHF_DENIED_ACTIONS := [
     "write.remote_memory"
 ]
 
-export make CGHF_HUMAN_GATED_ACTIONS := [
+export make VAGF_HUMAN_GATED_ACTIONS := [
     "write.repository_content",
     "push.branch",
     "merge.pull_request",
@@ -65,44 +65,44 @@ export make CGHF_HUMAN_GATED_ACTIONS := [
     "deploy.release"
 ]
 
-export craft cghf_module_known(module_id) {
+export craft vagf_module_known(module_id) {
     when kind(module_id) != "text" {
         yield false
     }
-    yield contains(CGHF_MODULES, module_id)
+    yield contains(VAGF_MODULES, module_id)
 }
 
-export craft cghf_trigger_allowed(trigger) {
+export craft vagf_trigger_allowed(trigger) {
     when kind(trigger) != "text" {
         yield false
     }
-    yield contains(CGHF_TRIGGERS, trigger)
+    yield contains(VAGF_TRIGGERS, trigger)
 }
 
-export craft cghf_action_allowed(action) {
+export craft vagf_action_allowed(action) {
     when kind(action) != "text" {
         yield false
     }
-    yield contains(CGHF_ALLOWED_ACTIONS, action) and
-        not contains(CGHF_DENIED_ACTIONS, action)
+    yield contains(VAGF_ALLOWED_ACTIONS, action) and
+        not contains(VAGF_DENIED_ACTIONS, action)
 }
 
-export craft cghf_action_requires_human(action) {
+export craft vagf_action_requires_human(action) {
     when kind(action) != "text" {
         yield false
     }
-    yield contains(CGHF_HUMAN_GATED_ACTIONS, action)
+    yield contains(VAGF_HUMAN_GATED_ACTIONS, action)
 }
 
-export craft cghf_profile_record() {
+export craft vagf_profile_record() {
     yield [
-        CGHF_SCHEMA,
-        CGHF_REPOSITORY,
-        CGHF_DOMAIN,
-        CGHF_MODULES,
-        CGHF_TRIGGERS,
-        CGHF_ALLOWED_ACTIONS,
-        CGHF_DENIED_ACTIONS,
-        CGHF_HUMAN_GATED_ACTIONS
+        VAGF_SCHEMA,
+        VAGF_REPOSITORY,
+        VAGF_DOMAIN,
+        VAGF_MODULES,
+        VAGF_TRIGGERS,
+        VAGF_ALLOWED_ACTIONS,
+        VAGF_DENIED_ACTIONS,
+        VAGF_HUMAN_GATED_ACTIONS
     ]
 }
