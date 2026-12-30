@@ -1,3 +1,5 @@
+import "parser_contract_generated.rpr" as parser_contract
+
 # Stage-1 frontend slice: expression parsing implemented in Reaper itself.
 # Tokens use [kind, value, line, column], matching the Reaper reference lexer.
 # AST values are compact arrays; the Python parser remains the compatibility oracle.
@@ -40,16 +42,7 @@ export craft parse_expression(tokens) {
     }
 
     craft precedence(kind) {
-        when kind == "::" { yield 1 }
-        when kind == "OR" { yield 2 }
-        when kind == "AND" { yield 3 }
-        when kind == "==" or kind == "!=" or kind == "<" or kind == "<=" or kind == ">" or kind == ">=" { yield 4 }
-        when kind == "++" { yield 5 }
-        when kind == "+" or kind == "-" or kind == "+-" or kind == "--" { yield 6 }
-        when kind == "=+" or kind == "=$=" { yield 2 }
-        when kind == "*" or kind == "/" or kind == "//" or kind == "%" { yield 7 }
-        when kind == "**" { yield 8 }
-        yield 0
+        yield parser_contract["operator_precedence"](kind)
     }
 
     craft parse_arguments() {
