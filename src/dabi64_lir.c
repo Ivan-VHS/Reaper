@@ -709,6 +709,76 @@ static ReaperDabiStatus apply_unary(
     return REAPER_DABI_UNSUPPORTED;
 }
 
+static ReaperDabiStatus value_equal(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiValue *left,
+    const ReaperDabiValue *right,
+    uint32_t depth,
+    int *equal
+) {
+    if (runtime == NULL || left == NULL || right == NULL || equal == NULL)
+        return REAPER_DABI_INVALID_ARGUMENT;
+    *equal = 0;
+    if (left->tag != right->tag) return REAPER_DABI_OK;
+    switch (left->tag) {
+    case REAPER_DABI_TAG_UNIT:
+        *equal = 1;
+        return REAPER_DABI_OK;
+    case REAPER_DABI_TAG_I64:
+        *equal = left->payload.i64 == right->payload.i64;
+        return REAPER_DABI_OK;
+    case REAPER_DABI_TAG_BOOL:
+    case REAPER_DABI_TAG_FUNCTION:
+        *equal = left->payload.boolean == right->payload.boolean;
+        return REAPER_DABI_OK;
+    case REAPER_DABI_TAG_STRING: {
+        int comparison = 0;
+        if (!string_compare(left, right, &comparison))
+            return REAPER_DABI_INVALID_VALUE;
+        *equal = comparison == 0;
+        return REAPER_DABI_OK;
+    }
+    case REAPER_DABI_TAG_ARRAY: {
+        uint64_t left_count = 0U;
+        uint64_t right_count = 0U;
+        ReaperDabiStatus status;
+        if (left->payload.object == right->payload.object) {
+            *equal = 1;
+            return REAPER_DABI_OK;
+        }
+        if (depth >= REAPER_DABI64_RUNTIME_MAX_DEPTH)
+            return REAPER_DABI_RANGE_ERROR;
+        status = reaper_dabi_array_length(left, &left_count);
+        if (status != REAPER_DABI_OK) return status;
+        status = reaper_dabi_array_length(right, &right_count);
+        if (status != REAPER_DABI_OK) return status;
+        if (left_count != right_count) return REAPER_DABI_OK;
+        for (uint64_t i = 0U; i < left_count; ++i) {
+            ReaperDabiValue left_item = reaper_dabi_unit();
+            ReaperDabiValue right_item = reaper_dabi_unit();
+            int items_equal = 0;
+            status = reaper_dabi_array_get(runtime, left, i, &left_item);
+            if (status == REAPER_DABI_OK)
+                status = reaper_dabi_array_get(runtime, right, i, &right_item);
+            if (status == REAPER_DABI_OK)
+                status = value_equal(runtime, &left_item, &right_item,
+                    depth + 1U, &items_equal);
+            reaper_dabi_value_drop(runtime, &right_item);
+            reaper_dabi_value_drop(runtime, &left_item);
+            if (status != REAPER_DABI_OK) return status;
+            if (items_equal == 0) return REAPER_DABI_OK;
+        }
+        *equal = 1;
+        return REAPER_DABI_OK;
+    }
+    case REAPER_DABI_TAG_ITERATOR:
+        *equal = left->payload.object == right->payload.object;
+        return REAPER_DABI_OK;
+    default:
+        return REAPER_DABI_INVALID_VALUE;
+    }
+}
+
 static ReaperDabiStatus apply_binary(
     ReaperDabiRuntime *runtime,
     const ReaperDabiLirInstruction *instruction,
@@ -769,24 +839,8 @@ static ReaperDabiStatus apply_binary(
 
     if (strcmp(op, "==") == 0 || strcmp(op, "!=") == 0) {
         int equal = 0;
-        if (left->tag != right->tag) {
-            equal = 0;
-        } else if (left->tag == REAPER_DABI_TAG_UNIT) {
-            equal = 1;
-        } else if (left->tag == REAPER_DABI_TAG_I64) {
-            equal = left->payload.i64 == right->payload.i64;
-        } else if (left->tag == REAPER_DABI_TAG_BOOL) {
-            equal = left->payload.boolean == right->payload.boolean;
-        } else if (left->tag == REAPER_DABI_TAG_FUNCTION) {
-            equal = left->payload.boolean == right->payload.boolean;
-        } else if (left->tag == REAPER_DABI_TAG_STRING) {
-            int comparison = 0;
-            if (!string_compare(left, right, &comparison))
-                return REAPER_DABI_INVALID_VALUE;
-            equal = comparison == 0;
-        } else {
-            equal = left->payload.object == right->payload.object;
-        }
+        ReaperDabiStatus status = value_equal(runtime, left, right, 0U, &equal);
+        if (status != REAPER_DABI_OK) return status;
         *result = reaper_dabi_bool(strcmp(op, "==") == 0 ? equal : !equal);
         return REAPER_DABI_OK;
     }
