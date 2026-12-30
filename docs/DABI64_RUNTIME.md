@@ -128,26 +128,34 @@ These types are intentionally not cast between each other. A canonical ABI
 and explicit marshalling/lowering contract are still required before generated
 DAK assembly can directly call the dynamic runtime.
 
-The current frontend-to-HIR/MIR/LIR pipeline and DAK assembly emitter remain
-scalar-focused. reaper_dabi_lower_ir lowers the canonical scalar integer IR
-to runtime bytecode; it does not yet lower HIR/MIR/LIR calls, lexical ownership,
-each, break/continue cleanup edges or host resources into the runtime
-executor. The parser can represent those constructs, and the runtime can
-execute iterator operations through its runtime-call API, but source-level
-lowering between those layers remains unfinished.
+The legacy `reaper_dabi_lower_ir` entry remains a scalar integer-IR bridge,
+and the DAK assembly emitter remains scalar-focused. The additive
+`reaper_dabi_lower_lir` module lowers a verified, bounded source LIR profile
+with direct functions, calls, collections, text, iterators and CFG control flow
+into the C17 runtime-program executor. It is not yet a machine-code/ELF
+backend for arbitrary LIR. Static ownership analysis, compiler-generated
+last-use drops on every CFG edge, floating-point and other unsupported
+semantics remain outside this profile.
 
 ## Remaining integration work
 
 1. Select one canonical tagged value and call-frame ABI, then provide explicit
    adapters for the existing module ABI and DAK assembly entry convention.
-2. Lower HIR/MIR/LIR runtime calls into verified DABI64 runtime instructions.
-3. Insert owned-value drops on normal, return, break, continue and error edges.
-4. Connect each lowering to iterator begin/next and per-item lifetime rules.
-5. Add host descriptor ownership and open/read/close dispatch; those callbacks
+2. Expand the verified LIR/DABI64 profile to additional types, effects and
+   source operations; floating-point, records/maps, lazy operators and dynamic
+   calls remain explicitly unsupported.
+3. Add CFG liveness/ownership analysis and compiler-generated last-use drops on
+   normal, return, break, continue, cancellation and error edges. Function-frame
+   cleanup is deterministic at runtime but is not a static borrow checker.
+4. Add host descriptor ownership and open/read/close dispatch; those callbacks
    are declared in the host structure but are not yet exposed as runtime calls.
-6. Define UTF-8 validation and Unicode string indexing semantics.
-7. Add differential and end-to-end tests against the Python reference runtime,
-   and validate native execution under sanitizers and all supported toolchains.
+5. Connect the bounded DABI64 runtime-program representation to verified
+   machine-code/ELF lowering without bypassing the canonical LIR verifier.
+6. Add broader differential and end-to-end tests against the Python reference
+   runtime, and validate all native targets under sanitizers and supported
+   toolchains. UTF-8 scalar validation/indexing is implemented for the current
+   LIR text profile; raw byte strings in the lower-level value API remain a
+   separate contract.
 
 No Python runtime is loaded by the C17 runtime executor. Python remains the
 reference implementation for language features not yet lowered natively.
