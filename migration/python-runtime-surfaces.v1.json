@@ -307,7 +307,7 @@
       ".github/workflows/backend-engineering.yml",
       ".github/workflows/backend-federation.yml",
       ".github/workflows/beelzebul-appguard.yml",
-      ".github/workflows/chatgpt-code-helper.yml",
+      ".github/workflows/vhs-agent-code-helper.yml",
       ".github/workflows/chrono-synapse-contract.yml",
       ".github/workflows/ci.yml",
       ".github/workflows/clife-recovery.yml",
