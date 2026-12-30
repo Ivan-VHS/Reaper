@@ -1,5 +1,0 @@
-#include <windows.h>
-
-#define IDR_CLO_REAPER_SPATIAL_SCENE 3201
-
-IDR_CLO_REAPER_SPATIAL_SCENE RCDATA "../spatial_shell_scene_v1.rpr"
