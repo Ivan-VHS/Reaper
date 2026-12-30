@@ -35,7 +35,7 @@ export craft component_catalog() {
         },
         {
             "id": "studio_workbench",
-            "title": "Reaper Studio",
+            "title": "Clo Reaper Studio",
             "components": ["project_browser", "source_editor", "diagnostics", "compiler_pipeline", "typed_ir_viewer", "debugger", "conformance_runner", "plugin_inspector", "command_palette", "local_search"]
         },
         {
