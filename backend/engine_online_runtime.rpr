@@ -1,0 +1,480 @@
+# Reaper Engine Online Runtime v1.
+# Cross-project online infrastructure contracts. No game-specific behavior lives here.
+# Actual sockets, TLS/QUIC, provider identity, relay and durable cloud I/O require a trusted host.
+
+export make ENGINE_ONLINE_SCHEMA := "reaper.engine-online/v1"
+export make ENGINE_ONLINE_MAX_SAFE_INTEGER := 9007199254740991
+export make ENGINE_ONLINE_MAX_IDENTIFIER_BYTES := 128
+export make ENGINE_ONLINE_MAX_HOST_BYTES := 255
+export make ENGINE_ONLINE_MAX_PAYLOAD_BYTES := 1048576
+export make ENGINE_ONLINE_MAX_PLAYERS := 256
+export make ENGINE_ONLINE_MAX_RETRIES := 8
+export make ENGINE_ONLINE_MAX_TIMEOUT_MS := 30000
+export make ENGINE_ONLINE_MAX_TOKEN_TTL_MS := 86400000
+export make ENGINE_ONLINE_MAX_WINDOW := 256
+export make ENGINE_ONLINE_MAX_RATE_CAPACITY := 10000
+export make ENGINE_ONLINE_MAX_CHAT_BYTES := 4096
+
+# Provider-neutral catalogue; a declaration is never a live service.
+export make ENGINE_ONLINE_SERVICES := [
+    ["identity", "scoped identity and external token verification", "NETWORK+CRYPTO", "adapter-required"],
+    ["presence", "privacy-scoped online state and activity", "NETWORK", "adapter-required"],
+    ["friends", "friend graph, blocks and relationship requests", "NETWORK+IDENTITY", "adapter-required"],
+    ["invites", "signed, expiring application and lobby invitations", "NETWORK+CRYPTO", "adapter-required"],
+    ["lobbies", "private/public rooms, membership and ownership", "NETWORK+IDENTITY", "adapter-required"],
+    ["matchmaking", "region, skill, party and platform-aware queue policy", "NETWORK+IDENTITY", "adapter-required"],
+    ["transport", "authenticated TCP, UDP, WebSocket and QUIC sessions", "NETWORK+CRYPTO", "adapter-required"],
+    ["relay", "NAT traversal coordination and relay allocation", "NETWORK", "adapter-required"],
+    ["replication", "authoritative snapshots, deltas and event streams", "NETWORK+CRYPTO", "adapter-required"],
+    ["rpc", "allowlisted, bounded and idempotent remote procedures", "NETWORK+IDENTITY", "adapter-required"],
+    ["voice-signaling", "voice session negotiation metadata; media is host-owned", "NETWORK", "optional-adapter"],
+    ["text-chat", "bounded, moderated and privacy-scoped messages", "NETWORK+IDENTITY", "optional-adapter"],
+    ["cloud-save", "revisioned documents and conflict-aware synchronization", "NETWORK+CRYPTO+STORAGE", "adapter-required"],
+    ["statistics", "validated aggregate counters and event ingestion", "NETWORK+IDENTITY", "optional-adapter"],
+    ["leaderboards", "versioned score submissions and ranked queries", "NETWORK+IDENTITY", "optional-adapter"],
+    ["moderation", "block lists, reports and publication decisions", "NETWORK+IDENTITY", "optional-adapter"],
+    ["telemetry", "consent-gated, bounded operational measurements", "NETWORK+CONSENT", "optional-adapter"]
+]
+
+export make ENGINE_ONLINE_HOST_OPERATIONS := [
+    "net.resolve", "net.socket_open", "net.connect", "net.send", "net.receive", "net.shutdown",
+    "crypto.random_fill", "crypto.hmac_sha256", "crypto.constant_time_equal", "crypto.key_import", "crypto.zeroize",
+    "cloud.auth.inspect", "cloud.db.read", "cloud.db.write", "cloud.events.read", "cloud.edge.invoke"
+]
+
+export craft engine_online_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft engine_online_identifier_valid(value) {
+    when kind(value) != "text" or size(value) == 0 or
+         size(value) > ENGINE_ONLINE_MAX_IDENTIFIER_BYTES {
+        yield false
+    }
+    yield true
+}
+
+export craft engine_online_digest_valid(value) {
+    when kind(value) != "text" or size(value) != 64 { yield false }
+    each character in value {
+        when not contains("0123456789abcdef", character) { yield false }
+    }
+    yield true
+}
+
+export craft engine_online_key_handle_valid(handle) {
+    when kind(handle) != "list" or size(handle) != 2 { yield false }
+    yield engine_online_integer_between(handle[0], 0, 1048575) and
+        engine_online_integer_between(handle[1], 1, 4294967295)
+}
+
+export craft engine_online_service_catalog_valid(services) {
+    when kind(services) != "list" or size(services) != size(ENGINE_ONLINE_SERVICES) {
+        yield false
+    }
+    vary seen := []
+    each service in services {
+        when kind(service) != "list" or size(service) != 4 or
+             not engine_online_identifier_valid(service[0]) or
+             kind(service[1]) != "text" or size(service[1]) == 0 or
+             kind(service[2]) != "text" or
+             not contains(["adapter-required", "optional-adapter", "disabled"], service[3]) {
+            yield false
+        }
+        when contains(seen, service[0]) { yield false }
+        change seen := push(seen, service[0])
+    }
+    yield true
+}
+
+export craft engine_online_service_ready(service_name, granted_effects, configured, host_ready) {
+    when not engine_online_identifier_valid(service_name) or
+         kind(granted_effects) != "list" or
+         kind(configured) != "boolean" or
+         kind(host_ready) != "boolean" {
+        yield false
+    }
+    vary known_service := false
+    each descriptor in ENGINE_ONLINE_SERVICES {
+        when descriptor[0] == service_name { change known_service := true }
+    }
+    when not known_service or not configured or not host_ready { yield false }
+    when service_name == "identity" {
+        yield contains(granted_effects, "network.connect") and
+            contains(granted_effects, "crypto.verify")
+    }
+    when service_name == "transport" {
+        yield contains(granted_effects, "network.socket") and
+            contains(granted_effects, "crypto.channel")
+    }
+    when service_name == "replication" or service_name == "rpc" {
+        yield contains(granted_effects, "network.socket") and
+            contains(granted_effects, "crypto.channel") and
+            contains(granted_effects, "identity.subject")
+    }
+    when service_name == "cloud-save" {
+        yield contains(granted_effects, "cloud.read") and
+            contains(granted_effects, "cloud.write") and
+            contains(granted_effects, "crypto.verify")
+    }
+    yield contains(granted_effects, "network.connect")
+}
+
+export craft engine_online_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 10 { yield false }
+    when profile[0] != ENGINE_ONLINE_SCHEMA or
+         not engine_online_identifier_valid(profile[1]) or
+         not engine_online_identifier_valid(profile[2]) or
+         not engine_online_integer_between(profile[3], 1, 2000) or
+         not engine_online_integer_between(profile[4], 1000, 60000) or
+         not engine_online_integer_between(profile[5], 1000, ENGINE_ONLINE_MAX_TIMEOUT_MS) or
+         not engine_online_integer_between(profile[6], 0, ENGINE_ONLINE_MAX_RETRIES) or
+         not engine_online_integer_between(profile[7], 1, ENGINE_ONLINE_MAX_PAYLOAD_BYTES) or
+         not engine_online_integer_between(profile[8], 1, ENGINE_ONLINE_MAX_PLAYERS) or
+         kind(profile[9]) != "boolean" {
+        yield false
+    }
+    yield true
+}
+
+export craft engine_online_endpoint_valid(endpoint) {
+    when kind(endpoint) != "list" or size(endpoint) != 7 { yield false }
+    when endpoint[0] != "reaper.engine-online-endpoint/v1" or
+         not contains(["tcp", "udp", "websocket", "quic"], endpoint[1]) or
+         kind(endpoint[2]) != "text" or size(endpoint[2]) == 0 or
+         size(endpoint[2]) > ENGINE_ONLINE_MAX_HOST_BYTES or
+         not engine_online_integer_between(endpoint[3], 1, 65535) or
+         kind(endpoint[4]) != "boolean" or not endpoint[4] or
+         not engine_online_integer_between(endpoint[5], 1, ENGINE_ONLINE_MAX_TIMEOUT_MS) or
+         not engine_online_integer_between(endpoint[6], 1, ENGINE_ONLINE_MAX_PAYLOAD_BYTES) {
+        yield false
+    }
+    yield true
+}
+
+export craft engine_online_identity_valid(identity, now_ms) {
+    when kind(identity) != "list" or size(identity) != 8 or
+         not engine_online_integer_between(now_ms, 0, ENGINE_ONLINE_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    when identity[0] != "reaper.engine-online-identity/v1" or
+         not engine_online_identifier_valid(identity[1]) or
+         not engine_online_identifier_valid(identity[2]) or
+         not engine_online_identifier_valid(identity[3]) or
+         not engine_online_integer_between(identity[4], 0, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         not engine_online_integer_between(identity[5], 1, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         identity[5] <= identity[4] or
+         identity[5] - identity[4] > ENGINE_ONLINE_MAX_TOKEN_TTL_MS or
+         now_ms < identity[4] or now_ms >= identity[5] or
+         kind(identity[6]) != "list" or size(identity[6]) == 0 or size(identity[6]) > 16 or
+         size(unique(identity[6])) != size(identity[6]) or
+         not engine_online_key_handle_valid(identity[7]) {
+        yield false
+    }
+    each scope in identity[6] {
+        when not contains(["profile.read", "profile.write", "presence.read", "presence.write",
+                           "friends.read", "friends.write", "lobby.read", "lobby.write",
+                           "matchmaking.join", "chat.send", "stats.submit", "cloud.read",
+                           "cloud.write", "leaderboard.read", "leaderboard.submit"], scope) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft engine_online_session_transition_valid(current_state, next_state) {
+    when current_state == "idle" { yield next_state == "resolving" or next_state == "closed" }
+    when current_state == "resolving" { yield next_state == "connecting" or next_state == "failed" or next_state == "closed" }
+    when current_state == "connecting" { yield next_state == "authenticating" or next_state == "failed" or next_state == "closed" }
+    when current_state == "authenticating" { yield next_state == "online" or next_state == "failed" or next_state == "closed" }
+    when current_state == "online" { yield next_state == "reconnecting" or next_state == "draining" or next_state == "failed" }
+    when current_state == "reconnecting" { yield next_state == "connecting" or next_state == "failed" or next_state == "closed" }
+    when current_state == "draining" { yield next_state == "closed" or next_state == "failed" }
+    when current_state == "failed" { yield next_state == "closed" }
+    yield false
+}
+
+export craft engine_online_presence_valid(presence) {
+    when kind(presence) != "list" or size(presence) != 7 { yield false }
+    when presence[0] != "reaper.engine-online-presence/v1" or
+         not engine_online_identifier_valid(presence[1]) or
+         not contains(["offline", "online", "away", "busy", "in_app"], presence[2]) or
+         not contains(["private", "friends", "public"], presence[3]) or
+         kind(presence[4]) != "text" or size(presence[4]) > 128 or
+         not engine_online_integer_between(presence[5], 1, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         not engine_online_integer_between(presence[6], 0, ENGINE_ONLINE_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    yield true
+}
+
+export craft engine_online_lobby_valid(lobby) {
+    when kind(lobby) != "list" or size(lobby) != 9 { yield false }
+    when lobby[0] != "reaper.engine-online-lobby/v1" or
+         not engine_online_identifier_valid(lobby[1]) or
+         not engine_online_identifier_valid(lobby[2]) or
+         not engine_online_identifier_valid(lobby[3]) or
+         not engine_online_identifier_valid(lobby[4]) or
+         not engine_online_integer_between(lobby[5], 1, ENGINE_ONLINE_MAX_PLAYERS) or
+         not engine_online_integer_between(lobby[6], 0, lobby[5]) or
+         not contains(["public", "private", "friends"], lobby[7]) or
+         not contains(["open", "locked", "closed"], lobby[8]) {
+        yield false
+    }
+    yield true
+}
+
+export craft engine_online_invite_valid(invite, now_ms) {
+    when kind(invite) != "list" or size(invite) != 8 or
+         not engine_online_integer_between(now_ms, 0, ENGINE_ONLINE_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    when invite[0] != "reaper.engine-online-invite/v1" or
+         not engine_online_identifier_valid(invite[1]) or
+         not engine_online_identifier_valid(invite[2]) or
+         not engine_online_identifier_valid(invite[3]) or
+         not engine_online_identifier_valid(invite[4]) or
+         not engine_online_integer_between(invite[5], 0, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         not engine_online_integer_between(invite[6], 1, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         invite[6] <= invite[5] or
+         invite[6] - invite[5] > ENGINE_ONLINE_MAX_TOKEN_TTL_MS or
+         now_ms < invite[5] or now_ms >= invite[6] or
+         not contains(["sent", "accepted", "declined", "revoked"], invite[7]) {
+        yield false
+    }
+    yield true
+}
+
+export craft engine_online_match_ticket_valid(ticket) {
+    when kind(ticket) != "list" or size(ticket) != 11 { yield false }
+    when ticket[0] != "reaper.engine-online-match-ticket/v1" or
+         not engine_online_identifier_valid(ticket[1]) or
+         not engine_online_identifier_valid(ticket[2]) or
+         not engine_online_identifier_valid(ticket[3]) or
+         not engine_online_identifier_valid(ticket[4]) or
+         not engine_online_integer_between(ticket[5], 0, 1000000000) or
+         not engine_online_integer_between(ticket[6], ticket[5], 1000000000) or
+         not engine_online_integer_between(ticket[7], 1, ENGINE_ONLINE_MAX_PLAYERS) or
+         kind(ticket[8]) != "list" or size(ticket[8]) == 0 or
+         size(unique(ticket[8])) != size(ticket[8]) or
+         not engine_online_integer_between(ticket[9], 0, ENGINE_ONLINE_MAX_SAFE_INTEGER - 1) or
+         not engine_online_integer_between(ticket[10], ticket[9] + 1, ENGINE_ONLINE_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    each platform in ticket[8] {
+        when not contains(["windows", "linux", "macos", "duck", "android", "ios", "console"], platform) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft engine_online_match_compatible(left, right) {
+    when not engine_online_match_ticket_valid(left) or
+         not engine_online_match_ticket_valid(right) {
+        yield false
+    }
+    when left[2] != right[2] or left[3] != right[3] { yield false }
+    when left[4] != "any" and right[4] != "any" and left[4] != right[4] {
+        yield false
+    }
+    when left[5] > right[6] or right[5] > left[6] { yield false }
+    vary shared_platform := false
+    each platform in left[8] {
+        when contains(right[8], platform) { change shared_platform := true }
+    }
+    when not shared_platform { yield false }
+    yield left[7] + right[7] <= ENGINE_ONLINE_MAX_PLAYERS
+}
+
+export craft engine_online_rpc_valid(request) {
+    when kind(request) != "list" or size(request) != 8 { yield false }
+    when request[0] != "reaper.engine-online-rpc/v1" or
+         not engine_online_identifier_valid(request[1]) or
+         not contains(["world.read", "world.command", "session.ping", "presence.update",
+                       "lobby.update", "profile.sync", "stats.submit", "leaderboard.submit",
+                       "voice.signal", "chat.send"], request[2]) or
+         not engine_online_integer_between(request[3], 1, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         not engine_online_integer_between(request[4], 1, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         not engine_online_integer_between(request[5], 0, ENGINE_ONLINE_MAX_PAYLOAD_BYTES) or
+         not engine_online_identifier_valid(request[6]) or
+         kind(request[7]) != "boolean" {
+        yield false
+    }
+    yield true
+}
+
+export craft engine_online_rpc_admissible(request, caller_role, authenticated, server_authority) {
+    when not engine_online_rpc_valid(request) or
+         not contains(["client", "server", "relay", "service"], caller_role) or
+         kind(authenticated) != "boolean" or
+         kind(server_authority) != "boolean" {
+        yield false
+    }
+    when not authenticated { yield false }
+    when request[7] and (caller_role != "server" or not server_authority) {
+        yield false
+    }
+    yield true
+}
+
+export craft engine_online_replication_valid(envelope) {
+    when kind(envelope) != "list" or size(envelope) != 11 { yield false }
+    when envelope[0] != "reaper.engine-online-replication/v1" or
+         not engine_online_identifier_valid(envelope[1]) or
+         not engine_online_identifier_valid(envelope[2]) or
+         not engine_online_identifier_valid(envelope[3]) or
+         not engine_online_integer_between(envelope[4], 1, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         not engine_online_integer_between(envelope[5], 1, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         not engine_online_integer_between(envelope[6], 0, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         not contains(["snapshot", "delta", "event"], envelope[7]) or
+         not engine_online_integer_between(envelope[8], 1, ENGINE_ONLINE_MAX_PAYLOAD_BYTES) or
+         not engine_online_digest_valid(envelope[9]) or
+         kind(envelope[10]) != "boolean" {
+        yield false
+    }
+    yield envelope[10]
+}
+
+export craft engine_online_replication_advance_admissible(envelope, current_revision, current_sequence) {
+    when not engine_online_replication_valid(envelope) or
+         not engine_online_integer_between(current_revision, 0, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         not engine_online_integer_between(current_sequence, 0, ENGINE_ONLINE_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    when envelope[5] <= current_sequence { yield false }
+    when envelope[7] == "snapshot" { yield envelope[4] > current_revision }
+    yield envelope[4] == current_revision
+}
+
+export craft engine_online_replay_window_accept(seen_sequences, highest_sequence, next_sequence, width) {
+    when kind(seen_sequences) != "list" or size(seen_sequences) > ENGINE_ONLINE_MAX_WINDOW or
+         not engine_online_integer_between(highest_sequence, 0, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         not engine_online_integer_between(next_sequence, 1, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         not engine_online_integer_between(width, 1, ENGINE_ONLINE_MAX_WINDOW) {
+        yield [false, seen_sequences, highest_sequence]
+    }
+    when contains(seen_sequences, next_sequence) {
+        yield [false, seen_sequences, highest_sequence]
+    }
+    when next_sequence <= highest_sequence and highest_sequence - next_sequence >= width {
+        yield [false, seen_sequences, highest_sequence]
+    }
+    when next_sequence > highest_sequence and next_sequence - highest_sequence > ENGINE_ONLINE_MAX_WINDOW {
+        yield [false, seen_sequences, highest_sequence]
+    }
+    vary next_seen := push(seen_sequences, next_sequence)
+    vary next_highest := highest_sequence
+    when next_sequence > highest_sequence { change next_highest := next_sequence }
+    vary bounded := []
+    each sequence in next_seen {
+        when next_highest - sequence < width {
+            change bounded := push(bounded, sequence)
+        }
+    }
+    yield [true, bounded, next_highest]
+}
+
+export craft engine_online_rate_limit_consume(state, now_ms, cost, capacity, refill_per_second) {
+    when kind(state) != "list" or size(state) != 3 or
+         not engine_online_integer_between(state[0], 0, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         not engine_online_integer_between(state[1], 0, ENGINE_ONLINE_MAX_RATE_CAPACITY) or
+         not engine_online_integer_between(state[2], 0, ENGINE_ONLINE_MAX_SAFE_INTEGER - 1) or
+         not engine_online_integer_between(now_ms, state[0], ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         not engine_online_integer_between(cost, 1, ENGINE_ONLINE_MAX_RATE_CAPACITY) or
+         not engine_online_integer_between(capacity, 1, ENGINE_ONLINE_MAX_RATE_CAPACITY) or
+         not engine_online_integer_between(refill_per_second, 1, ENGINE_ONLINE_MAX_RATE_CAPACITY) {
+        yield [false, state]
+    }
+    when state[1] > capacity { yield [false, state] }
+    vary elapsed := now_ms - state[0]
+    when elapsed > ENGINE_ONLINE_MAX_TOKEN_TTL_MS {
+        change elapsed := ENGINE_ONLINE_MAX_TOKEN_TTL_MS
+    }
+    vary refill := (elapsed * refill_per_second) // 1000
+    vary available := state[1] + refill
+    when available > capacity { change available := capacity }
+    when available < cost {
+        yield [false, [now_ms, available, state[2] + 1]]
+    }
+    yield [true, [now_ms, available - cost, state[2] + 1]]
+}
+
+export craft engine_online_chat_message_valid(message) {
+    when kind(message) != "list" or size(message) != 7 { yield false }
+    when message[0] != "reaper.engine-online-chat/v1" or
+         not engine_online_identifier_valid(message[1]) or
+         not engine_online_identifier_valid(message[2]) or
+         not engine_online_identifier_valid(message[3]) or
+         not engine_online_integer_between(message[4], 1, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         kind(message[5]) != "text" or size(message[5]) == 0 or
+         size(message[5]) > ENGINE_ONLINE_MAX_CHAT_BYTES or
+         not contains(["pending", "approved", "blocked"], message[6]) {
+        yield false
+    }
+    yield true
+}
+
+export craft engine_online_chat_publish_admissible(message, sender_authenticated, moderator_approved) {
+    when not engine_online_chat_message_valid(message) or
+         kind(sender_authenticated) != "boolean" or
+         kind(moderator_approved) != "boolean" {
+        yield false
+    }
+    yield sender_authenticated and message[6] == "approved" and moderator_approved
+}
+
+export craft engine_online_voice_signal_valid(signal, now_ms) {
+    when kind(signal) != "list" or size(signal) != 8 or
+         not engine_online_integer_between(now_ms, 0, ENGINE_ONLINE_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    when signal[0] != "reaper.engine-online-voice-signal/v1" or
+         not engine_online_identifier_valid(signal[1]) or
+         not engine_online_identifier_valid(signal[2]) or
+         not contains(["offer", "answer", "candidate", "close"], signal[3]) or
+         not engine_online_integer_between(signal[4], 1, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         kind(signal[5]) != "text" or size(signal[5]) > 4096 or
+         not engine_online_integer_between(signal[6], now_ms + 1, now_ms + 300000) or
+         kind(signal[7]) != "boolean" {
+        yield false
+    }
+    yield signal[7]
+}
+
+export craft engine_online_cloud_revision_valid(change) {
+    when kind(change) != "list" or size(change) != 7 { yield false }
+    when change[0] != "reaper.engine-online-cloud-change/v1" or
+         not engine_online_identifier_valid(change[1]) or
+         not engine_online_integer_between(change[2], 0, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         not engine_online_integer_between(change[3], 1, ENGINE_ONLINE_MAX_SAFE_INTEGER) or
+         change[3] <= change[2] or
+         not engine_online_integer_between(change[4], 1, ENGINE_ONLINE_MAX_PAYLOAD_BYTES) or
+         not engine_online_digest_valid(change[5]) or
+         not engine_online_identifier_valid(change[6]) {
+        yield false
+    }
+    yield true
+}
+
+export craft engine_online_cloud_conflict_decision(change, remote_revision) {
+    when not engine_online_cloud_revision_valid(change) or
+         not engine_online_integer_between(remote_revision, 0, ENGINE_ONLINE_MAX_SAFE_INTEGER) {
+        yield "reject"
+    }
+    when remote_revision == change[2] { yield "apply" }
+    when remote_revision >= change[3] { yield "already_applied_or_stale" }
+    yield "conflict_requires_merge"
+}
+
+export craft engine_online_provider_result_valid(result, operation, request_id, authenticated) {
+    when kind(result) != "list" or size(result) != 7 or
+         kind(authenticated) != "boolean" {
+        yield false
+    }
+    yield result[0] == "reaper.engine-online-host-result/v1" and
+        result[1] == operation and result[2] == "ok" and
+        result[3] == request_id and result[4] == "provider-verified" and
+        result[5] == authenticated and kind(result[6]) == "text"
+}

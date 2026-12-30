@@ -1,0 +1,82 @@
+import "../backend/engine_online_runtime.rpr" as online
+
+assert(size(online["ENGINE_ONLINE_SERVICES"]) == 17, "engine online catalogue must expose the complete service surface")
+assert(online["engine_online_service_catalog_valid"](online["ENGINE_ONLINE_SERVICES"]), "service catalogue must be unique and well formed")
+
+make profile := ["reaper.engine-online/v1", "application.demo", "eu-central", 180, 10000, 8000, 4, 65536, 32, false]
+assert(online["engine_online_profile_valid"](profile), "bounded online profile must validate")
+assert(not online["engine_online_profile_valid"](["reaper.engine-online/v1", "application.demo", "eu-central", 180, 10000, 8000, 99, 65536, 32, false]), "retry policy above cap must fail")
+
+make endpoint := ["reaper.engine-online-endpoint/v1", "websocket", "online.example", 443, true, 5000, 65536]
+assert(online["engine_online_endpoint_valid"](endpoint), "authenticated WebSocket endpoint must validate")
+assert(not online["engine_online_endpoint_valid"](["reaper.engine-online-endpoint/v1", "tcp", "online.example", 80, false, 5000, 65536]), "cleartext endpoint must fail closed")
+
+make identity := ["reaper.engine-online-identity/v1", "account-17", "tenant-main", "provider-oidc", 1000, 61000, ["profile.read", "lobby.write"], [4, 2]]
+assert(online["engine_online_identity_valid"](identity, 1200), "scoped unexpired identity handle must validate")
+assert(not online["engine_online_identity_valid"](identity, 61000), "expired identity must be rejected")
+
+assert(online["engine_online_session_transition_valid"]("authenticating", "online"), "authenticated session may enter online state")
+assert(not online["engine_online_session_transition_valid"]("idle", "online"), "session cannot skip transport and authentication gates")
+
+make presence := ["reaper.engine-online-presence/v1", "account-17", "online", "friends", "application.demo", 5, 1200]
+assert(online["engine_online_presence_valid"](presence), "privacy-scoped presence must validate")
+assert(not online["engine_online_presence_valid"](["reaper.engine-online-presence/v1", "account-17", "online", "everyone", "application.demo", 5, 1200]), "unknown presence visibility must fail")
+
+make lobby := ["reaper.engine-online-lobby/v1", "lobby-7", "application.demo", "eu-central", "account-17", 8, 3, "friends", "open"]
+assert(online["engine_online_lobby_valid"](lobby), "bounded lobby membership must validate")
+assert(not online["engine_online_lobby_valid"](["reaper.engine-online-lobby/v1", "lobby-7", "application.demo", "eu-central", "account-17", 2, 3, "friends", "open"]), "lobby over capacity must fail")
+assert(online["engine_online_lobby_valid"](["reaper.engine-online-lobby/v1", "lobby-empty", "application.demo", "eu-central", "account-17", 8, 0, "private", "open"]), "empty lobby may be created")
+
+make invite := ["reaper.engine-online-invite/v1", "invite-2", "lobby-7", "account-17", "account-18", 1000, 60000, "sent"]
+assert(online["engine_online_invite_valid"](invite, 1200), "unexpired invite must validate")
+assert(not online["engine_online_invite_valid"](invite, 60000), "expired invite must be rejected")
+assert(not online["engine_online_invite_valid"](["reaper.engine-online-invite/v1", "invite-3", "lobby-7", "account-17", "account-18", 1000, 60000, "expired"], 1200), "expired tombstone is not an active invite")
+
+make ticket_a := ["reaper.engine-online-match-ticket/v1", "ticket-a", "application.demo", "ranked", "eu-central", 1200, 1800, 2, ["windows", "linux"], 1000, 30000]
+make ticket_b := ["reaper.engine-online-match-ticket/v1", "ticket-b", "application.demo", "ranked", "any", 1600, 2100, 2, ["windows"], 1100, 30000]
+assert(online["engine_online_match_ticket_valid"](ticket_a), "matchmaking ticket must validate")
+assert(online["engine_online_match_compatible"](ticket_a, ticket_b), "compatible tickets must share queue, region and skill range")
+assert(not online["engine_online_match_compatible"](ticket_a, ["reaper.engine-online-match-ticket/v1", "ticket-c", "application.demo", "casual", "eu-central", 1600, 2100, 2, ["windows"], 1100, 30000]), "different queues must not match")
+assert(not online["engine_online_match_compatible"](ticket_a, ["reaper.engine-online-match-ticket/v1", "ticket-d", "application.demo", "ranked", "eu-central", 1600, 2100, 2, ["android"], 1100, 30000]), "disjoint platforms must not match without cross-play")
+
+make rpc := ["reaper.engine-online-rpc/v1", "request-1", "world.command", 1, 8000, 256, "idem-1", true]
+assert(online["engine_online_rpc_valid"](rpc), "bounded idempotent RPC must validate")
+assert(online["engine_online_rpc_admissible"](rpc, "server", true, true), "authoritative server may submit privileged RPC")
+assert(not online["engine_online_rpc_admissible"](rpc, "client", true, false), "client cannot submit server-authoritative RPC")
+assert(not online["engine_online_rpc_admissible"](rpc, "server", false, true), "unauthenticated peer must fail")
+
+make replication := ["reaper.engine-online-replication/v1", "application.demo", "session-7", "world", 3, 9, 40, "delta", 1024, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true]
+assert(online["engine_online_replication_valid"](replication), "host-verified replication envelope must validate")
+assert(online["engine_online_replication_advance_admissible"](replication, 3, 8), "next ordered delta may apply")
+assert(not online["engine_online_replication_advance_admissible"](replication, 3, 9), "duplicate replication sequence must fail")
+assert(not online["engine_online_replication_valid"](["reaper.engine-online-replication/v1", "application.demo", "session-7", "world", 3, 9, 40, "delta", 1024, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false]), "unverified replication must fail")
+
+make replay := online["engine_online_replay_window_accept"]([], 0, 1, 32)
+assert(replay[0] and replay[2] == 1, "first transport sequence must pass")
+assert(not online["engine_online_replay_window_accept"](replay[1], 1, 1, 32)[0], "replayed transport sequence must fail")
+
+make rate := online["engine_online_rate_limit_consume"]([1000, 2, 4], 1000, 2, 8, 4)
+assert(rate[0] and rate[1][1] == 0, "rate limiter must debit admitted cost")
+make rate_denied := online["engine_online_rate_limit_consume"]([1000, 1, 4], 1000, 2, 8, 4)
+assert(not rate_denied[0], "rate limiter must reject over-budget request")
+
+make chat := ["reaper.engine-online-chat/v1", "message-1", "channel-1", "account-17", 1, "hello", "approved"]
+assert(online["engine_online_chat_message_valid"](chat), "bounded moderated chat message must validate")
+assert(online["engine_online_chat_publish_admissible"](chat, true, true), "approved authenticated message may publish")
+assert(not online["engine_online_chat_publish_admissible"](["reaper.engine-online-chat/v1", "message-2", "channel-1", "account-17", 2, "spam", "pending"], true, false), "pending message must not publish")
+
+make voice := ["reaper.engine-online-voice-signal/v1", "session-7", "account-17", "offer", 1, "sdp-reference", 20000, true]
+assert(online["engine_online_voice_signal_valid"](voice, 1000), "bounded voice negotiation signal must validate")
+assert(not online["engine_online_voice_signal_valid"](voice, 20000), "expired voice negotiation signal must fail")
+
+make cloud_change := ["reaper.engine-online-cloud-change/v1", "profile/account-17", 4, 5, 2048, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "idem-cloud-1"]
+assert(online["engine_online_cloud_revision_valid"](cloud_change), "revisioned cloud change must validate")
+assert(online["engine_online_cloud_conflict_decision"](cloud_change, 4) == "apply", "matching base revision may apply")
+assert(online["engine_online_cloud_conflict_decision"](cloud_change, 3) == "conflict_requires_merge", "stale base revision must require merge")
+
+assert(online["engine_online_service_ready"]("transport", ["network.socket", "crypto.channel"], true, true), "transport requires configured host and explicit effects")
+assert(not online["engine_online_service_ready"]("transport", ["network.socket"], true, true), "transport must fail when crypto capability is missing")
+assert(not online["engine_online_service_ready"]("transport", ["network.socket", "crypto.channel"], false, true), "unconfigured service must stay disabled")
+assert(not online["engine_online_service_ready"]("made-up-service", ["network.connect"], true, true), "unknown service must not be marked ready")
+
+emit "engine-online-runtime:PASS"
