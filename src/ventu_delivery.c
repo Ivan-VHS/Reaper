@@ -327,6 +327,10 @@ static bool asset_matches_profile(
         add_issue(report, REAPER_VENTU_ISSUE_DC_OFFSET, asset_index, false);
         okay = false;
     }
+    if (!isfinite(asset->sample_peak_dbfs) || asset->sample_peak_dbfs > 0.0) {
+        add_issue(report, REAPER_VENTU_ISSUE_CLIPPING, asset_index, false);
+        okay = false;
+    }
     if (!reaper_ventu_qualify_true_peak(&asset->true_peak_attestation) ||
         asset->true_peak_attestation.source_sample_rate_hz != asset->sample_rate_hz ||
         !isfinite(asset->true_peak_dbtp)) {
@@ -375,7 +379,11 @@ static bool asset_matches_profile(
             asset->bar_count == 0u) {
             add_issue(report, REAPER_VENTU_ISSUE_LOOP_METADATA_MISSING, asset_index, false);
             okay = false;
-        } else if (!reaper_ventu_calculate_loop_frames(
+        } else if (asset->tempo_milli_bpm != profile->loop_tempo_milli_bpm ||
+                   asset->time_signature_numerator != profile->loop_time_signature_numerator ||
+                   asset->time_signature_denominator != profile->loop_time_signature_denominator ||
+                   asset->bar_count != profile->loop_bar_count ||
+                   !reaper_ventu_calculate_loop_frames(
                        asset->sample_rate_hz, asset->tempo_milli_bpm,
                        asset->time_signature_numerator,
                        asset->time_signature_denominator,
@@ -461,7 +469,8 @@ static bool pack_level_valid(
     for (index = 0u; index < pack->asset_count; ++index) {
         const ReaperVentuAssetEvidence *asset = &pack->assets[index];
         if (!asset_id_valid(asset) ||
-            !reaper_ventu_valid_relative_path(asset->relative_path)) {
+            !reaper_ventu_valid_relative_path(asset->relative_path) ||
+            !valid_identifier(asset->render_id)) {
             add_issue(report, REAPER_VENTU_ISSUE_INVALID_PATH, index, false);
             okay = false;
             continue;
@@ -472,14 +481,16 @@ static bool pack_level_valid(
             okay = false;
         }
         for (prior = 0u; prior < index; ++prior) {
-            if (strcmp(asset->asset_id, pack->assets[prior].asset_id) == 0) {
+            if (pack->assets[prior].asset_id != NULL &&
+                strcmp(asset->asset_id, pack->assets[prior].asset_id) == 0) {
                 add_issue(report, REAPER_VENTU_ISSUE_DUPLICATE_ASSET_ID, index, false);
                 okay = false;
                 break;
             }
         }
         for (prior = 0u; prior < index; ++prior) {
-            if (strcmp(asset->relative_path, pack->assets[prior].relative_path) == 0) {
+            if (pack->assets[prior].relative_path != NULL &&
+                strcmp(asset->relative_path, pack->assets[prior].relative_path) == 0) {
                 add_issue(report, REAPER_VENTU_ISSUE_DUPLICATE_PATH, index, false);
                 okay = false;
                 break;
@@ -652,7 +663,7 @@ static void writer_format(JsonWriter *writer, const char *format, ...)
     va_copy(copy, args);
     required = vsnprintf(NULL, 0u, format, copy);
     va_end(copy);
-    if (required < 0 || (size_t)required > writer->capacity - writer->length) {
+    if (required < 0 || (size_t)required >= writer->capacity - writer->length) {
         writer->ok = false;
         va_end(args);
         return;
