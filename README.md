@@ -60,4 +60,87 @@ The reference runtime targets Windows, Linux and macOS. The desktop application 
 
 ## Contributing and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and [LICENSE](LICENSE).
+The Makefile also exposes the standard CMake flow:
+
+~~~sh
+make build
+make test
+~~~
+
+## CLI reference
+
+| Command or option | Purpose |
+|---|---|
+| python -m reaper FILE.rpr | Execute through the reference runtime |
+| --check / --lint | Parse and analyze without executing source |
+| --syntax-only | Limit checking to lexer and parser validation |
+| --engine treewalk / --engine vm | Select a reference execution engine |
+| --json | Emit structured results and diagnostics |
+| --profile | Report elapsed time and interpreter steps |
+| --steps N, --items N, --text-length N | Set reference-runtime resource limits |
+| --emit-c PATH | Emit the supported native C17 subset |
+| --native PATH | Compile the supported native subset to a host executable |
+| --capsule-root PATH | Opt in to local Capsule snapshots |
+
+Use python -m reaper --help for the complete option list. Native FFI loading is opt-in through --allow-native-ffi; load only trusted libraries.
+
+## Compiler data flow
+
+~~~text
+.rpr / .ka source
+        |
+        v
+ lexer -> parser -> AST -> semantic checks
+                              |
+                 +------------+------------+
+                 v                         v
+        Python reference runtime    native C17 subset
+                 |                         |
+                 +------ diagnostics ------+
+~~~
+
+## HYR / HopeYouRise standalone game engine
+
+HYR is the canonical C17 2D runtime in `hyr/`. The current branch extends the existing entity, texture and sprite core with a shared renderer-neutral draw list, AABB contact solver, fixed-capacity PCM16 mixer, scene persistence and edit-command model, rollback snapshot/input timeline, optional SDL2 accelerated presentation and optional PNG/JPEG/WebP decoders. Reaper continues to own game policy; DAK or another trusted host owns file I/O, authenticated networking, process/device permissions and application lifecycle.
+
+Build the standalone core:
+
+```sh
+cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build/hyr --parallel
+ctest --test-dir build/hyr --output-on-failure
+```
+
+For SDL2 accelerated 2D presentation and PNG/JPEG/WebP import, install the system development libraries and configure with `-DHYR_ENABLE_SDL2_HOST=ON -DHYR_ENABLE_IMAGE_CODECS=ON`. The optional targets are `hyr-sdl` and `hyr-codecs`; they are not silently substituted when dependencies are absent.
+
+HYR now has an AABB impulse solver and a real PCM mixer, but it is not a general-purpose 3D physics engine or a DAW-grade audio graph. The SDL2 path is accelerated 2D presentation, not a direct Vulkan/D3D12/Metal renderer. It includes keyboard/mouse/gamepad providers and an interactive scene viewport with selection, transform movement and undo/redo, but not yet a full outliner/inspector authoring suite. Rollback includes snapshots, ordered input frames and versioned packet framing, not a secure network transport or ready-made online-match protocol. These boundaries are documented in [HYR Engine v3](docs/HYR_ENGINE_V3.md); [v2](docs/HYR_ENGINE_V2.md) and [v1](docs/HYR_ENGINE_V1.md) remain historical specifications.
+
+## Documentation and contribution
+
+- [Reaper 2027 Language Quality Standard](docs/REAPER_2027_LANGUAGE_STANDARD.md) — 300 evidence-tracked qualities and six acceptance gates.
+
+- [Reaper Improvement Modules v1](docs/REAPER_IMPROVEMENT_MODULES_V1.md) — backend conformance gate, diagnostic contracts, pure effects, .rpr/.ka conversion and bounded DAP pipeline trace.
+- [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
+- [Feature matrix](docs/FEATURES.md)
+- [300-component language surface](docs/LANGUAGE_SURFACE_300_V1.md)
+- [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Conformance corpus](conformance/README.md)
+- [KA source profile](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
+- [Studio guide](docs/REAPER_IDE.md)
+- [Documentation index](docs/README.md)
+- [Unified documentation standard](docs/UNIFIED_DOCUMENTATION_STANDARD.md)
+- [Documentation control](docs/DOCUMENTATION_CONTROL.md)
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+Preserve syntax, semantic, IR, runtime and backend contracts when changing the language. Reaper is distributed under [Apache-2.0](LICENSE).
+
+## Shared visual system
+
+This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLOR_SYSTEM_V1.md). Validate the canonical 22-color token contract with `python design-system/validate_palette.py`.
+
+
+## New contributor resources
+
+- [Getting started](GETTING_STARTED.md) — build, run, and verify the first supported workflow.
+- [FAQ](FAQ.md) — answers to common beginner questions and project boundaries.

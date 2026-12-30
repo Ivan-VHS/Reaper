@@ -1,4 +1,6 @@
-# HopeYouRise (HYR) Engine v1 — canonical identity and implementation
+> Historical v1 design baseline. The current runtime contract is [HYR Engine v2](HYR_ENGINE_V2.md); use that document for the current API and supported capabilities.
+
+# HopeYouRise / HYR engine integration v1 — historical
 
 **Project:** HopeYouRise (HYR)
 **Product type:** general-purpose game engine only
@@ -7,7 +9,7 @@
 **Host/platform integration:** DAK user space
 **Current maturity:** deterministic runtime foundation plus fixed-point scene, projection, collision-contact and animation-timeline subsystems. GPU, asset I/O and production host providers remain separate gates.
 
-## 1. Canonical identity
+HopeYouRise is the game product. HYR is its standalone engine runtime. Reaper and DAK are consumers/providers around the engine, not owners of the HYR simulation core.
 
 **HYR is only a game engine. It is not a standalone game and it does not own a game's roster, characters, moves, arenas, campaign, story, or game-specific balance.**
 
@@ -19,27 +21,45 @@ The direction is one shared architecture for 2D, 2.5D and 3D: projection, camera
 
 | Area | Canonical owner | Responsibility |
 |---|---|---|
-| Engine runtime | HYR C17 | Bounded world, scene hierarchy, fixed-step advancement, collision primitives, CPU reference renderer and deterministic animation clock |
-| Language/game policy | Reaper | Versioned language contracts, gameplay policy, scene/pipeline descriptors, command validation and conformance tests |
-| Native host | DAK user space | Session lifecycle, capability checks, clock/input providers, windows/surfaces and presentation callbacks |
-| Hardware mechanisms | DAK platform services / qualified native providers | Device, GPU, memory-transfer and OS-specific mechanisms behind explicit ABIs |
-| Game application | Consuming game | Roster, levels, combat rules, save schema, authored assets, game-specific UI and balance |
-| Audio | VentuSample and external host providers | Audio generation/DSP, audio assets and device transport; HYR does not embed a mixer or DSP suite |
+| World, entity lifecycle, fixed tick, AABB pair query, software rendering | HYR | Standalone C17 library API |
+| Combat decisions, attack/cancel windows, contact adjudication and AI policy | Reaper | C17 policy library and `.rpr` contracts |
+| Sprite atlas/clip timing, animation events and presentation policy | Reaper + HYR renderer | Bounded atlas/presentation adapter |
+| Device input, monotonic clock, window/surface lifecycle, presentation and session rights | DAK host services | Versioned user-space host ABI |
+| Privileged device access, process lifecycle and memory isolation | DAK kernel, as native services mature | Kernel-owned capability and process services |
 
 HYR does not acquire devices, open files, create windows, start processes, access the network or grant capabilities. A Reaper policy record is not a device permission. The DAK kernel does not load game-engine code.
 
-HYR may transport typed presentation or cue intent. Audio rendering, DSP, codec decoding and audio-device access remain outside HYR.
+```text
+DAK host clock + input provider
+            |
+            v
+ordered / generation-bound input batch
+            |
+            v
+Reaper policy admission and fixed-tick decisions
+            |
+            v
+HYR world advance / collision candidate query
+            |
+            v
+Reaper combat resolution against trusted contact evidence
+            |
+            v
+HYR software render or a qualified future renderer
+            |
+            v
+DAK-owned surface presentation
+```
 
 ## 3. Engine architecture
 
 The full design is organized into six cooperating layers:
 
-1. **Platform/HAL contracts** — monotonic time, input events, surfaces, resource handles, worker scheduling and memory providers. The engine consumes explicit callbacks; it does not own OS handles.
-2. **Core runtime/world** — bounded entity storage, generation-qualified identity, transforms, scene hierarchy, typed events, fixed-point math and state serialization.
-3. **Simulation/physics** — fixed-step motion, broadphase/narrowphase collision, 2D/2.5D/3D geometry, character controllers and deterministic state updates.
-4. **Rendering** — API-neutral render intent for sprites/tilemaps, 2.5D depth/parallax and 3D mesh/PBR paths; render graph, visibility, ordering, batching, lighting and post-processing.
-5. **Camera/animation/presentation** — orthographic, rail/perspective and free 3D cameras; sprite/skeletal animation, blend graphs, frame events, HUD/SDF text and visual effects.
-6. **Tools/replay/network contracts** — scene/debug inspectors, hot reload, profiling, headless tests, replay, rollback and state-sync contracts.
+- HYR is independently buildable through its own CMake project and has a native C17 static-library target.
+- Reaper composes HYR with independently tested combat and sprite-presentation libraries and ships `.rpr` policy modules.
+- The canonical state hash is a replay divergence diagnostic. It is not a cryptographic attestation or anti-cheat proof.
+- DAK's adapter is a host-side contract; concrete input, window and present providers remain separate work.
+- Engine source remains a user-space dependency. It is not copied into or loaded by the DAK kernel.
 
 ### Shared coordinate and mode model
 
@@ -56,16 +76,14 @@ The standalone C17 target is built from hyr/ and does not require Python or a gr
 
 | Capability | Current implementation |
 |---|---|
-| World storage | Fixed-capacity HyrWorld; 128 generation-qualified entity slots; caller-owned storage |
-| Simulation | Q16.16 transforms/velocity, integer elapsed-time accumulator, fixed tick bounded to 1–1000 Hz, bounded catch-up and overflow preflight |
-| Original 2D collision | Layer-masked AABB candidate-pair query; does not yet resolve contact forces |
-| CPU renderer | Caller-owned ARGB8888 rectangle-color surface, camera offset/zoom, clipping, stable layer order and alpha blend |
-| State digest | Canonical field-by-field FNV-1a fingerprint; replay-divergence diagnostic, not cryptographic authentication |
-| Matrix math | Row-major Q16.16 4×4 multiply and homogeneous point transform with checked overflow |
-| Scene graph | Fixed-capacity 128-node hierarchy, generation-safe handles, parent validation, cycle rejection and transactional world-matrix evaluation |
-| Projection | Fixed-point orthographic and perspective projection matrix constructors |
-| 3D narrow phase | AABB intersection and minimum-translation contact selection; deterministic axis tie-break; not an impulse/rigid-body solver |
-| Animation clock | Tick-based once/loop/ping-pong clip timeline with frame-event delivery; bounded calls and atomic insufficient-buffer behavior |
+| Fixed-step world and entity lifecycle | Implemented in HYR |
+| AABB candidate query | Implemented; no response solver |
+| Software rectangle fallback renderer | Implemented; no texture backend |
+| Canonical world-state hash | Implemented |
+| Combat decision/contact policy | Implemented as Reaper native policy; trusted physics evidence remains a host obligation |
+| Sprite clip/presentation policy | Implemented as Reaper native policy; pixel decoding/provider remains separate |
+| DAK input/window/present bridge | Host contract and adapter only |
+| Native GPU, audio, scene/save, asset manager, editor, online PvP/rollback | Not yet implemented |
 
 ### Public native API
 

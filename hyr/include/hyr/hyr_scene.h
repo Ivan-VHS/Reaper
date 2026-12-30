@@ -1,83 +1,49 @@
 #ifndef HYR_SCENE_H
 #define HYR_SCENE_H
 
-#include <stdint.h>
+#include "hyr/hyr.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define HYR_SCENE_MAX_NODES 128u
-#define HYR_SCENE_NO_PARENT UINT32_MAX
+#define HYR_SCENE_HISTORY_CAPACITY 64u
+#define HYR_SCENE_SAVE_VERSION 1u
+#define HYR_SCENE_SAVE_BYTES (32u + HYR_MAX_ENTITIES * 124u + 4u)
 
-typedef enum HyrSceneStatus {
-    HYR_SCENE_OK = 0,
-    HYR_SCENE_INVALID,
-    HYR_SCENE_CAPACITY,
-    HYR_SCENE_STALE,
-    HYR_SCENE_CYCLE,
-    HYR_SCENE_HAS_CHILDREN,
-    HYR_SCENE_OVERFLOW
-} HyrSceneStatus;
+typedef struct HyrEditorCommand {
+    HyrHandle entity;
+    HyrTransform before;
+    HyrTransform after;
+} HyrEditorCommand;
 
-typedef struct HyrSceneHandle {
-    uint32_t slot;
-    uint32_t generation;
-} HyrSceneHandle;
+/* Scene editor model: deterministic selection and transform command history.
+ * A graphical editor is a host UI built on this command surface. */
+typedef struct HyrSceneEditor {
+    HyrWorld *world;
+    HyrHandle selected;
+    HyrEditorCommand history[HYR_SCENE_HISTORY_CAPACITY];
+    uint32_t history_count;
+    uint32_t history_cursor;
+} HyrSceneEditor;
 
-typedef struct HyrVec3 {
-    int32_t x;
-    int32_t y;
-    int32_t z;
-} HyrVec3;
-
-typedef struct HyrMat4 {
-    /* Row-major matrix; vectors are column vectors; values are signed Q16.16. */
-    int32_t m[16];
-} HyrMat4;
-
-typedef struct HyrSceneNode {
-    uint32_t generation;
-    uint32_t active;
-    HyrSceneHandle parent;
-    HyrMat4 local;
-    HyrMat4 world;
-} HyrSceneNode;
-
-typedef struct HyrScene {
-    uint32_t count;
-    HyrSceneNode nodes[HYR_SCENE_MAX_NODES];
-} HyrScene;
-
-/* Matrix helpers use deterministic integer Q16.16 arithmetic. */
-void hyr_mat4_identity(HyrMat4 *out);
-HyrSceneStatus hyr_mat4_multiply(const HyrMat4 *left, const HyrMat4 *right, HyrMat4 *out);
-HyrSceneStatus hyr_mat4_transform_point(const HyrMat4 *matrix, HyrVec3 point, HyrVec3 *out);
-HyrSceneStatus hyr_projection_orthographic(
-    int32_t left, int32_t right, int32_t bottom, int32_t top,
-    int32_t near_plane, int32_t far_plane, HyrMat4 *out
-);
-HyrSceneStatus hyr_projection_perspective(
-    int32_t focal_length, int32_t aspect, int32_t near_plane,
-    int32_t far_plane, HyrMat4 *out
-);
-
-/* Scene mutations are bounded. Evaluate is transactional: failed evaluation
- * leaves every previously published world matrix untouched. */
-HyrSceneStatus hyr_scene_init(HyrScene *scene);
-HyrSceneStatus hyr_scene_create(HyrScene *scene, HyrSceneHandle *out);
-HyrSceneStatus hyr_scene_destroy(HyrScene *scene, HyrSceneHandle handle);
-HyrSceneStatus hyr_scene_set_local(HyrScene *scene, HyrSceneHandle handle, const HyrMat4 *local);
-HyrSceneStatus hyr_scene_set_parent(
-    HyrScene *scene, HyrSceneHandle child, const HyrSceneHandle *parent
-);
-HyrSceneStatus hyr_scene_evaluate(HyrScene *scene);
-HyrSceneStatus hyr_scene_get_world(
-    const HyrScene *scene, HyrSceneHandle handle, HyrMat4 *out
-);
+HyrStatus hyr_scene_save(
+    const HyrWorld *world,
+    uint8_t *output,
+    size_t output_capacity,
+    size_t *required_bytes);
+HyrStatus hyr_scene_load(
+    HyrWorld *world,
+    const uint8_t *encoded,
+    size_t encoded_bytes,
+    uint64_t destination_world_id);
+HyrStatus hyr_scene_editor_init(HyrSceneEditor *editor, HyrWorld *world);
+HyrStatus hyr_scene_editor_select(HyrSceneEditor *editor, HyrHandle entity);
+HyrStatus hyr_scene_editor_transform(HyrSceneEditor *editor, HyrTransform transform);
+HyrStatus hyr_scene_editor_undo(HyrSceneEditor *editor);
+HyrStatus hyr_scene_editor_redo(HyrSceneEditor *editor);
 
 #ifdef __cplusplus
 }
 #endif
-
 #endif

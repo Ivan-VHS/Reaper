@@ -16,7 +16,7 @@ int main(void) {
     assert(hyr_velocity_set(&w,a,60*HYR_Q16_ONE,0)==HYR_OK);
     HyrBody body={HYR_Q16_ONE,HYR_Q16_ONE,1u,1u};
     assert(hyr_body_set(&w,a,body)==HYR_OK && hyr_body_set(&w,b,body)==HYR_OK);
-    assert(hyr_sprite_set(&w,a,(HyrSprite){0xffff0000u,4,4,1})==HYR_OK);
+    assert(hyr_sprite_set(&w,a,(HyrSprite){0xffff0000u,4,4,1,0u,0u,0u,0u,0u,0u})==HYR_OK);
     assert(hyr_advance(&w,16666667u,4u,&report)==HYR_OK && report.steps==1u && report.tick==1u);
     assert(w.entities[a.index].transform.x==5*HYR_Q16_ONE);
     assert(hyr_world_state_hash(&w,&advanced_hash)==HYR_OK);
@@ -35,7 +35,7 @@ int main(void) {
     HyrSurface dst={pixels,sizeof(pixels),16,16,16}; HyrCamera cam={0,0,HYR_Q16_ONE};
     assert(hyr_render(&w,dst,cam,0xff000000u)==HYR_OK);
     assert(pixels[4*16+4]==0xffff0000u);
-    assert(hyr_sprite_set(&w,a,(HyrSprite){0x80ff0000u,4,4,1})==HYR_OK);
+    assert(hyr_sprite_set(&w,a,(HyrSprite){0x80ff0000u,4,4,1,0u,0u,0u,0u,0u,0u})==HYR_OK);
     assert(hyr_render(&w,dst,cam,0u)==HYR_OK);
     assert(pixels[4*16+4]==0x80ff0000u);
     HyrSurface short_dst={pixels,sizeof(uint32_t),16,16,16};
