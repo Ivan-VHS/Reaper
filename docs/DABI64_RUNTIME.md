@@ -46,8 +46,9 @@ emit supports unit, i64, boolean and string values. It writes through the
 host's write callback to descriptor 1, retries partial writes, and rejects
 failed, zero-progress or over-reported writes.
 
-File I/O is bridged through the host's open/read/close callbacks and a bounded
-table of 128 descriptors. Guest code receives an opaque `REAPER_DABI_TAG_FILE`
+File I/O is bridged through the host's open/read/write/close callbacks and a
+bounded table of 128 descriptors. The table is allocated lazily on first open,
+so runtimes that do not use files consume no descriptor-table budget. Guest code receives an opaque `REAPER_DABI_TAG_FILE`
 value, never a raw host descriptor. Copies retain the same runtime-owned
 handle; explicit close invalidates it for every copy. Dropping the final handle
 attempts an automatic close. If the host rejects that close, the descriptor
