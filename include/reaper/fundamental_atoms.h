@@ -10,7 +10,9 @@ extern "C" {
 
 #define REAPER_FA_ATOM_COUNT 136u
 
-/* All functions return 0 on success and -1 on invalid or truncated input. */
+/* Checked operations return 0 on success and -1 on invalid arguments.
+ * UTF-8 validation returns 1 for valid input, 0 for malformed input,
+ * and -1 when its pointer/length pair is invalid. */
 int reaper_fa_mask_u64(unsigned offset, unsigned width, uint64_t *mask);
 int reaper_fa_extract_u64(uint64_t value, unsigned offset, unsigned width,
                           uint64_t *result);
