@@ -39,7 +39,7 @@ imageforge = [
 [project.scripts]
 reaper-compatibility = "reaper.compatibility:main"
 reaper = "reaper.cli:main"
-reaper-atlas = "reaper.project_atlas:main"
+reaper-native = "reaper.native_systems:main"
 reaper-neural = "reaper.neural:main"
 reaper-neural-teacher = "reaper.neural_teacher:main"
 reaper-os = "reaper.os_toolchain:main"
@@ -80,18 +80,11 @@ packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "ko
     "selfhost/typed_ast_core.rpr",
     "selfhost/ir_core.rpr",
     "selfhost/optimizer_core.rpr",
-    "selfhost/compiler_functions_c17_smoke.rpr",
-    "selfhost/bootstrap_subset.rpr",
-    "selfhost/compiler_pipeline.rpr",
-    "selfhost/compiler_authority.rpr",
-    "selfhost/compiler_authority_tests.rpr",
-    "selfhost/bootstrap_contract.rpr",
-    "selfhost/bootstrap_contract_tests.rpr",
-    "selfhost/bootstrap_subset_tests.rpr",
-    "selfhost/module_graph.rpr",
-    "selfhost/module_link_plan.rpr",
-    "selfhost/module_link_plan_tests.rpr",
-    "selfhost/compiler_stage_corpus.rpr",
+    "selfhost/execution_kernel.rpr",
+    "selfhost/vm_core.rpr",
+    "selfhost/runtime_core.rpr",
+    "selfhost/native_backend_core.rpr",
+    "selfhost/native_systems_toolchain.rpr",
 ]
 "share/reaper/src" = ["src/compiler_runtime.c", "src/constructs_runtime.c"]
 "share/reaper/include/reaper" = ["include/reaper/compiler_runtime.h", "include/reaper/constructs_runtime.h"]

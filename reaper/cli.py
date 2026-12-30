@@ -112,9 +112,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
-    if arguments and arguments[0] == "loom":
-        from .loom import main as loom_main
-        return loom_main(arguments[1:])
+    if arguments and arguments[0] == "native":
+        from .native_systems import main as native_systems_main
+        return native_systems_main(arguments[1:])
     if arguments and arguments[0] == "project":
         if len(arguments) > 1 and arguments[1] == "atlas":
             from .project_atlas import main as project_atlas_main
@@ -551,18 +551,22 @@ def main(argv: list[str] | None = None) -> int:
             audit.record("source_loaded", source_name=path.name, source_sha256=source_sha256)
         if args.check:
             try:
-                tree = parse(source, str(path), syntax=args.syntax)
+                if args.syntax_only:
+                    parse(source, str(path), syntax=args.syntax)
+                    checked = None
+                else:
+                    from .typecheck import check_source
+
+                    checked = check_source(source, str(path), syntax=args.syntax)
             except ReaperError as error:
                 if audit:
                     audit.record("syntax_check_failed", error_type=type(error).__name__)
                 raise
 
-            diagnostics = []
-            if not args.syntax_only:
-                from .typecheck import TypeChecker
-
-                checked = TypeChecker(str(path)).check(tree)
-                diagnostics = [item.as_dict() for item in checked.diagnostics]
+            diagnostics = (
+                [] if checked is None
+                else [item.as_dict() for item in checked.diagnostics]
+            )
 
             errors = [item for item in diagnostics if item["severity"] == "error"]
             if audit:

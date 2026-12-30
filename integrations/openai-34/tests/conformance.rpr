@@ -1,0 +1,19 @@
+# Reaper conformance test for UTKA OpenAI 34.
+import "../registry.rpr" as op34
+
+assert(op34["op34_count"]() == 34, "exactly 34 OpenAI plugins are registered")
+assert(op34["op34_catalog_valid"](), "all plugin records are complete and IDs are unique")
+assert(op34["op34_find"]("utka-quick-answer")[0] == "OK", "known plugin is found")
+assert(op34["op34_find"]("utka-release-auditor")[0] == "OK", "last plugin is found")
+assert(op34["op34_find"]("missing-plugin")[0] == "ERR", "unknown plugin fails closed")
+assert(op34["op34_find"](nothing)[0] == "ERR", "non-text plugin ID is rejected")
+assert(op34["op34_admit_action"]("explain")[0] == "ALLOW", "pure assistant workflow is allowed")
+assert(op34["op34_admit_action"]("merge")[0] == "CONFIRM", "merge requires approval")
+assert(op34["op34_admit_action"]("publish")[0] == "CONFIRM", "publishing requires approval")
+assert(op34["op34_admit_action"]("unknown-action")[0] == "DENY", "unknown host action is denied")
+assert(op34["op34_admit_action"](nothing)[0] == "ERR", "non-text action is rejected")
+make quick := op34["op34_plugin_contract"]("utka-quick-answer")
+assert(quick["schema"] == "reaper.openai-plugin-registry.v1", "registry contract is versioned")
+assert(quick["execution_plane"] == "ChatGPT skill runtime", "execution boundary is explicit")
+assert(quick["provider_adapter"] == false, "no provider adapter is falsely claimed")
+emit "UTKA_OPENAI_34_REGISTRY_V1:PASS"

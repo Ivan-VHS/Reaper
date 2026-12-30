@@ -1,0 +1,6 @@
+// Loom demo: the scanner sees the import and ignores commented references.
+import "math.reaper"
+
+fn main() {
+    use math
+}

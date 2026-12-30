@@ -1588,9 +1588,21 @@ class TypeChecker:
         )
 
 
-def check_source(source: str, filename: str = "<memory>") -> TypeCheckResult:
-    tree = parse(source, filename)
+def check_tree(tree: Node, filename: str = "<memory>") -> TypeCheckResult:
+    """Run the canonical semantic checker on an already parsed Reaper AST."""
+    if not isinstance(tree, Node):
+        raise TypeError("check_tree expects a parsed Reaper Node")
     return TypeChecker(filename).check(tree)
+
+
+def check_source(
+    source: str,
+    filename: str = "<memory>",
+    *,
+    syntax: str | None = None,
+) -> TypeCheckResult:
+    """Parse and check source through the canonical Reaper semantic path."""
+    return check_tree(parse(source, filename, syntax=syntax), filename)
 
 
 def main(argv: list[str] | None = None) -> int:

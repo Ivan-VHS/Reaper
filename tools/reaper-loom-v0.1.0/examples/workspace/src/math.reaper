@@ -1,0 +1,5 @@
+module math
+
+fn add(left, right) {
+    return left + right
+}

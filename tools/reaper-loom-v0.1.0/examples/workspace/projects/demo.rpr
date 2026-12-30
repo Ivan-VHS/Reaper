@@ -1,0 +1,4 @@
+RPR_PROJECT 1
+TRACK "Demo"
+FILE "../assets/demo.wav"
+RESOURCE "../src/main.reaper"

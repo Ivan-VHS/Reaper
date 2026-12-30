@@ -1,0 +1,78 @@
+# Reaper Pro Workbench: canonical 50-tool registry and policy surface.
+# Tool execution and MCP transport are provided by the Python reference adapter.
+import "plugins/summarize_text.rpr" as summarize_text
+import "plugins/extract_keywords.rpr" as extract_keywords
+import "plugins/compare_texts.rpr" as compare_texts
+import "plugins/clean_text.rpr" as clean_text
+import "plugins/redact_sensitive_data.rpr" as redact_sensitive_data
+import "plugins/extract_action_items.rpr" as extract_action_items
+import "plugins/build_outline.rpr" as build_outline
+import "plugins/build_markdown_toc.rpr" as build_markdown_toc
+import "plugins/lint_markdown.rpr" as lint_markdown
+import "plugins/make_reading_notes.rpr" as make_reading_notes
+import "plugins/compose_email.rpr" as compose_email
+import "plugins/polish_email.rpr" as polish_email
+import "plugins/meeting_agenda.rpr" as meeting_agenda
+import "plugins/meeting_minutes.rpr" as meeting_minutes
+import "plugins/status_update.rpr" as status_update
+import "plugins/support_reply.rpr" as support_reply
+import "plugins/follow_up_message.rpr" as follow_up_message
+import "plugins/writing_brief.rpr" as writing_brief
+import "plugins/break_down_task.rpr" as break_down_task
+import "plugins/prioritize_tasks.rpr" as prioritize_tasks
+import "plugins/make_daily_plan.rpr" as make_daily_plan
+import "plugins/build_roadmap.rpr" as build_roadmap
+import "plugins/plan_sprint.rpr" as plan_sprint
+import "plugins/create_user_story.rpr" as create_user_story
+import "plugins/acceptance_criteria.rpr" as acceptance_criteria
+import "plugins/build_risk_register.rpr" as build_risk_register
+import "plugins/decision_matrix.rpr" as decision_matrix
+import "plugins/dependency_plan.rpr" as dependency_plan
+import "plugins/project_brief.rpr" as project_brief
+import "plugins/estimate_work.rpr" as estimate_work
+import "plugins/create_flashcards.rpr" as create_flashcards
+import "plugins/create_quiz.rpr" as create_quiz
+import "plugins/create_study_plan.rpr" as create_study_plan
+import "plugins/build_glossary.rpr" as build_glossary
+import "plugins/generate_cloze_questions.rpr" as generate_cloze_questions
+import "plugins/validate_json.rpr" as validate_json
+import "plugins/profile_csv.rpr" as profile_csv
+import "plugins/normalize_csv_headers.rpr" as normalize_csv_headers
+import "plugins/deduplicate_lines.rpr" as deduplicate_lines
+import "plugins/compare_csv.rpr" as compare_csv
+import "plugins/calculate_budget.rpr" as calculate_budget
+import "plugins/inspect_unified_diff.rpr" as inspect_unified_diff
+import "plugins/inspect_regex.rpr" as inspect_regex
+import "plugins/code_review_checklist.rpr" as code_review_checklist
+import "plugins/build_test_plan.rpr" as build_test_plan
+import "plugins/validate_openapi_spec.rpr" as validate_openapi_spec
+import "plugins/extract_dependencies.rpr" as extract_dependencies
+import "plugins/audit_env_template.rpr" as audit_env_template
+import "plugins/scan_secrets.rpr" as scan_secrets
+import "plugins/build_adr.rpr" as build_adr
+
+craft workbench_tool_ids() {
+    yield [
+        "summarize_text", "extract_keywords", "compare_texts", "clean_text", "redact_sensitive_data",
+        "extract_action_items", "build_outline", "build_markdown_toc", "lint_markdown", "make_reading_notes",
+        "compose_email", "polish_email", "meeting_agenda", "meeting_minutes", "status_update", "support_reply",
+        "follow_up_message", "writing_brief", "break_down_task", "prioritize_tasks", "make_daily_plan", "build_roadmap",
+        "plan_sprint", "create_user_story", "acceptance_criteria", "build_risk_register", "decision_matrix",
+        "dependency_plan", "project_brief", "estimate_work", "create_flashcards", "create_quiz", "create_study_plan",
+        "build_glossary", "generate_cloze_questions", "validate_json", "profile_csv", "normalize_csv_headers",
+        "deduplicate_lines", "compare_csv", "calculate_budget", "inspect_unified_diff", "inspect_regex",
+        "code_review_checklist", "build_test_plan", "validate_openapi_spec", "extract_dependencies",
+        "audit_env_template", "scan_secrets", "build_adr"
+    ]
+}
+
+craft workbench_plugin_count() { yield size(workbench_tool_ids()) }
+
+craft workbench_execution_policy() {
+    yield ["explicit_call_arguments_only", "no_implicit_network_access", "no_implicit_filesystem_access",
+           "no_subprocess_execution", "no_persistent_user_content", "redact_secret_evidence", "no_destructive_actions"]
+}
+
+craft workbench_transport() {
+    yield "MCP Streamable HTTP; expose through a separately authenticated HTTPS endpoint before connecting ChatGPT."
+}

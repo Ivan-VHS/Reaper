@@ -1,0 +1,42 @@
+name: ChatGPT Reaper Pro Workbench
+
+on:
+  push:
+    paths:
+      - "integrations/chatgpt/**"
+      - "docs/CHATGPT_REAPER_PRO_WORKBENCH_V1.md"
+      - ".github/workflows/chatgpt-workbench.yml"
+  pull_request:
+    paths:
+      - "integrations/chatgpt/**"
+      - "docs/CHATGPT_REAPER_PRO_WORKBENCH_V1.md"
+      - ".github/workflows/chatgpt-workbench.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  contract-and-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install Reaper and MCP reference runtime
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          python -m pip install -r integrations/chatgpt/workbench-50/requirements.txt
+      - name: Verify Python source
+        run: |
+          python -m py_compile integrations/chatgpt/workbench-50/workbench_tools.py integrations/chatgpt/workbench-50/workbench_server.py
+      - name: Run workbench contract tests
+        run: python -m unittest discover -s integrations/chatgpt/workbench-50/tests -v
+      - name: Validate Reaper registry and plugin descriptors
+        run: |
+          python -m reaper --check integrations/chatgpt/workbench-50/reaper_pro_workbench.rpr
+          for source in integrations/chatgpt/workbench-50/plugins/*.rpr; do
+            python -m reaper --check "$source"
+          done

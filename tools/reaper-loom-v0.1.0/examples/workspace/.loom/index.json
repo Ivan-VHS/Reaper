@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "loom_version": "0.1.0",
+  "workspace": {
+    "name": "Reaper Loom Demo Workspace",
+    "root": ".",
+    "scanned_at": 1798327199
+  },
+  "summary": {
+    "files": 4,
+    "sources": 2,
+    "projects": 1,
+    "assets": 1,
+    "edges": 4,
+    "bytes": 292,
+    "ignored_files": 2,
+    "diagnostics": {
+      "error": 0,
+      "warning": 0,
+      "info": 0
+    }
+  },
+  "extensions": {
+    ".reaper": 2,
+    ".rpr": 1,
+    ".wav": 1
+  },
+  "nodes": [
+    {
+      "id": "assets/demo.wav",
+      "name": "demo.wav",
+      "path": "assets/demo.wav",
+      "kind": "asset",
+      "size": 23,
+      "mtime": 1798327142,
+      "hash": "68eb1185ddf49773",
+      "incoming": 1,
+      "outgoing": 0
+    },
+    {
+      "id": "projects/demo.rpr",
+      "name": "demo.rpr",
+      "path": "projects/demo.rpr",
+      "kind": "project",
+      "size": 83,
+      "mtime": 1798327142,
+      "hash": "fd20fb6ea5c075d2",
+      "incoming": 0,
+      "outgoing": 2
+    },
+    {
+      "id": "src/main.reaper",
+      "name": "main.reaper",
+      "path": "src/main.reaper",
+      "kind": "source",
+      "size": 125,
+      "mtime": 1798327142,
+      "hash": "7ca75d55fb7b0e5c",
+      "incoming": 1,
+      "outgoing": 2
+    },
+    {
+      "id": "src/math.reaper",
+      "name": "math.reaper",
+      "path": "src/math.reaper",
+      "kind": "source",
+      "size": 61,
+      "mtime": 1798327142,
+      "hash": "5b1c3422a454a5a1",
+      "incoming": 2,
+      "outgoing": 0
+    }
+  ],
+  "edges": [
+    {
+      "from": "projects/demo.rpr",
+      "to": "assets/demo.wav",
+      "kind": "references",
+      "label": "../assets/demo.wav"
+    },
+    {
+      "from": "projects/demo.rpr",
+      "to": "src/main.reaper",
+      "kind": "references",
+      "label": "../src/main.reaper"
+    },
+    {
+      "from": "src/main.reaper",
+      "to": "src/math.reaper",
+      "kind": "imports",
+      "label": "math.reaper"
+    },
+    {
+      "from": "src/main.reaper",
+      "to": "src/math.reaper",
+      "kind": "imports",
+      "label": "math"
+    }
+  ],
+  "diagnostics": []
+}
