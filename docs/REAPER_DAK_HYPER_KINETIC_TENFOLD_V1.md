@@ -31,7 +31,7 @@ Python is permitted only as a temporary stage-0 bootstrap host while a Reaper st
 
 `targets/dak/hyper_kinetic_target_v1.rpr` defines the DABI64 freestanding target, compiler feature gates and privileged compiler-lowered intrinsics. An intrinsic is not a host callback: it must lower into the target instruction sequence or a verified in-kernel mechanism with a declared effect and capability requirement.
 
-The target contract currently enumerates ten intrinsic families: IRQ mask/restore, atomic compare-exchange, page map, TLB invalidation, context switch, syscall entry, MMIO read/write and frame presentation. Their descriptors are policy metadata until the compiler backend emits and verifies machine code for them.
+The target contract currently enumerates ten intrinsic families: IRQ mask/restore, atomic compare-exchange, page map, TLB invalidation, context switch, syscall entry, MMIO read/write and frame presentation. The DABI64 constant-result emitter is the first native implementation slice. The remaining privileged intrinsic families are still descriptors, not implemented native effects.
 
 ## End-state source policy
 
@@ -48,4 +48,4 @@ A module moves from `policy-contract` to `native-lowered` only when its Reaper s
 
 ## Current limitation
 
-The repository already contains a Reaper-authored compiler pipeline, bytecode VM, x86-64 code-generation slices and ELF writers. The end-to-end compiler and native backend remain bounded/experimental; the existing DAK kernel and desktop still contain C/Assembly/C++ integration. This contract starts the migration and deliberately does not claim those files have already been replaced.
+The repository already contains a Reaper-authored compiler pipeline, bytecode VM, x86-64 code-generation slices and ELF writers. This branch adds a first DABI64 native code-generation slice: a 32-byte x86-64 function body that writes an i64 DuckCallResult through R11, places DUCK_STATUS_OK in EAX and returns. The encoder is exercised by positive/negative Reaper tests on the reference engine and VM. It is deliberately limited to a constant i64 return; it is not full IR-to-DABI64 lowering, general call/argument lowering, relocation/link support or a kernel image. The end-to-end compiler and native backend remain bounded/experimental; the existing DAK kernel and desktop still contain C/Assembly/C++ integration. This contract starts the migration and does not claim those files have already been replaced.
