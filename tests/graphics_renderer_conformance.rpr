@@ -1,0 +1,36 @@
+assert(graphics_renderer_contract_valid(), "renderer version contract must be valid")
+assert(size(graphics_renderer_capabilities()) == 11, "renderer capability list must match the v1 implementation")
+
+assert(graphics_renderer_surface_valid(64, 64, 256, 16384, "rgba8-premultiplied"), "valid RGBA surface rejected")
+assert(graphics_renderer_surface_valid(128, 64, 512, 32768, "bgra8-premultiplied"), "valid BGRA surface rejected")
+assert(not graphics_renderer_surface_valid(64, 64, 200, 16384, "rgba8-premultiplied"), "short stride accepted")
+assert(not graphics_renderer_surface_valid(64, 64, 256, 16383, "rgba8-premultiplied"), "short pixel storage accepted")
+assert(not graphics_renderer_surface_valid(0, 64, 256, 16384, "rgba8-premultiplied"), "empty surface accepted")
+assert(not graphics_renderer_surface_valid(64, 64, 256, 16384, "rgba8"), "unknown pixel format accepted")
+
+assert(graphics_renderer_scratch_valid(1024, 1024, 64, 64), "valid scratch contract rejected")
+assert(not graphics_renderer_scratch_valid(1024, 512, 64, 64), "undersized intersection scratch accepted")
+assert(not graphics_renderer_scratch_valid(1024, 1024, 32, 64), "undersized coverage row accepted")
+
+make path := [
+    ["move", 0, 0],
+    ["line", 20, 0],
+    ["quadratic", 30, 10, 20, 20],
+    ["cubic", 10, 30, 0, 20, 5, 5],
+    ["close"]
+]
+assert(graphics_renderer_path_valid(path), "valid cubic path rejected")
+assert(not graphics_renderer_path_valid([["line", 0, 0]]), "path without move accepted")
+assert(not graphics_renderer_path_valid([["move", 0, 0], ["cubic", 1, 2, 3, 4, 5]]), "malformed cubic path accepted")
+assert(not graphics_renderer_path_valid([["move", 0, 0], ["unknown", 1, 2]]), "unknown path operation accepted")
+
+make gradient := [
+    [0, 0, 0, 0, 1],
+    [0.5, 1, 0.8, 0.1, 1],
+    [1, 1, 1, 1, 1]
+]
+assert(graphics_renderer_gradient_valid(gradient), "valid gradient rejected")
+assert(not graphics_renderer_gradient_valid([[0, 0, 0, 0, 1], [0.8, 1, 1, 1, 1], [0.4, 1, 1, 1, 1]]), "descending gradient stops accepted")
+assert(not graphics_renderer_gradient_valid([[0, 0, 0, 0, 1]]), "single-stop gradient accepted")
+
+emit "REAPER_GRAPHICS_RENDERER_V1_OK"
