@@ -1794,6 +1794,7 @@ static void layout_children(HWND window) {
     int editor_left;
     int editor_right;
     int workspace_top = 56;
+    const int panel_inset = 7;
     int workspace_bottom;
     int editor_width;
     GetClientRect(window, &client);
@@ -1805,28 +1806,30 @@ static void layout_children(HWND window) {
     output_height = (int)layout.output_height;
     workspace_bottom = (int)height - 28;
     if (workspace_bottom < workspace_top + 80) workspace_bottom = workspace_top + 80;
-    editor_left = layout.show_project_tree ? tree_width + 12 : 12;
-    editor_right = (int)width - (layout.show_inspector ? inspector_width + 12 : 12);
+    editor_left = layout.show_project_tree ? tree_width + 20 : 12;
+    editor_right = (int)width - (layout.show_inspector ? inspector_width + 20 : 12);
     if (editor_right < editor_left + 240) editor_right = editor_left + 240;
     editor_width = editor_right - editor_left;
     if (g_studio.project_tree != NULL) {
         ShowWindow(g_studio.project_tree, layout.show_project_tree ? SW_SHOW : SW_HIDE);
         if (layout.show_project_tree)
-            MoveWindow(g_studio.project_tree, 0, workspace_top, tree_width,
-                       workspace_bottom - workspace_top, TRUE);
+            MoveWindow(g_studio.project_tree, panel_inset + 5, workspace_top + panel_inset,
+                       tree_width > 12 ? tree_width - 12 : tree_width,
+                       workspace_bottom - workspace_top - 2 * panel_inset, TRUE);
     }
     if (g_studio.inspector != NULL) {
         ShowWindow(g_studio.inspector, layout.show_inspector ? SW_SHOW : SW_HIDE);
         if (layout.show_inspector)
-            MoveWindow(g_studio.inspector, (int)width - inspector_width,
-                       workspace_top, inspector_width,
-                       workspace_bottom - workspace_top, TRUE);
+            MoveWindow(g_studio.inspector, (int)width - inspector_width - 10,
+                       workspace_top + panel_inset,
+                       inspector_width > 12 ? inspector_width - 12 : inspector_width,
+                       workspace_bottom - workspace_top - 2 * panel_inset, TRUE);
     }
-    MoveWindow(g_studio.editor, editor_left, workspace_top,
-               editor_width, workspace_bottom - workspace_top - output_height - 8, TRUE);
+    MoveWindow(g_studio.editor, editor_left, workspace_top + panel_inset,
+               editor_width, workspace_bottom - workspace_top - output_height - 8 - panel_inset, TRUE);
     MoveWindow(g_studio.output, editor_left,
-               workspace_bottom - output_height,
-               editor_width, output_height, TRUE);
+               workspace_bottom - output_height + panel_inset,
+               editor_width, output_height - 2 * panel_inset, TRUE);
     MoveWindow(g_studio.status, 0, (int)height - 28, (int)width, 28, TRUE);
     MoveWindow(g_studio.open_button, 12, 6, 80, 44, TRUE);
     MoveWindow(g_studio.save_button, 100, 6, 80, 44, TRUE);
