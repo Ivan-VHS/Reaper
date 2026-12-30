@@ -118,7 +118,7 @@ The shared grammar is the family resemblance. These product identities remain in
 | Reaper | IVHS foundation; editor-first layout and code typography | Syntax, diagnostics, source maps, compiler/runtime states and language tooling |
 | OPlague | Imperial Blue / Charcoal / Alabaster local identity | Device and driver evidence, explicit change planning and safety-state semantics |
 | VentuSample | Dark tactile audio-workshop identity with its established warm red accent | Waveforms, spectral plots, rhythm, sound parameters and audio-export feedback |
-| Duck OS (repository: DAK) | Mora desktop shell; black / white / yellow foundation | OS desktop, system navigation, application surfaces and hardware-aware controls. The user-visible OS name is **Duck**; the repository name and legacy technical identifiers are not product-display names. |
+| DAK OS (repository: DAK) | Mora desktop shell; black / white / yellow foundation | OS desktop, system navigation, application surfaces and hardware-aware controls. The user-visible OS name is **DAK**; the repository name and legacy technical identifiers are not product-display names. |
 | Kaskad | IVHS foundation with restrained research/editorial presentation | Mathematical notation, proof status, research provenance and data-driven chart colors |
 | SAM | Commercial 66 neutral foundation with Trust Blue product accent | Merge eligibility, review, CI, queue and safety states |
 | Kungen | Quiet Prism: Violet / Grey / White / Raven Black | KUNGEN wordmark, point-field/prism grammar, dojo/editorial materials and instructional hierarchy |
