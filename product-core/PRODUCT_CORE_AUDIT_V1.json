@@ -5,7 +5,7 @@
   "repository": "Ivan-VHS/Reaper",
   "branch": "feat/product-core-audit-v1",
   "main_application": {
-    "name": "Reaper Studio",
+    "name": "Clo Reaper Studio",
     "entrypoint": "reaper_desktop.py",
     "role": "Единая среда создания, проверки, сборки, запуска и сопровождения проектов Reaper."
   },
