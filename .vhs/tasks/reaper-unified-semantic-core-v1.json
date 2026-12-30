@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-unified-semantic-core-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "reaper",
+    "c",
+    "python"
+  ],
+  "rationale": "Reaper owns source semantics and the unified analysis facade; C17 mirrors the canonical v1 source-effect ABI and Python provides the executable compatibility checker and orchestration tests. Target obligations and runtime capability authority remain separate explicit boundaries."
+}

@@ -192,12 +192,19 @@ class StaticTypeCheckerTests(unittest.TestCase):
         self.assertIn("RPR-T0017", [item.code for item in result.diagnostics])
 
     def test_builtin_effect_registry_is_complete_and_supported(self):
-        self.assertEqual(BUILTIN_EFFECTS["say"], "console")
-        self.assertEqual(BUILTIN_EFFECTS["file_open"], "filesystem")
-        self.assertEqual(BUILTIN_EFFECTS["ffi_open"], "native")
-        self.assertEqual(BUILTIN_EFFECTS["heap_collect"], "allocate")
-        self.assertEqual(BUILTIN_EFFECTS["consent_revoke"], "unsafe")
-        self.assertTrue(set(BUILTIN_EFFECTS.values()).issubset(SUPPORTED_EFFECTS))
+        self.assertEqual(BUILTIN_EFFECTS["say"], frozenset({"console"}))
+        self.assertEqual(
+            BUILTIN_EFFECTS["file_open"],
+            frozenset({"filesystem", "allocate"}),
+        )
+        self.assertEqual(BUILTIN_EFFECTS["ffi_open"], frozenset({"native"}))
+        self.assertEqual(BUILTIN_EFFECTS["heap_collect"], frozenset({"allocate"}))
+        self.assertEqual(
+            BUILTIN_EFFECTS["consent_revoke"],
+            frozenset({"synchronize"}),
+        )
+        declared = set().union(*BUILTIN_EFFECTS.values())
+        self.assertTrue(declared.issubset(SUPPORTED_EFFECTS))
 
     def test_function_effect_contracts_are_enforced(self):
         valid = check_source("""

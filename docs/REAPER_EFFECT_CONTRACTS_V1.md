@@ -62,6 +62,8 @@ A declared function contract must cover every direct effect in its body. A calle
 
 The LSP exposes quick-fixes for EFF0002 and EFF0003. Edits are limited to a matching function header and add missing/inferred `effects(...)` annotations. Review the result: this changes a source contract, not host capabilities.
 
-## Explicit non-claims
+## Integrated source analysis and explicit non-claims
 
-This is a static analysis of the current known builtin table and known user-function call graph. It does not yet analyze unresolved imports, arbitrary dynamic dispatch, fine-grained resource subeffects, source-level linear ownership/borrowing, runtime capability authorization, or backend enforcement. Those remain separate implementation gates.
+The public `reaper.semantic_pipeline.analyze_source_semantics` entry point now composes the source type checker, this coarse effect-row checker and the existing source ownership checker into one report. The source ownership checker is limited to the known `File`, `Library`, `Bridge` and `Region` resource operations; it is not a general affine capability system or a complete CFG borrow proof.
+
+This remains a static analysis of the current known builtin table and known user-function call graph. It does not yet analyze unresolved imports, arbitrary dynamic dispatch or fine-grained resource subeffects. The target-level effect/ownership/budget verifier runs only when an explicit `SemanticObligationContract` is supplied. Runtime capability authorization and backend enforcement remain separate gates. See [Reaper Unified Semantic Layer v1](REAPER_UNIFIED_SEMANTIC_LAYER_V1.md).

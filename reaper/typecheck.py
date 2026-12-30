@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .errors import ReaperError
-from .effects import CALLBACK_ARGUMENTS
+from .effects import BUILTIN_EFFECTS, SUPPORTED_EFFECTS
 from .parser import Node, parse
 from .fixed_width import fixed_integer_fits, is_fixed_integer_type
 from .source_profile import localize_type_message, span_for_node
@@ -34,55 +34,6 @@ def _integer_literal_value(node: Node) -> int | None:
 ANY = "Any"
 NOTHING = "Nothing"
 NUMERIC = {"Int", "Float", "Number", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "isize", "usize"}
-
-SUPPORTED_EFFECTS = frozenset({
-    "bridge",
-    "clock",
-    "console",
-    "device.read",
-    "device.write",
-    "ffi",
-    "file.read",
-    "file.write",
-    "filesystem",
-    "hardware",
-    "memory",
-    "network",
-    "process",
-    "random",
-    "randomness",
-    "security",
-    "ui",
-})
-
-BUILTIN_EFFECTS: dict[str, str] = {
-    "say": "console",
-    "ask": "console",
-    "file_open": "filesystem",
-    "file_read": "filesystem",
-    "file_write": "filesystem",
-    "file_close": "filesystem",
-    "with_file": "filesystem",
-    "read_json": "filesystem",
-    "write_json": "filesystem",
-    "resource_stats": "memory",
-    "heap_stats": "memory",
-    "heap_collect": "memory",
-    "region_begin": "memory",
-    "region_end": "memory",
-    "ffi_open": "ffi",
-    "ffi_bind": "ffi",
-    "ffi_close": "ffi",
-    "app_run": "process",
-    "pytyliki_open": "bridge",
-    "maza_status": "bridge",
-    "maza_links": "bridge",
-    "maza_refresh": "bridge",
-    "maza_detach": "bridge",
-    "consent_check": "security",
-    "consent_revoke": "security",
-}
-
 
 BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "ok": (1, 2), "err": (1, 4), "some": (1, 1), "none": (0, 0),
@@ -198,45 +149,6 @@ BUILTIN_RETURN: dict[str, str] = {
 BUILTIN_ARITY.update({name: (1, 2) for name in SHELLFISH_FUNCTION_NAMES})
 BUILTIN_RETURN.update({name: "Map" for name in SHELLFISH_FUNCTION_NAMES})
 
-SUPPORTED_EFFECTS = frozenset({
-    "console",
-    "file.read",
-    "file.write",
-    "process",
-    "clock",
-    "network",
-    "device.read",
-    "device.write",
-    "randomness",
-})
-
-BUILTIN_EFFECTS: dict[str, str] = {
-    "say": "console",
-    "ask": "console",
-    "file_open": "file.read",
-    "file_read": "file.read",
-    "file_write": "file.write",
-    "file_close": "file.write",
-    "with_file": "file.write",
-    "read_json": "file.read",
-    "write_json": "file.write",
-    "app_run": "process",
-    "ffi_open": "device.read",
-    "ffi_bind": "device.read",
-    "ffi_close": "device.write",
-    "pytyliki_open": "device.read",
-    "maza_refresh": "network",
-    "path_exists": "file.read",
-    "path_is_file": "file.read",
-    "path_is_dir": "file.read",
-    "unix_time_ns": "clock",
-    "monotonic_time_ns": "clock",
-    "sleep_ms": "clock",
-    "utc_now_rfc3339": "clock",
-    "secure_random_hex": "randomness",
-    "secure_random_int": "randomness",
-    "secure_random_token": "randomness",
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -335,8 +247,28 @@ class TypeCheckResult:
 class TypeChecker:
     """Infer a conservative type model without rejecting unknown host values."""
 
-    def __init__(self, filename: str = "<memory>") -> None:
+    def __init__(
+        self,
+        filename: str = "<memory>",
+        *,
+        effect_profile: str = "source-v1",
+    ) -> None:
+        if effect_profile == "source-v1":
+            supported_effects = SUPPORTED_EFFECTS
+            builtin_effects = BUILTIN_EFFECTS
+        elif effect_profile == "platform-v2":
+            from .platform_v2.effects import EFFECTS, BUILTIN_EFFECTS as PLATFORM_V2_BUILTIN_EFFECTS
+
+            supported_effects = EFFECTS
+            builtin_effects = PLATFORM_V2_BUILTIN_EFFECTS
+        else:
+            raise ValueError(
+                "effect_profile must be 'source-v1' or 'platform-v2'"
+            )
         self.filename = filename
+        self.effect_profile = effect_profile
+        self.supported_effects = supported_effects
+        self.builtin_effects = builtin_effects
         self.scopes: list[dict[str, Binding]] = [{}]
         self.functions: dict[str, FunctionInfo] = {}
         self.morphs: dict[str, dict[str, tuple[str, Any]]] = {}
@@ -482,7 +414,7 @@ class TypeChecker:
                 effects=effects,
             )
             for effect in effects or ():
-                if effect not in SUPPORTED_EFFECTS:
+                if effect not in self.supported_effects:
                     self._report(child, "RPR-EFF0001", f"unknown effect '{effect}'")
             for declared_type in [*(parameter_types or ()), metadata.get("return_type")]:
                 if declared_type is not None:
@@ -509,7 +441,7 @@ class TypeChecker:
                 if len(parameter_types) != len(parameters):
                     self._report(role_node, "RPR-M004", "morph role parameter metadata does not match its arity")
                 for effect in effects or ():
-                    if effect not in SUPPORTED_EFFECTS:
+                    if effect not in self.supported_effects:
                         self._report(role_node, "RPR-EFF0001", f"unknown effect '{effect}'")
                 for declared_type in [*parameter_types, metadata.get("return_type")]:
                     if declared_type is not None:
@@ -1155,7 +1087,7 @@ class TypeChecker:
         if not self.function_stack:
             return
         info = self.function_stack[-1]
-        for effect in sorted(BUILTIN_EFFECTS.get(name, frozenset())):
+        for effect in sorted(self.builtin_effects.get(name, frozenset())):
             info.direct_effects.add(effect)
             info.effect_sites.append((name, effect, node))
 

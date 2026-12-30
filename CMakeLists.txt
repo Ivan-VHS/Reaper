@@ -665,14 +665,19 @@ add_library(reaper_semantic_obligations STATIC src/semantic_obligations.c)
 target_include_directories(reaper_semantic_obligations PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set_target_properties(reaper_semantic_obligations PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# Evidence-gated next-generation Reaper capability profiles (contract validation only).
-add_library(reaper_nextgen_fabric STATIC src/nextgen_fabric.c)
-target_include_directories(reaper_nextgen_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_nextgen_fabric PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# Canonical coarse source-language effect vocabulary (distinct from target effects).
+add_library(reaper_source_effect_registry STATIC src/effect_registry.c)
+target_include_directories(reaper_source_effect_registry PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_source_effect_registry PROPERTIES
+    C_STANDARD 17
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
 if(MSVC)
-    target_compile_options(reaper_nextgen_fabric PRIVATE /W4)
+    target_compile_options(reaper_source_effect_registry PRIVATE /W4)
 else()
-    target_compile_options(reaper_nextgen_fabric PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_source_effect_registry PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
@@ -1060,6 +1065,7 @@ target_link_libraries(reaper_ffi_shared PRIVATE reaper_core)
 # BUA is the consumer-facing aggregate for the canonical language/runtime base.
 add_library(reaper_bua INTERFACE)
 target_link_libraries(reaper_bua INTERFACE
+    reaper_source_effect_registry
     reaper_core
     reaper_system
     reaper_dabi64_desktop
@@ -1456,10 +1462,10 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-semantic-obligations-tests)
  add_test(NAME native-semantic-obligations-v1 COMMAND reaper-semantic-obligations-tests)
 
- add_executable(reaper-nextgen-fabric-tests tests/test_nextgen_fabric.c)
- target_link_libraries(reaper-nextgen-fabric-tests PRIVATE reaper_nextgen_fabric)
- reaper_enable_native_test_assertions(reaper-nextgen-fabric-tests)
- add_test(NAME native-nextgen-semantic-fabric-v1 COMMAND reaper-nextgen-fabric-tests)
+ add_executable(reaper-source-effect-registry-tests tests/test_effect_registry.c)
+ target_link_libraries(reaper-source-effect-registry-tests PRIVATE reaper_source_effect_registry)
+ reaper_enable_native_test_assertions(reaper-source-effect-registry-tests)
+ add_test(NAME native-source-effect-registry-v1 COMMAND reaper-source-effect-registry-tests)
 
  add_executable(reaper-typed-ir-v2-tests tests/test_typed_ir_v2.c)
  target_link_libraries(reaper-typed-ir-v2-tests PRIVATE reaper_typed_ir_v2)
