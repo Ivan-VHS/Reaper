@@ -1,6 +1,6 @@
 # Reaper: Flow-First Programming Language
 
-> **Product core:** [Signature feature and unified architecture contract](PRODUCT_CORE_V1.md)
+> **Signature feature:** [Flow-First Language Pipeline — source → typed FlowIR → verified lowering → target artifact](PRODUCT_CORE_V1.md)
 
 > **Shared style canon:** [Ivan-VHS / Infernal Systems](IVAN_VHS_STYLE_MANIFESTO.md) · [AI context](SYSTEM_CONTEXT.prompt)
 
