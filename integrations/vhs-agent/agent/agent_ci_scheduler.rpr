@@ -4,7 +4,7 @@ craft vhs_agent_agent_schedule() {
 }
 
 craft vhs_agent_agent_schedule_candidates() {
-    yield ["vhs-agent/agent/*", "feat/vhs-agent-github-bridge-v1", "chatgpt/agent/*", "feat/chatgpt-github-bridge-v1"]
+    yield ["vhs-agent/agent/*", "feat/vhs-agent-github-bridge-v1", "vhs_agent/agent/*", "feat/vhs-agent-github-bridge-v1"]
 }
 
 craft vhs_agent_agent_schedule_actionable_states() {
