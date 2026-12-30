@@ -1,0 +1,3 @@
+# Canonical Reaper syntax; the archived fn/let dialect is intentionally not revived.
+make answer := 40 + 2
+emit answer

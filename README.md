@@ -109,19 +109,7 @@ make doubled := values :: map(double)
 emit doubled
 ~~~
 
-This is a Reaper web application stack, not a PHP syntax interpreter or Composer-compatible drop-in. See [Reaper Web Runtime v1](docs/REAPER_WEB_RUNTIME_V1.md) for the application model, security boundary and feature gaps.
-
-## Reaper Native Web Runtime
-
-The native C17 serving target runs trusted native Reaper Web ABI modules without a Python process. It provides bounded HTTP/1.1 sockets, route dispatch, a versioned application ABI, the existing SQLite facade, persistent sessions, and installable native targets.
-
-~~~sh
-cmake -S . -B build/native-web -DREAPER_ENABLE_SQLITE=ON -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build/native-web --parallel --target reaper-web-native reaper-web-native-example reaper-web-native-tests reaper-database-tests
-ctest --test-dir build/native-web --output-on-failure -R 'native-(database|web-runtime-sessions-and-sockets|http-request-line-and-head)'
-~~~
-
-The native serving app is currently a C ABI module, **not yet general `.rpr` AOT parity**. For the language boundary, runtime contract and Docker/systemd deployment profile, see [Reaper Native Web Runtime v1](docs/REAPER_NATIVE_WEB_RUNTIME_V1.md) and [deployment files](deploy/native-web/).
+A construct not implemented by a particular backend must not be assumed to work merely because it parses in another tool. The [Universal Language v1 migration](docs/UNIVERSAL_LANGUAGE_V1_MIGRATION.md) maps the uploaded Python prototype into the existing Reaper-native compiler, VM, package, formatter, linter and LSP contracts without creating a competing grammar.
 
 ## Implementation status
 

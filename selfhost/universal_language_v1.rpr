@@ -1,0 +1,200 @@
+# Reaper-native integration facade for the uploaded universal-language prototype.
+# Reaper's existing self-hosted compiler and verified IR remain authoritative.
+
+import "compiler.rpr" as compiler
+import "execution_kernel.rpr" as execution
+import "compiler_authority.rpr" as compiler_authority
+import "bytecode.rpr" as bytecode
+import "bytecode_vm.rpr" as bytecode_vm
+import "package_resolver.rpr" as package_resolver
+import "lsp_positions.rpr" as lsp_positions
+
+export craft universal_language_contract() {
+    yield [
+        "reaper.universal-language.v1",
+        "Reaper",
+        "PARTIAL",
+        [
+            ["lexer", "selfhost/lexer_core.rpr", "REAPER_NATIVE"],
+            ["parser", "selfhost/program_parser_core.rpr", "REAPER_NATIVE"],
+            ["ast-and-types", "selfhost/typed_ast_core.rpr", "REAPER_NATIVE"],
+            ["semantic-analysis", "selfhost/compiler.rpr", "REAPER_NATIVE"],
+            ["ir-and-optimization", "selfhost/compiler.rpr + selfhost/ir_core.rpr + selfhost/optimizer_core.rpr", "REAPER_NATIVE"],
+            ["structured-vm", "selfhost/vm_core.rpr + selfhost/runtime_core.rpr", "REAPER_NATIVE"],
+            ["expression-bytecode", "selfhost/bytecode.rpr + selfhost/bytecode_vm.rpr", "EXPRESSION_ONLY"],
+            ["c17-emitter", "selfhost/compiler.rpr + selfhost/compiler_authority.rpr", "BOUNDED_SUBSET"],
+            ["offline-packages", "selfhost/package_contract.rpr + selfhost/package_resolver.rpr", "REAPER_NATIVE"],
+            ["formatter-and-linter", "selfhost/universal_language_v1.rpr", "REAPER_NATIVE"],
+            ["lsp-position-and-dispatch", "selfhost/lsp_positions.rpr + selfhost/universal_language_v1.rpr", "RPR_CORE_HOST_TRANSPORT"]
+        ],
+        [
+            ["async-executor", "NOT_CLAIMED"],
+            ["general-purpose-bytecode-control-flow", "NOT_CLAIMED"],
+            ["native-c17-full-language-parity", "NOT_CLAIMED"],
+            ["json-rpc-stdio-transport", "HOST_ADAPTER_REQUIRED"]
+        ]
+    ]
+}
+
+export craft universal_check(source, source_id) {
+    when kind(source) != "text" or kind(source_id) != "text" {
+        yield ["ERR", "RPR-E8001", "source and source identity must be text"]
+    }
+    yield compiler["compile_source"](source, source_id)
+}
+
+export craft universal_run(source, source_id, max_steps, max_outputs) {
+    when max_steps < 1 or max_outputs < 0 {
+        yield ["ERR", "RPR-E8002", "execution limits must be positive and non-negative"]
+    }
+    yield execution["kernel_run"](source, source_id, max_steps, max_outputs)
+}
+
+export craft universal_emit_c17(source, source_id) {
+    yield compiler_authority["compile_c17"](source, source_id)
+}
+
+export craft universal_compile_expression(expression_result, parameters) {
+    yield bytecode["bc_compile_expression"](expression_result, parameters)
+}
+
+export craft universal_execute_expression(module_item, function_name, arguments) {
+    make verified := bytecode["bc_verify"](module_item)
+    when verified[0] != "OK" {
+        yield ["ERR", "RPR-E8003", "expression bytecode failed verification", verified]
+    }
+    yield bytecode_vm["bytecode_vm_execute"](module_item, function_name, arguments)
+}
+
+export craft universal_resolve_offline_packages(manifest, lock, catalog, root_dependencies, cached_digests) {
+    yield package_resolver["package_resolve_offline"](
+        manifest,
+        lock,
+        catalog,
+        root_dependencies,
+        cached_digests
+    )
+}
+
+# The former formatter only removed trailing whitespace. This implementation
+# also normalizes CRLF/CR to LF and guarantees a final newline.
+export craft universal_format(source) {
+    when kind(source) != "text" {
+        yield ["ERR", "RPR-E8010", "formatter input must be text"]
+    }
+
+    vary output := ""
+    vary pending := ""
+    vary index := 0
+    vary ended_with_newline := false
+
+    loop while index < size(source) {
+        make character := source[index]
+        when character == "\r" {
+            change pending := ""
+            change output := output ++ "\n"
+            change ended_with_newline := true
+            when index + 1 < size(source) and source[index + 1] == "\n" {
+                change index := index + 1
+            }
+        } otherwise {
+            when character == "\n" {
+                change pending := ""
+                change output := output ++ "\n"
+                change ended_with_newline := true
+            } otherwise {
+                when character == " " or character == "\t" {
+                    change pending := pending ++ character
+                } otherwise {
+                    change output := output ++ pending ++ character
+                    change pending := ""
+                    change ended_with_newline := false
+                }
+            }
+        }
+        change index := index + 1
+    }
+
+    when not ended_with_newline {
+        change output := output ++ "\n"
+    }
+    yield ["OK", output]
+}
+
+# Static style diagnostics are intentionally separate from semantic checking.
+# universal_check remains the compiler-backed syntax/type validation step.
+export craft universal_lint(source, source_id) {
+    when kind(source) != "text" or kind(source_id) != "text" or size(source_id) == 0 {
+        yield ["ERR", "RPR-E8011", "lint requires text source and a non-empty source identity"]
+    }
+
+    vary issues := []
+    vary index := 0
+    vary line := 1
+    vary column := 1
+    vary line_length := 0
+
+    loop while index < size(source) {
+        make character := source[index]
+        when character == "\r" or character == "\n" {
+            when line_length > 120 {
+                change issues := push(issues, [
+                    "RPR-LINT-0002", source_id, line, 121,
+                    "line exceeds the 120-character limit"
+                ])
+            }
+            change line := line + 1
+            change column := 1
+            change line_length := 0
+            when character == "\r" and index + 1 < size(source) and source[index + 1] == "\n" {
+                change index := index + 1
+            }
+        } otherwise {
+            when character == "\t" {
+                change issues := push(issues, [
+                    "RPR-LINT-0001", source_id, line, column,
+                    "tab character is forbidden; use spaces"
+                ])
+            }
+            change column := column + 1
+            change line_length := line_length + 1
+        }
+        change index := index + 1
+    }
+
+    when line_length > 120 {
+        change issues := push(issues, [
+            "RPR-LINT-0002", source_id, line, 121,
+            "line exceeds the 120-character limit"
+        ])
+    }
+
+    yield ["OK", ["reaper.lint-report.v1", source_id, size(issues), issues]]
+}
+
+# The host LSP adapter owns JSON parsing, framing and stdio. This core accepts
+# a normalized request record so protocol decisions can be tested in Reaper.
+export craft universal_lsp_dispatch(request) {
+    when kind(request) != "list" or size(request) != 4 or request[0] != "JSONRPC_REQUEST_V1" {
+        yield ["ERR", "RPR-E8020", "invalid normalized JSON-RPC request envelope"]
+    }
+
+    make request_id := request[1]
+    make method := request[2]
+
+    when method == "initialize" {
+        yield ["JSONRPC_RESPONSE_V1", request_id, ["CAPABILITIES_V1", ["textDocumentSync", 1]]]
+    }
+    when method == "shutdown" {
+        yield ["JSONRPC_RESPONSE_V1", request_id, nothing]
+    }
+    when method == "exit" {
+        yield ["JSONRPC_NO_RESPONSE_V1", request_id]
+    }
+    yield ["JSONRPC_ERROR_V1", request_id, -32601, "method not supported by the bounded Reaper LSP core"]
+}
+
+export craft universal_lsp_position_to_offset(source, line_number, utf16_column) {
+    make line_index := lsp_positions["lsp_line_index"](source)
+    yield lsp_positions["lsp_position_to_offset"](source, line_index, line_number, utf16_column)
+}
