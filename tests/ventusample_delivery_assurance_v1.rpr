@@ -1,0 +1,170 @@
+import "../federation/ventusample/delivery_assurance_v1.rpr" as gate
+
+make POLICY := {
+    sample_rates: [44100, 48000, 88200, 96000, 176400, 192000],
+    channels: [1, 2],
+    pcm_bit_depths: [24],
+    allow_float32: false,
+    require_pack_rate_match: true,
+    require_resolved_rights: true,
+    require_redistribution_permission: true,
+    maximum_file_bytes: 536870912,
+    maximum_frames: 20000000,
+    maximum_decoded_bytes: 268435456,
+    maximum_true_peak_dbtp: 0.0,
+    minimum_quality_score: 75,
+    quality_warning_true_peak_dbtp: -1.0,
+    maximum_dc_offset: 0.005,
+    clipping_threshold: 0.999,
+    minimum_rms_dbfs: -60.0,
+    minimum_duration_seconds: 0.01,
+    maximum_duration_seconds: 600.0,
+    mono_correlation_floor: -0.25,
+    loudness_tolerance_db: 4.0,
+    target_integrated_lufs: nothing,
+    maximum_quality_rounds: 654,
+    stable_quality_rounds: 3
+}
+
+make PACK := {
+    pack_id: "night-shift-loops",
+    version: "1.0.0",
+    sample_rate: 48000,
+    seed: 20261230
+}
+
+make RIGHTS := {
+    status: "original",
+    license_id: "",
+    provenance_ref: "",
+    redistribution_allowed: true
+}
+
+make WAV := {
+    encoding: "pcm_integer",
+    sample_rate: 48000,
+    channels: 2,
+    bit_depth: 24,
+    frames: 24000,
+    duration_seconds: 0.5
+}
+
+make SIGNAL := {
+    valid: true,
+    passed: true,
+    converged: true,
+    technical_score: 100,
+    grade: "Excellent",
+    sample_peak_dbfs: -13.3,
+    true_peak_dbtp: -13.2,
+    rms_dbfs: -16.3,
+    dc_offset: 0.0001,
+    clipping_ratio: 0.0,
+    integrated_lufs: -16.5
+}
+
+make ASSET := {
+    asset_id: "loop.main",
+    path: "audio/loop-main.wav",
+    rights: RIGHTS,
+    audio_asset: true,
+    passed: true,
+    actual_bytes: 144044,
+    actual_sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    wav: WAV,
+    signal_quality: SIGNAL,
+    findings: []
+}
+
+make REPORT := {
+    schema: "ventusample.delivery-assurance.v1",
+    profile_id: "ventusample.production-sample-pack.2026",
+    pack: PACK,
+    policy: POLICY,
+    passed: true,
+    asset_count: 1,
+    findings: [],
+    assets: [ASSET]
+}
+
+assert(gate["delivery_pack_valid"](PACK), "complete pack identity is accepted")
+assert(gate["delivery_policy_valid"](POLICY), "pinned production policy is accepted")
+assert(gate["delivery_rights_valid"](RIGHTS), "explicit original redistribution rights are accepted")
+assert(gate["delivery_wav_valid"](WAV, PACK), "PCM24 WAV metadata matches pack identity")
+assert(gate["delivery_signal_quality_valid"](SIGNAL), "converged sample quality evidence is accepted")
+assert(gate["delivery_asset_valid"](ASSET, PACK), "verified audio asset is accepted")
+assert(gate["delivery_receipt_valid"](REPORT), "full native delivery receipt validates")
+assert(gate["delivery_receipt_admission"](REPORT)[0] == "ADMIT_RELEASE", "valid receipt can enter release")
+
+make UNKNOWN_RIGHTS := {
+    status: "unknown",
+    license_id: "",
+    provenance_ref: "",
+    redistribution_allowed: false
+}
+make RIGHTS_BLOCKED_ASSET := {
+    asset_id: "loop.main",
+    path: "audio/loop-main.wav",
+    rights: UNKNOWN_RIGHTS,
+    audio_asset: true,
+    passed: false,
+    actual_bytes: 144044,
+    actual_sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    wav: WAV,
+    signal_quality: SIGNAL,
+    findings: []
+}
+assert(not gate["delivery_rights_valid"](UNKNOWN_RIGHTS), "unknown rights must block commercial distribution")
+assert(not gate["delivery_asset_valid"](RIGHTS_BLOCKED_ASSET, PACK), "asset with unresolved rights cannot pass")
+
+make BLOCKING_FINDING := {
+    code: "delivery.asset.hash_mismatch",
+    path: "audio/loop-main.wav",
+    message: "physical bytes do not match the manifest",
+    recommendation: "rebuild manifest",
+    blocks_release: true
+}
+make FAILED_REPORT := {
+    schema: "ventusample.delivery-assurance.v1",
+    profile_id: "ventusample.production-sample-pack.2026",
+    pack: PACK,
+    policy: POLICY,
+    passed: false,
+    asset_count: 1,
+    findings: [BLOCKING_FINDING],
+    assets: [ASSET]
+}
+assert(not gate["delivery_findings_clear"]([BLOCKING_FINDING]), "blocking finding is not release-ready")
+assert(gate["delivery_receipt_admission"](FAILED_REPORT)[0] == "REJECT", "native failure cannot be overridden by Reaper")
+
+make BAD_POLICY := {
+    sample_rates: [44100, 48000, 88200, 96000, 176400, 192000],
+    channels: [1, 2],
+    pcm_bit_depths: [24],
+    allow_float32: true,
+    require_pack_rate_match: true,
+    require_resolved_rights: true,
+    require_redistribution_permission: true,
+    maximum_file_bytes: 536870912,
+    maximum_frames: 20000000,
+    maximum_decoded_bytes: 268435456,
+    maximum_true_peak_dbtp: 0.0,
+    minimum_quality_score: 75,
+    quality_warning_true_peak_dbtp: -1.0,
+    maximum_dc_offset: 0.005,
+    clipping_threshold: 0.999,
+    minimum_rms_dbfs: -60.0,
+    minimum_duration_seconds: 0.01,
+    maximum_duration_seconds: 600.0,
+    mono_correlation_floor: -0.25,
+    loudness_tolerance_db: 4.0,
+    target_integrated_lufs: nothing,
+    maximum_quality_rounds: 654,
+    stable_quality_rounds: 3
+}
+assert(not gate["delivery_policy_valid"](BAD_POLICY), "Float32 cannot silently enter the PCM24 release profile")
+
+make SHORT_RECEIPT := {schema: "ventusample.delivery-assurance.v0"}
+assert(gate["delivery_receipt_admission"](SHORT_RECEIPT)[0] == "REJECT", "old or truncated receipt rejected")
+
+emit "REAPER_VENTUSAMPLE_DELIVERY_ASSURANCE_V1:PASS"
