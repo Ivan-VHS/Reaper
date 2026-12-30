@@ -1,4 +1,6 @@
 using Reaper.SPIT;
+using Reaper.SPIT.Roslyn;
+using System.Text;
 
 internal static class Program
 {
@@ -22,6 +24,7 @@ internal static class Program
                 "doctor" => RunDoctor(args),
                 "impact" => RunImpact(args),
                 "plan" => RunPlan(args),
+                "api" => RunApi(args),
                 _ => UnknownCommand(args[0])
             };
         }
@@ -31,6 +34,77 @@ internal static class Program
         {
             Console.Error.WriteLine($"spit: {error.Message}");
             return Failed;
+        }
+    }
+
+
+    private static int RunApi(string[] args)
+    {
+        if (args.Length < 2)
+            return InvalidArguments("api requires snapshot or compare.");
+
+        switch (args[1].ToLowerInvariant())
+        {
+            case "snapshot":
+            {
+                if (args.Length != 5 || args[3] != "--out")
+                    return InvalidArguments("api snapshot requires a .csproj path and --out <snapshot.json>.");
+
+                var snapshot = SpitApiRadar.AnalyzeProject(args[2]);
+                WriteSnapshotAtomic(args[4], snapshot.ToJson());
+                Console.WriteLine("API members: " + snapshot.Members.Count);
+                Console.WriteLine("Snapshot digest: " + snapshot.Digest);
+                Console.WriteLine("Complete: " + (snapshot.IsComplete ? "yes" : "no"));
+                foreach (var diagnostic in snapshot.Diagnostics)
+                    Console.Error.WriteLine(diagnostic.Code + " " + diagnostic.SourcePath + ":" + diagnostic.Line + " " + diagnostic.Message);
+                return snapshot.IsComplete ? Success : Findings;
+            }
+
+            case "compare":
+            {
+                if (args.Length != 4)
+                    return InvalidArguments("api compare requires <baseline.json> <project.csproj>.");
+
+                var baseline = SpitApiSnapshot.Read(args[2]);
+                var current = SpitApiRadar.AnalyzeProject(args[3]);
+                var comparison = SpitApiRadar.Compare(baseline, current);
+                Console.WriteLine(comparison.ToMarkdown());
+                foreach (var diagnostic in current.Diagnostics)
+                    Console.Error.WriteLine(diagnostic.Code + " " + diagnostic.SourcePath + ":" + diagnostic.Line + " " + diagnostic.Message);
+                if (!comparison.IsComplete)
+                    return Findings;
+                return comparison.BreakingChangeCount > 0 ? 3 : Success;
+            }
+
+            default:
+                return InvalidArguments("api command must be snapshot or compare.");
+        }
+    }
+
+    private static void WriteSnapshotAtomic(string path, string contents)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var fullPath = Path.GetFullPath(path);
+        var directory = Path.GetDirectoryName(fullPath)
+            ?? throw new InvalidOperationException("Snapshot output path has no parent directory.");
+        Directory.CreateDirectory(directory);
+
+        if (File.Exists(fullPath) &&
+            (File.GetAttributes(fullPath) & FileAttributes.ReparsePoint) != 0)
+        {
+            throw new InvalidOperationException("SPIT refuses to replace a symbolic-link snapshot target.");
+        }
+
+        var temporaryPath = Path.Combine(directory, ".spit-api-" + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            File.WriteAllText(temporaryPath, contents, new UTF8Encoding(false));
+            File.Move(temporaryPath, fullPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+                File.Delete(temporaryPath);
         }
     }
 
@@ -137,12 +211,17 @@ internal static class Program
               spit doctor [workspace]
               spit impact <workspace> <project-path>
               spit plan <workspace>
+              spit api snapshot <project.csproj> --out <snapshot.json>
+              spit api compare <baseline.json> <project.csproj>
               spit --help
 
             Commands:
               doctor   Inspect projects, packages and structural risks.
               impact   Show direct and transitive consumers of one project.
               plan     Print digest-bound review actions.
+              api      Create a public API baseline or compare it with current source.
+
+            API comparison exit codes: 0 compatible, 3 breaking changes, 1 incomplete analysis.
 
             Inspection is static and read-only. No project code is executed
             and no project files are modified.
