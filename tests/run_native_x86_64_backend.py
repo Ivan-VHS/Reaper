@@ -88,6 +88,11 @@ def main() -> int:
         ("u32-mul-div.o", 0, "UINT64_C(60)"),
         ("i64-overflow.o", 1, "UINT64_C(0x1122334455667788)"),
         ("u32-div-zero.o", 1, "UINT64_C(0x1122334455667788)"),
+        ("product-ai-data.o", 0, "UINT64_C(42)"),
+        ("cloud-backend.o", 0, "UINT64_C(256)"),
+        ("fullstack-devtools.o", 0, "UINT64_C(73)"),
+        ("systems-security.o", 0, "UINT64_C(4096)"),
+        ("enterprise-fintech.o", 0, "UINT64_C(100000)"),
     ]
 
     for object_name, expected_status, expected_result in cases:
@@ -99,7 +104,7 @@ def main() -> int:
             expected_result,
         )
 
-    print(f"native x86-64 execution: {len(cases)} linked objects passed")
+    print(f"native x86-64 execution: {len(cases)} linked objects passed (including five domain canaries)")
     return 0
 
 
