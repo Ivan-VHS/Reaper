@@ -60,6 +60,7 @@ static const char *complete_program =
     "make kept := mapped :: keep(bigger_than_two)\n"
     "make total := kept :: fold(0, add)\n"
     "emit total\n"
+    "emit kept == [4, 6, 8, 10]\n"
     "make labels := [\"red\", \"blue\"]\n"
     "each label in labels {\n"
     "    emit label\n"
@@ -143,7 +144,7 @@ static void assert_runtime_empty(ReaperDabiRuntime *runtime) {
 
 static void test_functions_pipelines_strings_and_control_flow(void) {
     static const char expected[] =
-        "28\nred\nblue\n3\né\ntext=3\nOK\n";
+        "28\ntrue\nred\nblue\n3\né\ntext=3\nOK\n";
     CompiledProgram compiled;
     TestOutput output = {{0}, 0U, 3U, 0};
     ReaperDabiRuntime runtime = make_runtime(&output);
