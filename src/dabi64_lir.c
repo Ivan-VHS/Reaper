@@ -295,10 +295,14 @@ static ReaperDabiStatus lower_one_instruction(
 
 void reaper_dabi_lir_program_free(ReaperDabiLirProgram *program) {
     if (program == NULL) return;
-    for (uint64_t i = 0U; i < program->owned_text_count; ++i)
-        free(program->owned_text[i]);
-    for (uint64_t i = 0U; i < program->function_count; ++i)
-        free((void *)program->functions[i].name);
+    if (program->owned_text != NULL) {
+        for (uint64_t i = 0U; i < program->owned_text_count; ++i)
+            free(program->owned_text[i]);
+    }
+    if (program->functions != NULL) {
+        for (uint64_t i = 0U; i < program->function_count; ++i)
+            free((void *)program->functions[i].name);
+    }
     free(program->owned_text);
     free(program->instructions);
     free(program->functions);
@@ -700,7 +704,7 @@ static ReaperDabiStatus apply_binary(
     int64_t a;
     int64_t b;
     int64_t value = 0;
-    if (strcmp(op, "+") == 0 &&
+    if ((strcmp(op, "+") == 0 || strcmp(op, "++") == 0) &&
         left->tag == REAPER_DABI_TAG_STRING &&
         right->tag == REAPER_DABI_TAG_STRING)
         return reaper_dabi_string_concat(runtime, left, right, result);
@@ -785,6 +789,10 @@ static ReaperDabiStatus apply_binary(
         return REAPER_DABI_OK;
     }
 
+    if (strcmp(op, "++") == 0 &&
+        left->tag == REAPER_DABI_TAG_STRING &&
+        right->tag == REAPER_DABI_TAG_STRING)
+        return reaper_dabi_string_concat(runtime, left, right, result);
     if (left->tag != REAPER_DABI_TAG_I64 ||
         right->tag != REAPER_DABI_TAG_I64) return REAPER_DABI_TYPE_ERROR;
     a = left->payload.i64;
@@ -1203,7 +1211,7 @@ static ReaperDabiStatus execute_function(
         return lir_fail(execution->error, 0U, function_id,
             REAPER_DABI_RANGE_ERROR, "DABI64 frame slot count overflows");
     slot_count = function->vreg_count + function->local_count;
-    if (slot_count == 0U || slot_count > runtime->max_frame_slots)
+    if (slot_count > runtime->max_frame_slots)
         return lir_fail(execution->error, 0U, function_id,
             REAPER_DABI_RANGE_ERROR, "DABI64 function frame exceeds runtime slot limits");
 
