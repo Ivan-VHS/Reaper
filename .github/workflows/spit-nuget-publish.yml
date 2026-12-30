@@ -1,0 +1,78 @@
+name: .SPIT NuGet Release
+
+on:
+  push:
+    tags:
+      - "spit-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spit-nuget-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Pack and publish .SPIT packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Validate release tag and package version
+        id: version
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#spit-v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Expected a tag such as spit-v0.1.0; received: $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore and pack library
+        run: >-
+          dotnet pack polyglot/csharp/spit/Reaper.SPIT.csproj
+          --configuration Release
+          --output "${{ runner.temp }}/spit-packages"
+          -p:Version=${{ steps.version.outputs.version }}
+          -p:PackageVersion=${{ steps.version.outputs.version }}
+
+      - name: Restore and pack global tool
+        run: >-
+          dotnet pack polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj
+          --configuration Release
+          --output "${{ runner.temp }}/spit-packages"
+          -p:Version=${{ steps.version.outputs.version }}
+          -p:PackageVersion=${{ steps.version.outputs.version }}
+
+      - name: Verify package outputs
+        shell: bash
+        run: |
+          test -n "$(find "${{ runner.temp }}/spit-packages" -maxdepth 1 -type f -name '*.nupkg' -print -quit)"
+          ls -lh "${{ runner.temp }}/spit-packages"
+          test -f "${{ runner.temp }}/spit-packages/Reaper.SPIT.${{ steps.version.outputs.version }}.nupkg"
+          test -f "${{ runner.temp }}/spit-packages/Reaper.SPIT.Tool.${{ steps.version.outputs.version }}.nupkg"
+
+      - name: Publish packages to nuget.org
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        shell: bash
+        run: |
+          if [[ -z "${NUGET_API_KEY:-}" ]]; then
+            echo "Missing GitHub Actions secret NUGET_API_KEY." >&2
+            exit 1
+          fi
+          for package in "${{ runner.temp }}"/spit-packages/*.nupkg; do
+            dotnet nuget push "$package" \
+              --api-key "$NUGET_API_KEY" \
+              --source https://api.nuget.org/v3/index.json \
+              --skip-duplicate
+          done
