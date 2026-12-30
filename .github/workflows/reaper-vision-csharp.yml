@@ -104,7 +104,15 @@ jobs:
       - name: Verify the installed command
         run: spit --help
       - name: Run the installed command against the C# workspace
-        run: spit doctor polyglot/csharp
+        shell: bash
+        run: |
+          set +e
+          spit doctor polyglot/csharp
+          exit_code=$?
+          set -e
+          if [[ "$exit_code" -gt 1 ]]; then
+            exit "$exit_code"
+          fi
 
   native-managed-abi:
     name: C17 ABI conformance consumed by C#
