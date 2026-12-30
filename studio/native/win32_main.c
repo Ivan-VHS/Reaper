@@ -1677,6 +1677,7 @@ static void draw_toolbar_button(const DRAWITEMSTRUCT *draw) {
     wchar_t caption[64];
     unsigned int index;
     int disabled, pressed, hot, focused;
+    int saved_state;
 
     if (draw == NULL || draw->hDC == NULL) return;
     disabled = (draw->itemState & ODS_DISABLED) != 0u;
@@ -1685,6 +1686,8 @@ static void draw_toolbar_button(const DRAWITEMSTRUCT *draw) {
     focused = (draw->itemState & ODS_FOCUS) != 0u;
     rect = draw->rcItem;
     if (rect.right <= rect.left || rect.bottom <= rect.top) return;
+    saved_state = SaveDC(draw->hDC);
+    if (saved_state == 0) return;
 
     if (draw->CtlID == ID_BUTTON_RUN) {
         top_color = RGB(255, 231, 120);
@@ -1731,7 +1734,8 @@ static void draw_toolbar_button(const DRAWITEMSTRUCT *draw) {
 
     clip = CreateRoundRectRgn(rect.left, rect.top, rect.right, rect.bottom, 12, 12);
     if (clip != NULL) {
-        (void)SelectClipRgn(draw->hDC, clip);
+        const int gradient_state = SaveDC(draw->hDC);
+        if (gradient_state != 0) (void)SelectClipRgn(draw->hDC, clip);
         for (index = 0u; index < 8u; ++index) {
             const int height = rect.bottom - rect.top;
             const int y0 = rect.top + (int)((unsigned int)height * index / 8u);
@@ -1747,7 +1751,7 @@ static void draw_toolbar_button(const DRAWITEMSTRUCT *draw) {
                 DeleteObject(brush);
             }
         }
-        (void)SelectClipRgn(draw->hDC, NULL);
+        if (gradient_state != 0) (void)RestoreDC(draw->hDC, gradient_state);
         DeleteObject(clip);
     }
 
@@ -1786,6 +1790,7 @@ static void draw_toolbar_button(const DRAWITEMSTRUCT *draw) {
     SetTextColor(draw->hDC, text_color);
     DrawTextW(draw->hDC, caption, -1, &label,
               DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    (void)RestoreDC(draw->hDC, saved_state);
 }
 static void layout_children(HWND window) {
     RECT client;
