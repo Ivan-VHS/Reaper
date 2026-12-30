@@ -24,7 +24,7 @@ CLI and Studio run locally, but the current toolchain requires its documented Py
 - **NEKO:** one language/runtime namespace for legacy byte joining and the lossless NEKO v2 indexed container; neko.pack, neko.verify, neko.inspect and neko.unpack are available from Reaper source and the reaper-neko CLI.
 - **RPR File Editor:** a multi-document `.rpr` source workbench integrated into Reaper Studio, with canonical syntax/type diagnostics, syntax highlighting, safe saves and formatting.
 - **Hyter:** a Reaper-native framework unifier with deterministic semantic pruning, `workframe.lock`, verified `wfplan.bin`, and explicit promote/rollback snapshots. v1 compiles bounded framework descriptors into plans; it does not claim universal cross-language source fusion or native executable code generation.
-- Shared contracts and integrations across the Ivan-VHS project family.
+- Shared contracts and integrations across the Ivan-VHS project family; see [Reaper ecosystem embedding v1](docs/REAPER_ECOSYSTEM_EMBEDDING_V1.md) for the pinned full-repository rollout across all 12 connected repositories.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for DAK, Potreby and DIND.
 
 - Opening or saving `.rpr` never executes source implicitly.
