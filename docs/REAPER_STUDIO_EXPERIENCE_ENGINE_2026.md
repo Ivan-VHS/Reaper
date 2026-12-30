@@ -1,4 +1,4 @@
-# Reaper Studio Experience Engine 2026
+# Clo Reaper Studio Experience Engine 2026
 
 **Schema:** reaper.studio-experience.v1  
 **Evolution schema:** reaper.studio-evolution.v1  
@@ -10,7 +10,7 @@
 
 Reaper-native Studio operation, capability, session, job-transition, stale-result and evidence policies are implemented in applications/studio_experience/backend.rpr. A local Python reference host adapter in reaper/studio_backend.py currently provides bounded project/document storage and delegates language checking to the existing BackendService. The desktop Studio exposes explicit managed-project creation/opening, managed saves and asynchronous service-backed checks over the live editor buffer; stale worker results are rejected.
 
-This adapter is a transition host boundary, not the final native implementation. It has no remote listener, process launcher or hardware access; native DABI64 bindings, cross-process session coordination, compiler/build service, test discovery and unified debug sessions remain pending. See [Reaper Studio Backend v1](REAPER_STUDIO_BACKEND_V1.md) for the exact API, safety limits and verification scope.
+This adapter is a transition host boundary, not the final native implementation. It has no remote listener, process launcher or hardware access; native DABI64 bindings, cross-process session coordination, compiler/build service, test discovery and unified debug sessions remain pending. See [Clo Reaper Studio Backend v1](REAPER_STUDIO_BACKEND_V1.md) for the exact API, safety limits and verification scope.
 
 ## Purpose
 
@@ -51,7 +51,7 @@ The shared spacing scale is 4, 8, 12, 16, 24, 32 and 48 pixels. The preferred in
 
 ### Mora Revival and semantic colors
 
-Mora Revival is the shared Reaper Studio presentation-token profile, not the DAK MORA desktop shell, window manager, compositor or session service: workspace #050505, primary surface #101010, elevated surface #171717, white primary text, muted metadata, quiet #343434 borders and gold #FFD700 actions. Reaper Studio keeps its own #A78BFA product accent and #55C9B5 syntax/secondary accent. The Reaper product accent does not replace Mora action tokens.
+Mora Revival is the shared Clo Reaper Studio presentation-token profile, not the DAK MORA desktop shell, window manager, compositor or session service: workspace #050505, primary surface #101010, elevated surface #171717, white primary text, muted metadata, quiet #343434 borders and gold #FFD700 actions. Clo Reaper Studio keeps its own #A78BFA product accent and #55C9B5 syntax/secondary accent. The Reaper product accent does not replace Mora action tokens.
 
 Success #6EDAA3, warning #FFD700, error #FF7777 and information #79B8FF are separate semantic states. Every state also has a text or icon cue; color alone is insufficient. Syntax highlighting remains owned by the language service.
 
@@ -65,7 +65,7 @@ Motion is presentation-only. It must never enter parsing, language services, bui
 
 | Product | Primary task surface | Inspector | Graph |
 |---|---|---|---|
-| Reaper Studio | .rpr editor, project and language services | Types, diagnostics, symbols and debugger | Source → AST → typed IR → runtime |
+| Clo Reaper Studio | .rpr editor, project and language services | Types, diagnostics, symbols and debugger | Source → AST → typed IR → runtime |
 | Pytyliki Station | Machine profile, CPU topology, XSTATE and bounded metrics | Capability and evidence inspector | CPU facts → XSTATE → measurement → evidence |
 | OPlague Workbench | Read-only device, hardware ID and package inventory | INF, ZIP, PE/COFF and compatibility | Device → hardware identity → package → evidence |
 | VentuSample Studio | Samples, deterministic recipe and timeline | Signal chain, routing and render evidence | Sources → generator → DSP → offline render |
