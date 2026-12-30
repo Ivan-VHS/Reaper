@@ -1,0 +1,187 @@
+# Clo Reaper Studio Spatial Shell v1.
+# Reaper owns the scene/material/motion contract; the C17 renderer consumes its bounded values.
+# No HTML, CSS, JavaScript, browser host or DOM is part of the application shell.
+
+import "../frameworks/ui_spatial_v1.rpr" as spatial
+import "visual_shell_v1.rpr" as visual
+
+export make SPATIAL_STUDIO_SHELL_SCHEMA := "clo-reaper.studio-spatial-shell.v1"
+export make SPATIAL_STUDIO_SHELL_VERSION := 1
+
+export craft spatial_shell_materials() {
+    yield [
+        {
+            "id": "obsidian-shell",
+            "pbr": [[0.010, 0.013, 0.016], 0.42, 0.31, 0.98, [0.004, 0.0025, 0.0002]],
+            "role": "deep chassis, low-reflection outer shell"
+        },
+        {
+            "id": "graphite-metal",
+            "pbr": [[0.024, 0.029, 0.034], 0.34, 0.28, 0.94, [0.009, 0.006, 0.0005]],
+            "role": "raised workspace decks and structural panels"
+        },
+        {
+            "id": "smoked-glass",
+            "pbr": [[0.040, 0.046, 0.050], 0.22, 0.19, 0.90, [0.012, 0.009, 0.001]],
+            "role": "translucent-look overlays and floating inspectors"
+        },
+        {
+            "id": "signal-gold",
+            "pbr": [[0.68, 0.48, 0.075], 0.88, 0.20, 0.96, [0.11, 0.054, 0.002]],
+            "role": "Clo Reaper action metal and emissive edge"
+        },
+        {
+            "id": "ivory-edge",
+            "pbr": [[0.58, 0.59, 0.57], 0.30, 0.27, 0.93, [0.014, 0.012, 0.008]],
+            "role": "restrained bright trim and focus-safe edge"
+        }
+    ]
+}
+
+# Geometry records: [id, width, height, depth, corner_radius, bevel, segments].
+# Dimensions are logical design units, not hard-coded physical monitor pixels.
+export craft spatial_shell_geometry() {
+    yield [
+        ["outer_chassis", 1580, 840, 13, 11, 3, 6],
+        ["command_deck", 1580, 52, 9, 9, 2, 6],
+        ["project_rail", 230, 780, 10, 10, 2, 6],
+        ["source_workbench", 930, 530, 12, 10, 2.5, 6],
+        ["diagnostic_drawer", 930, 210, 11, 9, 2, 6],
+        ["inspection_column", 250, 780, 10, 10, 2, 6],
+        ["status_keel", 1580, 28, 7, 6, 1.4, 4],
+        ["action_island", 78, 42, 5, 4, 1.2, 6]
+    ]
+}
+
+export craft spatial_shell_lights() {
+    yield [
+        ["directional", [-0.31, -0.43, 0.85], [1.0, 0.83, 0.48], 1.65, "variance-shadow-map"],
+        ["directional", [0.51, 0.24, 0.82], [0.72, 0.78, 0.84], 0.42, "percentage-closer-filtering"],
+        ["directional", [0.02, 0.90, 0.44], [1.0, 0.72, 0.20], 0.32, "none"]
+    ]
+}
+
+export craft spatial_shell_motion_profile(reduced_motion) {
+    when kind(reduced_motion) != "boolean" {
+        yield ["ERR", "CLO-SPUI-E001", "reduced-motion must be boolean"]
+    }
+    make hover := spatial.spatial_ui_button_state("hover", reduced_motion)
+    make pressed := spatial.spatial_ui_button_state("pressed", reduced_motion)
+    make spring := spatial.spatial_ui_spring_valid(1, 260, 28, 0.016)
+    when hover[0] != "OK" or pressed[0] != "OK" or not spring {
+        yield ["ERR", "CLO-SPUI-E002", "motion profile failed its spatial contract"]
+    }
+    yield ["OK", {
+        "hover_depth_scale": hover[1][0],
+        "hover_emission": hover[1][1],
+        "hover_duration_ms": hover[1][2],
+        "pressed_depth_scale": pressed[1][0],
+        "pressed_duration_ms": pressed[1][2],
+        "spring": [1, 260, 28],
+        "pointer_parallax": not reduced_motion,
+        "ambient_bloom_pulse": not reduced_motion,
+        "continuous_background_motion": false,
+        "focus_ring_is_independent": true
+    }]
+}
+
+export craft spatial_shell_render_policy(host, reduced_motion, frame_time_us) {
+    when kind(host) != "list" or size(host) != 10 or
+         kind(frame_time_us) != "number" {
+        yield ["ERR", "CLO-SPUI-E003", "render host descriptor is invalid"]
+    }
+    make plan := visual.visual_shell_spatial_render_plan(
+        host[0], host[1], host[2], host[3], host[4],
+        host[5], host[6], host[7], host[8], host[9]
+    )
+    when plan[0] != "OK" {
+        yield plan
+    }
+    make target_fps := 60
+    when host[0] and host[8] {
+        change target_fps := 120
+    }
+    make budget := visual.frame_budget(frame_time_us, target_fps)
+    when budget[0] != "OK" {
+        yield budget
+    }
+    make motion := spatial_shell_motion_profile(reduced_motion)
+    when motion[0] != "OK" {
+        yield motion
+    }
+    yield ["OK", {
+        "spatial_plan": plan[1],
+        "frame_policy": budget[1],
+        "target_fps": target_fps,
+        "reduced_motion": reduced_motion,
+        "motion_profile": motion[1],
+        "fallback": "native-opaque-high-contrast",
+        "renderer_status": "host-adapter-capability-required"
+    }]
+}
+
+export craft spatial_shell_valid() {
+    make materials := spatial_shell_materials()
+    make geometry := spatial_shell_geometry()
+    make lights := spatial_shell_lights()
+
+    when size(materials) != 5 or size(geometry) != 8 or size(lights) != 3 {
+        yield false
+    }
+
+    each material in materials {
+        when not spatial.spatial_ui_material_valid(material["pbr"]) {
+            yield false
+        }
+    }
+
+    each shape in geometry {
+        when not spatial.spatial_ui_geometry_valid(
+            shape[1], shape[2], shape[3], shape[4], shape[5], shape[6]
+        ) {
+            yield false
+        }
+    }
+
+    each light in lights {
+        when not spatial.spatial_ui_light_valid(light) {
+            yield false
+        }
+    }
+
+    yield true
+}
+
+export craft spatial_shell_profile() {
+    yield {
+        "schema": SPATIAL_STUDIO_SHELL_SCHEMA,
+        "version": SPATIAL_STUDIO_SHELL_VERSION,
+        "product": "Clo Reaper Studio",
+        "language": "Reaper",
+        "scene_owner": "Reaper .rpr",
+        "native_render_core": "C17 bounded spatial mesh rasterizer",
+        "window_and_input_host": "Win32",
+        "depth_model": "beveled-extruded-rounded-mesh",
+        "material_model": "linear-RGB-metallic-roughness-AO-emission",
+        "lighting": ["warm-key", "cool-fill", "gold-rim"],
+        "effects": [
+            "depth-parallax",
+            "bevel-highlight",
+            "contact-shadow",
+            "soft-shadow-falloff",
+            "emissive-bloom",
+            "material-specular",
+            "adaptive-motion",
+            "pointer-reactivity",
+            "frame-budget-degradation"
+        ],
+        "accessibility": [
+            "reduced-motion",
+            "high-contrast-content",
+            "focus-ring-independent-of-glow",
+            "keyboard-native-controls",
+            "no-continuous-background-motion"
+        ],
+        "fallback": "native-opaque-high-contrast"
+    }
+}
