@@ -38,6 +38,7 @@ The engineering standard is evidence-led: deterministic builds, checked arithmet
 The route is implemented in:
 - `include/reaper/native_expression_elf64.h`
 - `src/native_expression_elf64.c`
+- `include/reaper/machine_ir_x86_64.h` / `src/machine_ir_x86_64.c`
 - `include/reaper/native_x86_64_backend.h` / `src/native_x86_64_backend.c`
 - `src/elf64.c` and `src/elf64_link.c`
 - `tests/test_native_expression_elf64.c`
