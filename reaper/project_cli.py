@@ -290,6 +290,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
                 "size_bytes": size_bytes,
                 "local_effects": module["local_effects"],
                 "imports": module["imports"],
+                "exports": module["exports"],
+                "diagnostics": module["diagnostics"],
                 "ok": module["ok"],
             }
             for diagnostic in module["diagnostics"]:
@@ -332,14 +334,46 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         for report in entry_reports
         for effect in report["effect_closure"]
     })
+    def module_label(filename: str | Path) -> str:
+        path = Path(filename).resolve()
+        if _inside(path, root):
+            return path.relative_to(root).as_posix()
+        if _inside(path, package_stdlib):
+            return "reaper-stdlib/" + path.relative_to(package_stdlib).as_posix()
+        return "external/" + path.name
+
+    normalized_modules: dict[str, dict[str, Any]] = {}
+    for filename, record in sorted(all_modules.items()):
+        normalized_modules[module_label(filename)] = {
+            "source_sha256": record["source_sha256"],
+            "size_bytes": record["size_bytes"],
+            "local_effects": sorted(record["local_effects"]),
+            "imports": sorted(module_label(item) for item in record["imports"]),
+            "exports": record["exports"],
+            "diagnostics": record["diagnostics"],
+            "ok": record["ok"],
+        }
+
     graph_payload = {
         "schema": REPORT_SCHEMA,
-        "entrypoints": entry_reports,
+        "entrypoints": [
+            {
+                "entrypoint": item["entrypoint"],
+                "ok": item["ok"],
+                "effect_closure": item["effect_closure"],
+                "module_count": item["module_count"],
+            }
+            for item in entry_reports
+        ],
         "modules": {
-            Path(filename).relative_to(root).as_posix()
-            if _inside(Path(filename), root)
-            else "reaper-stdlib/" + Path(filename).relative_to(package_stdlib).as_posix(): record
-            for filename, record in sorted(all_modules.items())
+            path: {
+                key: module[key]
+                for key in (
+                    "source_sha256", "size_bytes", "local_effects",
+                    "imports", "exports", "ok",
+                )
+            }
+            for path, module in sorted(normalized_modules.items())
         },
     }
     graph_sha256 = hashlib.sha256(
@@ -359,6 +393,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
+        "modules": normalized_modules,
         "errors": errors,
     }
 

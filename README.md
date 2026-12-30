@@ -38,4 +38,4 @@ Check a source file without executing it:
 python -m reaper --check path/to/program.rpr
 ~~~
 
-**Explore:** [ImageForge](docs/IMAGEFORGE_V1.md) · [Visual Language](docs/IMAGEFORGE_VISUAL_LANGUAGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE)
+**Explore:** [Project Atlas](docs/REAPER_NEXUS_PROJECT_ATLAS_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE)
