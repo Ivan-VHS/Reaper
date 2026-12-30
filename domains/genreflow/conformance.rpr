@@ -74,6 +74,12 @@ assert(not genreflow["genre_contract_valid"]([
 ]), "inverted tempo range is rejected")
 
 
+make invalid_style_atlas_empty_family := [
+    "genreflow.style-atlas-entry.v1", "mb:broken",
+    "", "House", "Acid House",
+    "musicbrainz", "broken", "catalog_only", "none"
+]
+
 assert(genreflow["style_atlas_entry_valid"](valid_musicbrainz_style_atlas_entry),
        "MusicBrainz catalog-only style atlas row passes")
 assert(genreflow["style_atlas_entry_valid"](valid_native_style_atlas_entry),
@@ -82,5 +88,8 @@ assert(not genreflow["style_atlas_entry_valid"](invalid_style_atlas_source),
        "unknown style atlas source is rejected")
 assert(not genreflow["style_atlas_entry_valid"](invalid_style_atlas_support),
        "catalog-only rows cannot claim an active renderer profile")
+
+assert(not genreflow["style_atlas_entry_valid"](invalid_style_atlas_empty_family),
+       "empty family labels are rejected")
 
 emit "GENREFLOW_REAPER_CONTRACT:PASS"
