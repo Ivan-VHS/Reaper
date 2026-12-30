@@ -113,23 +113,37 @@ class _ProjectModuleLoader(ModuleLoader):
         return target
 
 
-def _read_manifest(manifest_path: Path) -> tuple[Path, dict[str, Any]]:
-    try:
-        resolved_manifest = manifest_path.expanduser().resolve(strict=True)
-        raw = resolved_manifest.read_bytes()
-    except OSError as error:
-        raise ProjectCheckError(f"cannot read project manifest: {error}") from error
+def _read_manifest(
+    manifest_path: Path,
+    *,
+    document_override: dict[str, Any] | None = None,
+) -> tuple[Path, dict[str, Any]]:
+    if document_override is None:
+        try:
+            resolved_manifest = manifest_path.expanduser().resolve(strict=True)
+            raw = resolved_manifest.read_bytes()
+        except OSError as error:
+            raise ProjectCheckError(f"cannot read project manifest: {error}") from error
 
-    if not resolved_manifest.is_file():
-        raise ProjectCheckError("project manifest path must name a file")
-    if len(raw) > MAX_MANIFEST_BYTES:
-        raise ProjectCheckError(
-            f"project manifest exceeds the {MAX_MANIFEST_BYTES}-byte limit"
-        )
-    try:
-        document = json.loads(raw.decode("utf-8"))
-    except (UnicodeError, json.JSONDecodeError) as error:
-        raise ProjectCheckError(f"project manifest is not valid UTF-8 JSON: {error}") from error
+        if not resolved_manifest.is_file():
+            raise ProjectCheckError("project manifest path must name a file")
+        if len(raw) > MAX_MANIFEST_BYTES:
+            raise ProjectCheckError(
+                f"project manifest exceeds the {MAX_MANIFEST_BYTES}-byte limit"
+            )
+        try:
+            document = json.loads(raw.decode("utf-8"))
+        except (UnicodeError, json.JSONDecodeError) as error:
+            raise ProjectCheckError(f"project manifest is not valid UTF-8 JSON: {error}") from error
+    else:
+        try:
+            project_root = manifest_path.expanduser().resolve(strict=True)
+        except OSError as error:
+            raise ProjectCheckError(f"cannot resolve project root: {error}") from error
+        if not project_root.is_dir():
+            raise ProjectCheckError("an in-memory project manifest requires a directory root")
+        resolved_manifest = project_root / "reaper.project.json"
+        document = document_override
 
     if not isinstance(document, dict):
         raise ProjectCheckError("project manifest root must be a JSON object")
@@ -225,14 +239,16 @@ def _read_manifest(manifest_path: Path) -> tuple[Path, dict[str, Any]]:
 
 
 def check_project(
-    manifest_path: str | Path, *, include_modules: bool = False
+    manifest_path: str | Path,
+    *,
+    document_override: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Statically parse and type-check every entrypoint and its import closure.
 
     No Reaper program is executed. Imports are confined to the project root
     and the installed Reaper standard library.
     """
-    root, document = _read_manifest(Path(manifest_path))
+    root, document = _read_manifest(Path(manifest_path), document_override=document_override)
     limits = document["_resolved_limits"]
     denied_effects = set(document["_resolved_denied_effects"])
     package_stdlib = (Path(__file__).resolve().parent / "stdlib").resolve()
@@ -429,14 +445,56 @@ def check_project(
         ).encode("utf-8")
     ).hexdigest()
 
-    report = {
+    def display_path(filename: str | Path) -> tuple[str, str]:
+        resolved = Path(filename).resolve()
+        if _inside(resolved, root):
+            return resolved.relative_to(root).as_posix(), "project"
+        if _inside(resolved, package_stdlib):
+            return "reaper-stdlib/" + resolved.relative_to(package_stdlib).as_posix(), "stdlib"
+        return "external/" + resolved.name, "external"
+
+    module_report: list[dict[str, Any]] = []
+    graph_edges: set[tuple[str, str]] = set()
+    for filename, record in sorted(all_modules.items()):
+        module_path, module_kind = display_path(filename)
+        imports: list[str] = []
+        for imported in record["imports"]:
+            imported_path, _ = display_path(imported)
+            imports.append(imported_path)
+            graph_edges.add((module_path, imported_path))
+        module_report.append({
+            "path": module_path,
+            "kind": module_kind,
+            "source_sha256": record["source_sha256"],
+            "size_bytes": record["size_bytes"],
+            "local_effects": sorted(record["local_effects"]),
+            "imports": sorted(set(imports)),
+            "ok": bool(record["ok"]),
+        })
+
+    edge_report = [
+        {"from": source, "to": target}
+        for source, target in sorted(graph_edges)
+    ]
+    manifest_display = (
+        str((root / "reaper.project.json").resolve())
+        if document_override is not None
+        else str(Path(manifest_path).expanduser().resolve())
+    )
+
+    return {
         "schema": REPORT_SCHEMA,
         "project": document["_resolved_name"],
-        "manifest": str(Path(manifest_path).expanduser().resolve()),
+        "project_id": document.get("_resolved_project_id"),
+        "revision": document.get("_resolved_revision"),
+        "manifest_schema": document.get("_source_schema", MANIFEST_SCHEMA),
+        "manifest": manifest_display,
         "ok": not errors,
         "entrypoints": entry_reports,
-        "modules": graph_payload["modules"],
+        "modules": module_report,
+        "edges": edge_report,
         "module_count": module_count,
+        "project_module_count": sum(1 for item in module_report if item["kind"] == "project"),
         "total_source_bytes": total_source_bytes,
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
@@ -701,45 +759,43 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
-
     atlas = commands.add_parser(
-        "atlas", help="generate an offline visual map of a Reaper project"
+        "atlas", help="generate a self-contained visual map of a Reaper project"
     )
-    atlas.add_argument("manifest", type=Path, help="path to reaper.project.json")
-    atlas.add_argument("--format", choices=("html", "json"), default="html",
-                       help="artifact format (default: html)")
-    atlas.add_argument("--output", type=Path,
-                       help="output path; HTML defaults to reaper-atlas.html beside the manifest")
-    atlas.add_argument("--force", action="store_true",
-                       help="replace an existing output file")
-
+    atlas.add_argument(
+        "project",
+        type=Path,
+        help="project directory, project-atlas/atlas.json, reaper.project.json or Studio manifest, or .rpr source",
+    )
+    atlas.add_argument("--output", type=Path, help="HTML output path (defaults to .reaper/reports/project-atlas.html)")
+    atlas.add_argument("--json", action="store_true", help="emit the analysis report as JSON")
     args = parser.parse_args(argv)
 
-    if args.command == "loom":
-        from .project_loom import (
-            ProjectLoomError,
-            build_project_loom,
-            render_project_loom_html,
-            write_project_loom,
-        )
-
+    if args.command == "atlas":
+        from .project_atlas import ProjectAtlasError, write_project_atlas
         try:
-            atlas = build_project_loom(args.root)
-            rendered = (
-                json.dumps(atlas, ensure_ascii=False, sort_keys=True, indent=2)
-                if args.format == "json"
-                else render_project_loom_html(atlas)
-            )
-            if args.output is not None:
-                destination = write_project_loom(rendered, args.output)
-                print(f"REAPER_PROJECT_LOOM_V1:{atlas['state'].upper()}")
-                print(f"Artifact: {destination}")
+            output_path, report = write_project_atlas(args.project, args.output)
+        except (ProjectAtlasError, ProjectCheckError, OSError, UnicodeError, ValueError) as error:
+            payload = {"ok": False, "project": args.project.stem, "errors": [str(error)]}
+            if args.json:
+                print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
             else:
-                print(rendered)
-        except ProjectLoomError as error:
-            print(f"reaper project loom: {error}", file=__import__("sys").stderr)
-            return 2
-        return 0 if atlas["ok"] else 1
+                print(f"REAPER_PROJECT_ATLAS_V1:FAIL")
+                print("ERROR: " + str(error))
+            return 1
+        if args.json:
+            print(json.dumps({"atlas": str(output_path), "report": report}, ensure_ascii=False, sort_keys=True))
+        else:
+            static_check = bool(report.get("static_check", True))
+            state = ("PASS" if report["ok"] else "FAIL") if static_check else "INDEXED"
+            print(f"Project Atlas: {output_path}")
+            if static_check:
+                print(f"{report.get('project', args.project.stem)} · {report.get('module_count', 0)} module(s) · {len(report.get('entrypoints', []))} entrypoint(s)")
+            else:
+                architecture = report.get("architecture") or {}
+                print(f"{report.get('project', args.project.stem)} · {len(architecture.get('modules', []))} architecture component(s) · {len(architecture.get('flow', []))} pipeline stage(s)")
+            print(f"REAPER_PROJECT_ATLAS_V1:{state}")
+        return 0 if report["ok"] else 1
 
     try:
         report = check_project(args.manifest)

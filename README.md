@@ -13,7 +13,15 @@
 > Reaper Studio interface preview; desktop distribution assets are tracked separately in GitHub Releases.
 ## Repository map
 
-> **Design system:** [Shared IVHS design system](design-system/README.md) · [Color](design-system/IVHS_COLOR_SYSTEM_V1.md) · [Typography](design-system/TYPOGRAPHY_SYSTEM_V1.md)
+Generate a local map for a real `.rpr` project, including its resolved imports and static checks:
+
+```sh
+python -m reaper project atlas path/to/project
+```
+
+Reaper Studio exposes the same action through **File → Project Atlas…** and the **Atlas** toolbar command.
+
+## Overview
 
 
 **Reaper Nexus** assembles a non-executing workspace snapshot: source hashes, the resolved `.rpr` import graph, static diagnostics, and an offline HTML dashboard. It uses the existing project manifests and compiler/module services rather than introducing a second project format or parser.
