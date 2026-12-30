@@ -18,6 +18,8 @@ on:
       - "tests/test_cfg_dominance.c"
       - "CMakeLists.txt"
       - "selfhost/compiler_pipeline.rpr"
+      - "selfhost/bootstrap_runtime_smoke.rpr"
+      - "selfhost/bootstrap_smoke_helper.rpr"
       - "selfhost/compiler_authority.rpr"
       - "selfhost/compiler_authority_tests.rpr"
       - "selfhost/runtime_core.rpr"
@@ -94,6 +96,8 @@ on:
       - "selfhost/bootstrap_subset_v1.rpr"
       - "selfhost/bootstrap_subset_v1_tests.rpr"
       - "selfhost/compiler_pipeline.rpr"
+      - "selfhost/bootstrap_runtime_smoke.rpr"
+      - "selfhost/bootstrap_smoke_helper.rpr"
       - "selfhost/runtime_core.rpr"
       - "selfhost/vm_core.rpr"
       - "selfhost/native_backend_core.rpr"
@@ -189,6 +193,11 @@ jobs:
         run: python -m unittest discover -s tests -p test_bootstrap_stage0.py -v
       - name: Execute Reaper-authored CFG and C17 compiler conformance
         run: python -m reaper selfhost/compiler_pipeline.rpr
+      - name: Smoke-test reference functions, loops, lists, imports and output
+        run: |
+          python -m reaper selfhost/bootstrap_runtime_smoke.rpr > bootstrap-runtime-smoke.txt
+          grep -qx "12" bootstrap-runtime-smoke.txt
+          grep -qx "REAPER_BOOTSTRAP_RUNTIME_SMOKE:PASS" bootstrap-runtime-smoke.txt
       - name: Verify Reaper-owned compiler authority contract
         run: python -m reaper selfhost/compiler_authority_tests.rpr
       - name: Exercise the public self-host compiler CLI end to end
