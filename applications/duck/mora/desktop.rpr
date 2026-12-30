@@ -59,7 +59,7 @@ make kaskad_event := web["event"]("click", "open_kaskad")
 make notification_event := web["event"]("click", "open_notifications")
 
 make brand := web["node"]("heading", "duck-brand",
-    [["text", "DUCK"], ["accessible_name", "DAK operating system"]],
+    [["text", "DAK"], ["accessible_name", "DAK operating system"]],
     title_style[1], [], [])
 make workspace_title := web["node"]("heading", "workspace-title",
     [["text", "Mora Desktop"], ["accessible_name", "Mora desktop workspace"]],
