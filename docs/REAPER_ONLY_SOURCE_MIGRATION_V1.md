@@ -1,9 +1,9 @@
 # Reaper-only source migration standard v1
 
 **Status:** approved migration target; repository conversion is not complete.  
-**Effective snapshot:** 2026-12-11.  
+**Effective snapshot:** 2026-12-30 (repository-scope refresh; the historical source inventory below remains the 2026-12-11 snapshot).  
 **Canonical language:** Reaper, `.rpr`.  
-**Repository scope:** all nine connected Ivan-VHS repositories.  
+**Repository scope:** all 12 repositories visible to the connected GitHub account on 2026-12-30.  
 **Machine-readable policy:** `language/ecosystem-reaper-only-policy.v1.json`.  
 **Evidence schema:** `schemas/reaper-only-migration-evidence.v1.schema.json`.
 
@@ -38,7 +38,7 @@ Generated machine code is an output, not a second source language. Hand-authored
 
 ## 3. Baseline inventory
 
-The nine main-branch snapshots contain **4,275 tracked code/DSL files** in the recognized source extensions: **1,094 Reaper-profile source files** and **3,181 legacy-language files**. These figures are a migration baseline, not a claim that every file is executable product code.
+The historical nine-repository main-branch snapshots from 2026-12-11 contain **4,275 tracked code/DSL files** in the recognized source extensions: **1,094 Reaper-profile source files** and **3,181 legacy-language files**. These figures are retained as a historical migration baseline; they are not counts for the expanded 12-repository scope and are not a claim that every file is executable product code.
 
 Each repository has a path-level inventory at `.migration/reaper-only-source-inventory.v1.json`. It records the source path, blob SHA, byte size, detected language, role and initial migration state. The snapshot tree SHA is pinned in each inventory. The inventory is intentionally conservative: third-party/generated ownership is not inferred, and embedded scripts inside declarative files require a separate review.
 
@@ -54,6 +54,15 @@ Each repository has a path-level inventory at `.migration/reaper-only-source-inv
 | MEMENTO | 43 | 9 | 34 |
 | SAM | 67 | 18 | 49 |
 | **Total** | **4,275** | **1,094** | **3,181** |
+
+
+### 3.1 Expanded repository scope — 2026-12-30
+
+The current connected scope is 12 repositories: Reaper, Pytyliki, DAK, VentuSample, OPlague, Kaskad, Kungen, Potreby, DIND, Noi, SAM and Builder-UPT. The older inventory table immediately above remains the nine-repository snapshot from 2026-12-11; the five added product repositories have not been silently folded into those historical counts.
+
+Each consumer repository has a pinned full-Reaper integration branch named `integration/reaper-toolchain-2026-12-30`. SHA-1-compatible repositories attach Reaper as a gitlink at `ecosystem/Reaper`; SHA-256 object-format repositories check out the same complete upstream commit into that path in CI. Details and per-repository boundaries are specified in [Reaper ecosystem embedding v1](REAPER_ECOSYSTEM_EMBEDDING_V1.md).
+
+This is a toolchain attachment and conformance baseline, not a completed source migration. The full repository-owned executable code inventory and the per-component migration receipts still have to be reconciled across the expanded scope.
 
 ## 4. Required Reaper toolchain foundation
 
