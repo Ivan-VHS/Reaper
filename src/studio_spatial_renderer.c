@@ -253,8 +253,8 @@ static size_t build_scene(const ReaperStudioSpatialRenderer *renderer,
     const float margin = fmaxf(5.0f, width * 0.008f);
     const float top = fmaxf(18.0f, height * 0.064f);
     const float bottom = height - fmaxf(12.0f, height * 0.035f);
-    const float tree_width = fminf(width * 0.14f, 200.0f);
-    const float inspector_width = fminf(width * 0.14f, 200.0f);
+    const float tree_width = frame->show_project_tree ? fminf(width * 0.145f, 116.0f) : 0.0f;
+    const float inspector_width = frame->show_inspector ? fminf(width * 0.14f, 112.0f) : 0.0f;
     const float center_left = tree_width + margin + 2.0f;
     const float center_right = width - inspector_width - margin - 2.0f;
     const float center_width = fmaxf(64.0f, center_right - center_left);
@@ -281,9 +281,11 @@ static size_t build_scene(const ReaperStudioSpatialRenderer *renderer,
     surface_set(&surfaces[count++], margin, 3.0f, width - 2.0f * margin,
                 fmaxf(13.0f, top - 7.0f), 9.0f, 8.0f, 9.0f, 2.2f,
                 0.82f, 0.98f, &graphite);
-    surface_set(&surfaces[count++], margin + px * 0.45f, top + py * 0.35f,
-                tree_width, bottom - top, 10.0f, 5.0f, 10.0f, 2.2f,
-                0.74f, 0.94f, &glass);
+    if (frame->show_project_tree) {
+        surface_set(&surfaces[count++], margin + px * 0.45f, top + py * 0.35f,
+                    tree_width, bottom - top, 10.0f, 5.0f, 10.0f, 2.2f,
+                    0.74f, 0.94f, &glass);
+    }
     surface_set(&surfaces[count++], center_left + px * 0.70f, top + py * 0.55f,
                 center_width, editor_height, 12.0f, 6.0f, 10.0f, 2.5f,
                 0.84f, 0.96f, &graphite);
@@ -291,9 +293,11 @@ static size_t build_scene(const ReaperStudioSpatialRenderer *renderer,
                 top + editor_height + 5.0f + py * 0.65f,
                 center_width, output_height, 11.0f, 7.0f, 9.0f, 2.0f,
                 0.95f, 0.96f, &glass);
-    surface_set(&surfaces[count++], width - inspector_width - margin + px,
-                top + py * 0.4f, inspector_width, bottom - top,
-                10.0f, 4.0f, 10.0f, 2.0f, 0.70f, 0.94f, &graphite);
+    if (frame->show_inspector) {
+        surface_set(&surfaces[count++], width - inspector_width - margin + px,
+                    top + py * 0.4f, inspector_width, bottom - top,
+                    10.0f, 4.0f, 10.0f, 2.0f, 0.70f, 0.94f, &graphite);
+    }
     surface_set(&surfaces[count++], margin, height - fmaxf(12.0f, height * 0.035f),
                 width - 2.0f * margin, fmaxf(8.0f, height * 0.03f),
                 7.0f, 9.0f, 6.0f, 1.4f, 0.42f, 0.94f, &shell);
@@ -588,7 +592,9 @@ ReaperStudioSpatialRenderResult reaper_studio_spatial_renderer_render(
         !finite_range(frame->pointer_x, 0.0, 1.0) ||
         !finite_range(frame->pointer_y, 0.0, 1.0) ||
         (frame->window_focused != 0 && frame->window_focused != 1) ||
-        (frame->reduced_motion != 0 && frame->reduced_motion != 1)) {
+        (frame->reduced_motion != 0 && frame->reduced_motion != 1) ||
+        (frame->show_project_tree != 0 && frame->show_project_tree != 1) ||
+        (frame->show_inspector != 0 && frame->show_inspector != 1)) {
         return REAPER_STUDIO_SPATIAL_RENDER_INVALID_ARGUMENT;
     }
     update_hover_dynamics(renderer, frame);
