@@ -14,16 +14,17 @@ The first conformance slice covers two caller-owned resources:
    not allocate from the host heap. Secure teardown is available through
    reaper_arena_destroy_secure; it wipes the used range but does not return
    caller-owned pages to the OS.
-2. The bootstrap drawing path is backed by ReaperGraphicsRenderer in
-   include/reaper/graphics_renderer.h and src/graphics_renderer.c. The
-   renderer receives a caller-owned pixel surface and scratch buffers,
-   performs CPU rasterization, and does not acquire a window, file, font,
-   GPU, or host service implicitly.
+2. The reusable ReaperGraphicsBootstrap API in
+   include/reaper/graphics_bootstrap.h and src/graphics_bootstrap.c allocates
+   the renderer's surface and scratch buffers from the supplied ReaperArena,
+   initializes ReaperGraphicsRenderer, and clears the surface. It performs
+   no host-heap allocation and rolls back partial allocation on failure.
 
 The integration test allocates the surface and renderer scratch from one
 ReaperArena, renders a deterministic rectangle, checks the resulting pixels,
 verifies that rendering did not advance the arena, rejects malformed geometry,
-and securely resets the arena.
+and securely releases the bootstrap allocation. Teardown is LIFO and refuses
+   to rewind the arena while later allocations are still live.
 
 ## API-family mapping and maturity
 
