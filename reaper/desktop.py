@@ -41,7 +41,7 @@ from reaper.ui_theme import apply_theme, apply_ui_theme, apply_studio_surface, f
 from reaper.ui_materials import HardwareButton
 from reaper.studio_visual import studio_layout_for_viewport, studio_palette_for
 
-APP_TITLE = "Reaper Studio 2027 · Ivan-VHS"
+APP_TITLE = "Clo Reaper Studio 2027 · Ivan-VHS"
 EDITOR_FONT_MIN = 10
 EDITOR_FONT_MAX = 22
 
