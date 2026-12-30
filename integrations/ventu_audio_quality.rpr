@@ -175,15 +175,15 @@ export craft export_quality_decision(report, target_lufs, ceiling_dbtp) {
     }
     when report[2] < target_lufs - 1.5 or report[2] > target_lufs + 1.5 {
         change loudness_risk := true
-        when status != "REJECT" { change status := "REVIEW" }
+        when status != "REJECT" { change status := "REJECT" }
     }
     when report[3] < -0.25 {
         change phase_risk := true
-        when status != "REJECT" { change status := "REVIEW" }
+        when status != "REJECT" { change status := "REJECT" }
     }
     when report[4] > 0.001 {
         change dc_risk := true
-        when status != "REJECT" { change status := "REVIEW" }
+        when status != "REJECT" { change status := "REJECT" }
     }
 
     yield [
