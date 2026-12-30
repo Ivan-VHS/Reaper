@@ -464,9 +464,17 @@ public static class SpitApiRadar
         var ns = string.Join(".", type.Ancestors().OfType<BaseNamespaceDeclarationSyntax>()
             .Reverse().Select(item => item.Name.ToString()));
         var types = type.Ancestors().OfType<BaseTypeDeclarationSyntax>().Reverse().Append(type)
-            .Select(item => item.Identifier.ValueText);
+            .Select(TypeIdentityName);
         var name = string.Join(".", types);
         return string.IsNullOrEmpty(ns) ? name : ns + "." + name;
+    }
+
+    private static string TypeIdentityName(BaseTypeDeclarationSyntax type)
+    {
+        var name = type.Identifier.ValueText;
+        if (type is TypeDeclarationSyntax declaration && declaration.TypeParameterList is { Parameters.Count: > 0 } parameters)
+            name += "_g" + parameters.Parameters.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return name;
     }
 
     private static bool Visible(SyntaxTokenList modifiers, bool isInterface) =>
@@ -492,12 +500,17 @@ public static class SpitApiRadar
         IDictionary<string, SpitApiMember> members, List<SpitApiDiagnostic> diagnostics,
         ref bool complete, SpitApiMember member)
     {
-        if (!members.TryAdd(member.Id, member))
+        if (members.TryGetValue(member.Id, out var existing))
         {
+            if (string.Equals(existing.Signature, member.Signature, StringComparison.Ordinal) &&
+                string.Equals(existing.Kind, member.Kind, StringComparison.Ordinal))
+                return;
             diagnostics.Add(new SpitApiDiagnostic("SPIT-API-E1002",
-                "Duplicate public API identity: " + member.Id, member.SourcePath, member.Line));
+                "Conflicting declarations share public API identity: " + member.Id, member.SourcePath, member.Line));
             complete = false;
+            return;
         }
+        members.Add(member.Id, member);
     }
 
     private static string Relative(string root, string path) =>
