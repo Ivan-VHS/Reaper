@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import json
-import math
-import struct
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -115,9 +113,11 @@ def count_trailing_zeros(value: int, *, width: int = 64) -> int:
 
 
 def byte_swap(value: int, *, byte_count: int) -> int:
+    if isinstance(byte_count, bool) or not isinstance(byte_count, int) or not 1 <= byte_count <= 8:
+        raise FundamentalAtomError("byte_count must be an integer in 1..8")
     mask = _width_mask(byte_count * 8)
-    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= byte_count <= 8 or not 0 <= value <= mask:
-        raise FundamentalAtomError("byte_count must be 1..8 and value must fit that width")
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= mask:
+        raise FundamentalAtomError("value must fit the selected byte width")
     return int.from_bytes(value.to_bytes(byte_count, "big"), "little")
 
 
