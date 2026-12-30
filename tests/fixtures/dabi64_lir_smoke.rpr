@@ -16,6 +16,13 @@ make kept := mapped :: keep(bigger_than_two)
 make total := kept :: fold(0, add)
 emit total
 emit kept == [4, 6, 8, 10]
+emit text(kept)
+emit first(kept)
+emit sum(kept)
+emit size(rest([]))
+emit size(push(kept, 12))
+emit size(concat(kept, [12]))
+emit size(extend(kept, [12]))
 
 make labels := ["red", "blue"]
 each label in labels {
