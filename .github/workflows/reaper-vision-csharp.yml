@@ -83,6 +83,29 @@ jobs:
       - name: Inspect the C# workspace through the public CLI
         run: dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- doctor polyglot/csharp
 
+
+  spit-packaging:
+    name: Pack and install the NuGet library and global tool
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Pack the library and global tool
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/spit-feed"
+          dotnet pack polyglot/csharp/spit/Reaper.SPIT.csproj --configuration Release --output "$RUNNER_TEMP/spit-feed"
+          dotnet pack polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj --configuration Release --output "$RUNNER_TEMP/spit-feed"
+      - name: Install the tool from the local package feed
+        run: dotnet tool install --global Reaper.SPIT.Tool --version 0.1.0 --add-source "$RUNNER_TEMP/spit-feed" --ignore-failed-sources
+      - name: Verify the installed command
+        run: spit --help
+      - name: Run the installed command against the C# workspace
+        run: spit doctor polyglot/csharp
+
   native-managed-abi:
     name: C17 ABI conformance consumed by C#
     runs-on: ubuntu-24.04
