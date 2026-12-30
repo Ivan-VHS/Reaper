@@ -346,6 +346,11 @@ ReaperDabiStatus reaper_dabi_lower_lir(
     if (!reaper_lir_verify(module, &lir_error))
         return lir_fail(error, (uint64_t)lir_error.node_index, 0U,
             REAPER_DABI_INVALID_ARGUMENT, lir_error.message);
+    if (module->function_count == 0U || module->functions == NULL ||
+        module->functions[0].name == NULL ||
+        strcmp(module->functions[0].name, "dak_main") != 0)
+        return lir_fail(error, 0U, 0U, REAPER_DABI_INVALID_ARGUMENT,
+            "verified LIR module must place dak_main at entry function index zero");
     for (size_t i = 0U; i < module->instruction_count; ++i) {
         const char *text = module->instructions[i].text;
         if (text != NULL) {
@@ -1853,6 +1858,11 @@ ReaperDabiStatus reaper_dabi_lir_program_verify(
         return lir_fail(error, 0U, 0U, REAPER_DABI_RANGE_ERROR,
                         "DABI64 LIR module exceeds configured limits");
 
+    if (program->functions[program->entry_function].name == NULL ||
+        strcmp(program->functions[program->entry_function].name, "dak_main") != 0)
+        return lir_fail(error, 0U, program->entry_function,
+            REAPER_DABI_INVALID_ARGUMENT, "DABI64 entry function must be dak_main");
+
     uint64_t expected_first = 0U;
     for (uint64_t f = 0U; f < program->function_count; ++f) {
         const ReaperDabiLirFunction *function = &program->functions[f];
@@ -1916,7 +1926,8 @@ ReaperDabiStatus reaper_dabi_lir_program_verify(
                         REAPER_DABI_UNSUPPORTED, "DABI64 constant type is not implemented");
                 break;
             case REAPER_DABI_LIR_FUNCTION_REF:
-                if (instruction->function_id >= program->function_count)
+                if (instruction->builtin_id != REAPER_DABI_LIR_BUILTIN_INVALID ||
+                    instruction->function_id >= program->function_count)
                     return lir_fail(error, pc, (uint32_t)f,
                         REAPER_DABI_RANGE_ERROR, "DABI64 function reference is outside the function table");
                 break;
