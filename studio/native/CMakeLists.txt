@@ -49,11 +49,12 @@ if(REAPER_BUILD_TESTS)
             -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
         )
     endif()
-    add_test(NAME native-studio-spatial-renderer COMMAND reaper-studio-spatial-renderer-tests)
+    add_test(NAME native-studio-spatial-renderer COMMAND reaper-studio-spatial-renderer-tests "${PROJECT_SOURCE_DIR}/studio/spatial_shell_scene_v1.rpr")
 endif()
 
 if(WIN32)
     add_executable(reaper-studio-native WIN32 win32_main.c)
+    target_sources(reaper-studio-native PRIVATE spatial_shell_resources.rc)
     target_link_libraries(reaper-studio-native PRIVATE
         reaper_studio_native
         comctl32
