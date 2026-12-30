@@ -55,6 +55,8 @@ int main(int argc, char **argv) {
     expect(module.handle == NULL, "failed load must not leave a module handle");
     expect(!reaper_native_module_open(&module, "relative-module.dll", digest,
         error, sizeof error), "relative module paths must be rejected");
+    expect(!reaper_native_module_open(&module, "x", digest,
+        error, sizeof error), "short module paths must be rejected safely");
 
     expect(reaper_native_module_open(&module, module_path,
         digest, error, sizeof error), "pinned module should load");
