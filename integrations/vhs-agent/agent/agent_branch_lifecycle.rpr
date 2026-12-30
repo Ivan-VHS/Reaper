@@ -9,5 +9,5 @@ craft vhs_agent_agent_branch_guards() {
 
 
 craft vhs_agent_legacy_branch_aliases() {
-    yield ["chatgpt/agent/*", "feat/chatgpt-github-bridge-v1"]
+    yield ["vhs_agent/agent/*", "feat/vhs-agent-github-bridge-v1"]
 }
