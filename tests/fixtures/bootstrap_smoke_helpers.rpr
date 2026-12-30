@@ -1,0 +1,4 @@
+# Imported test module used by tests/bootstrap_smoke.rpr.
+export craft double(value) {
+    yield value * 2
+}
