@@ -181,6 +181,8 @@ static ReaperDabiStatus lower_one_instruction(
     const ReaperLirInstruction *instruction =
         &source->instructions[source_instruction_id];
     memset(output, 0, sizeof *output);
+    output->function_id = UINT32_MAX;
+    output->builtin_id = REAPER_DABI_LIR_BUILTIN_INVALID;
     output->destination = instruction->destination;
     output->left = instruction->left;
     output->right = instruction->right;
@@ -917,14 +919,10 @@ static ReaperDabiStatus builtin_call(
             ReaperDabiValue item = reaper_dabi_i64(current);
             status = reaper_dabi_array_push(runtime, result, &item);
             if (status != REAPER_DABI_OK) break;
-            if (step > 0 && current > INT64_MAX - step) {
-                status = REAPER_DABI_RANGE_ERROR;
+            if (step > 0 && current > INT64_MAX - step)
                 break;
-            }
-            if (step < 0 && current < INT64_MIN - step) {
-                status = REAPER_DABI_RANGE_ERROR;
+            if (step < 0 && current < INT64_MIN - step)
                 break;
-            }
             current += step;
         }
         if (status != REAPER_DABI_OK) reaper_dabi_value_drop(runtime, result);
@@ -1553,6 +1551,39 @@ cleanup:
     return status;
 }
 
+static int builtin_arity(
+    uint32_t builtin_id,
+    uint64_t *minimum,
+    uint64_t *maximum
+) {
+    if (minimum == NULL || maximum == NULL) return 0;
+    switch (builtin_id) {
+    case REAPER_DABI_LIR_BUILTIN_RANGE:
+        *minimum = 1U; *maximum = 3U; return 1;
+    case REAPER_DABI_LIR_BUILTIN_SIZE:
+    case REAPER_DABI_LIR_BUILTIN_LEN:
+    case REAPER_DABI_LIR_BUILTIN_TEXT:
+    case REAPER_DABI_LIR_BUILTIN_TO_STR:
+    case REAPER_DABI_LIR_BUILTIN_FIRST:
+    case REAPER_DABI_LIR_BUILTIN_REST:
+    case REAPER_DABI_LIR_BUILTIN_SUM:
+        *minimum = 1U; *maximum = 1U; return 1;
+    case REAPER_DABI_LIR_BUILTIN_PUSH:
+    case REAPER_DABI_LIR_BUILTIN_EXTEND:
+    case REAPER_DABI_LIR_BUILTIN_MAP:
+    case REAPER_DABI_LIR_BUILTIN_KEEP:
+    case REAPER_DABI_LIR_BUILTIN_FILTER:
+        *minimum = 2U; *maximum = 2U; return 1;
+    case REAPER_DABI_LIR_BUILTIN_CONCAT:
+        *minimum = 0U; *maximum = REAPER_DABI_LIR_MAX_ARGUMENTS; return 1;
+    case REAPER_DABI_LIR_BUILTIN_FOLD:
+    case REAPER_DABI_LIR_BUILTIN_REDUCE:
+        *minimum = 3U; *maximum = 3U; return 1;
+    default:
+        return 0;
+    }
+}
+
 ReaperDabiStatus reaper_dabi_lir_program_verify(
     const ReaperDabiLirProgram *program,
     ReaperDabiLirError *error
@@ -1589,7 +1620,8 @@ ReaperDabiStatus reaper_dabi_lir_program_verify(
             function->vreg_count > REAPER_DABI_PROGRAM_MAX_SLOTS ||
             function->local_count > REAPER_DABI_PROGRAM_MAX_SLOTS ||
             function->vreg_count > UINT64_MAX - function->local_count ||
-            function->vreg_count + function->local_count == 0U ||
+            function->vreg_count + function->local_count >
+                REAPER_DABI_PROGRAM_MAX_SLOTS ||
             (function->parameter_count != 0U &&
              (function->parameter_offset > program->parameter_count ||
               function->parameter_count >
@@ -1645,7 +1677,8 @@ ReaperDabiStatus reaper_dabi_lir_program_verify(
                         REAPER_DABI_RANGE_ERROR, "DABI64 function reference is outside the function table");
                 break;
             case REAPER_DABI_LIR_BUILTIN_REF:
-                if (instruction->builtin_id == REAPER_DABI_LIR_BUILTIN_INVALID ||
+                if (instruction->function_id != UINT32_MAX ||
+                    instruction->builtin_id == REAPER_DABI_LIR_BUILTIN_INVALID ||
                     instruction->builtin_id > REAPER_DABI_LIR_BUILTIN_REDUCE)
                     return lir_fail(error, pc, (uint32_t)f,
                         REAPER_DABI_UNSUPPORTED, "DABI64 built-in reference is unknown");
@@ -1678,7 +1711,7 @@ ReaperDabiStatus reaper_dabi_lir_program_verify(
             case REAPER_DABI_LIR_INDEX:
                 if (instruction->left >= function->vreg_count ||
                     instruction->right >= function->vreg_count ||
-                    instruction->text == NULL && instruction->opcode == REAPER_DABI_LIR_BINARY)
+                    (instruction->text == NULL && instruction->opcode == REAPER_DABI_LIR_BINARY))
                     return lir_fail(error, pc, (uint32_t)f,
                         REAPER_DABI_RANGE_ERROR, "DABI64 binary operands are invalid");
                 break;
@@ -1698,14 +1731,22 @@ ReaperDabiStatus reaper_dabi_lir_program_verify(
                         REAPER_DABI_RANGE_ERROR, "DABI64 call argument vector is invalid");
                 if (instruction->function_id != UINT32_MAX) {
                     if (instruction->function_id >= program->function_count ||
+                        instruction->builtin_id != REAPER_DABI_LIR_BUILTIN_INVALID ||
                         program->functions[instruction->function_id].parameter_count !=
                             instruction->operand_count)
                         return lir_fail(error, pc, (uint32_t)f,
                             REAPER_DABI_ARITY_ERROR, "DABI64 direct call target or arity is invalid");
-                } else if (instruction->builtin_id == REAPER_DABI_LIR_BUILTIN_INVALID ||
-                           instruction->builtin_id > REAPER_DABI_LIR_BUILTIN_REDUCE) {
-                    return lir_fail(error, pc, (uint32_t)f,
-                        REAPER_DABI_UNSUPPORTED, "DABI64 call target is invalid");
+                } else {
+                    uint64_t minimum = 0U;
+                    uint64_t maximum = 0U;
+                    if (!builtin_arity(instruction->builtin_id,
+                            &minimum, &maximum))
+                        return lir_fail(error, pc, (uint32_t)f,
+                            REAPER_DABI_UNSUPPORTED, "DABI64 call target is invalid");
+                    if (instruction->operand_count < minimum ||
+                        instruction->operand_count > maximum)
+                        return lir_fail(error, pc, (uint32_t)f,
+                            REAPER_DABI_ARITY_ERROR, "DABI64 built-in argument count is invalid");
                 }
                 break;
             case REAPER_DABI_LIR_JUMP:
