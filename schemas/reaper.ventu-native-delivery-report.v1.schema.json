@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/reaper.ventu-native-delivery-report.v1.schema.json",
+  "title": "Reaper Ventu native delivery decision envelope v1",
+  "type": "array",
+  "minItems": 16,
+  "maxItems": 16,
+  "prefixItems": [
+    { "const": "reaper.ventu-native-delivery-report.v1" },
+    { "const": 1 },
+    { "enum": ["PASS", "HOLD", "FAIL"] },
+    { "type": "integer", "minimum": 0, "maximum": 4096 },
+    { "type": "integer", "minimum": 0, "maximum": 256 },
+    { "type": "integer", "minimum": 0, "maximum": 256 },
+    { "type": "boolean" },
+    { "type": "boolean" },
+    { "type": "boolean" },
+    { "type": "boolean" },
+    { "type": "boolean" },
+    { "type": "boolean" },
+    { "type": "boolean" },
+    { "type": "boolean" },
+    { "type": "boolean" },
+    { "type": "boolean" }
+  ],
+  "items": false,
+  "description": "Fields: schema, version, status, assets_checked, error_count, hold_count, readback, manifest hash, all asset hashes, qualified true peak, format/metadata, kind-specific structure, rights/destination, human review, receipt persisted, receipt readback/validation."
+}
