@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .errors import ReaperError
+from .effects import CALLBACK_ARGUMENTS
 from .parser import Node, parse
 from .fixed_width import fixed_integer_fits, is_fixed_integer_type
 from .source_profile import localize_type_message, span_for_node
