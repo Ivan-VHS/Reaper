@@ -81,6 +81,19 @@ static void test_unsupported_source_fails_closed(void) {
     assert(image.data == NULL && image.size == 0u);
 }
 
+static void test_malformed_source_fails_closed(void) {
+    ReaperElf64Buffer image = {0};
+    ReaperNativeExpressionError error = {0};
+    const ReaperNativeExpressionStatus status =
+        reaper_native_compile_expression_elf64(
+            "20 @ 2", "malformed.rpr", &image, NULL, &error
+        );
+    assert(status == REAPER_NATIVE_EXPRESSION_LEXER_ERROR ||
+           status == REAPER_NATIVE_EXPRESSION_PARSER_ERROR);
+    assert(error.message[0] != '\\0');
+    assert(image.data == NULL && image.size == 0u);
+}
+
 int main(void) {
     test_source_to_executable_images();
     test_unsupported_source_fails_closed();
