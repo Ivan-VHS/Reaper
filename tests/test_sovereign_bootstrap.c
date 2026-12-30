@@ -44,12 +44,14 @@ static void test_arena_backed_renderer(void) {
         EDGE_CAPACITY) == REAPER_GRAPHICS_BOOTSTRAP_OK);
 
     pixels = bootstrap.renderer.surface.pixels;
-    used_before_render = stats.used = arena.used;
+    assert(reaper_arena_get_stats(&arena, &stats) == REAPER_MEMORY_OK);
+    used_before_render = stats.used;
     paint.kind = REAPER_GRAPHICS_PAINT_SOLID;
     paint.color = red;
 
     assert(reaper_graphics_fill_rect(&bootstrap.renderer, rectangle, &paint));
-    assert(arena.used == used_before_render);
+    assert(reaper_arena_get_stats(&arena, &stats) == REAPER_MEMORY_OK);
+    assert(stats.used == used_before_render);
     assert(pixel_channel(pixels, 8u, 8u, 0u) == 255u);
     assert(pixel_channel(pixels, 8u, 8u, 3u) == 255u);
     assert(pixel_channel(pixels, 1u, 1u, 3u) == 0u);
