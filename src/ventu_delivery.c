@@ -620,6 +620,8 @@ bool reaper_ventu_build_policy_evidence(
     ReaperVentuPolicyEvidence *evidence)
 {
     size_t index;
+    ReaperVentuPackReport verified_report;
+    bool report_matches = true;
     bool wav_readback = true;
     bool file_hashes = true;
     bool true_peak = true;
@@ -634,13 +636,31 @@ bool reaper_ventu_build_policy_evidence(
 
     if (!valid_profile(profile) || pack == NULL || report == NULL ||
         pack->assets == NULL || pack->asset_count == 0u ||
-        pack->asset_count > REAPER_VENTU_MAX_PACK_ASSETS) {
+        pack->asset_count > REAPER_VENTU_MAX_PACK_ASSETS ||
+        !reaper_ventu_validate_pack(profile, pack, &verified_report)) {
         return false;
     }
 
-    evidence->assets_checked = report->assets_checked;
-    evidence->error_count = report->error_count;
-    evidence->hold_count = report->hold_count;
+    report_matches =
+        report->result == verified_report.result &&
+        report->issue_count == verified_report.issue_count &&
+        report->error_count == verified_report.error_count &&
+        report->hold_count == verified_report.hold_count &&
+        report->assets_checked == verified_report.assets_checked &&
+        report->assets_passed == verified_report.assets_passed;
+    if (report_matches) {
+        for (index = 0u; index < verified_report.issue_count; ++index) {
+            if (report->issues[index].code != verified_report.issues[index].code ||
+                report->issues[index].asset_index != verified_report.issues[index].asset_index) {
+                report_matches = false;
+                break;
+            }
+        }
+    }
+
+    evidence->assets_checked = verified_report.assets_checked;
+    evidence->error_count = verified_report.error_count;
+    evidence->hold_count = verified_report.hold_count;
 
     evidence->wav_readback_complete = pack->manifest_reopened;
     evidence->manifest_sha256_valid =
@@ -671,8 +691,7 @@ bool reaper_ventu_build_policy_evidence(
         asset_peak_valid =
             reaper_ventu_qualify_true_peak(&asset->true_peak_attestation) &&
             asset->true_peak_attestation.source_sample_rate_hz == asset->sample_rate_hz &&
-            isfinite(asset->true_peak_dbtp) &&
-            asset->true_peak_dbtp <= profile->maximum_true_peak_dbtp;
+            isfinite(asset->true_peak_dbtp);
         if (!asset_peak_valid) true_peak = false;
 
         asset_format_valid =
@@ -743,16 +762,18 @@ bool reaper_ventu_build_policy_evidence(
     evidence->rights_and_destination_valid = rights;
     evidence->human_review_complete = evidence->human_review_complete && human_review;
 
-    if (report->result == REAPER_VENTU_RESULT_FAIL || report->error_count > 0u ||
-        report->assets_checked != pack->asset_count ||
+    if (!report_matches ||
+        verified_report.result == REAPER_VENTU_RESULT_FAIL ||
+        verified_report.error_count > 0u ||
+        verified_report.assets_checked != pack->asset_count ||
         !evidence->manifest_sha256_valid ||
         !evidence->all_asset_sha256_valid ||
         !evidence->format_and_metadata_match ||
         !evidence->kind_specific_structure_valid ||
         !evidence->rights_and_destination_valid) {
         evidence->result = REAPER_VENTU_RESULT_FAIL;
-    } else if (report->result == REAPER_VENTU_RESULT_HOLD ||
-               report->hold_count > 0u ||
+    } else if (verified_report.result == REAPER_VENTU_RESULT_HOLD ||
+               verified_report.hold_count > 0u ||
                !evidence->wav_readback_complete ||
                !evidence->all_true_peak_qualified ||
                !evidence->human_review_complete ||
