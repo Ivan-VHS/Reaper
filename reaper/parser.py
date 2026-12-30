@@ -141,6 +141,10 @@ class Parser:
         *,
         source_buffer: Any | None = None,
     ) -> None:
+        if not tokens or tokens[-1].kind != "EOF":
+            raise ParseError(f"{filename}: parser requires a token stream ending in EOF")
+        if any(token.kind == "EOF" for token in tokens[:-1]):
+            raise ParseError(f"{filename}: EOF may only appear as the final token")
         self.tokens = tokens
         self.filename = filename
         self.grammar_id = tokens[0].grammar_id if tokens else "reaper-core-v1"
@@ -406,8 +410,6 @@ class Parser:
             return Node("continue", token)
         if self._match("WHEN"):
             return self._when(self._previous())
-        if self._match("MATCH"):
-            return self._match_statement(self._previous())
         if self._match("EACH"):
             return self._each(self._previous())
         if self._match("LOOP"):
@@ -503,6 +505,8 @@ class Parser:
                         if not self._match(","):
                             break
                         self._skip_newlines()
+                        if self._check(")"):
+                            break
                 self._consume(")", "expected ')' after variant pattern")
                 return ("variant", name, tuple(items))
             return ("bind", name)
@@ -516,6 +520,8 @@ class Parser:
                     if not self._match(","):
                         break
                     self._skip_newlines()
+                    if self._check("]"):
+                        break
             self._consume("]", "expected ']' after list pattern")
             return ("list", tuple(items))
         if self._match("{"):
@@ -532,6 +538,8 @@ class Parser:
                     if not self._match(","):
                         break
                     self._skip_newlines()
+                    if self._check("}"):
+                        break
             self._consume("}", "expected '}' after map pattern")
             return ("map", tuple(items))
         raise self._error(self._peek(), "expected a literal, binding, list, map or variant pattern")
