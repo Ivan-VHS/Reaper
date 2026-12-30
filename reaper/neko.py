@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import os
 import re
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -198,10 +199,45 @@ def compose_files(
                 pass
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the unified NEKO CLI, including container and profile commands."""
-    from .neko_runtime import main as runtime_main
-    return runtime_main(argv)
-
+    parser = argparse.ArgumentParser(
+        prog="reaper-neko",
+        description="NEKO — join any two files and compose their two-letter extension codes.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    extension_parser = commands.add_parser("extension", help="show one file's two-letter extension code")
+    extension_parser.add_argument("path")
+    code_parser = commands.add_parser("combine-extension", help="show the four-letter code for two files")
+    code_parser.add_argument("first")
+    code_parser.add_argument("second")
+    compose_parser = commands.add_parser("compose", help="join two arbitrary files byte-for-byte")
+    compose_parser.add_argument("first")
+    compose_parser.add_argument("second")
+    compose_parser.add_argument("--output-dir", type=Path)
+    compose_parser.add_argument("--name", dest="output_name")
+    compose_parser.add_argument("--overwrite", action="store_true")
+    compose_parser.add_argument("--chunk-size", type=int, default=_DEFAULT_CHUNK_SIZE)
+    compose_parser.add_argument("--max-bytes", type=int)
+    arguments = list(argv) if argv is not None else sys.argv[1:]
+    if arguments and arguments[0] == "addon":
+        from .neko_addons import main as addon_main
+        return addon_main(arguments[1:])
+    args = parser.parse_args(arguments)
+    try:
+        if args.command == "extension":
+            print(extension_pair(args.path))
+            return 0
+        if args.command == "combine-extension":
+            print(compose_file_extension(args.first, args.second))
+            return 0
+        artifact = compose_files(args.first, args.second, output_dir=args.output_dir,
+            output_name=args.output_name, overwrite=args.overwrite,
+            chunk_size=args.chunk_size, max_bytes=args.max_bytes)
+        print(f"output={artifact.output_path} bytes={artifact.source_bytes} "
+              f"extension=.{artifact.extension_code} first_sha256={artifact.source_hashes[0]} "
+              f"second_sha256={artifact.source_hashes[1]}")
+        return 0
+    except NekoError as error:
+        parser.exit(1, f"reaper-neko: {error}\n")
 
 if __name__ == "__main__":
     raise SystemExit(main())

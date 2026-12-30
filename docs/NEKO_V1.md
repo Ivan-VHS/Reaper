@@ -3,7 +3,7 @@
 **Owner:** Reaper  
 **Status:** Implemented in PR #1368. Focused Python and native C17 compatibility checks passed in isolated harnesses; the full Reaper CMake build, project-wide test suite and GitHub CI remain unverified.
 
-NEKO is the single owner of two-letter extension-code normalization, code-chain validation, ordered code composition, filename extension classification and arbitrary file joining. Legacy Reaper extension APIs remain compatibility adapters over NEKO. Domain-specific Reaper source checks may call NEKO, but they do not maintain a second extension-composition algorithm.
+NEKO is the single owner of two-letter extension-code normalization, code-chain validation, ordered code composition, filename extension classification, arbitrary file joining and its explicitly loaded add-on catalog. Legacy Reaper extension APIs remain compatibility adapters over NEKO. Domain-specific Reaper source checks may call NEKO, but they do not maintain a second extension-composition algorithm.
 
 ## Universal file operation
 
@@ -72,33 +72,14 @@ reaper_neko_compose_codes("ne", "ka", code, sizeof code, &length) returns neka.
 The native test target is reaper-neko-tests; the Python tests are tests/test_neko.py.
 
 
-## NEKO container v1
+## NEKO polyglot add-on
 
-The byte-exact `compose` operation above remains unchanged for compatibility. It produces exactly `bytes(A) + bytes(B)`; it intentionally has no embedded boundary metadata.
-
-Use `pack` when the result must retain two recoverable components. The container stores:
-- a versioned `NEKO\\0\\1\\0\\0` signature and bounded fixed header;
-- the four-letter ordered extension code, both original filenames and original suffixes;
-- each part's 64-bit offset and byte length;
-- SHA-256 and CRC32C for both payloads, plus a CRC32C for the header and metadata.
-
-The payloads are streamed as-is. No transcoding, compression, inserted separator or implicit program conversion occurs. The reader checks header sizes, UTF-8 metadata, safe basenames, offsets, end-of-file alignment, extension derivation and payload digests before extraction.
-
-## Commands
+The former standalone NEKA-27 catalog is now packaged as the **NEKO Polyglot Add-on**. Its registry, schema, reference epoch facade and catalog CLI are owned by NEKO; there is no independent NEKA executable or runtime.
 
 ```sh
-reaper-neko pack image.jpeg audio.mp3 --name media
-reaper-neko inspect media.jpmp
-reaper-neko unpack media.jpmp --output-dir extracted
-reaper-neko open media.jpmp --output-dir opened
+reaper-neko addon validate
+reaper-neko addon list --category language-adapter
+reaper-neko addon show flow --json
 ```
 
-- `pack` creates the recoverable container; `inspect` verifies structure and payload integrity; `unpack` restores the two original byte streams; `open` selects a deterministic inspection/presentation mode and routes only explicitly registered host adapters.
-- The legacy `compose` still creates raw concatenation and cannot be losslessly split without external boundary metadata.
-- An unhandled payload is extracted and reported, never auto-launched. Execution-capable adapters require an explicit host grant and must integrate with Reaper's existing capability authority. The adapter registry is a routing boundary, not an OS sandbox.
-- A four-letter extension is a deterministic label, not a unique identity or proof of MIME type. Full original extensions and SHA-256 values remain in the container header.
-- Empty files are permitted; the source paths must resolve to two distinct regular files. Existing outputs are not replaced unless overwrite is explicitly requested.
-
-## NEKO profile catalog
-
-The former NEKA-27 catalogue is now a profile extension owned by NEKO. Its validated module list and bounded epoch facade are exposed through `reaper-neko catalog validate/list/show`; there is no second CLI or independent composition implementation. Foreign adapters remain catalogue-only until backed by a registered, verified implementation. Reaper's `::` syntax and existing grammar remain canonical.
+The catalog contains 63 normalized module profiles. Its source workbook filename and worksheet names are retained solely as provenance. Catalog entries do not imply executable support: the 14 foreign adapter families remain `catalog-only`. The native C17 descriptor validator enforces the declared category/readiness contract. See [NEKO Polyglot Add-on](NEKO_POLYGLOT_ADDON_V1.md).

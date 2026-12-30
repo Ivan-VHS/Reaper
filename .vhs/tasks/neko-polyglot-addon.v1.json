@@ -1,0 +1,33 @@
+{
+  "schema": "vhs.repository-task.v1",
+  "id": "neko-polyglot-addon",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "primary_workstream": "language-engineering",
+  "owner": "Reaper / NEKO",
+  "intent": "Retire the standalone NEKA-27 product surface and host its normalized polyglot catalog and bounded epoch helper as an explicit NEKO add-on.",
+  "naming_decision": {
+    "existing": "NEKA-27 standalone catalog, Python module and CLI",
+    "alternatives": {
+      "A": "NEKO Polyglot Add-on",
+      "B": "Ivan-VHS NEKO Polyglot Add-on",
+      "C": "NEKO domain add-on"
+    },
+    "selected": "NEKO Polyglot Add-on",
+    "rationale": "The catalog is hosted by the existing NEKO extension/file-composition owner; it is not a separate compiler or language.",
+    "compatibility": "Remove standalone NEKA module and command; retain the original workbook filename and worksheet labels as provenance; preserve .neka.rpr role-pair semantics."
+  },
+  "acceptance": [
+    "The NEKO CLI hosts addon validate/list/show commands.",
+    "The migrated registry validates against a versioned NEKO add-on schema and retains all 63 module records and 7,938 normalized source records.",
+    "Foreign language adapter records remain catalog-only and cannot be promoted by descriptor metadata alone.",
+    "The Python epoch facade commits on success and releases retained references; failures roll back staged state and close the epoch.",
+    "The native C17 descriptor API rejects invalid IDs, API versions, categories and readiness states.",
+    "No standalone NEKA module, registry, schema, docs page, test file or CLI entry point remains."
+  ],
+  "verification": {
+    "python": "python -m unittest tests.test_neko_addons tests.test_neko",
+    "native": "cmake configure/build followed by ctest -R 'native-neko-(extension-core|addon-descriptor)'",
+    "status": "Not run during remote repository editing; require CI or a local build before release."
+  }
+}

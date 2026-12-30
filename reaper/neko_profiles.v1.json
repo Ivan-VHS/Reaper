@@ -1,5 +1,5 @@
 {
-  "schema": "reaper.neko-profile-registry.v1",
+  "schema": "reaper.neko-polyglot-addon.v1",
   "version": "2027.4",
   "source": {
     "filename": "NEKA27_Polyglot_Spec_64x128.xlsx",
@@ -9,8 +9,7 @@
     "records_per_module": 126,
     "normalized_record_count": 7938,
     "dashboard_worksheet": "64_Дашборд_NEKA27",
-    "note": "The 7,938 numbered examples are repetitive templates. The registry preserves the 63 module identities and exact vocabulary sets, while treating source status labels, sample SLA/arena numbers and generated ABI symbol names as illustrative metadata rather than implementation evidence. The former NEKA-27 label is retained only in the original workbook filename as source provenance; the Reaper integration is owned and exposed by NEKO.",
-    "catalog_identity": "NEKO profile catalog"
+    "note": "The 7,938 numbered examples are repetitive templates. The registry preserves the 63 module identities and exact vocabulary sets, while treating source status labels, sample SLA/arena numbers and generated ABI symbol names as illustrative metadata rather than implementation evidence. The original workbook filename and worksheet labels are retained as provenance; NEKA is no longer a runtime product or package name."
   },
   "language": {
     "canonical": "Reaper",
@@ -54,18 +53,18 @@
     "applies_to": "repeated spreadsheet examples only; not verified runtime targets"
   },
   "abi_template": {
-    "namespace": "neko_profile_abi",
+    "namespace": "neko_addon_abi",
     "status": "symbol names in workbook are illustrative; only the existing Reaper polyglot bridge ABI is implemented"
   },
   "modules": [
     {
       "id": "core",
       "sheet": "01_Ядро_NEKA27",
-      "title": "Ядро языка NEKA-27",
+      "title": "Каталог полиглот-дополнений NEKO",
       "category": "core-runtime",
       "vocabulary": [
         "C17",
-        "NEKA-27",
+        "NEKO",
         "Reaper"
       ],
       "source_record_count": 126,
@@ -177,14 +176,14 @@
       "adapter_readiness": "not-an-executable-surface"
     },
     {
-      "id": "neka",
+      "id": "neko",
       "sheet": "10_Синтез_code_neka_rpr",
-      "title": "Сборка мульти-файлов code.neka.rpr",
+      "title": "NEKO: сборка мульти-файлов Reaper",
       "category": "core-runtime",
       "vocabulary": [
-        "ast",
-        "code.neka.rpr",
-        "ir"
+        "file-composition",
+        "extension-code",
+        "NEKO"
       ],
       "source_record_count": 126,
       "adapter_readiness": "not-an-executable-surface"
@@ -374,7 +373,7 @@
     {
       "id": "ast",
       "sheet": "25_AST_Канонизация",
-      "title": "Канонический NEKA-27 AST",
+      "title": "Канонический NEKO AST",
       "category": "runtime-domain",
       "vocabulary": [
         "AST",
@@ -790,7 +789,7 @@
     {
       "id": "mig",
       "sheet": "57_Миграция_Скриптов",
-      "title": "Транслятор старых DSL в NEKA-27",
+      "title": "Транслятор старых DSL в NEKO",
       "category": "runtime-domain",
       "vocabulary": [
         "legacy",
@@ -878,5 +877,12 @@
       "source_record_count": 126,
       "adapter_readiness": "not-an-executable-surface"
     }
-  ]
+  ],
+  "addon": {
+    "id": "polyglot-profile",
+    "host": "NEKO",
+    "api_version": 1,
+    "activation": "explicit-only",
+    "foreign_adapters": "catalog-only"
+  }
 }
