@@ -58,7 +58,7 @@ Qualified local format and compute adapters
         └── CSV, Markdown, HTML and plain text
 ```
 
-All host reads/writes pass through DAK file capabilities and path policy. Reaper declares effects and required capabilities but cannot grant them. Imported files are data, never auto-executed code. Macros, plugins and AI actions are off by default, sandboxed and user-approved. The suite defaults to offline operation; network sync, hosted AI, telemetry and external providers require separate opt-in.
+The first native workbench slice currently uses explicit user-selected Qt file dialogs and bounded local `QFile`/`QSaveFile` operations; it does not yet route through DAK VFS, path-policy, snapshot or capability-provider services. Those DAK VFS, snapshot and capability integrations are release blockers before production. Reaper defines the required effects and policy contract, but does not grant capabilities. Imported files are data, never auto-executed code. Macros, plugins and AI actions are off by default, sandboxed and user-approved. The suite defaults to offline operation; network sync, hosted AI, telemetry and external providers require separate opt-in.
 
 ## Market and release baseline
 
