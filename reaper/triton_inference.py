@@ -6,6 +6,7 @@ client method, downloads no model and never changes device or driver state.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import math
 import re
@@ -25,6 +26,13 @@ ALLOWED_PARAMETERS = frozenset(
 DEFAULT_TIMEOUT_SECONDS = 30.0
 DEFAULT_MAX_PROMPT_CHARS = 32_768
 DEFAULT_MAX_RESPONSE_BYTES = 1_048_576
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Keep explicit bearer credentials and prompts on the configured origin."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 class TritonInferenceError(RuntimeError):
@@ -110,11 +118,14 @@ def _validate_server_url(server_url: str, bearer_token: str | None) -> None:
         _ = parsed.port
     except ValueError as error:
         raise ValueError("server_url contains an invalid port") from error
-    if parsed.scheme == "http" and bearer_token:
+    if parsed.scheme == "http":
         host = parsed.hostname.lower()
-        local_http = host == "localhost" or host == "::1" or host.startswith("127.")
-        if not local_http:
-            raise ValueError("bearer_token requires https for non-loopback Triton endpoints")
+        try:
+            loopback = ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            loopback = host == "localhost"
+        if not loopback:
+            raise ValueError("non-loopback Triton endpoints require https")
 
 
 def _endpoint(config: TritonConfig, suffix: str) -> str:
@@ -180,7 +191,7 @@ class TritonGenerateClient:
         opener: Callable[..., Any] | None = None,
     ) -> None:
         self.config = config
-        self._opener = opener or urllib.request.urlopen
+        self._opener = opener or urllib.request.build_opener(_NoRedirectHandler()).open
 
     def _request(
         self,
@@ -292,6 +303,8 @@ class TritonGenerateClient:
             raise TritonInferenceError("INVALID_RESPONSE", "Triton model_version must be text")
         if not isinstance(result["text_output"], str):
             raise TritonInferenceError("INVALID_RESPONSE", "Triton text_output must be text")
+        if self.config.model_version is not None and result["model_version"] != self.config.model_version:
+            raise TritonInferenceError("MODEL_VERSION_MISMATCH", "Triton response returned a different model version")
         if len(result["text_output"]) > self.config.max_response_bytes:
             raise TritonInferenceError("RESPONSE_TOO_LARGE", "Triton text output exceeded the configured limit")
 
