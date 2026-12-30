@@ -115,6 +115,32 @@ static void rejects_invalid_constant_shift_count(void) {
     assert(length == 0U && error.node_index == 2U);
 }
 
+static void folds_floor_division_with_language_sign_rules(void) {
+    const ReaperIrNode nodes[] = {
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, -7, 1, 1 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 3, 1, 5 },
+        { REAPER_IR_OP_DIV_I64, REAPER_IR_TYPE_I64, 0, 1, 0, 1, 3 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 7, 1, 9 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, -3, 1, 13 },
+        { REAPER_IR_OP_DIV_I64, REAPER_IR_TYPE_I64, 3, 4, 0, 1, 11 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, INT64_MIN, 1, 17 },
+        { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 3, 1, 27 },
+        { REAPER_IR_OP_DIV_I64, REAPER_IR_TYPE_I64, 6, 7, 0, 1, 25 },
+        { REAPER_IR_OP_RETURN, REAPER_IR_TYPE_UNIT, 8, N, 0, 1, 1 }
+    };
+    ReaperIrNode output[10];
+    size_t length = 0U;
+    ReaperIrError error;
+    const ReaperIrModule input = { nodes, 10U };
+
+    assert(reaper_ir_fold_constants(&input, output, 10U, &length, &error));
+    assert(length == 10U);
+    assert(output[2].opcode == REAPER_IR_OP_CONST_I64 && output[2].immediate == -3);
+    assert(output[5].opcode == REAPER_IR_OP_CONST_I64 && output[5].immediate == -3);
+    assert(output[8].opcode == REAPER_IR_OP_CONST_I64 &&
+        output[8].immediate == INT64_C(-3074457345618258603));
+}
+
 static void rejects_invalid_constant_arithmetic(void) {
     const ReaperIrNode divide_by_zero[] = {
         { REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64, N, N, 1, 1, 1 },
@@ -632,6 +658,7 @@ int main(void) {
     fixed_point_pipeline_keeps_alias_unchanged_on_failure();
     fixed_point_pipeline_rejects_unbounded_budget();
     folds_checked_i64_negation();
+    folds_floor_division_with_language_sign_rules();
     rejects_i64_negation_overflow();
     folds_checked_u32_arithmetic_and_preserves_execution();
     rejects_invalid_constant_u32_arithmetic();
