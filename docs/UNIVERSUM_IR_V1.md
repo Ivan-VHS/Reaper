@@ -52,7 +52,7 @@ Every module records:
 - explicit cleanup scopes and region lifetimes;
 - runtime profile, deterministic resource budgets, provenance and extension contracts.
 
-Portable modules do not need to bake one machine ABI, pointer width or data layout into their semantic type table. When a backend needs layout, the module carries a qualified target layout set. Layout must never be guessed from the host running the compiler.
+Portable modules do not bake one machine ABI, pointer width, size, alignment or field offset into their semantic type table. Type records retain semantic field names and types; backend-specific size, alignment, stride and field offsets live only in qualified target layout sets. Layout must never be guessed from the host running the compiler.
 
 ## 4. Type and domain universe
 

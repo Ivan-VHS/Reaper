@@ -59,29 +59,52 @@ def _normalize_for_scalar_vm(module: Mapping[str, Any]) -> dict[str, Any]:
     required_semantics = {
         "evaluation_order": "left-to-right",
         "integer_overflow": "checked",
+        "floating_point": "ieee-754-strict",
+        "null_model": "option-result",
+        "exception_model": "mixed",
         "allocation_model": "value",
         "concurrency_model": "single-threaded",
+        "string_model": "utf8",
         "dynamic_dispatch": "static",
     }
+    if set(semantic) != set(required_semantics):
+        _fail("UNIV-IR-E0101", "scalar semantic_profile must contain the complete v1 field set")
     for key, expected in required_semantics.items():
         if semantic.get(key) != expected:
             _fail("UNIV-IR-E0101", f"scalar profile requires semantic_profile.{key}={expected}")
 
     target_policy = module.get("target_policy")
-    if not isinstance(target_policy, Mapping) or target_policy.get("mode") != "portable":
-        _fail("UNIV-IR-E0102", "initial scalar reference profile requires portable target policy")
-    if target_policy.get("permitted_triples") not in ([], None):
-        _fail("UNIV-IR-E0103", "portable scalar profile cannot pin target triples")
+    expected_target_policy = {
+        "mode": "portable",
+        "permitted_triples": [],
+        "required_features": [],
+        "forbidden_features": [],
+        "abi_binding": "late-bound",
+    }
+    if not isinstance(target_policy, Mapping) or set(target_policy) != set(expected_target_policy):
+        _fail("UNIV-IR-E0102", "scalar target_policy must contain the complete portable v1 field set")
+    for key, expected in expected_target_policy.items():
+        if target_policy.get(key) != expected:
+            _fail("UNIV-IR-E0103", f"scalar profile requires target_policy.{key}={expected}")
+    if module.get("target_profile") is not None or module.get("target_profiles") not in (None, []):
+        _fail("UNIV-IR-E0103", "portable scalar profile must not embed a target ABI")
+    if module.get("layout_sets") not in (None, []):
+        _fail("UNIV-IR-E0103", "scalar reference profile does not consume target layout sets")
     if module.get("extensions"):
         _fail("UNIV-IR-E0104", "unqualified extensions are not executable in the scalar profile")
     if module.get("requested_capabilities"):
         _fail("UNIV-IR-E0105", "initial scalar profile does not use host capabilities")
 
     runtime = module.get("runtime_profile")
-    if not isinstance(runtime, Mapping) or runtime.get("execution_model") != "reference-vm":
+    runtime_fields = {"execution_model", "memory_models", "exception_model", "concurrency_model"}
+    if not isinstance(runtime, Mapping) or set(runtime) != runtime_fields:
+        _fail("UNIV-IR-E0106", "runtime_profile must contain the complete v1 field set")
+    if runtime.get("execution_model") != "reference-vm":
         _fail("UNIV-IR-E0106", "scalar profile requires the reference-vm execution model")
-    if runtime.get("memory_models") != ["value"] or runtime.get("concurrency_model") != "single-threaded":
-        _fail("UNIV-IR-E0107", "scalar profile supports value memory and single-threaded execution only")
+    if (runtime.get("memory_models") != ["value"]
+            or runtime.get("concurrency_model") != "single-threaded"
+            or runtime.get("exception_model") != semantic["exception_model"]):
+        _fail("UNIV-IR-E0107", "scalar profile supports value memory, mixed exceptions and single-threaded execution only")
 
     effects = module.get("declared_effects", [])
     if not isinstance(effects, list) or any(effect != "panic" for effect in effects):

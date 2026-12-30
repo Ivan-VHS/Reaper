@@ -58,6 +58,31 @@ class UniversumIRV1Tests(unittest.TestCase):
         with self.assertRaises(UniversumIRDiagnostic):
             verify_module(module)
 
+    def test_reject_incomplete_semantic_profile(self):
+        module = copy.deepcopy(self.sample)
+        module["semantic_profile"].pop("string_model")
+        with self.assertRaises(UniversumIRDiagnostic):
+            verify_module(module)
+
+    def test_reject_target_feature_constraint(self):
+        module = copy.deepcopy(self.sample)
+        module["target_policy"]["required_features"] = ["avx2"]
+        with self.assertRaises(UniversumIRDiagnostic):
+            verify_module(module)
+
+    def test_reject_embedded_target_layout(self):
+        module = copy.deepcopy(self.sample)
+        module["target_profile"] = {
+            "triple": "x86_64-unknown-linux-gnu",
+            "abi": "sysv",
+            "calling_convention": "c",
+            "pointer_width": 64,
+            "endianness": "little",
+            "features": [],
+        }
+        with self.assertRaises(UniversumIRDiagnostic):
+            verify_module(module)
+
     def test_checked_overflow(self):
         module = copy.deepcopy(self.sample)
         instructions = module["functions"][0]["blocks"][0]["instructions"]

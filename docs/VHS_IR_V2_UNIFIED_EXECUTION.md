@@ -1,4 +1,4 @@
-# VHS-IR v2 — Unified Executable IR
+# VHS-IR v2 — Compatibility Executable IR
 
 > **Architecture update:** the canonical successor is now **Universum IR v1** (`universum.ir.v1`). This document remains the compatibility specification for `vhs.ir.v2`; existing v2 modules are not silently rewritten. New canonical producers must target Universum IR. The current v2 reference executor remains limited to its scalar/CFG profile. See [Universum IR v1](UNIVERSUM_IR_V1.md).
 
@@ -7,17 +7,17 @@
 **Semantic owner:** Reaper  
 **Native verifier and host owner:** Pytyliki  
 **Ecosystem:** all Ivan-VHS repositories  
-**Status:** normative successor specification; migration and backend implementation are staged. This document does not claim that every listed language frontend or every opcode is already executable.
+**Status:** frozen compatibility specification; new canonical producers and schemas target Universum IR v1. This document does not claim that every listed language frontend or every opcode is already executable.
 
 ## 1. Decision
 
-Universum IR is the canonical cross-language executable representation for the ecosystem. VHS-IR v2 is retained as a compatibility serialization and initial scalar/CFG execution profile. Every language keeps its grammar, compiler frontend, runtime semantics, diagnostics and release lifecycle. A verified frontend adapter lowers supported source constructs into VHS-IR; the common verifier then admits the module to a verified interpreter or a compatible native backend.
+Universum IR is the canonical cross-language executable representation for the ecosystem. VHS-IR v2 is retained as a compatibility serialization and initial scalar/CFG execution profile. Every language keeps its grammar, compiler frontend, runtime semantics, diagnostics and release lifecycle. A verified frontend adapter lowers supported source constructs into Universum IR; the Universum verifier then admits the module to a profile-qualified interpreter or compatible native backend. This document describes only the legacy VHS-IR v2 serialization and its compatibility checks.
 
 The standard does **not** force all languages through a universal AST, translate source text from one language into another, or erase language-specific behavior. A lowering is accepted only when the adapter can preserve the source language's observable semantics. Unsupported constructs fail closed and remain source-attributed migration gaps; they are never guessed into a nearby opcode.
 
 VHS-IR v2 is the successor to v1, not an in-place mutation. Existing `vhs.ir.v1`, `reaper.ir.v1`, Python VM bytecode, SemanticIR, Typed IR, resource IR, native MIR/LIR and backend-specific formats retain their existing meanings until an explicit, tested adapter replaces each path.
 
-## 2. What v2 makes canonical
+## 2. What the v2 compatibility envelope contains
 
 The module is self-contained and versioned. It carries:
 
@@ -33,7 +33,7 @@ The module is self-contained and versioned. It carries:
 
 The machine-readable shape is [`language-fabric/v2/ir.schema.json`](../language-fabric/v2/ir.schema.json). The closed initial operation families are registered in [`opcode-registry.v1.json`](../language-fabric/v2/opcode-registry.v1.json); a name that is absent from the registry is not executable merely because it appears in a module.
 
-## 3. Canonical compilation and execution path
+## 3. Legacy v2 compatibility execution path
 
 ```text
 source + exact compiler/toolchain identity
@@ -50,7 +50,7 @@ source + exact compiler/toolchain identity
        |-> explicitly qualified host/runtime bridge
 ```
 
-The VM and each native backend consume the same verified contract. Backend-specific lowering may choose different instructions, registers, calling conventions and object formats, but it cannot weaken source semantics or the verifier's invariants.
+The legacy v2 VM and any explicitly compatible native backend consume the v2 contract. New backends target Universum IR. Backend-specific lowering may choose different instructions, registers, calling conventions and object formats, but it cannot weaken source semantics or the verifier's invariants.
 
 A backend must publish a capability matrix. It must reject a valid IR module when it cannot implement one of its required operations, effects, memory models, calling conventions or target features. Parsing, schema validation, IR verification, interpretation, native code emission, linking and successful execution are distinct evidence states.
 
@@ -144,7 +144,7 @@ The existing C17 source emitter is a transitional backend, not a substitute for 
 | `reaper.ir.v1` | Adapter only; legacy codepoint spans require an explicit source-map bridge and may not be guessed as UTF-8 byte offsets |
 | Python stack-bytecode IR | Dedicated VM adapter; never relabel it as VHS-IR |
 | SemanticIR / HIR | Preserve as source-level analysis forms; lower to v2 after type/effect/ownership resolution |
-| Typed IR / native MIR | Producers must emit the same v2 block/value/type contract or pass through a compatibility adapter |
+| Typed IR / native MIR | Producers target the Universum IR block/value/type contract; v2 consumers use an explicit compatibility adapter |
 | LIR / target machine IR | Backend-private lowering after v2 verification; not a competing cross-language interchange format |
 | Resource IR v2 | Map handles, memory/effect tokens and cleanup scopes into the v2 core resource model |
 | Plan IR | Remains planning/control metadata; only executable actions with explicit contracts may become v2 instructions |
@@ -154,7 +154,7 @@ No existing runtime is deleted until the same conformance corpus passes through 
 
 ## 8. Repository responsibilities
 
-- **Reaper:** semantic authority, language profiles, canonical schema/opcode registry, compiler drivers, reference semantics and conformance governance.
+- **Reaper:** semantic authority, language profiles, Universum schema/opcode registry, compiler drivers, reference semantics and conformance governance.
 - **Pytyliki:** bounded native v2 verifier, host/runtime ABI, target-aware primitives and independent verifier tests.
 - **SAM:** language-pack adapters, frontend integrations and per-language fixtures for the polyglot catalog.
 - **DAK:** OS/runtime integration, DABI64, kernel-facing service boundaries and target profiles.
@@ -199,4 +199,4 @@ A failed or unimplemented gate keeps the relevant language feature at `specified
 
 **Stage G — optimization:** add dominance-based SSA transforms, inlining, specialization, constant propagation, effect-aware DCE, loop transforms, vectorization, register allocation and LTO with verifier checks after transformations.
 
-The acceptance criterion is not the number of language names in a README. It is one canonical verified executable module format, multiple proven frontend adapters, and multiple backends with measurable parity.
+The acceptance criterion is not the number of language names in a README. It is one canonical verified Universum IR module format, multiple proven frontend adapters, and multiple backends with measurable parity.
