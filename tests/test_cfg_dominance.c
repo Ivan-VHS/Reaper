@@ -1,4 +1,5 @@
 #include "reaper/cfg_dominance.h"
+#include "reaper/universum_ir_v1.h"
 
 #include <assert.h>
 #include <stdint.h>
@@ -149,7 +150,62 @@ static void test_workspace_capacity_is_checked(void) {
     assert(error.code == REAPER_CFG_DOMINANCE_ERROR_CAPACITY);
 }
 
+static void test_universum_ir_v1_scalar_cfg(void) {
+    static ReaperUv1Type types[] = {
+        {1u, REAPER_UV1_I, 8u, 1u},
+        {2u, REAPER_UV1_UNIT, 0u, 0u}
+    };
+    static const ReaperUv1Source sources[] = {{7u, 32u}};
+    static const uint32_t entry_points[] = {5u};
+    static ReaperUv1Instruction instructions[] = {
+        {
+            .id = 100u, .opcode = REAPER_UV1_CONST_INT,
+            .result = {10u, 1u}, .operand_count = 0u,
+            .integer = 127, .span = {7u, 0u, 4u}
+        }
+    };
+    static const ReaperUv1Block blocks[] = {
+        {
+            .id = 1u, .params = NULL, .param_count = 0u,
+            .instructions = instructions, .instruction_count = 1u,
+            .term = {
+                .kind = REAPER_UV1_RETURN, .value = 10u,
+                .edge_count = 0u, .effects = 0u, .span = {7u, 0u, 4u}
+            }
+        }
+    };
+    static const ReaperUv1Function functions[] = {
+        {5u, 1u, 1u, 0u, blocks, 1u}
+    };
+    const ReaperUv1Module module = {
+        types, 2u, sources, 1u, functions, 1u, entry_points, 1u, 0u
+    };
+    static ReaperUv1Definition definitions[16];
+    static uint32_t instruction_ids[4];
+    static uint8_t reachable[256], dominators[256u * 256u], scratch[256];
+    static size_t stack[256];
+    ReaperUv1Workspace workspace;
+    ReaperUv1Error error;
+
+    reaper_universum_ir_v1_workspace_init(
+        &workspace, definitions, 16u, instruction_ids, 4u,
+        reachable, dominators, scratch, stack,
+        256u, 256u * 256u, 256u
+    );
+    assert(reaper_universum_ir_v1_verify(&module, &workspace, &error));
+
+    instructions[0].integer = 128;
+    assert(!reaper_universum_ir_v1_verify(&module, &workspace, &error));
+    assert(error.code == REAPER_UV1_OPCODE);
+
+    instructions[0].integer = 127;
+    instructions[0].span.end = 33u;
+    assert(!reaper_universum_ir_v1_verify(&module, &workspace, &error));
+    assert(error.code == REAPER_UV1_EFFECT);
+}
+
 int main(void) {
+    test_universum_ir_v1_scalar_cfg();
     test_diamond_cfg_dominance();
     test_loop_dominance_converges();
     test_unreachable_block_is_rejected();

@@ -1,0 +1,43 @@
+{
+  "schema": "reaper.task-result.v1",
+  "outcome": "partial",
+  "revision": "pending-ci",
+  "checks": [
+    {
+      "id": "universum-ir-v1-c17-strict-build",
+      "status": "passed",
+      "command": "Local focused C17 verifier suite: -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror; 15 groups passed."
+    },
+    {
+      "id": "universum-ir-v1-c17-address-undefined-sanitizers",
+      "status": "passed",
+      "command": "Local focused verifier suite passed with AddressSanitizer and UndefinedBehaviorSanitizer; leak detection and halt-on-error enabled."
+    },
+    {
+      "id": "universum-ir-v1-canonical-contract-review",
+      "status": "passed",
+      "command": "Reviewed Universum IR v1 schema, scalar Python reference adapter, Semantic Core, C17 CFG dominance API, CMake and compiler CI."
+    },
+    {
+      "id": "universum-ir-v1-repository-cmake-python-suite",
+      "status": "skipped",
+      "command": "Full repository build and Python suite were not run in the isolated focused worktree."
+    },
+    {
+      "id": "github-actions-ci",
+      "status": "unknown",
+      "command": "A PR CI run is required; no remote CI conclusion is claimed in this task result."
+    },
+    {
+      "id": "task-evolution-journal-roundtrip",
+      "status": "skipped",
+      "command": "The task manifest and result are committed; the journal CLI round-trip was not run in this isolated worktree."
+    }
+  ],
+  "observations": [
+    "Added a bounded C17 verifier for the normalized Universum IR v1 scalar/CFG projection, reusing the repository CFG dominance analysis and caller-owned workspaces.",
+    "The local focused suite verifies 15 groups including diamond CFG, loops, block parameters, dominance, edge argument typing, malformed IDs, unsupported opcodes, fixed-width bounds, effects and source spans.",
+    "The C API is not a JSON parser/serializer, Reaper frontend, full IR verifier, executor or native AOT backend. Canonical IDs are interned by the caller.",
+    "The Python Universum adapter remains the executable reference. Differential parity, Reaper-authored IR production and native execution remain open gates."
+  ]
+}

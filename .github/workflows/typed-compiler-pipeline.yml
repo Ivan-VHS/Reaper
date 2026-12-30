@@ -16,6 +16,10 @@ on:
       - "src/cfg_dominance.c"
       - "include/reaper/cfg_dominance.h"
       - "tests/test_cfg_dominance.c"
+      - "src/universum_ir_v1.c"
+      - "include/reaper/universum_ir_v1.h"
+      - "docs/UNIVERSUM_IR_V1.md"
+      - "docs/UNIVERSUM_IR_V1_NATIVE_CFG.md"
       - "CMakeLists.txt"
       - "selfhost/compiler_pipeline.rpr"
       - "selfhost/bootstrap_runtime_smoke.rpr"
@@ -89,6 +93,10 @@ on:
       - "src/cfg_dominance.c"
       - "include/reaper/cfg_dominance.h"
       - "tests/test_cfg_dominance.c"
+      - "src/universum_ir_v1.c"
+      - "include/reaper/universum_ir_v1.h"
+      - "docs/UNIVERSUM_IR_V1.md"
+      - "docs/UNIVERSUM_IR_V1_NATIVE_CFG.md"
       - "CMakeLists.txt"
       - "selfhost/compiler.rpr"
       - "selfhost/bootstrap_stage0_smoke.rpr"
@@ -187,6 +195,11 @@ jobs:
           mkdir -p build
           cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I include src/cfg_dominance.c tests/test_cfg_dominance.c -o build/reaper-cfg-dominance
           ./build/reaper-cfg-dominance
+      - name: Compile and execute the native Universum IR v1 scalar/CFG verifier
+        run: |
+          mkdir -p build
+          cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I include src/cfg_dominance.c src/universum_ir_v1.c tests/test_cfg_dominance.c -o build/reaper-universum-ir-v1
+          ./build/reaper-universum-ir-v1
       - name: Verify Reaper-only bootstrap admission and stage ordering
         run: python -m reaper selfhost/bootstrap_contract_tests.rpr
       - name: Verify the integrated Stage-0 CLI module and control-flow smoke
