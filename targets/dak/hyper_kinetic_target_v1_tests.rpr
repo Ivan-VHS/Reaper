@@ -1,0 +1,28 @@
+# DAK Hyper-Kinetic target/compiler contract tests.
+
+import "hyper_kinetic_target_v1.rpr" as dak_target
+
+make target := dak_target["dak_target_profile"]()
+make intrinsics := dak_target["dak_kernel_intrinsics"]()
+make required := dak_target["dak_compiler_required_features"]()
+
+assert(dak_target["dak_target_profile_valid"](target), "DABI64 freestanding target profile must pass")
+assert(not dak_target["dak_target_profile_valid"](["reaper.dak.hyper-kinetic-target.v1", "x86_64-unknown-linux", "x86_64", "SYSV64", 64, "little", "freestanding", true]), "host ABI and red-zone target must not be admitted as DAK kernel target")
+assert(dak_target["dak_intrinsic_registry_valid"](intrinsics), "all ten privileged DAK intrinsics must be compiler-lowered and bounded")
+assert(not dak_target["dak_intrinsic_registry_valid"](intrinsics ++ [intrinsics[0]]), "duplicate target intrinsic must be rejected")
+
+assert(dak_target["dak_module_admission"]("DAK/kernel/boot.rpr", "Reaper", "kernel", true, false, false) == "admit-reaper-only-module", "Reaper kernel module is admitted")
+assert(dak_target["dak_module_admission"]("DAK/kernel/boot.c", "C11", "kernel", true, true, false) == "deny-non-reaper-source", "foreign source is excluded from the final source set")
+assert(dak_target["dak_module_admission"]("DAK/kernel/boot.rpr", "Reaper", "kernel", false, false, false) == "deny-unbounded-effect", "unbounded kernel effects are rejected")
+assert(dak_target["dak_module_admission"]("DAK/kernel/boot.rpr", "Reaper", "kernel", true, false, true) == "deny-host-runtime-dependency", "host runtime cannot enter the freestanding image")
+
+make no_features := dak_target["dak_compiler_missing_features"](required, [])
+assert(no_features[0] == "OK" and size(no_features[1]) == 10, "ten compiler uplift gates are tracked explicitly")
+make all_features := dak_target["dak_compiler_missing_features"](required, required)
+assert(all_features[0] == "OK" and size(all_features[1]) == 0, "complete compiler feature set has no missing gates")
+
+assert(dak_target["dak_release_gate"](false, false, false, false, false) == "blocked-not-reaper-only", "release cannot be called Reaper-only prematurely")
+assert(dak_target["dak_release_gate"](true, false, false, false, false) == "blocked-self-hosted-compiler", "self-hosted compiler evidence is mandatory")
+assert(dak_target["dak_release_gate"](true, true, true, true, true) == "qualified-for-release-review", "release qualification requires all evidence classes")
+
+emit "REAPER_DAK_HYPER_KINETIC_TARGET_V1:PASS"
