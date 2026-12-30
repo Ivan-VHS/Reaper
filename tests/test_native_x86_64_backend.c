@@ -98,6 +98,8 @@ static void test_typed_ir_lowers_to_verified_machine_ir(void) {
     assert(machine_ir.instruction_count == 3u);
     assert(machine_ir.stack_slot_count == 3u);
     assert(machine_ir.return_slot == 2u);
+    assert(machine_ir.return_value_id == 2u);
+    assert(machine_ir.return_kind == REAPER_MACHINE_IR_X64_VALUE_I64);
     assert(instructions[0].opcode == REAPER_MACHINE_IR_X64_OP_MOV_IMM_I64);
     assert(instructions[0].value_kind == REAPER_MACHINE_IR_X64_VALUE_I64);
     assert(instructions[0].immediate == 20);
@@ -123,6 +125,12 @@ static void test_typed_ir_lowers_to_verified_machine_ir(void) {
     assert(!reaper_machine_ir_x64_verify(&machine_ir, &error));
     assert(error.status == REAPER_MACHINE_IR_X64_INVALID_ARGUMENT);
     instructions[1].value_id = 1u;
+
+    machine_ir.return_slot = 1u;
+    assert(!reaper_machine_ir_x64_verify(&machine_ir, &error));
+    assert(error.status == REAPER_MACHINE_IR_X64_INVALID_OPERAND);
+    machine_ir.return_slot = 2u;
+    assert(reaper_machine_ir_x64_verify(&machine_ir, &error));
 
     instructions[0].source_span_id = 99u;
     assert(!reaper_machine_ir_x64_verify(&machine_ir, &error));
