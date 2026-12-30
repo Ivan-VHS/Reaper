@@ -836,7 +836,25 @@ endif()
 # The static core is also linked into the optional shared ABI bridge.
 set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# Complete-source frontend and target-independent HIR/MIR/LIR pipeline.
+# Bounded C17 DABI64 value runtime and scalar runtime-program executor.
+add_library(reaper_dabi64_runtime STATIC
+    src/dabi64_runtime.c
+    src/dabi64_program.c
+)
+target_include_directories(reaper_dabi64_runtime PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+target_link_libraries(reaper_dabi64_runtime PUBLIC reaper_core)
+set_target_properties(reaper_dabi64_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_dabi64_runtime PRIVATE /W4)
+else()
+    target_compile_options(reaper_dabi64_runtime PRIVATE
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+    )
+endif()
+
+# Complete-source frontend, verified HIR/MIR/LIR pipeline and DABI64 module lowering.
 add_library(reaper_native_backend STATIC
     src/parser_recovery.c
     src/program_parser.c
@@ -844,6 +862,7 @@ add_library(reaper_native_backend STATIC
     src/mir.c
     src/lir.c
     src/codegen_dak_lir.c
+    src/dabi64_lir.c
 )
 target_include_directories(reaper_native_backend PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -1624,6 +1643,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-dabi64-process-tests PRIVATE reaper_dabi64_process)
  add_test(NAME native-dabi64-process-abi COMMAND reaper-dabi64-process-tests)
 
+ add_executable(reaper-dabi64-lir-tests tests/test_dabi64_lir.c)
+ target_link_libraries(reaper-dabi64-lir-tests PRIVATE reaper_native_backend)
+ reaper_enable_native_test_assertions(reaper-dabi64-lir-tests)
+ add_test(NAME native-dabi64-lir-runtime-v1 COMMAND reaper-dabi64-lir-tests)
+
  add_executable(reaper-command-palette-tests tests/test_command_palette.c)
  target_link_libraries(reaper-command-palette-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-command-palette-tests)
@@ -1979,6 +2003,13 @@ install(TARGETS reaper_compiler_runtime ARCHIVE DESTINATION lib)
 install(FILES include/reaper/compiler_runtime.h DESTINATION include/reaper)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
+install(TARGETS reaper_dabi64_runtime ARCHIVE DESTINATION lib)
+install(FILES
+    include/reaper/dabi64_runtime.h
+    include/reaper/dabi64_program.h
+    include/reaper/dabi64_lir.h
+    DESTINATION include/reaper
+)
 install(TARGETS reaper_ffi_shared
  LIBRARY DESTINATION lib
  RUNTIME DESTINATION bin
