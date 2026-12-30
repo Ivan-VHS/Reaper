@@ -1,0 +1,768 @@
+# Reaper Repository Fabric v1.
+# Pure planning and static analysis over host-supplied project records.
+# This module never writes files, runs compilers, installs drivers or starts a watcher.
+import "stdlib/error_envelope.rpr" as error_model
+
+export make FABRIC_SCHEMA := "reaper.repository-fabric.v1"
+export make FABRIC_REPORT_SCHEMA := "reaper.repository-fabric-report.v1"
+export make FABRIC_DOMAINS := [
+    "general", "hardware", "device-evidence", "audio", "os",
+    "merge-policy", "mathematics", "knowledge", "game",
+    "animation", "research", "content", "delivery", "security"
+]
+export make FABRIC_COMPONENT_KINDS := [
+    "source", "test", "config", "docs", "asset",
+    "generated", "driver-contract", "runtime"
+]
+export make FABRIC_STATES := ["active", "deprecated", "archived", "generated"]
+export make FABRIC_EFFECTS := [
+    "console", "filesystem", "network", "clock", "native",
+    "process", "device", "unsafe", "allocate", "synchronize"
+]
+export make FABRIC_MAX_COMPONENTS := 2048
+export make FABRIC_MAX_SOURCE_BYTES := 64000000
+
+craft fabric_error(code, message, source) {
+    make envelope := error_model["error_make"](code, message, source, "error", [])
+    yield ["err", envelope[1]]
+}
+
+craft fabric_ok(value) {
+    yield ["ok", value]
+}
+
+craft fabric_text(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+craft fabric_integer(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    when value != value { yield false }
+    when value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+craft fabric_relative_path(value) {
+    when not fabric_text(value, 512) { yield false }
+    when starts_with(value, "/") { yield false }
+    when starts_with(value, "./") { yield false }
+    when contains(value, "\\") { yield false }
+    when contains(value, ":") { yield false }
+    when value == "." or value == ".." { yield false }
+    when starts_with(value, "../") { yield false }
+    when ends_with(value, "/..") { yield false }
+    when contains(value, "/../") { yield false }
+    when contains(value, "//") { yield false }
+    yield true
+}
+
+craft fabric_digest(value) {
+    when kind(value) != "text" or size(value) != 64 { yield false }
+    make alphabet := "0123456789abcdefABCDEF"
+    each character in value {
+        when not contains(alphabet, character) { yield false }
+    }
+    yield true
+}
+
+craft fabric_unique_text_list(values, maximum_items, maximum_text) {
+    when kind(values) != "list" { yield false }
+    when size(values) > maximum_items { yield false }
+    vary seen := {}
+    each item in values {
+        when not fabric_text(item, maximum_text) { yield false }
+        when item in seen { yield false }
+        change seen[item] := true
+    }
+    yield true
+}
+
+craft fabric_component_check(component) {
+    when kind(component) != "map" {
+        yield fabric_error("RPR-FABRIC-0001", "component descriptor must be a map", "registry")
+    }
+    when not ("id" in component) or not fabric_text(component["id"], 128) {
+        yield fabric_error("RPR-FABRIC-0002", "component id must be non-empty text", "registry")
+    }
+    when not ("path" in component) or not fabric_relative_path(component["path"]) {
+        yield fabric_error("RPR-FABRIC-0003", "component path must be normalized and project-relative", "registry")
+    }
+    when not ("domain" in component) or not contains(FABRIC_DOMAINS, component["domain"]) {
+        yield fabric_error("RPR-FABRIC-0004", "component domain is outside the canonical taxonomy", "taxonomy")
+    }
+    when not ("owner" in component) or not fabric_text(component["owner"], 96) {
+        yield fabric_error("RPR-FABRIC-0005", "component owner must be declared", "registry")
+    }
+    when not ("language" in component) or not fabric_text(component["language"], 64) {
+        yield fabric_error("RPR-FABRIC-0006", "component language must be declared", "registry")
+    }
+    when not ("kind" in component) or not contains(FABRIC_COMPONENT_KINDS, component["kind"]) {
+        yield fabric_error("RPR-FABRIC-0007", "component kind is outside the canonical taxonomy", "taxonomy")
+    }
+    when not ("state" in component) or not contains(FABRIC_STATES, component["state"]) {
+        yield fabric_error("RPR-FABRIC-0008", "component state is invalid", "taxonomy")
+    }
+    when not ("entrypoint" in component) or kind(component["entrypoint"]) != "boolean" {
+        yield fabric_error("RPR-FABRIC-0009", "entrypoint must be an explicit boolean", "registry")
+    }
+    when not ("protected" in component) or kind(component["protected"]) != "boolean" {
+        yield fabric_error("RPR-FABRIC-0010", "protected must be an explicit boolean", "registry")
+    }
+    when not ("size_bytes" in component) or not fabric_integer(component["size_bytes"], 0, FABRIC_MAX_SOURCE_BYTES) {
+        yield fabric_error("RPR-FABRIC-0011", "size_bytes must be a bounded non-negative integer", "constraints")
+    }
+    when not ("signature" in component) or kind(component["signature"]) != "text" {
+        yield fabric_error("RPR-FABRIC-0012", "signature must be host-supplied text (empty means unsigned)", "integrity")
+    }
+    when size(component["signature"]) != 0 and not fabric_digest(component["signature"]) {
+        yield fabric_error("RPR-FABRIC-0013", "signature must be empty or a 64-character hexadecimal SHA-256 digest", "integrity")
+    }
+    when not ("depends_on" in component) or not fabric_unique_text_list(component["depends_on"], 2048, 128) {
+        yield fabric_error("RPR-FABRIC-0014", "depends_on must be a bounded list of unique component ids", "graph")
+    }
+    when not ("effects" in component) or not fabric_unique_text_list(component["effects"], 10, 32) {
+        yield fabric_error("RPR-FABRIC-0015", "effects must be a bounded list of unique effect names", "policy")
+    }
+    when not ("targets" in component) or not fabric_unique_text_list(component["targets"], 64, 96) {
+        yield fabric_error("RPR-FABRIC-0016", "targets must be a bounded list of unique target triples or profiles", "platform")
+    }
+    when not ("description" in component) or kind(component["description"]) != "text" or size(component["description"]) > 2000 {
+        yield fabric_error("RPR-FABRIC-0017", "description must be text of at most 2000 characters", "documentation")
+    }
+    each effect in component["effects"] {
+        when not contains(FABRIC_EFFECTS, effect) {
+            yield fabric_error("RPR-FABRIC-0018", "component declares an unknown effect", "policy")
+        }
+    }
+    when "docs_ref" in component {
+        when not fabric_relative_path(component["docs_ref"]) {
+            yield fabric_error("RPR-FABRIC-0019", "docs_ref must be a normalized project-relative path", "documentation")
+        }
+    }
+    when "inputs" in component {
+        when not fabric_unique_text_list(component["inputs"], 128, 128) {
+            yield fabric_error("RPR-FABRIC-0020", "inputs must be a bounded list of unique text declarations", "interface")
+        }
+    }
+    when "outputs" in component {
+        when not fabric_unique_text_list(component["outputs"], 128, 128) {
+            yield fabric_error("RPR-FABRIC-0021", "outputs must be a bounded list of unique text declarations", "interface")
+        }
+    }
+    yield fabric_ok(component)
+}
+
+export craft component_validate(component) {
+    yield fabric_component_check(component)
+}
+
+export craft registry_validate(components) {
+    when kind(components) != "list" {
+        yield fabric_error("RPR-FABRIC-0100", "component registry must be a list", "registry")
+    }
+    when size(components) > FABRIC_MAX_COMPONENTS {
+        yield fabric_error("RPR-FABRIC-0101", "component registry exceeds the hard component limit", "constraints")
+    }
+
+    vary ids := {}
+    vary paths := {}
+    vary total_bytes := 0
+    vary entrypoints := 0
+    vary protected_count := 0
+
+    each component in components {
+        make checked := fabric_component_check(component)
+        when checked[0] != "ok" { yield checked }
+
+        make component_id := component["id"]
+        make component_path := component["path"]
+        when component_id in ids {
+            yield fabric_error("RPR-FABRIC-0102", "duplicate component id: " ++ component_id, "registry")
+        }
+        when component_path in paths {
+            yield fabric_error("RPR-FABRIC-0103", "duplicate component path: " ++ component_path, "registry")
+        }
+        change ids[component_id] := true
+        change paths[component_path] := true
+        change total_bytes := total_bytes + component["size_bytes"]
+        when total_bytes > FABRIC_MAX_SOURCE_BYTES {
+            yield fabric_error("RPR-FABRIC-0104", "aggregate source bytes exceed the hard limit", "constraints")
+        }
+        when component["entrypoint"] { change entrypoints := entrypoints + 1 }
+        when component["protected"] { change protected_count := protected_count + 1 }
+    }
+
+    each component in components {
+        each dependency in component["depends_on"] {
+            when not (dependency in ids) {
+                yield fabric_error("RPR-FABRIC-0105", "unknown dependency " ++ dependency ++ " in " ++ component["id"], "graph")
+            }
+            when dependency == component["id"] {
+                yield fabric_error("RPR-FABRIC-0106", "component cannot depend on itself", "graph")
+            }
+        }
+    }
+
+    # Kahn-style admission: a dependency cycle prevents a complete build order.
+    vary resolved := {}
+    vary resolved_count := 0
+    vary progress := true
+    vary passes := 0
+    while progress and passes <= size(components) {
+        change progress := false
+        each component in components {
+            make component_id := component["id"]
+            when not (component_id in resolved) {
+                vary dependencies_ready := true
+                each dependency in component["depends_on"] {
+                    when not (dependency in resolved) {
+                        change dependencies_ready := false
+                    }
+                }
+                when dependencies_ready {
+                    change resolved[component_id] := true
+                    change resolved_count := resolved_count + 1
+                    change progress := true
+                }
+            }
+        }
+        change passes := passes + 1
+    }
+    when resolved_count != size(components) {
+        yield fabric_error("RPR-FABRIC-0107", "component dependency graph contains a cycle", "graph")
+    }
+
+    yield fabric_ok({
+        "schema": FABRIC_SCHEMA,
+        "component_count": size(components),
+        "entrypoint_count": entrypoints,
+        "protected_count": protected_count,
+        "source_bytes": total_bytes,
+        "dependency_order_count": resolved_count
+    })
+}
+
+export craft registry_summary(components) {
+    make checked := registry_validate(components)
+    when checked[0] != "ok" { yield checked }
+    vary domain_counts := {}
+    each domain in FABRIC_DOMAINS {
+        change domain_counts[domain] := 0
+    }
+    each component in components {
+        make domain := component["domain"]
+        change domain_counts[domain] := domain_counts[domain] + 1
+    }
+    yield fabric_ok({
+        "schema": FABRIC_REPORT_SCHEMA,
+        "registry": checked[1],
+        "domain_counts": domain_counts,
+        "execution": "analysis_only"
+    })
+}
+
+export craft component_concretize(component) {
+    make checked := fabric_component_check(component)
+    when checked[0] != "ok" { yield checked }
+    make has_inputs := "inputs" in component
+    make has_outputs := "outputs" in component
+    make complete := has_inputs and has_outputs
+    vary inputs := []
+    vary outputs := []
+    when has_inputs { change inputs := component["inputs"] }
+    when has_outputs { change outputs := component["outputs"] }
+    yield fabric_ok({
+        "schema": "reaper.component-contract.v1",
+        "component_id": component["id"],
+        "owner": component["owner"],
+        "language": component["language"],
+        "inputs": inputs,
+        "outputs": outputs,
+        "effects": component["effects"],
+        "dependencies": component["depends_on"],
+        "targets": component["targets"],
+        "contract_complete": complete,
+        "execution": "declaration_only"
+    })
+}
+
+export craft node_profile(components) {
+    make checked := registry_validate(components)
+    when checked[0] != "ok" { yield checked }
+    vary report := []
+    each component in components {
+        vary dependents := 0
+        each candidate in components {
+            when component["id"] in candidate["depends_on"] {
+                change dependents := dependents + 1
+            }
+        }
+        change report := push(report, {
+            "id": component["id"],
+            "domain": component["domain"],
+            "fan_in": size(component["depends_on"]),
+            "fan_out": dependents,
+            "size_bytes": component["size_bytes"],
+            "entrypoint": component["entrypoint"]
+        })
+    }
+    yield fabric_ok({
+        "schema": "reaper.node-profile.v1",
+        "nodes": report,
+        "measurement": "declared_graph_metrics_not_runtime_profiling"
+    })
+}
+
+export craft dead_code_candidates(components) {
+    make checked := registry_validate(components)
+    when checked[0] != "ok" { yield checked }
+    vary reachable := {}
+    each component in components {
+        when component["entrypoint"] {
+            change reachable[component["id"]] := true
+        }
+    }
+    vary progress := true
+    vary passes := 0
+    while progress and passes <= size(components) {
+        change progress := false
+        each component in components {
+            when component["id"] in reachable {
+                each dependency in component["depends_on"] {
+                    when not (dependency in reachable) {
+                        change reachable[dependency] := true
+                        change progress := true
+                    }
+                }
+            }
+        }
+        change passes := passes + 1
+    }
+    vary candidates := []
+    each component in components {
+        when component["kind"] == "source" and component["state"] == "active" and not (component["id"] in reachable) {
+            change candidates := push(candidates, {
+                "id": component["id"],
+                "path": component["path"],
+                "reason": "not_reachable_from_declared_entrypoints",
+                "action": "review_only"
+            })
+        }
+    }
+    yield fabric_ok({
+        "schema": "reaper.dead-code-candidates.v1",
+        "candidates": candidates,
+        "count": size(candidates),
+        "execution": "analysis_only",
+        "deletion_performed": false
+    })
+}
+
+export craft adaptive_constraints(request, host_report) {
+    when kind(request) != "map" or kind(host_report) != "map" {
+        yield fabric_error("RPR-FABRIC-0200", "request and host_report must be maps", "constraints")
+    }
+    when not ("max_modules" in request) or not fabric_integer(request["max_modules"], 1, FABRIC_MAX_COMPONENTS) {
+        yield fabric_error("RPR-FABRIC-0201", "request.max_modules must be a bounded positive integer", "constraints")
+    }
+    when not ("max_total_bytes" in request) or not fabric_integer(request["max_total_bytes"], 1, FABRIC_MAX_SOURCE_BYTES) {
+        yield fabric_error("RPR-FABRIC-0202", "request.max_total_bytes is invalid", "constraints")
+    }
+    when not ("max_import_depth" in request) or not fabric_integer(request["max_import_depth"], 1, 64) {
+        yield fabric_error("RPR-FABRIC-0203", "request.max_import_depth must be between 1 and 64", "constraints")
+    }
+    when not ("available_memory_bytes" in host_report) or not fabric_integer(host_report["available_memory_bytes"], 65536, 1099511627776) {
+        yield fabric_error("RPR-FABRIC-0204", "host_report.available_memory_bytes must be an explicit bounded observation", "constraints")
+    }
+    when not ("bytes_per_module" in host_report) or not fabric_integer(host_report["bytes_per_module"], 16384, 16777216) {
+        yield fabric_error("RPR-FABRIC-0205", "host_report.bytes_per_module must be a declared estimate", "constraints")
+    }
+    vary memory_module_cap := host_report["available_memory_bytes"] // host_report["bytes_per_module"]
+    when memory_module_cap < 1 {
+        yield fabric_error("RPR-FABRIC-0206", "reported memory budget cannot admit one module", "constraints")
+    }
+    when memory_module_cap > FABRIC_MAX_COMPONENTS {
+        change memory_module_cap := FABRIC_MAX_COMPONENTS
+    }
+    vary max_modules := request["max_modules"]
+    when max_modules > memory_module_cap { change max_modules := memory_module_cap }
+    vary memory_byte_cap := host_report["available_memory_bytes"] * 4
+    when memory_byte_cap > FABRIC_MAX_SOURCE_BYTES {
+        change memory_byte_cap := FABRIC_MAX_SOURCE_BYTES
+    }
+    vary max_total_bytes := request["max_total_bytes"]
+    when max_total_bytes > memory_byte_cap { change max_total_bytes := memory_byte_cap }
+    yield fabric_ok({
+        "schema": "reaper.constraint-profile.v1",
+        "max_modules": max_modules,
+        "max_total_bytes": max_total_bytes,
+        "max_import_depth": request["max_import_depth"],
+        "basis": "explicit_host_report_and_bounded_policy",
+        "host_measurement_performed": false
+    })
+}
+
+export craft bundle_plan(components) {
+    make checked := registry_validate(components)
+    when checked[0] != "ok" { yield checked }
+    vary domains := []
+    vary members := {}
+    vary byte_totals := {}
+    each component in components {
+        make domain := component["domain"]
+        when not (domain in members) {
+            change domains := push(domains, domain)
+            change members[domain] := []
+            change byte_totals[domain] := 0
+        }
+        change members[domain] := push(members[domain], component["id"])
+        change byte_totals[domain] := byte_totals[domain] + component["size_bytes"]
+    }
+    vary groups := []
+    each domain in domains {
+        change groups := push(groups, {
+            "bundle_id": "bundle." ++ domain,
+            "domain": domain,
+            "component_ids": members[domain],
+            "source_bytes": byte_totals[domain],
+            "artifact": "reviewable_component_bundle"
+        })
+    }
+    yield fabric_ok({
+        "schema": "reaper.bundle-plan.v1",
+        "groups": groups,
+        "execution": "plan_only"
+    })
+}
+
+export craft monolith_plan(components, maximum_bytes) {
+    when not fabric_integer(maximum_bytes, 1, FABRIC_MAX_SOURCE_BYTES) {
+        yield fabric_error("RPR-FABRIC-0300", "maximum_bytes must be a bounded positive integer", "monolith")
+    }
+    make planned := bundle_plan(components)
+    when planned[0] != "ok" { yield planned }
+    vary candidates := []
+    each group in planned[1]["groups"] {
+        when size(group["component_ids"]) > 1 and group["source_bytes"] <= maximum_bytes {
+            change candidates := push(candidates, {
+                "candidate_id": "monolith." ++ group["domain"],
+                "domain": group["domain"],
+                "component_ids": group["component_ids"],
+                "source_bytes": group["source_bytes"],
+                "requires_review": true
+            })
+        }
+    }
+    yield fabric_ok({
+        "schema": "reaper.monolith-plan.v1",
+        "candidates": candidates,
+        "execution": "linking_not_performed"
+    })
+}
+
+export craft file_optimizer(components, maximum_file_bytes) {
+    make checked := registry_validate(components)
+    when checked[0] != "ok" { yield checked }
+    when not fabric_integer(maximum_file_bytes, 1, FABRIC_MAX_SOURCE_BYTES) {
+        yield fabric_error("RPR-FABRIC-0310", "maximum_file_bytes is invalid", "optimizer")
+    }
+    vary oversized := []
+    vary unsigned := []
+    vary duplicate_signatures := []
+    vary first_owner := {}
+    each component in components {
+        when component["size_bytes"] > maximum_file_bytes {
+            change oversized := push(oversized, component["id"])
+        }
+        when size(component["signature"]) == 0 {
+            change unsigned := push(unsigned, component["id"])
+        }
+        when size(component["signature"]) == 64 {
+            make signature := component["signature"]
+            when signature in first_owner {
+                change duplicate_signatures := push(duplicate_signatures, [
+                    first_owner[signature], component["id"]
+                ])
+            }
+            otherwise {
+                change first_owner[signature] := component["id"]
+            }
+        }
+    }
+    yield fabric_ok({
+        "schema": "reaper.file-optimization-report.v1",
+        "oversized": oversized,
+        "unsigned": unsigned,
+        "duplicate_signatures": duplicate_signatures,
+        "mutations_performed": false,
+        "recommendations_only": true
+    })
+}
+
+craft fabric_find_component(components, wanted) {
+    each component in components {
+        when component["id"] == wanted { yield component }
+    }
+    yield nothing
+}
+
+export craft signature_radar(baseline, current) {
+    make old_check := registry_validate(baseline)
+    when old_check[0] != "ok" { yield old_check }
+    make new_check := registry_validate(current)
+    when new_check[0] != "ok" { yield new_check }
+    vary added := []
+    vary changed := []
+    vary metadata_changed := []
+    vary removed := []
+    vary unchanged := []
+    vary unsigned := []
+    each component in current {
+        make component_id := component["id"]
+        make previous := fabric_find_component(baseline, component_id)
+        when size(component["signature"]) == 0 {
+            change unsigned := push(unsigned, component_id)
+        }
+        when previous == nothing {
+            change added := push(added, component_id)
+        }
+        otherwise {
+            when previous["signature"] != component["signature"] {
+                change changed := push(changed, component_id)
+            }
+            make metadata_differs :=
+                previous["path"] != component["path"]
+                or previous["owner"] != component["owner"]
+                or previous["domain"] != component["domain"]
+                or previous["language"] != component["language"]
+                or previous["kind"] != component["kind"]
+                or previous["state"] != component["state"]
+                or previous["entrypoint"] != component["entrypoint"]
+                or previous["protected"] != component["protected"]
+                or previous["depends_on"] != component["depends_on"]
+                or previous["effects"] != component["effects"]
+                or previous["targets"] != component["targets"]
+            when metadata_differs {
+                change metadata_changed := push(metadata_changed, component_id)
+            }
+            when previous["signature"] == component["signature"] and not metadata_differs {
+                change unchanged := push(unchanged, component_id)
+            }
+        }
+    }
+    each component in baseline {
+        when fabric_find_component(current, component["id"]) == nothing {
+            change removed := push(removed, component["id"])
+        }
+    }
+    yield fabric_ok({
+        "schema": "reaper.signature-radar.v1",
+        "added": added,
+        "changed": changed,
+        "metadata_changed": metadata_changed,
+        "removed": removed,
+        "unchanged": unchanged,
+        "unsigned": unsigned,
+        "content_hashing_performed": false
+    })
+}
+
+export craft snitch_scan(baseline, current) {
+    make compared := signature_radar(baseline, current)
+    when compared[0] != "ok" { yield compared }
+    yield fabric_ok({
+        "schema": "reaper.change-integrity-scan.v1",
+        "changes": compared[1],
+        "mode": "explicit_snapshot_comparison",
+        "background_monitoring": false
+    })
+}
+
+export craft watchdog_report(baseline, current) {
+    make compared := signature_radar(baseline, current)
+    when compared[0] != "ok" { yield compared }
+    vary protected_changes := []
+    each old_component in baseline {
+        when old_component["protected"] {
+            when size(old_component["signature"]) == 0 {
+                change protected_changes := push(protected_changes, {
+                    "id": old_component["id"], "change": "unsigned_baseline"
+                })
+            }
+            make now := fabric_find_component(current, old_component["id"])
+            when now == nothing {
+                change protected_changes := push(protected_changes, {
+                    "id": old_component["id"], "change": "removed"
+                })
+            }
+            otherwise {
+                when not now["protected"] {
+                    change protected_changes := push(protected_changes, {
+                        "id": old_component["id"], "change": "protection_downgraded"
+                    })
+                }
+                make metadata_changed :=
+                    old_component["path"] != now["path"]
+                    or old_component["owner"] != now["owner"]
+                    or old_component["domain"] != now["domain"]
+                    or old_component["language"] != now["language"]
+                    or old_component["kind"] != now["kind"]
+                    or old_component["state"] != now["state"]
+                    or old_component["entrypoint"] != now["entrypoint"]
+                    or old_component["protected"] != now["protected"]
+                    or old_component["depends_on"] != now["depends_on"]
+                    or old_component["effects"] != now["effects"]
+                    or old_component["targets"] != now["targets"]
+                when old_component["signature"] != now["signature"] or metadata_changed {
+                    change protected_changes := push(protected_changes, {
+                        "id": old_component["id"], "change": "modified"
+                    })
+                }
+            }
+        }
+    }
+    each new_component in current {
+        when new_component["protected"] {
+            make previous := fabric_find_component(baseline, new_component["id"])
+            when previous == nothing {
+                change protected_changes := push(protected_changes, {
+                    "id": new_component["id"], "change": "new_protected_component"
+                })
+            }
+        }
+    }
+    yield fabric_ok({
+        "schema": "reaper.watchdog-report.v1",
+        "changes": compared[1],
+        "protected_changes": protected_changes,
+        "review_required": size(protected_changes) > 0,
+        "watcher_started": false
+    })
+}
+
+export craft cross_compile_plan(components, target) {
+    make checked := registry_validate(components)
+    when checked[0] != "ok" { yield checked }
+    when not fabric_text(target, 96) {
+        yield fabric_error("RPR-FABRIC-0400", "target profile must be non-empty text", "platform")
+    }
+    vary accepted := []
+    vary blocked := []
+    each component in components {
+        when component["kind"] == "source" or component["kind"] == "runtime" or component["kind"] == "driver-contract" {
+            when contains(component["targets"], target) {
+                change accepted := push(accepted, component["id"])
+            }
+            otherwise {
+                change blocked := push(blocked, {
+                    "id": component["id"],
+                    "reason": "target_not_explicitly_declared"
+                })
+            }
+        }
+    }
+    yield fabric_ok({
+        "schema": "reaper.cross-compile-plan.v1",
+        "target": target,
+        "accepted_components": accepted,
+        "blocked_components": blocked,
+        "toolchain_invoked": false
+    })
+}
+
+export craft driver_adaptation_plan(components, target_os, target_abi) {
+    make checked := registry_validate(components)
+    when checked[0] != "ok" { yield checked }
+    when not fabric_text(target_os, 64) or not fabric_text(target_abi, 64) {
+        yield fabric_error("RPR-FABRIC-0410", "target OS and ABI must be declared", "driver-adapter")
+    }
+    vary plans := []
+    each component in components {
+        when component["kind"] == "driver-contract" {
+            make device_effect := contains(component["effects"], "device")
+            make native_effect := contains(component["effects"], "native")
+            make admissible := device_effect or native_effect
+            change plans := push(plans, {
+                "component_id": component["id"],
+                "target_os": target_os,
+                "target_abi": target_abi,
+                "status": "host_review_required",
+                "effect_contract_present": admissible,
+                "install_or_load_performed": false
+            })
+        }
+    }
+    yield fabric_ok({
+        "schema": "reaper.driver-adaptation-plan.v1",
+        "plans": plans,
+        "execution": "contract_planning_only"
+    })
+}
+
+export craft documentation_draft(component) {
+    make checked := fabric_component_check(component)
+    when checked[0] != "ok" { yield checked }
+    vary purpose := component["description"]
+    when size(purpose) == 0 {
+        change purpose := "Purpose not declared; author input is required."
+    }
+    vary reference := "not_declared"
+    vary inputs := []
+    vary outputs := []
+    when "docs_ref" in component { change reference := component["docs_ref"] }
+    when "inputs" in component { change inputs := component["inputs"] }
+    when "outputs" in component { change outputs := component["outputs"] }
+    make markdown := "# " ++ component["id"] ++ "\\n\\n"
+        ++ purpose ++ "\\n\\n"
+        ++ "## Ownership\\n\\n"
+        ++ "- Owner: " ++ component["owner"] ++ "\\n"
+        ++ "- Domain: " ++ component["domain"] ++ "\\n"
+        ++ "- Language: " ++ component["language"] ++ "\\n"
+        ++ "- Path: " ++ component["path"] ++ "\\n"
+        ++ "- Kind: " ++ component["kind"] ++ "\\n"
+        ++ "- State: " ++ component["state"] ++ "\\n\\n"
+        ++ "## Contract\\n\\n"
+        ++ "- Inputs: " ++ text(inputs) ++ "\\n"
+        ++ "- Outputs: " ++ text(outputs) ++ "\\n"
+        ++ "- Effects: " ++ text(component["effects"]) ++ "\\n"
+        ++ "- Dependencies: " ++ text(component["depends_on"]) ++ "\\n"
+        ++ "- Targets: " ++ text(component["targets"]) ++ "\\n\\n"
+        ++ "## Source reference\\n\\n"
+        ++ reference ++ "\\n"
+    yield fabric_ok({
+        "schema": "reaper.component-document-draft.v1",
+        "component_id": component["id"],
+        "markdown": markdown,
+        "file_write_performed": false
+    })
+}
+
+export craft documentation_plan(components) {
+    make checked := registry_validate(components)
+    when checked[0] != "ok" { yield checked }
+    vary missing := []
+    vary drafts := []
+    each component in components {
+        make has_doc_ref := "docs_ref" in component
+        when size(component["description"]) == 0 or not has_doc_ref {
+            change missing := push(missing, {
+                "component_id": component["id"],
+                "suggested_sections": [
+                    "purpose", "inputs", "outputs", "effects",
+                    "dependencies", "targets", "verification"
+                ],
+                "write_performed": false
+            })
+            make draft := documentation_draft(component)
+            when draft[0] == "ok" { change drafts := push(drafts, draft[1]) }
+        }
+    }
+    yield fabric_ok({
+        "schema": "reaper.documentation-plan.v1",
+        "missing_documentation": missing,
+        "drafts": drafts,
+        "count": size(missing),
+        "generation_performed": true,
+        "file_writes_performed": false
+    })
+}

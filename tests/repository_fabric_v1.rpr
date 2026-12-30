@@ -1,0 +1,232 @@
+# Reaper Repository Fabric v1 conformance fixture.
+# All inputs are explicit snapshots. No host mutation or compiler execution occurs.
+import "stdlib/repository_fabric.rpr" as fabric
+
+make app := {
+    "id": "app.main",
+    "path": "src/main.rpr",
+    "domain": "general",
+    "owner": "Reaper",
+    "language": "Reaper",
+    "kind": "source",
+    "state": "active",
+    "entrypoint": true,
+    "protected": true,
+    "size_bytes": 1200,
+    "signature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "depends_on": ["lib.common"],
+    "effects": ["console"],
+    "targets": ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"],
+    "description": "Application entry point and orchestration contract.",
+    "docs_ref": "docs/app-main.md",
+    "inputs": ["request:Map"],
+    "outputs": ["result:Map"]
+}
+
+make library := {
+    "id": "lib.common",
+    "path": "src/common.rpr",
+    "domain": "general",
+    "owner": "Reaper",
+    "language": "Reaper",
+    "kind": "source",
+    "state": "active",
+    "entrypoint": false,
+    "protected": false,
+    "size_bytes": 800,
+    "signature": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "depends_on": [],
+    "effects": [],
+    "targets": ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"],
+    "description": "Shared deterministic helper contract.",
+    "docs_ref": "docs/common.md",
+    "inputs": ["value:Text"],
+    "outputs": ["normalized:Text"]
+}
+
+make orphan := {
+    "id": "orphan.worker",
+    "path": "src/orphan.rpr",
+    "domain": "general",
+    "owner": "Reaper",
+    "language": "Reaper",
+    "kind": "source",
+    "state": "active",
+    "entrypoint": false,
+    "protected": false,
+    "size_bytes": 300,
+    "signature": "",
+    "depends_on": [],
+    "effects": [],
+    "targets": [],
+    "description": ""
+}
+
+make driver := {
+    "id": "os.driver-contract",
+    "path": "contracts/driver.json",
+    "domain": "hardware",
+    "owner": "Duck",
+    "language": "Pytyliki",
+    "kind": "driver-contract",
+    "state": "active",
+    "entrypoint": false,
+    "protected": true,
+    "size_bytes": 500,
+    "signature": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "depends_on": ["lib.common"],
+    "effects": ["native", "device"],
+    "targets": ["x86_64-pc-windows-msvc"],
+    "description": "Declared driver ABI boundary.",
+    "docs_ref": "docs/driver-abi.md"
+}
+
+make components := [app, library, orphan, driver]
+make registry := fabric["registry_validate"](components)
+assert(registry[0] == "ok", "valid component registry is accepted")
+assert(registry[1]["component_count"] == 4, "registry counts components")
+assert(registry[1]["entrypoint_count"] == 1, "registry counts explicit entrypoints")
+
+make contract := fabric["component_concretize"](app)
+assert(contract[0] == "ok", "component can be concretized")
+assert(contract[1]["contract_complete"], "declared input and output signatures are preserved")
+assert(size(contract[1]["effects"]) == 1, "component effects are explicit")
+
+make summary := fabric["registry_summary"](components)
+assert(summary[0] == "ok", "taxonomy summary is available")
+assert(summary[1]["domain_counts"]["general"] == 3, "domain taxonomy groups components")
+
+make nodes := fabric["node_profile"](components)
+assert(nodes[0] == "ok", "node profile is generated")
+assert(nodes[1]["nodes"][0]["fan_in"] == 1, "node profile counts dependencies")
+
+make dead := fabric["dead_code_candidates"](components)
+assert(dead[0] == "ok", "dead-code candidate scan succeeds")
+assert(dead[1]["count"] == 1, "only the unreachable active source is a candidate")
+assert(dead[1]["candidates"][0]["id"] == "orphan.worker", "candidate identity is stable")
+assert(not dead[1]["deletion_performed"], "dead-code scan never deletes files")
+
+make limits := fabric["adaptive_constraints"](
+    {"max_modules": 200, "max_total_bytes": 1000000, "max_import_depth": 64},
+    {"available_memory_bytes": 1048576, "bytes_per_module": 65536}
+)
+assert(limits[0] == "ok", "adaptive constraints accept explicit host observations")
+assert(limits[1]["max_modules"] == 16, "module budget adapts to declared memory")
+assert(limits[1]["max_total_bytes"] == 1000000, "requested byte budget is retained when safe")
+
+make bundles := fabric["bundle_plan"](components)
+assert(bundles[0] == "ok", "component bundler creates a deterministic plan")
+assert(size(bundles[1]["groups"]) == 2, "bundler groups components by domain")
+
+make monoliths := fabric["monolith_plan"](components, 100000)
+assert(monoliths[0] == "ok", "monolith planner accepts bounded size")
+assert(size(monoliths[1]["candidates"]) == 1, "only the multi-component general bundle is a monolith candidate")
+
+make optimized := fabric["file_optimizer"](components, 1000)
+assert(optimized[0] == "ok", "file optimizer creates a report")
+assert(size(optimized[1]["oversized"]) == 1, "oversized files are identified")
+assert(size(optimized[1]["unsigned"]) == 1, "unsigned records are identified")
+assert(not optimized[1]["mutations_performed"], "file optimizer never rewrites source")
+
+make app_changed := {
+    "id": "app.main",
+    "path": "src/main.rpr",
+    "domain": "general",
+    "owner": "Reaper",
+    "language": "Reaper",
+    "kind": "source",
+    "state": "active",
+    "entrypoint": true,
+    "protected": true,
+    "size_bytes": 1200,
+    "signature": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "depends_on": ["lib.common"],
+    "effects": ["console"],
+    "targets": ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"],
+    "description": "Application entry point and orchestration contract.",
+    "docs_ref": "docs/app-main.md",
+    "inputs": ["request:Map"],
+    "outputs": ["result:Map"]
+}
+make library_relocated := {
+    "id": "lib.common",
+    "path": "src/common-v2.rpr",
+    "domain": "general",
+    "owner": "Reaper",
+    "language": "Reaper",
+    "kind": "source",
+    "state": "active",
+    "entrypoint": false,
+    "protected": false,
+    "size_bytes": 800,
+    "signature": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "depends_on": [],
+    "effects": [],
+    "targets": ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"],
+    "description": "Shared deterministic helper contract.",
+    "docs_ref": "docs/common.md",
+    "inputs": ["value:Text"],
+    "outputs": ["normalized:Text"]
+}
+
+make current := [app_changed, library_relocated, orphan, driver]
+
+make radar := fabric["signature_radar"](components, current)
+assert(radar[0] == "ok", "signature radar compares snapshots")
+assert(size(radar[1]["changed"]) == 1, "signature radar identifies changed content")
+assert(radar[1]["changed"][0] == "app.main", "signature radar reports the changed component")
+assert(size(radar[1]["metadata_changed"]) == 1, "signature radar detects metadata drift without a content digest change")
+assert(radar[1]["metadata_changed"][0] == "lib.common", "metadata drift is attributed to the relocated component")
+
+make snitch := fabric["snitch_scan"](components, current)
+assert(snitch[0] == "ok", "snitch detector returns a bounded comparison report")
+assert(snitch[1]["background_monitoring"] == false, "snitch scan is explicit, not a background watcher")
+
+make watchdog := fabric["watchdog_report"](components, current)
+assert(watchdog[0] == "ok", "watchdog evaluates the supplied snapshots")
+assert(watchdog[1]["review_required"], "protected changes require review")
+assert(watchdog[1]["watcher_started"] == false, "watchdog does not start a process")
+
+make cross := fabric["cross_compile_plan"](components, "x86_64-pc-windows-msvc")
+assert(cross[0] == "ok", "cross-target plan is generated")
+assert(size(cross[1]["accepted_components"]) == 3, "only explicitly targeted source and driver contracts are accepted")
+assert(size(cross[1]["blocked_components"]) == 1, "undeclared targets are blocked")
+assert(cross[1]["toolchain_invoked"] == false, "planning does not claim compilation")
+
+make driver_plan := fabric["driver_adaptation_plan"](components, "windows", "WIN64")
+assert(driver_plan[0] == "ok", "driver ABI plan is generated")
+assert(driver_plan[1]["plans"][0]["effect_contract_present"], "driver effect boundary is explicit")
+assert(driver_plan[1]["plans"][0]["install_or_load_performed"] == false, "driver plan never installs or loads")
+
+make docs := fabric["documentation_plan"](components)
+assert(docs[0] == "ok", "documentation coverage is reported")
+assert(docs[1]["count"] == 1, "missing description and docs reference are detected")
+assert(docs[1]["generation_performed"], "documentation plan creates deterministic Markdown drafts")
+assert(docs[1]["file_writes_performed"] == false, "documentation drafts are not written automatically")
+assert(contains(docs[1]["drafts"][0]["markdown"], "Purpose not declared"), "documentation draft preserves missing information as an explicit placeholder")
+
+make duplicate_registry := fabric["registry_validate"]([app, app])
+assert(duplicate_registry[0] == "err", "duplicate component IDs are rejected")
+assert(size(duplicate_registry[1]) == 6, "errors use the canonical six-field envelope")
+assert(duplicate_registry[1][0] == "reaper.error.v1", "errors reuse the canonical Reaper error schema")
+
+make bad_path := fabric["component_validate"]({
+    "id": "escape",
+    "path": "../outside.rpr",
+    "domain": "general",
+    "owner": "Reaper",
+    "language": "Reaper",
+    "kind": "source",
+    "state": "active",
+    "entrypoint": false,
+    "protected": false,
+    "size_bytes": 1,
+    "signature": "",
+    "depends_on": [],
+    "effects": [],
+    "targets": [],
+    "description": ""
+})
+assert(bad_path[0] == "err", "path traversal is rejected")
+
+emit "REAPER_REPOSITORY_FABRIC_V1:PASS"

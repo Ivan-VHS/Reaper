@@ -105,3 +105,22 @@ Import bounded local-fighting contracts with:
     emit ordered_inputs
 
 The module validates offline 1-v-1 profiles, ordered input histories, local replay records, fixed-step budgets, integer combo proration, presentation-only animation metadata and bounded stage-camera geometry. It has no host, device, filesystem, clock or network effects. Contact resolution, damage, match state and replay persistence remain owned by the native game runtime. See docs/REAPER_OFFLINE_FIGHTING_LIBRARY_V1.md.
+
+
+## Repository Fabric v1
+
+Import the bounded, analysis-only repository toolkit with:
+
+```reaper
+import "stdlib/repository_fabric.rpr" as fabric
+
+make checked := fabric["registry_validate"](components)
+make impact := fabric["dead_code_candidates"](components)
+make bundles := fabric["bundle_plan"](components)
+```
+
+The module lives in the packaged Reaper standard library. It validates component records,
+summarizes dependencies and taxonomy, plans deterministic bundles/monolith candidates,
+compares caller-supplied signatures and component metadata, checks protected components, and prepares platform
+or driver-contract review plans, and emits documentation drafts as data. Its diagnostics reuse `stdlib/error_envelope.rpr` and the canonical `reaper.error.v1` schema.
+It never mutates source files, performs a build, or grants host capabilities. See `docs/REAPER_REPOSITORY_FABRIC_V1.md`.
