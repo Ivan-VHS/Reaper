@@ -13,11 +13,17 @@ from .source_profile import localize_parse_message, span_for_token
 from .mood import build_mood_profile, is_mood_modifier
 
 
-# Keep recursive-descent work bounded before Python's own recursion ceiling.
-MAX_BLOCK_DEPTH = 256
-MAX_EXPRESSION_DEPTH = 256
-MAX_PATTERN_DEPTH = 128
-MAX_TYPE_DEPTH = 128
+from .parser_contract_generated import (
+    MAX_BLOCK_DEPTH,
+    MAX_EXPRESSION_DEPTH,
+    MAX_PATTERN_DEPTH,
+    MAX_TYPE_DEPTH,
+    RECOVERY_DEFAULT_DIAGNOSTICS,
+    RECOVERY_MAX_DIAGNOSTICS,
+    PRECEDENCE_V1 as _PRECEDENCE,
+    PRECEDENCE_V2 as _EXPRESSIVE_V2_PRECEDENCE,
+    is_right_associative,
+)
 
 
 @dataclass(slots=True, init=False)
@@ -83,8 +89,16 @@ class ParseReport:
     diagnostics_dropped: int = 0
 
     @property
+    def diagnostics_truncated(self) -> bool:
+        return self.diagnostics_dropped > 0
+
+    @property
+    def error_count(self) -> int:
+        return len(self.diagnostics) + self.diagnostics_dropped
+
+    @property
     def ok(self) -> bool:
-        return not self.diagnostics and self.diagnostics_dropped == 0
+        return self.error_count == 0
 
 
 def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
@@ -107,31 +121,6 @@ def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
         byte_end=last.byte_end,
         source_id=first.source_id,
     )
-
-_PRECEDENCE = {
-    "::": 1, "->": 1,
-    "??": 2, "=+": 2, "=$=": 2,
-    "OR": 3,
-    "AND": 4,
-    "==": 5, "!=": 5, "<": 5, "<=": 5, ">": 5, ">=": 5, "IN": 5,
-    "..": 6, "..=": 6, "..<": 6,
-    "++": 7,
-    "+": 8, "-": 8, "+-": 8,
-    "*": 9, "/": 9, "//": 9, "%": 9,
-    "**": 10,
-}
-
-_EXPRESSIVE_V2_PRECEDENCE = {
-    "::": 1, "??": 2, "=+": 2, "=$=": 2,
-    "OR": 3, "AND": 4,
-    "==": 5, "!=": 5, "<": 6, "<=": 6, ">": 6, ">=": 6,
-    "..": 7, "..<": 7, "..=": 7,
-    "++": 8,
-    "+": 9, "-": 9, "+-": 9, "--": 9,
-    "*": 10, "/": 10, "//": 10, "%": 10,
-    "**": 11,
-}
-
 
 class Parser:
     def __init__(
@@ -183,7 +172,11 @@ class Parser:
         if max_diagnostics < 0:
             raise ValueError("max_diagnostics cannot be negative")
         self._recovering = True
-        self._recovery_limit = 64 if max_diagnostics == 0 else min(max_diagnostics, 256)
+        self._recovery_limit = (
+            RECOVERY_DEFAULT_DIAGNOSTICS
+            if max_diagnostics == 0
+            else min(max_diagnostics, RECOVERY_MAX_DIAGNOSTICS)
+        )
         self._recovery_diagnostics.clear()
         self._recovery_dropped = 0
         tree = self.parse()
@@ -987,7 +980,11 @@ class Parser:
                 )
             token = self._advance()
             self._skip_newlines()
-            next_minimum = precedence if operator in {"**", "??", "=+", "=$="} else precedence + 1
+            next_minimum = (
+                precedence
+                if is_right_associative(operator, self.grammar_id)
+                else precedence + 1
+            )
             right = self._expression(next_minimum)
             left = Node(
                 "binary", token, value=operator, children=[left, right],
