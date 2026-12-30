@@ -37,6 +37,6 @@ The native compiler-runtime library exposes checked `u64` operations and decimal
 - `selfhost/bytecode_vm_tests.rpr`: bytecode-level unsigned arithmetic parity and overflow behavior.
 - `tests/test_self_hosting.py`: executes both Reaper-authored conformance fixtures through the reference interpreter.
 - `tests/test_compiler_runtime.c`: strict C17 arithmetic and output-buffer boundary checks.
-- CTest target: `native-compiler-runtime-i64-u64`.
+- CTest target: `native-compiler-runtime-i64` (the existing stable test identifier; its coverage now includes both widths).
 
 The whole runtime remains a bounded experimental language implementation. Native AOT parity, general-purpose memory ownership, host I/O effects, cross-target ABI execution and self-hosted bootstrap independence remain separate acceptance gates.
