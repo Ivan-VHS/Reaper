@@ -114,6 +114,22 @@ static void test_typed_ir_lowers_to_verified_machine_ir(void) {
     instructions[2].lhs_slot = 0u;
     assert(reaper_machine_ir_x64_verify(&machine_ir, &error));
 
+    instructions[2].value_kind = REAPER_MACHINE_IR_X64_VALUE_U32;
+    assert(!reaper_machine_ir_x64_verify(&machine_ir, &error));
+    assert(error.status == REAPER_MACHINE_IR_X64_UNSUPPORTED_TYPE);
+    instructions[2].value_kind = REAPER_MACHINE_IR_X64_VALUE_I64;
+
+    instructions[1].value_id = instructions[0].value_id;
+    assert(!reaper_machine_ir_x64_verify(&machine_ir, &error));
+    assert(error.status == REAPER_MACHINE_IR_X64_INVALID_ARGUMENT);
+    instructions[1].value_id = 1u;
+
+    instructions[0].source_span_id = 99u;
+    assert(!reaper_machine_ir_x64_verify(&machine_ir, &error));
+    assert(error.status == REAPER_MACHINE_IR_X64_INVALID_PROVENANCE);
+    instructions[0].source_span_id = 3u;
+    assert(reaper_machine_ir_x64_verify(&machine_ir, &error));
+
     module.target_triple = "aarch64-unknown-linux-gnu";
     assert(reaper_machine_ir_x64_lower_typed_ir(
         &module, instructions, 3u, &machine_ir, &error
