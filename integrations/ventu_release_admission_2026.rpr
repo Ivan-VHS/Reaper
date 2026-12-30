@@ -1,0 +1,115 @@
+# Reaper-side admission policy for the VentuSample native evidence gate.
+# No DSP, file I/O, WAV decoding or file hashing occurs in this policy module.
+# VentuSample produces the measurements; Reaper validates the versioned decision envelope.
+
+make DELIVERY_PROFILE_SCHEMA := "ventu.delivery-profile.v1"
+make NATIVE_REPORT_SCHEMA := "reaper.ventu-native-delivery-report.v1"
+
+export craft profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 14 { yield false }
+    when profile[0] != DELIVERY_PROFILE_SCHEMA or profile[1] != 1 { yield false }
+    when kind(profile[2]) != "text" or
+         kind(profile[3]) != "number" or
+         kind(profile[4]) != "number" or
+         kind(profile[5]) != "text" or
+         kind(profile[6]) != "number" or
+         kind(profile[7]) != "number" or
+         kind(profile[8]) != "boolean" or
+         kind(profile[9]) != "boolean" or
+         kind(profile[10]) != "boolean" or
+         kind(profile[11]) != "text" or
+         kind(profile[12]) != "text" or
+         kind(profile[13]) != "boolean" {
+        yield false
+    }
+    when not contains(["one_shot", "loop", "stem"], profile[2]) { yield false }
+    when not contains([44100, 48000, 88200, 96000], profile[3]) { yield false }
+    when profile[4] != 24 or profile[5] != "integer_pcm" { yield false }
+    when profile[6] < -12.0 or profile[6] > -0.1 { yield false }
+    when profile[7] <= 0 or profile[7] > 0.01 { yield false }
+    when profile[8] != true or profile[9] != true or profile[10] != true { yield false }
+    when not contains(["preserve_source_dynamics", "preserve_relative_stem_balance"], profile[11]) {
+        yield false
+    }
+    when not contains(["universal", "splice_sounds"], profile[12]) { yield false }
+    when profile[12] == "splice_sounds" and profile[13] != true { yield false }
+    when profile[12] == "universal" and profile[13] != false { yield false }
+    yield true
+}
+
+# Reaper native C17 validation report (ABI reaper_ventu_delivery).
+# Index 10 confirms an ITU-R BS.1770-6 Annex 2 true-peak qualification.
+# The corresponding native gate requires 4-phase FIR, at least 4x oversampling,
+# an effective meter rate >=192 kHz, and EBU Tech 3341 test cases 15-23.
+export craft native_report_valid(report) {
+    when kind(report) != "list" or size(report) != 16 { yield false }
+    when report[0] != NATIVE_REPORT_SCHEMA or report[1] != 1 { yield false }
+    when kind(report[2]) != "text" or
+         kind(report[3]) != "number" or
+         kind(report[4]) != "number" or
+         kind(report[5]) != "number" or
+         kind(report[6]) != "boolean" or
+         kind(report[7]) != "boolean" or
+         kind(report[8]) != "boolean" or
+         kind(report[9]) != "boolean" or
+         kind(report[10]) != "boolean" or
+         kind(report[11]) != "boolean" or
+         kind(report[12]) != "boolean" or
+         kind(report[13]) != "boolean" or
+         kind(report[14]) != "boolean" or
+         kind(report[15]) != "boolean" {
+        yield false
+    }
+    when not contains(["PASS", "HOLD", "FAIL"], report[2]) { yield false }
+    when report[3] < 1 or report[3] > 4096 or
+         report[3] % 1 != 0 or report[4] < 0 or report[4] % 1 != 0 or
+         report[5] < 0 or report[5] % 1 != 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft delivery_release_decision(profile, report) {
+    when not profile_valid(profile) { yield "FAIL_INVALID_PROFILE" }
+    when not native_report_valid(report) { yield "FAIL_INVALID_NATIVE_REPORT" }
+    when report[2] == "FAIL" or report[4] > 0 {
+        yield "FAIL_NATIVE_QUALITY_GATE"
+    }
+    when report[2] == "HOLD" or report[5] > 0 {
+        yield "HOLD_NATIVE_EVIDENCE_INCOMPLETE"
+    }
+    when report[6] != true or report[7] != true or report[8] != true {
+        yield "HOLD_FILE_READBACK_OR_HASH_EVIDENCE"
+    }
+    when report[9] != true {
+        yield "HOLD_TRUE_PEAK_NOT_QUALIFIED"
+    }
+    when report[10] != true {
+        yield "FAIL_FORMAT_OR_METADATA_MISMATCH"
+    }
+    when report[11] != true {
+        when profile[2] == "loop" { yield "FAIL_LOOP_GRID" }
+        when profile[2] == "stem" { yield "FAIL_STEM_ALIGNMENT" }
+        yield "FAIL_MUSICAL_STRUCTURE"
+    }
+    when report[12] != true {
+        yield "FAIL_RIGHTS_OR_DESTINATION_POLICY"
+    }
+    when report[13] != true {
+        yield "HOLD_HUMAN_LISTENING_REVIEW"
+    }
+    when report[14] != true or report[15] != true {
+        yield "HOLD_EVIDENCE_RECEIPT_MISSING_OR_INVALID"
+    }
+    yield "READY_FOR_RELEASE"
+}
+
+# Desktop Export and pack publication must call this admission surface first.
+# Only READY_FOR_RELEASE returns an affirmative dispatch token.
+export craft export_admission(profile, report) {
+    make decision := delivery_release_decision(profile, report)
+    when decision != "READY_FOR_RELEASE" {
+        yield ["BLOCK_EXPORT", decision]
+    }
+    yield ["ADMIT_EXPORT", "evidence-complete"]
+}
