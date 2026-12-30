@@ -230,7 +230,7 @@ craft optimizer_run(instructions) {
                 yield ["ERROR", "optimizer received a malformed CONST"]
             }
             make checked_constant := optimizer_parse_integer(instruction[2], instruction[3])
-            when checked_constant[0] == "ERROR" {
+            when checked_constant[0] == "ERR" {
                 yield ["ERROR", checked_constant[1], index]
             }
             change constants := optimizer_record_constant(constants, instruction[1], instruction[2], instruction[3])
@@ -304,6 +304,15 @@ craft optimizer_run(instructions) {
 
     yield ["OK", optimized, folded_count]
 }
+
+
+make malformed_integer_program := [
+    ["CONST", 70, "i64", "9223372036854775808"],
+    ["RETURN", ["REG", 70]]
+]
+make malformed_integer_optimized := optimizer_run(malformed_integer_program)
+assert(malformed_integer_optimized[0] == "ERROR",
+    "out-of-range integer constants must be rejected by shared checked parsing")
 
 make boolean_program := [
     ["CONST", 0, "bool", "true"],
