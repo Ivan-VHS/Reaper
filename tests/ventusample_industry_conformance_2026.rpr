@@ -1,0 +1,26 @@
+import "../integrations/ventu_audio_quality.rpr" as quality
+
+make ready := ["PASS", "PASS", true, 0, 0, "attested"]
+make technical_review := ["REVIEW", "PASS", false, 0, 0, "missing"]
+make blocked := ["BLOCKED", "BLOCKED", false, 2, 1, "missing"]
+make warning := ["REVIEW", "PASS", false, 0, 1, "attested"]
+make wrong_shape := ["PASS", "PASS", true, 0, 0]
+
+assert(quality["sample_pack_release_decision"](ready)[0] == "READY",
+       "complete technical evidence and rights attestation may reach READY")
+assert(quality["sample_pack_release_decision"](technical_review)[0] == "REVIEW",
+       "technical pass without commercial rights attestation remains REVIEW")
+assert(quality["sample_pack_release_decision"](blocked)[0] == "REJECT",
+       "technical failure and blocked assets reject the release")
+assert(quality["sample_pack_release_decision"](warning)[0] == "REVIEW",
+       "unresolved advisory findings prevent READY")
+assert(quality["sample_pack_release_decision"](wrong_shape)[0] == "REJECT",
+       "wrong projection shape fails closed")
+assert(quality["sample_pack_release_decision"]([
+    "PASS", "PASS", true, -1, 0, "attested"
+])[0] == "REJECT", "negative issue counts fail closed")
+assert(quality["sample_pack_release_decision"]([
+    "PASS", "PASS", true, 0, 0, "unknown"
+])[0] == "REVIEW", "unknown rights state cannot promote release")
+
+emit "REAPER_VENTUSAMPLE_INDUSTRY_CONFORMANCE_2026:PASS"
