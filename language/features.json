@@ -11149,6 +11149,53 @@
       },
       "status_note": "Целевая возможность включена в карту языка; готовой реализации пока не подтверждено.",
       "next_gate": "Добавить машино-проверяемые обязательства, counterexamples и воспроизводимые доказательства."
+    },
+    {
+      "id": "MOST-LEX-002",
+      "name": "collision-safe maximal-munch tokenization and contextual directive tags",
+      "area": "syntax",
+      "status": "implemented",
+      "depends_on": [],
+      "acceptance": [
+        "longest-match-token-boundaries",
+        "directive-tags-are-contextual",
+        "reserved-operators-stay-whole",
+        "source-span-preservation",
+        "parser-negative-diagnostics"
+      ]
+    },
+    {
+      "id": "MOST-EXP-003",
+      "name": "safe member and optional index access",
+      "area": "expressions",
+      "status": "implemented",
+      "depends_on": [
+        "MOST-EXP-001"
+      ],
+      "acceptance": [
+        "nothing-short-circuit",
+        "safe-member-positive",
+        "safe-index-positive",
+        "missing-key-and-invalid-receiver-errors",
+        "treewalk-vm-parity"
+      ]
+    },
+    {
+      "id": "MOST-EXP-004",
+      "name": "explicit inclusive and half-open integer ranges",
+      "area": "expressions",
+      "status": "implemented",
+      "depends_on": [
+        "MOST-EXP-001"
+      ],
+      "acceptance": [
+        "inclusive-range-endpoint",
+        "exclusive-range-endpoint",
+        "ascending-and-descending-ranges",
+        "non-associative-range-parser",
+        "collection-limit",
+        "treewalk-vm-parity"
+      ]
     }
   ],
   "profile": "МОСТ — exact Russian keyword aliases; no separate parser, semantics, runtime or backend",

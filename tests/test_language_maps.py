@@ -54,6 +54,17 @@ class MapLanguageTests(unittest.TestCase):
         self.assertEqual(self.capture(source), expected)
         self.assertEqual(self.capture(source, engine="vm"), expected)
 
+    def test_explicit_inclusive_and_half_open_ranges(self) -> None:
+        source = """
+        emit 3 in 1..=3
+        emit 3 in 1..<3
+        emit 2 in 3..<1
+        emit 1 in 3..=1
+        """
+        expected = ["true", "false", "true", "true"]
+        self.assertEqual(self.capture(source), expected)
+        self.assertEqual(self.capture(source, engine="vm"), expected)
+
     def test_optional_access_only_suppresses_nothing_receiver(self) -> None:
         with self.assertRaisesRegex(ReaperRuntimeError, "map has no key"):
             self.capture('make data := {name: "Ada"}\nemit data?.missing')
