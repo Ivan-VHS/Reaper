@@ -42,6 +42,16 @@ Build server-side web applications in .rpr: route handlers, JSON endpoints, HTML
 [![Desktop build](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml)
 [![CodeQL](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml)
 
+- **Language:** [reaper/](reaper/) · [src/](src/) · [include/](include/) · [stdlib/](stdlib/) · [language/](language/) · [language-fabric/](language-fabric/) · [selfhost/](selfhost/)
+- **Products:** [applications/](applications/) · [studio/](studio/) · [editors/](editors/) · [backend/](backend/) · [frameworks/](frameworks/) · [games/](games/)
+- **Domains + contracts:** [domains/](domains/) · [hyr/](hyr/) · [plague/](plague/) · [schemas/](schemas/) · [contracts/](contracts/) · [data/](data/) · [spec/](spec/)
+- **QA:** [tests/](tests/) · [examples/](examples/) · [conformance/](conformance/) · [Unified Golden Runner](docs/GOLDEN_RUNNER_V1.md)
+- **Docs + UI:** [docs/](docs/) · [assets/](assets/) · [design-system/](design-system/) · [site/](site/) · [mora/](mora/)
+- **Tooling + policy:** [.github/](.github/) · [tools/](tools/) · [scripts/](scripts/) · [cmake/](cmake/) · [.architecture/](.architecture/) · [.vhs/](.vhs/)
+## GitHub language and module federation
+
+The connected Ivan-VHS repository fleet is governed by Reaper `.rpr` contracts. See [Reaper GitHub Fleet Control v1](docs/REAPER_GITHUB_FLEET_CONTROL_V1.md), [machine-readable fleet manifest](ecosystem/github_fleet.v1.json), and [Reaper fleet source](ecosystem/github_fleet.v1.rpr). Native peer implementations remain in their owning languages and repositories.
+
 ## Desktop application
 
 [**GitHub Releases — no binary package currently published**](https://github.com/Ivan-VHS/Reaper/releases)

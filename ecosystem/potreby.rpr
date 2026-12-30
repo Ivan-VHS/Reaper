@@ -1,0 +1,30 @@
+# Potreby Reaper peer adapter v1.
+# Reaper owns integration policy and contracts; Potreby owns the active game runtime.
+
+export make REPOSITORY_ID := "potreby"
+export make REPOSITORY_SCHEMA := "reaper.peer.potreby.v1"
+export make SOURCE_REPOSITORY := "Ivan-VHS/Potreby"
+export make PRIMARY_PRODUCT := "Potreby tactical fighting game"
+export make PRIMARY_RUNTIME := "C++20"
+export make PRIMARY_SOURCE_ROOT := "02-Current-Source/v0.4.0"
+export make NATIVE_INTEROP := "modules/polyglot-native"
+export make REAPER_ROLE := "versioned product, build, replay and ABI boundary contracts"
+export make REAPER_MATURITY := "contract-only"
+export make REAPER_EXECUTION_AUTHORITY := "none"
+export make CONTRACTS := [
+    ["POT-01", "Product build identity", "Validate product version, source root and target profile metadata", "potreby.build-profile.v1", "contract_only"],
+    ["POT-02", "Fighter catalogue manifest", "Validate stable fighter IDs, duplicate rejection and catalogue revision metadata", "potreby.fighter-catalogue.v1", "contract_only"],
+    ["POT-03", "Match input plan", "Validate bounded tactical input sequences and player ownership metadata", "potreby.match-input-plan.v1", "contract_only"],
+    ["POT-04", "Replay evidence envelope", "Validate deterministic replay metadata and source/config revision binding", "potreby.replay-evidence.v1", "contract_only"],
+    ["POT-05", "Native C ABI handshake", "Validate declared ABI version, struct size and capability labels before a native adapter is considered", "potreby.native-abi.v1", "contract_only"],
+    ["POT-06", "DAK host integration", "Validate a DAK-facing launch request without granting process or filesystem authority", "potreby.dak-launch-request.v1", "contract_only"]
+]
+export make NON_CLAIMS := [
+    "Reaper does not replace the C++20 game implementation.",
+    "The C ABI module is a native interop boundary, not a complete Reaper backend.",
+    "The Reaper fighting path is a technical prototype, not the active product runtime.",
+    "Archived C# presentation material is not the active game implementation.",
+    "No online, rollback-netcode, platform-certification or release claim is created by this adapter."
+]
+
+emit "POTREBY_REAPER_ADAPTER_V1:CONTRACT_ONLY"

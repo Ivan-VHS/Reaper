@@ -1,0 +1,80 @@
+# Reaper GitHub Fleet Control v1.
+# Canonical .rpr inventory and policy index for the connected Ivan-VHS GitHub fleet.
+# Foreign implementations remain owned by their native repositories.
+
+export make FLEET_SCHEMA := "reaper.github-fleet-control.v1"
+export make FLEET_VERSION := "1.0.0"
+export make FLEET_SNAPSHOT_DATE := "2026-12-25"
+export make FLEET_CONTROL_REPOSITORY := "Ivan-VHS/Reaper"
+export make FLEET_REPOSITORY_COUNT := 9
+
+export make FLEET_REPOSITORIES := [
+    ["reaper", "Ivan-VHS/Reaper", "canonical_control_plane", "d8f4616c38e3dceda03e5371896d97173bda9e79"],
+    ["pytyliki", "Ivan-VHS/Pytyliki", "native_compute_and_processor", "67716f74b6be94cf1ba1ea67727cc602e77b9fd9"],
+    ["oplague", "Ivan-VHS/OPlague", "device_and_driver_inspection", "46a251d8a329eee1c6f991778b1b7bfe82f02ea7"],
+    ["ventusample", "Ivan-VHS/VentuSample", "audio_product_runtime", "88f834906d297e5b830a51a86a06354b66434487"],
+    ["dak", "Ivan-VHS/DAK", "operating_system_and_host_platform", "bc7f9206204c2297cc4837d3d556d72e063ce5ca"],
+    ["kaskad", "Ivan-VHS/Kaskad", "mathematical_research", "91262ebf2fd4eaea3e0a260253cbe5ae4853655d"],
+    ["sam", "Ivan-VHS/SAM", "polyglot_merge_queue_control", "6e2a9da949c7ad9bb6a3a8b48ef68d751c6126b7ae360665e9917110b9be903a"],
+    ["kungen", "Ivan-VHS/Kungen", "curriculum_and_publication", "5af332c4eb4772bd101c7bd3aa3643287956e5c6a43e8e7427b6133c325e5ea9"],
+    ["potreby", "Ivan-VHS/Potreby", "fighting_game_product", "ba95ff70437e05be2639970550b89cc53a30b841a770283575ece01f85e95ba4"]
+]
+
+export make FLEET_LANGUAGE_SURFACES := [
+    ["Reaper (.rpr)", "reaper", "canonical policies, contracts and orchestration"],
+    ["KA (.ka)", "reaper", "shared semantics source profile"],
+    ["Python", "reaper pytyliki oplague dak kaskad kungen", "reference runtime, host tools and research/publication tooling"],
+    ["C11/C17", "reaper pytyliki ventusample dak kaskad potreby", "native ABI, processor, DSP, OS, research and compiler backend"],
+    ["C++", "ventusample dak potreby", "audio product, host desktop and active C++20 game"],
+    ["Rust", "oplague sam", "hardware adapters, desktop host and secondary policy adapters"],
+    ["OPL v1", "oplague", "bounded typed inspection-plan DSL"],
+    ["Kremniy/PTL", "pytyliki", "constrained hardware and memory contract syntax"],
+    ["TypeScript Go Bash PHP Lua Erlang SQL", "sam", "merge queue, adapters and persistence"],
+    ["C# Kotlin Swift Haskell Zig", "sam", "secondary policy and graph/scheduler adapters"],
+    ["Malbolge", "sam", "archival sentinel only"],
+    ["Markdown", "all", "specification, curriculum and engineering documentation"],
+    ["Slint", "oplague", "declarative desktop UI surface"],
+    ["HTML CSS JavaScript", "pytyliki oplague", "optional/transitional presentation surfaces"],
+    ["JSON YAML TOML", "all", "metadata, schemas, manifests and build/CI configuration"]
+]
+
+export make FLEET_PUBLIC_FRAMEWORKS := [
+    ["jora.framework.kapsul.v1", "Kapsul"],
+    ["jora.framework.estromo.v1", "ESTROMO"],
+    ["jora.framework.pzero.v1", "PZERO"],
+    ["jora.framework.odin-odin.v1", "Odin-Odin"],
+    ["jora.framework.hwgx.v1", "HWGX"],
+    ["jora.framework.zozo.v1", "Zozo"]
+]
+
+export make FLEET_INTERNAL_FRAMEWORK_SETS := [
+    ["source-readme-family", "Lokaliza Sealise Blebby Centen Kaso Shinnn Porteo Portable-Bortable SWO ScoHOPE Silko", "frameworks/family.rpr"],
+    ["next10", "Flow123 RepRep Beppo-Grillo Silican So-Sweetie Pacific-Planet JUI-fennemen HlopCHINSO BARRE Treath", "frameworks/family_next10.rpr"],
+    ["portfolio-dom", "Uu Nonconcrete poooVERTY JLOM System-Carriere JennyFlash Jenny-Flashing-Boy Establish", "portfolio-internal"],
+    ["portfolio-standalone", "GalHero Call-and-Back Stacked-Options PerenosiMOST MOST Blau Shashio Showel-Fleppery-CODE Vorke Jellymeat LejjyFish Lejjy Oplos Holmosaptimu Sentan Cellene Kolir SOMO", "frameworks/portfolio.v1.json"],
+    ["federation-metadata-only", "VHS-Forge Joint-Baby Correpse Allocate-Purpose Collillioi Aspdoi ASJIOP ALLLLL Zabor Vjinz SupremeBoy CheeNow HumbleBumble Hub2 Kloz CO CrippleBO RippleCripple Secator PollATIA", "metadata-only"],
+    ["language-subsystems", "lexer parser semantics typed-ir optimizer vm memory stdlib modules native-backends abi-hardware studio self-hosting", "frameworks/portfolio.v1.json"],
+    ["peer-native-ui-scene", "pytyliki oplague ventusample dak kaskad sam kungen potreby", "frameworks/native_ui_scene_v1.rpr"],
+    ["pytyliki-scale3", "scale3", "Pytyliki/frameworks/scale3"]
+]
+
+export make FLEET_LEGACY_REGISTRY_POLICY := [
+    "ecosystem/catalog.v1.json is a historical 2026-12-11 snapshot; use github_fleet.v1.json for the current connected-account roster.",
+    "ecosystem/repository_federation.v3.json remains a 774-system compatibility matrix with historical membership; do not mistake it for the current connected fleet.",
+    "Federation v4 requires live peer adapters and positive/negative fixtures before replacing v3."
+]
+
+export make FLEET_GUARDRAILS :=
+    "Reaper owns cross-project policy; native source remains in its original repository and language.",
+    "A Reaper contract does not prove or invoke execution inside a foreign runtime.",
+    "Preserve repository ownership, licence, ABI, numerical semantics and host security boundaries.",
+    "Audio implementation modules stay in VentuSample.",
+    "DAK kernel and privileged services remain behind native DAK capability gates.",
+    "OPL is bounded and read-only; driver installation/loading is not an OPL capability.",
+    "SAM network writes remain in the explicit GitHub/Bash adapter and GitHub rules remain authoritative.",
+    "Potreby active game runtime remains C++20; Reaper integration is contract/prototype until parity is proven.",
+    "Promote modules only with versioned types, effects, resource bounds, positive/negative/boundary tests and independent evidence.",
+    "Do not add public framework selectors beyond the six Jora families without a registry revision."
+]
+
+emit "REAPER_GITHUB_FLEET_CONTROL_V1:PASS"
