@@ -40,7 +40,10 @@ craft rpr_align_up(value, alignment) {
 }
 
 craft rpr_align_down(value, alignment) {
-    when value < 0 or rpr_is_power_of_two(alignment) == 0 {
+    when value < 0 {
+        yield -1
+    }
+    when rpr_is_power_of_two(alignment) == 0 {
         yield -1
     }
     yield value - (value % alignment)
@@ -146,7 +149,10 @@ craft rpr_page_index(address, page_size) {
 }
 
 craft rpr_page_offset(address, page_size) {
-    when address < 0 or rpr_is_power_of_two(page_size) == 0 {
+    when address < 0 {
+        yield -1
+    }
+    when rpr_is_power_of_two(page_size) == 0 {
         yield -1
     }
     yield address % page_size
