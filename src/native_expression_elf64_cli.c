@@ -69,6 +69,12 @@ static char *read_source(const char *path, size_t *length) {
         errno = EIO;
         return NULL;
     }
+    if (memchr(buffer, '\\0', (size_t)file_length) != NULL) {
+        free(buffer);
+        (void)fclose(file);
+        errno = EINVAL;
+        return NULL;
+    }
     if (fclose(file) != 0) {
         free(buffer);
         return NULL;
