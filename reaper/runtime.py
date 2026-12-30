@@ -67,7 +67,8 @@ from .source import SourceMap
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
 from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
-from .file_formats import file_format_registry as list_file_formats
+from .functionalitet import FunctionalitetRegistry
+from .neuro456 import Neuro456
 
 
 def _is_register_number(value: Any) -> bool:
@@ -1595,6 +1596,20 @@ class Interpreter:
                 )
             source = sequence(values)
             return self._keep(source, callback, function)
+
+        def filter_entries(mapping: Any, function: Any) -> dict[Any, Any]:
+            source = record_fields(mapping)
+            if len(source) > self.max_collection_items:
+                raise ValueError(
+                    f"collection item limit ({self.max_collection_items}) exceeded"
+                )
+            callback(function)
+            token = Token("BUILTIN", "filter_entries", 1, 1)
+            return {
+                key: item
+                for key, item in source.items()
+                if self._truthy(self._call(function, [key, item], token))
+            }
 
         def fold_values(values: Any, initial: Any, function: Any) -> Any:
             callback(function)
