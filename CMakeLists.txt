@@ -86,6 +86,22 @@ else()
     target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# Reaper-owned spatial geometry and the native Studio spatial surface renderer.
+# The renderer is a bounded C17 CPU path; a later GPU adapter may consume the same mesh ABI.
+add_library(reaper_ui_spatial STATIC
+    src/ui_spatial.c
+    src/studio_spatial_renderer.c
+)
+target_include_directories(reaper_ui_spatial PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(UNIX)
+    target_link_libraries(reaper_ui_spatial PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(reaper_ui_spatial PRIVATE /W4)
+else()
+    target_compile_options(reaper_ui_spatial PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Retained-mode UI scene runtime and advanced vector compositor.
 add_library(reaper_ui_runtime STATIC
     src/ui_runtime.c
@@ -124,7 +140,6 @@ else()
 endif()
 
 # Host-neutral retained UI scene, vector drawing and creative module bridge.
-add_library(reaper_ui_runtime STATIC src/ui_runtime.c)
 target_include_directories(reaper_ui_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_ui_runtime PUBLIC reaper_ui_extent)
 add_library(reaper_vector_canvas STATIC src/vector_canvas.c)
@@ -1983,6 +1998,9 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME reaper-fundamental-atoms-v1 COMMAND reaper-fundamental-atoms-tests)
 endif()
 
+# The native Studio shell uses the same Reaper spatial core tested by the root project.
+add_subdirectory(studio/native)
+
 install(TARGETS reaper_fundamental_atoms ARCHIVE DESTINATION lib)
 install(FILES include/reaper/fundamental_atoms.h DESTINATION include/reaper)
 
@@ -2011,7 +2029,8 @@ install(FILES include/reaper/hope_you_rise_architecture.h DESTINATION include/re
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
+install(TARGETS reaper_ui_extent reaper_ui_spatial ARCHIVE DESTINATION lib)
+install(FILES include/reaper/ui_spatial.h include/reaper/studio_spatial_renderer.h DESTINATION include/reaper)
 install(TARGETS reaper_ui_runtime reaper_vector_canvas reaper_creative_bridge ARCHIVE DESTINATION lib)
 install(FILES include/reaper/ui_runtime.h include/reaper/vector_canvas.h include/reaper/creative_bridge.h DESTINATION include/reaper)
 install(TARGETS reaper_web_frontend ARCHIVE DESTINATION lib)
