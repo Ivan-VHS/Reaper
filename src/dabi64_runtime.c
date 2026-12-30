@@ -279,7 +279,6 @@ ReaperDabiStatus reaper_dabi_runtime_init(
 ) {
     ReaperDabiHostV1 host_copy;
     ReaperDabiRuntimeConfig config_copy = {0U, 0U, 0U, 0U};
-    uint64_t file_table_bytes;
     if (runtime == NULL || host == NULL) return REAPER_DABI_INVALID_ARGUMENT;
     if (host->abi_version != REAPER_DABI64_VERSION ||
         host->struct_size < sizeof *host)
@@ -304,25 +303,7 @@ ReaperDabiStatus reaper_dabi_runtime_init(
         runtime->max_frame_slots == 0U)
         return REAPER_DABI_RANGE_ERROR;
     runtime->allocated_bytes = 0U;
-    if (host_copy.open != NULL && host_copy.close != NULL) {
-        if (REAPER_DABI_DEFAULT_MAX_OPEN_FILES >
-            SIZE_MAX / sizeof *runtime->file_slots)
-            return REAPER_DABI_RANGE_ERROR;
-        file_table_bytes = REAPER_DABI_DEFAULT_MAX_OPEN_FILES *
-            (uint64_t)sizeof *runtime->file_slots;
-        if (file_table_bytes > runtime->max_allocated_bytes ||
-            sizeof(ReaperDabiObject) >
-                runtime->max_allocated_bytes - file_table_bytes)
-            return REAPER_DABI_RANGE_ERROR;
-        runtime->file_slots = (ReaperDabiFileSlot *)calloc(
-            (size_t)REAPER_DABI_DEFAULT_MAX_OPEN_FILES,
-            sizeof *runtime->file_slots);
-        if (runtime->file_slots == NULL) {
-            memset(runtime, 0, sizeof *runtime);
-            return REAPER_DABI_OUT_OF_MEMORY;
-        }
-        runtime->allocated_bytes = file_table_bytes;
-    }
+    /* File descriptor state is allocated lazily by the first file.open. */
     runtime->initialized = 1U;
     return REAPER_DABI_OK;
 }
@@ -436,6 +417,26 @@ ReaperDabiStatus reaper_dabi_file_open(
         path_length == 0U || path_length >= SIZE_MAX ||
         memchr(path_bytes, 0, (size_t)path_length) != NULL)
         return REAPER_DABI_INVALID_VALUE;
+
+    if (runtime->file_slots == NULL) {
+        uint64_t file_table_bytes;
+        const uint64_t remaining = runtime->allocated_bytes >
+            runtime->max_allocated_bytes ? 0U :
+            runtime->max_allocated_bytes - runtime->allocated_bytes;
+        if (REAPER_DABI_DEFAULT_MAX_OPEN_FILES >
+            SIZE_MAX / sizeof *runtime->file_slots)
+            return REAPER_DABI_RANGE_ERROR;
+        file_table_bytes = REAPER_DABI_DEFAULT_MAX_OPEN_FILES *
+            (uint64_t)sizeof *runtime->file_slots;
+        if (file_table_bytes > remaining)
+            return REAPER_DABI_OUT_OF_MEMORY;
+        runtime->file_slots = (ReaperDabiFileSlot *)calloc(
+            (size_t)REAPER_DABI_DEFAULT_MAX_OPEN_FILES,
+            sizeof *runtime->file_slots);
+        if (runtime->file_slots == NULL)
+            return REAPER_DABI_OUT_OF_MEMORY;
+        runtime->allocated_bytes += file_table_bytes;
+    }
 
     for (uint64_t i = 0U; i < REAPER_DABI_DEFAULT_MAX_OPEN_FILES; ++i) {
         if (runtime->file_slots[i].active == 0U) {
