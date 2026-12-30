@@ -37,7 +37,8 @@ The engineering standard is evidence-led: deterministic builds, checked arithmet
 
 The route is implemented in:
 - `include/reaper/native_expression_elf64.h`
-- `src/native_expression_elf64.c`
+- `src/native_expression_elf64.c` / `src/native_expression_elf64_cli.c`
+- `examples/native/aot_answer.rpr`
 - `include/reaper/machine_ir_x86_64.h` / `src/machine_ir_x86_64.c`
 - `include/reaper/native_x86_64_backend.h` / `src/native_x86_64_backend.c`
 - `src/elf64.c` and `src/elf64_link.c`
@@ -68,10 +69,19 @@ cmake --build build --target reaper-native-expression-elf64-tests --parallel
 ctest --test-dir build -R '^native-reaper-source-to-elf64-image$' --output-on-failure
 ~~~
 
+The public command-line driver uses the same compiler path:
+
+~~~sh
+./build/reaper-native-aot examples/native/aot_answer.rpr -o build/answer.elf
+./build/answer.elf
+~~~
+
+The sample exits with status 42. The CLI rejects unsupported expressions without leaving a partial executable.
+
 On native Linux x86-64:
 
 ~~~sh
-ctest --test-dir build -R '^native-reaper-source-to-elf64-execution$' --output-on-failure
+ctest --test-dir build -R '^native-reaper-(cli|source-to-elf64)' --output-on-failure
 ~~~
 
 ## Five-domain expansion
