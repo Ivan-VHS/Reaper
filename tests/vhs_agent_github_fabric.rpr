@@ -1,5 +1,5 @@
 # Positive, negative and boundary fixtures for VHS Agent x GitHub Fabric policy.
-import "../integrations/vhs-agent_github_fabric.rpr" as fabric
+import "../integrations/vhs_agent_github_fabric.rpr" as fabric
 
 assert(fabric["vagf_module_known"]("repo_sentinel"), "repository sentinel is registered")
 assert(fabric["vagf_module_known"]("pull_request_reviewer"), "PR reviewer is registered")
