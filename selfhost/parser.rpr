@@ -166,7 +166,7 @@ export craft parse_expression(tokens) {
                     make operator_token := advance()
                     make operator_precedence := precedence(operator_token[0])
                     vary next_minimum := operator_precedence + 1
-                    when operator_token[0] == "**" or operator_token[0] == "=+" or operator_token[0] == "=$=" {
+                    when parser_contract["operator_right_associative"](operator_token[0]) {
                         change next_minimum := operator_precedence
                     }
                     skip_newlines()
