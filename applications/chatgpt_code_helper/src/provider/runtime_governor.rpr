@@ -1,0 +1,70 @@
+# Reaper Provider Runtime Governor v1
+# Bounded flow control for provider requests and streaming callbacks.
+# Non-idempotent POSTs are never retried without an explicit idempotency key.
+
+export craft provider_pulse_interval_ms() {
+    yield 730
+}
+
+export craft provider_status_transient(status) {
+    yield status == 408 or status == 425 or status == 429 or
+          (status >= 500 and status <= 599)
+}
+
+export craft provider_retry_delay_ms(attempt) {
+    when kind(attempt) != "number" or attempt < 1 or attempt % 1 != 0 {
+        yield 0
+    }
+    vary delay := 250
+    vary index := 1
+    loop while index < attempt and delay < 30000 {
+        change delay := delay * 2
+        when delay > 30000 { change delay := 30000 }
+        change index := index + 1
+    }
+    yield delay
+}
+
+# attempt is the number already sent; max_attempts includes the initial request.
+export craft provider_retry_disposition(method, idempotency_key, status, attempt, max_attempts) {
+    when kind(method) != "text" or kind(idempotency_key) != "text" or
+         kind(status) != "number" or kind(attempt) != "number" or
+         kind(max_attempts) != "number" or attempt < 1 or
+         max_attempts < 1 or attempt % 1 != 0 or max_attempts % 1 != 0 {
+        yield "deny-invalid-retry-descriptor"
+    }
+    when not provider_status_transient(status) { yield "stop-permanent-response" }
+    when attempt >= max_attempts { yield "stop-attempt-budget" }
+    when method == "GET" or method == "HEAD" or method == "PUT" or method == "DELETE" {
+        yield "retry-idempotent-request"
+    }
+    when method == "POST" and size(idempotency_key) > 0 {
+        yield "retry-keyed-post"
+    }
+    when method == "POST" { yield "block-non-idempotent-post" }
+    yield "block-unknown-method"
+}
+
+# Queue depth is measured locally; this does not trigger extra provider API calls.
+export craft provider_stream_disposition(queue_depth, high_watermark) {
+    when kind(queue_depth) != "number" or kind(high_watermark) != "number" or
+         queue_depth < 0 or high_watermark < 1 or queue_depth % 1 != 0 or
+         high_watermark % 1 != 0 {
+        yield "deny-invalid-queue"
+    }
+    when queue_depth >= high_watermark { yield "apply-backpressure" }
+    yield "accept-chunk"
+}
+
+assert(provider_pulse_interval_ms() == 730, "local telemetry pulse")
+assert(provider_retry_delay_ms(1) == 250, "first retry delay")
+assert(provider_retry_delay_ms(5) == 4000, "exponential retry delay")
+assert(provider_retry_delay_ms(99) == 30000, "retry delay is capped")
+assert(provider_retry_disposition("POST", "", 503, 1, 4) == "block-non-idempotent-post",
+       "POST without idempotency key is not retried")
+assert(provider_retry_disposition("POST", "req-7", 503, 1, 4) == "retry-keyed-post",
+       "keyed POST may retry")
+assert(provider_retry_disposition("GET", "", 429, 1, 4) == "retry-idempotent-request",
+       "idempotent GET may retry")
+assert(provider_stream_disposition(8, 8) == "apply-backpressure", "high watermark applies backpressure")
+assert(provider_stream_disposition(2, 8) == "accept-chunk", "available queue accepts chunk")

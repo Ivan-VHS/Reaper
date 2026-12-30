@@ -1,6 +1,7 @@
 # The sole network boundary is a trusted C17/libcurl adapter.
 # Reaper FFI must be explicitly enabled with --allow-native-ffi.
 
+import "runtime_governor.rpr" as governor
 export craft open_bridge(library_path) {
     when kind(library_path) != "text" or size(trim(library_path)) == 0 {
         yield ["error", "Путь к нативной библиотеке не задан."]
@@ -38,4 +39,17 @@ export craft now_epoch_seconds(bridge) {
 export craft close_bridge(bridge) {
     ffi_close(bridge[1])
     yield true
+}
+
+
+# Provider runtime governor is advisory: callers must explicitly decide whether
+# to retry. It never repeats a network request on its own.
+export craft retry_advice(method, idempotency_key, status, attempt, max_attempts) {
+    yield governor["provider_retry_disposition"](
+        method, idempotency_key, status, attempt, max_attempts
+    )
+}
+
+export craft stream_backpressure_advice(queue_depth, high_watermark) {
+    yield governor["provider_stream_disposition"](queue_depth, high_watermark)
 }
