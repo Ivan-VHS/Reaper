@@ -67,6 +67,18 @@ static int pointer_range_contains(
     return address >= begin && address - begin < (uintptr_t)size;
 }
 
+static void program_frame_destroy_borrowed(ReaperDabiFrame *frame) {
+    ReaperDabiRuntime *runtime;
+    if (frame == NULL) return;
+    runtime = frame->runtime;
+    if (runtime != NULL && runtime->initialized == 1U) {
+        for (uint64_t i = 0u; i < frame->count; ++i)
+            reaper_dabi_value_drop(runtime, &frame->values[i]);
+        if (runtime->live_frames != 0U) runtime->live_frames--;
+    }
+    memset(frame, 0, sizeof *frame);
+}
+
 ReaperDabiStatus reaper_dabi_lower_ir(
     const ReaperIrModule *module,
     ReaperDabiInstruction *output,
@@ -292,8 +304,16 @@ static ReaperDabiStatus program_execute_internal(
         if (workspace == NULL || workspace_capacity < program->slot_count)
             return program_fail(error, 0u, REAPER_DABI_RANGE_ERROR,
                                 "caller workspace is smaller than program slots");
-        status = reaper_dabi_frame_init_with_storage(
-            &frame, runtime, workspace, workspace_capacity);
+        status = reaper_dabi_frame_init(&frame, runtime);
+        if (status == REAPER_DABI_OK) {
+            /*
+             * This executor initializes exactly slot_count entries before
+             * execution. Its hold loop cannot grow beyond the verified
+             * caller-provided capacity, so the frame never reallocates.
+             */
+            frame.values = workspace;
+            frame.capacity = workspace_capacity;
+        }
     } else {
         status = reaper_dabi_frame_init(&frame, runtime);
     }
@@ -450,7 +470,10 @@ instruction_error:
         status = REAPER_DABI_OK;
 
 cleanup:
-    reaper_dabi_frame_destroy(&frame);
+    if (use_workspace != 0)
+        program_frame_destroy_borrowed(&frame);
+    else
+        reaper_dabi_frame_destroy(&frame);
     if (status != REAPER_DABI_OK) reaper_dabi_value_drop(runtime, result);
     return status;
 }
