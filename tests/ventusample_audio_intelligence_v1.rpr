@@ -1,4 +1,5 @@
 import "../ecosystem/ventusample/audio_intelligence_v1.rpr" as assist
+import "../integrations/ventu_audio_quality.rpr" as director
 
 make baseline := [
     "ventu.audio-quality-snapshot.v1", 1, 48000, 2, 480000,
@@ -89,7 +90,6 @@ assert(assist["build_assist_profile"](baseline, intent, "unknown-style") == [],
 make export_profile := profile[12]
 assert(assist["export_profile_valid"](export_profile), "recommended local PCM24 export profile is valid")
 
-import "../integrations/ventu_audio_quality.rpr" as director
 make clean_export := [-1.2, -1.5, -14.0, 0.8, 0.0001, 0.0]
 make loudness_deviation := [-1.2, -1.5, -20.0, 0.8, 0.0001, 0.0]
 make phase_risk_export := [-1.2, -1.5, -14.0, -0.5, 0.0001, 0.0]
@@ -115,19 +115,22 @@ assert(not assist["export_profile_valid"]([
 assert(assist["candidate_conformance"](baseline, candidate) == "PASS",
        "safe deterministic candidate passes automatic conformance")
 assert(assist["candidate_promotion"](baseline, candidate) == "AUTO_PROMOTE_LOCAL_PROFILE",
-       "passing candidate promotes automatically with no review state")
-assert(assist["candidate_promotion"](baseline, candidate) == "AUTO_PROMOTE_LOCAL_PROFILE",
-       "profile promotion is deterministic after machine conformance")
+       "passing candidate promotes deterministically without a manual audition")
+assert(assist["candidate_promotion"](baseline, [
+    "ventu.audio-quality-snapshot.v1", 1, 48000, 2, 480000,
+    -0.2, -0.8, -9.2, -10.2, 8.8, -90.0,
+    29.0, 47.0, 24.0, 17.0, 0.78, 93.0, 0.91, 93093
+]) == "BLOCKED_CANDIDATE_CONFORMANCE", "unsafe candidates cannot be promoted automatically")
 assert(assist["candidate_conformance"](baseline, [
     "ventu.audio-quality-snapshot.v1", 1, 96000, 2, 480000,
     -1.5, -1.7, -9.2, -10.2, 8.8, -90.0,
     29.0, 47.0, 24.0, 17.0, 0.78, 93.0, 0.91, 93093
-]) == "reject-render-identity-mismatch", "candidate comparison requires matching render identity")
+]) == "BLOCKED_RENDER_IDENTITY_MISMATCH", "candidate comparison requires matching render identity")
 assert(assist["candidate_conformance"](baseline, [
     "ventu.audio-quality-snapshot.v1", 1, 48000, 2, 480000,
     -0.2, -0.8, -9.2, -10.2, 8.8, -90.0,
     29.0, 47.0, 24.0, 17.0, 0.78, 93.0, 0.91, 93093
-]) == "reject-safety-gate", "hot candidate cannot pass self-improvement gate")
+]) == "BLOCKED_SIGNAL_SAFETY", "hot candidate cannot pass self-improvement gate")
 
 
 make harlem_style := assist["generation_style_assist"]("harlem_dip_trap")
