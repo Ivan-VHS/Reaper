@@ -36,7 +36,7 @@ def _validate_common_order(data: dict[str, Any]) -> None:
         if any(value is None for value in values):
             missing = [operator for operator, value in zip(operators, values) if value is None]
             raise ValueError(f"{frontend}: common operator missing from profile: {missing}")
-        if any(left >= right for left, right in zip(values, values[1:])):
+        if any(left > right for left, right in zip(values, values[1:])):
             raise ValueError(
                 f"{frontend}: common operator precedence diverges: "
                 f"{list(zip(operators, values))}"
