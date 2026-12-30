@@ -32,7 +32,8 @@ typedef enum ReaperDabiTag {
     REAPER_DABI_TAG_BOOL,
     REAPER_DABI_TAG_STRING,
     REAPER_DABI_TAG_ARRAY,
-    REAPER_DABI_TAG_ITERATOR
+    REAPER_DABI_TAG_ITERATOR,
+    REAPER_DABI_TAG_FILE
 } ReaperDabiTag;
 
 typedef struct ReaperDabiObject ReaperDabiObject;
@@ -201,9 +202,9 @@ ReaperDabiStatus reaper_dabi_emit(
 );
 
 /*
- * File handles are runtime-local integer tokens, never raw host descriptors.
- * open returns a token, read returns an owned string (empty at EOF), and close
- * invalidates the token only after the host confirms the close.
+ * File handles are opaque runtime-owned values, never raw host descriptors.
+ * Copies share one handle; the final drop attempts close. read returns an
+ * owned string (empty at EOF), and explicit close affects all handle copies.
  */
 ReaperDabiStatus reaper_dabi_file_open(
     ReaperDabiRuntime *runtime,
