@@ -18,7 +18,7 @@ The profile registry is synchronized to the current GitHub account inventory (11
 | Pytyliki | Pytyliki Station | Processor, memory and bounded measurement workspace | Read-only discovery and bounded native capabilities |
 | OPlague | OPlague Workbench | Device/package inventory | Static read-only inspection; no install, load, extract or execute |
 | VentuSample | VentuSample Studio | Samples, generator recipe and timeline | Offline rendering only; UI never enters audio callbacks |
-| DAK (product: Duck) | Duck Desktop | Desktop, launcher, sessions and workspaces | User-space shell, kernel services and compositor remain separate maturity boundaries |
+| DAK (product: DAK) | DAK Desktop | Desktop, launcher, sessions and workspaces | User-space shell, kernel services and compositor remain separate maturity boundaries |
 | Kaskad | Kaskad Research Workspace | Foundations, theory and research corpus | Mathematics-first; computation does not become proof |
 | SAM | SAM Control Plane | Repository fleet, PRs and merge queue | UI may inspect/plan; host policy gates any auto-merge request |
 | Kungen | Kungen Editorial Dojo | Karate handbook, curriculum and learning materials | Preserve karate-only scope, sourcing and safety boundaries |
@@ -73,7 +73,7 @@ All hosts must honor reduced-motion preferences, keep text and non-text contrast
 | Pytyliki | Python Tk/ttk workbench and native C mechanisms | Shared controls and responsive workspace regions |
 | OPlague | Rust + Slint desktop | Read-only device/package inspection and visible evidence state |
 | VentuSample | Kotlin + Jetpack Compose; C++20/C11 offline engine | Generator, samples and render state; UI stays outside audio callbacks |
-| Duck | Native Python/Tk user-space shell plus OS-specific Reaper contracts | Desktop sessions and user-space tools; kernel/compositor maturity remains distinct |
+| DAK | Native Python/Tk user-space shell plus OS-specific Reaper contracts | Desktop sessions and user-space tools; kernel/compositor maturity remains distinct |
 | Kaskad | Python/Tk research workbench | Research navigation and evidence-kind presentation; mathematical claims remain authoritative |
 | SAM | HTML/CSS/JavaScript control center | Fleet/queue inspection; merge admission remains host-owned |
 | Kungen | MkDocs with product CSS | Readable karate handbook and curriculum navigation |
