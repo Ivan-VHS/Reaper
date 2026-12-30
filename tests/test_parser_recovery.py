@@ -5,7 +5,8 @@ from __future__ import annotations
 import unittest
 
 from reaper.errors import LexError, ParseError
-from reaper.parser import parse, parse_recovering
+from reaper.parser import Parser, parse, parse_recovering
+from reaper.lexer import tokenize
 
 
 def walk(node):
@@ -92,6 +93,15 @@ class ParserRecoveryTests(unittest.TestCase):
         with self.assertRaises(LexError):
             parse_recovering('make value := "unterminated\n', "lexical.rpr")
 
+    def test_parser_rejects_incomplete_or_ambiguous_token_streams(self) -> None:
+        with self.assertRaises(ParseError):
+            Parser([], "empty.rpr")
+
+        tokens = tokenize("emit 1", "interior-eof.rpr")
+        tokens.insert(0, tokens[-1])
+        with self.assertRaises(ParseError):
+            Parser(tokens, "interior-eof.rpr")
+
 
 class TrailingCommaTests(unittest.TestCase):
     def test_trailing_commas_in_functions_calls_lists_maps_and_generics(self) -> None:
@@ -111,6 +121,18 @@ class TrailingCommaTests(unittest.TestCase):
         self.assertIn("list", kinds)
         self.assertIn("map", kinds)
         self.assertIn("call", kinds)
+
+    def test_trailing_commas_in_match_patterns(self) -> None:
+        tree = parse(
+            "match [1, 2] {\n"
+            "    case [first, second,] { emit first }\n"
+            "    case _ { emit 0 }\n"
+            "}\n",
+            "pattern-commas.rpr",
+        )
+        match_node = tree.children[0]
+        self.assertEqual(match_node.kind, "match")
+        self.assertEqual(match_node.children[1].value, ("list", (("bind", "first"), ("bind", "second"))))
 
 
 if __name__ == "__main__":
