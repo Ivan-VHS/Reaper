@@ -1,0 +1,59 @@
+# Reaper self-host bootstrap driver v1.
+# This module orchestrates the Reaper-written compiler and VM.
+# A successful hosted run is not by itself a self-hosting or release claim.
+
+import "execution_kernel.rpr" as kernel
+import "bootstrap_contract.rpr" as bootstrap
+
+export craft bootstrap_compile(source, source_id) {
+    make compiled := kernel["kernel_compile"](source, source_id)
+    when compiled[0] != "OK" { yield compiled }
+    yield ["OK", ["REAPER_BOOTSTRAP_COMPILE_V1", source_id, compiled[1]]]
+}
+
+export craft bootstrap_run(source, source_id, max_steps, max_outputs) {
+    make executed := kernel["kernel_run"](source, source_id, max_steps, max_outputs)
+    when executed[0] != "OK" { yield executed }
+    yield ["OK", ["REAPER_BOOTSTRAP_RUN_V1", source_id, executed[1][2]]]
+}
+
+export craft bootstrap_native_plan(source, source_id) {
+    make artifact := kernel["kernel_emit_native"](source, source_id)
+    when artifact[0] != "OK" { yield artifact }
+    yield ["OK", ["REAPER_BOOTSTRAP_NATIVE_PLAN_V1", source_id, artifact[1], "native object/link/loader parity not implied"]]
+}
+
+export craft bootstrap_rebuild_evaluate(evidence) {
+    when kind(evidence) != "list" or size(evidence) != 10 or evidence[0] != "REAPER_REBUILD_EVIDENCE_V1" {
+        yield ["BLOCKED", "RPR-BOOTDRV-0001", "expected versioned Reaper rebuild evidence"]
+    }
+    when not bootstrap.bootstrap_digest_valid(evidence[1]) or
+         not bootstrap.bootstrap_digest_valid(evidence[2]) or
+         not bootstrap.bootstrap_digest_valid(evidence[3]) or
+         not bootstrap.bootstrap_digest_valid(evidence[4]) {
+        yield ["BLOCKED", "RPR-BOOTDRV-0002", "seed, source and rebuilt compiler digests must be SHA-256"]
+    }
+    when kind(evidence[5]) != "boolean" or kind(evidence[6]) != "boolean" or
+         kind(evidence[7]) != "boolean" or kind(evidence[8]) != "boolean" or kind(evidence[9]) != "list" {
+        yield ["BLOCKED", "RPR-BOOTDRV-0003", "rebuild flags and foreign toolchain inventory are invalid"]
+    }
+    when not evidence[5] {
+        yield ["PARTIAL", "stage-0 seed binary has not been verified"]
+    }
+    when not evidence[6] {
+        yield ["PARTIAL", "stage-1 Reaper self-compilation has not passed"]
+    }
+    when not evidence[7] {
+        yield ["PARTIAL", "stage-2 deterministic rebuild has not passed"]
+    }
+    when evidence[3] != evidence[4] {
+        yield ["BLOCKED", "RPR-BOOTDRV-0004", "consecutive compiler rebuild digests differ"]
+    }
+    when not evidence[8] {
+        yield ["PARTIAL", "Reaper-native conformance suite has not passed"]
+    }
+    when size(evidence[9]) != 0 {
+        yield ["BLOCKED", "RPR-BOOTDRV-0005", "foreign compiler or interpreter dependencies remain"]
+    }
+    yield ["REBUILD_AGREEMENT", evidence[1], evidence[2], evidence[3], "external release and signature verification remain required"]
+}
