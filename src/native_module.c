@@ -58,7 +58,10 @@ static wchar_t *utf8_to_wide(const char *path) {
 }
 
 static int is_absolute_windows_path(const char *path) {
+    size_t length;
     if (path == NULL) return 0;
+    length = strlen(path);
+    if (length < 3U) return 0;
     if (path[0] == '\\' && path[1] == '\\') return 1;
     return ((path[0] >= 'A' && path[0] <= 'Z')
             || (path[0] >= 'a' && path[0] <= 'z'))
