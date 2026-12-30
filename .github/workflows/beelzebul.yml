@@ -6,6 +6,8 @@ on:
   push:
     branches: [main, "feat/**", "integration/**"]
   workflow_dispatch:
+  schedule:
+    - cron: "17 05 * * 1"
 
 permissions:
   contents: read
@@ -46,7 +48,7 @@ jobs:
         run: python3 -m unittest discover -s security/beelzebul -p "test_scanner.py" -v
 
       - name: Verify shared Beelzebul federation parity
-        if: github.event_name != 'push' || github.ref_name != 'main'
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_name == 'main')
         env:
           FEDERATION_REF: ${{ github.event_name == 'pull_request' && 'integration' || (github.head_ref == 'security/unified-av-contract-v1' && github.head_ref || (github.ref_name == 'security/unified-av-contract-v1' && github.ref_name || 'main')) }}
         run: python3 security/beelzebul/federation.py --root . --ref "$FEDERATION_REF" --strict
