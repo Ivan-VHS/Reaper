@@ -231,6 +231,9 @@ typedef struct {
 
 /* Stable, bounded validators and helpers. */
 bool reaper_ventu_valid_sha256(const char *value);
+bool reaper_ventu_sha256_buffer_matches(
+    const void *bytes, size_t byte_count, const char *expected_sha256
+);
 bool reaper_ventu_valid_relative_path(const char *path);
 bool reaper_ventu_qualify_true_peak(
     const ReaperVentuTruePeakAttestation *attestation
