@@ -66,6 +66,8 @@ typedef struct {
     const ReaperMachineIrX64Instruction *instructions;
     size_t instruction_count;
     uint32_t return_slot;
+    uint32_t return_value_id;
+    ReaperMachineIrX64ValueKind return_kind;
     const ReaperSourceMap *source_map;
 } ReaperMachineIrX64Module;
 
