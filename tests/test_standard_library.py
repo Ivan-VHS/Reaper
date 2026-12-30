@@ -10,10 +10,10 @@ from reaper.runtime import Interpreter
 
 
 class StandardLibraryTests(unittest.TestCase):
-    def run_source(self, source: str) -> list[str]:
+    def run_source(self, source: str, *, engine: str = "treewalk") -> list[str]:
         output: list[str] = []
         runtime = Interpreter(output=output.append)
-        runtime.run(source, filename="<stdlib-test>")
+        runtime.run(source, filename="<stdlib-test>", engine=engine)
         return output
 
     def test_pure_modules_import_and_export_their_public_functions(self) -> None:
@@ -54,6 +54,29 @@ emit get(jsonlib["decode_json"](jsonlib["encode_json"]({"answer": 42})), "answer
                 "42",
             ],
         )
+
+
+    def test_arithmetic_module_executes_on_treewalk_and_vm(self) -> None:
+        source = """\\
+import "stdlib/arithmetic.rpr" as arithmetic
+emit arithmetic.multiply(6, 7)
+emit arithmetic.product([2, 3, 4])
+emit arithmetic.compute(7, 5, "divide")
+emit arithmetic.factor(360)
+emit arithmetic.convolve([1, 2, 3], [1, 1])
+emit arithmetic.cartesianize(["a", "b"], [1, 2])
+"""
+        expected = [
+            "42",
+            "24",
+            "1.4",
+            "[2, 2, 2, 3, 3, 5]",
+            "[1, 3, 5, 3]",
+            '[["a", 1], ["a", 2], ["b", 1], ["b", 2]]',
+        ]
+        for engine in ("treewalk", "vm"):
+            with self.subTest(engine=engine):
+                self.assertEqual(self.run_source(source, engine=engine), expected)
 
     def test_io_module_uses_managed_handles_and_closes_resources(self) -> None:
         with tempfile.TemporaryDirectory(prefix="reaper-stdlib-") as folder:
@@ -168,6 +191,7 @@ emit "io-loaded"
             "crypto.rpr",
             "time.rpr",
             "system.rpr",
+            "arithmetic.rpr",
         ):
             with self.subTest(module=name):
                 self.assertTrue(

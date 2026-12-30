@@ -11,7 +11,7 @@
     "python_file_count": 950,
     "existing_rpr_file_count": 2021,
     "same_path_rpr_collision_count": 2,
-    "classification_status": "initial_semantic_slice_started; remaining_files_pending_role_classification",
+    "classification_status": "semantic_migration_in_progress; one_application_core_slice_added; remaining_candidates_unclassified",
     "retirement_count": 0,
     "note": "This manifest records candidates only. A .py file is not retired until its .rpr replacement is integrated and passes behavioral, boundary, regression, and clean-build gates."
   },
@@ -900,9 +900,9 @@
       "source_blob_sha": "8ed13db12896bd572fdaa1a0f28825e1adb5cff9",
       "target_path": "reaper/stdlib/arithmetic.rpr",
       "matching_rpr_already_exists": false,
-      "status": "rpr_semantic_module_added; host_compatibility_adapter_active; differential_ci_pending",
+      "status": "rpr_semantic_module_added; compatibility_facade_active; treewalk_vm_ci_pending",
       "owner": "reaper",
-      "notes": "All 18 public operations are implemented in the Reaper stdlib module and wired into the Interpreter builtins. The Python path is being reduced to a compatibility facade; retirement remains blocked pending CI parity and Python-absent native runtime evidence."
+      "notes": "Canonical operations are implemented in reaper/stdlib/arithmetic.rpr and wired into Interpreter builtins. Python host imports delegate to that module. CI parity and runtime-native retirement gates are not yet verified."
     },
     {
       "source_path": "reaper/ast_diff.py",

@@ -75,6 +75,7 @@ jobs:
               "core.rpr", "option.rpr", "result.rpr", "numeric.rpr",
               "collections.rpr", "text.rpr", "json.rpr", "io.rpr",
               "path.rpr", "crypto.rpr", "time.rpr", "system.rpr",
+              "arithmetic.rpr",
           }
           with ZipFile(wheel) as archive:
               present = {
