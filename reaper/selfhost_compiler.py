@@ -194,6 +194,7 @@ def build_native_executable(
             selected_compiler,
             "-std=c17",
             f"-O{optimization}",
+            "-fstack-protector-strong",
             "-Wall",
             "-Wextra",
             "-Werror",

@@ -1,0 +1,50 @@
+# Reaper Standard Library: bounded Unicode text operations.
+# Runtime text-size checks apply to transformations that allocate new text.
+
+export craft text_length(value) {
+    yield size(value)
+}
+
+export craft is_empty_text(value) {
+    yield size(value) == 0
+}
+
+export craft trim_text(value) {
+    yield trim(value)
+}
+
+export craft lowercase(value) {
+    yield lower(value)
+}
+
+export craft uppercase(value) {
+    yield upper(value)
+}
+
+export craft replace_text(value, old_value, new_value) {
+    yield replace(value, old_value, new_value)
+}
+
+export craft split_text(value, separator) {
+    yield split(value, separator)
+}
+
+export craft split_text_limit(value, separator, maximum) {
+    yield split_limit(value, separator, maximum)
+}
+
+export craft join_text(separator, values) {
+    yield join(separator, values)
+}
+
+export craft contains_text(value, needle) {
+    yield contains(value, needle)
+}
+
+export craft starts_with_text(value, prefix) {
+    yield starts_with(value, prefix)
+}
+
+export craft ends_with_text(value, suffix) {
+    yield ends_with(value, suffix)
+}

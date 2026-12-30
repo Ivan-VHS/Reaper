@@ -1,0 +1,30 @@
+# Reaper Standard Library: explicit optional values.
+# The wrappers retain the runtime's Option<T> representation.
+
+export craft option_some(value) {
+    yield some(value)
+}
+
+export craft option_none() {
+    yield none()
+}
+
+export craft option_has_value(value) {
+    yield option_is_some(value)
+}
+
+export craft option_is_empty(value) {
+    yield option_is_none(value)
+}
+
+export craft option_unwrap(value) {
+    yield option_value(value)
+}
+
+export craft option_or_default(value, fallback) {
+    yield option_or(value, fallback)
+}
+
+export craft option_coalesce(value, fallback) {
+    yield coalesce(value, fallback)
+}

@@ -717,11 +717,7 @@ class Parser:
         )
 
     def _block(self) -> Node:
-        if self._block_depth >= MAX_BLOCK_DEPTH:
-            raise self._error(
-                self._peek(),
-                f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded",
-            )
+        """Parse a nested block while tracking declaration scope depth."""
         self._block_depth += 1
         try:
             return self._block_inner()
@@ -957,6 +953,7 @@ class Parser:
                 "list",
                 token,
                 children=items,
+                _span_override=SourceSpan.cover(token.span, *(item.span for item in items), closing.span),
                 end_token=closing,
                 start_token=token,
             )

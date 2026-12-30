@@ -95,9 +95,18 @@ CALLBACK_ARGUMENTS = MappingProxyType({
     "map": (1,),
     "keep": (1,),
     "filter": (1,),
+    "filter_entries": (1,),
     "sort_by": (1,),
     "fold": (2,),
     "reduce": (2,),
+    "map_ok": (1,),
+    "map_err": (1,),
+    "result_map": (1,),
+    "result_bind": (1,),
+    "result_and_then": (1,),
+    "result_recover": (1,),
+    "with_file": (2,),
+    "try_call": (0,),
 })
 
 

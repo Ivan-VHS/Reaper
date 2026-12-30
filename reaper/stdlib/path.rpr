@@ -1,0 +1,34 @@
+# Reaper Standard Library: path inspection and composition.
+# These helpers follow the host runtime's script-directory path policy.
+
+export craft absolute(value) {
+    yield absolute_path(value)
+}
+
+export craft join(left, right) {
+    yield path_join(left, right)
+}
+
+export craft name(value) {
+    yield path_name(value)
+}
+
+export craft stem(value) {
+    yield path_stem(value)
+}
+
+export craft suffix(value) {
+    yield path_suffix(value)
+}
+
+export craft exists(value) {
+    yield path_exists(value)
+}
+
+export craft is_file(value) {
+    yield path_is_file(value)
+}
+
+export craft is_directory(value) {
+    yield path_is_dir(value)
+}
