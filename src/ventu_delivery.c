@@ -345,8 +345,12 @@ static bool asset_matches_profile(
         add_issue(report, REAPER_VENTU_ISSUE_CLIPPING, asset_index, false);
         okay = false;
     }
-    if (!isfinite(asset->rms_dbfs) || asset->rms_dbfs > 0.0 ||
-        !isfinite(asset->duration_seconds) || asset->duration_seconds <= 0.0) {
+    if (!isfinite(asset->rms_dbfs) || asset->rms_dbfs < -160.0 ||
+        asset->rms_dbfs > 0.0 || !isfinite(asset->duration_seconds) ||
+        asset->duration_seconds <= 0.0 || asset->sample_rate_hz == 0u ||
+        fabs(asset->duration_seconds -
+             ((double)asset->reopened_file_frames / (double)asset->sample_rate_hz)) >
+             (1.0 / (double)asset->sample_rate_hz)) {
         add_issue(report, REAPER_VENTU_ISSUE_METADATA_MISMATCH, asset_index, false);
         okay = false;
     }
@@ -884,14 +888,21 @@ bool reaper_ventu_write_receipt_json(
             (unsigned)asset->bit_depth, asset->sample_peak_dbfs, asset->rms_dbfs,
             asset->true_peak_dbtp);
         writer_json_string(&writer, asset->true_peak_attestation.standard_id);
+        writer_append(&writer, ",\"true_peak_meter_build_id\":");
+        writer_json_string(&writer, asset->true_peak_attestation.meter_build_id);
         writer_format(&writer,
             ",\"true_peak_oversampling\":%u,\"true_peak_oversampled_rate_hz\":%u,"
             "\"true_peak_test_cases_passed\":%u,\"true_peak_test_cases_total\":%u,"
-            "\"dc_offset\":%.9f,\"clipped_sample_count\":%llu,\"integrated_lufs\":",
+            "\"true_peak_minimum_error_db\":%.6f,\"true_peak_maximum_error_db\":%.6f,"
+            "\"true_peak_four_phase_fir\":%s,\"dc_offset\":%.9f,"
+            "\"clipped_sample_count\":%llu,\"integrated_lufs\":",
             asset->true_peak_attestation.oversampling_ratio,
             asset->true_peak_attestation.oversampled_sample_rate_hz,
             asset->true_peak_attestation.minimum_test_cases_passed,
             asset->true_peak_attestation.minimum_test_cases_total,
+            asset->true_peak_attestation.minimum_test_error_db,
+            asset->true_peak_attestation.maximum_test_error_db,
+            asset->true_peak_attestation.uses_four_phase_fir ? "true" : "false",
             asset->absolute_dc_offset,
             (unsigned long long)asset->clipped_sample_count);
         if (asset->integrated_lufs_available) {
@@ -903,7 +914,16 @@ bool reaper_ventu_write_receipt_json(
         writer_json_string(&writer, rights_name(asset->rights_status));
         writer_append(&writer, ",\"provenance\":");
         writer_json_string(&writer, provenance_name(asset->provenance));
-        writer_append(&writer, "}");
+        writer_format(&writer,
+            ",\"tempo_milli_bpm\":%u,\"time_signature_numerator\":%u,"
+            "\"time_signature_denominator\":%u,\"bar_count\":%u,"
+            "\"start_frame\":%llu,\"relative_stem_balance_preserved\":%s}",
+            asset->tempo_milli_bpm,
+            (unsigned)asset->time_signature_numerator,
+            (unsigned)asset->time_signature_denominator,
+            (unsigned)asset->bar_count,
+            (unsigned long long)asset->start_frame,
+            asset->relative_stem_balance_preserved ? "true" : "false");
     }
     writer_append(&writer, "],\"receipt_signature\":null,"
                           "\"signature_status\":\"unsigned_not_implemented\"}");
