@@ -1,0 +1,57 @@
+# Stage-zero conformance corpus for the currently implemented compiler slice.
+# The same corpus is intended to become a Stage2/Stage3 gate once those
+# independent executables can invoke this stable Reaper test entrypoint.
+import "compiler.rpr" as compiler
+
+make arithmetic := compiler["compile_source"](
+    "make answer := 2 + 3 * 4\nemit answer\n",
+    "corpus:arithmetic"
+)
+assert(arithmetic[0] == "OK", "arithmetic corpus case failed")
+assert(arithmetic[1][0] == "reaper.compiler-pipeline.v1", "arithmetic pipeline envelope changed")
+assert(arithmetic[1][8][0] == "reaper.ir.v1", "arithmetic optimized IR missing")
+
+make control_flow := compiler["compile_source"](
+    "vary total := 0\nloop while total < 3 {\n change total := total + 1\n}\nemit total\n",
+    "corpus:control-flow"
+)
+assert(control_flow[0] == "OK", "loop corpus case failed")
+assert(size(control_flow[1][6][3]) > 1, "loop corpus case must lower to multiple CFG blocks")
+
+make function_array := compiler["compile_source"](
+    "craft add(left, right) {\n yield left + right\n}\nmake values := [20, 22]\nemit add(values[0], values[1])\n",
+    "corpus:function-array"
+)
+assert(function_array[0] == "OK", "craft/call/Array/index corpus case failed")
+assert(size(function_array[1][6]) == 5, "function corpus case must retain a function table")
+assert(size(function_array[1][6][4]) == 1, "function corpus function table count mismatch")
+
+make each_array := compiler["compile_source"](
+    "make values := [20, 22]\nvary total := 0\neach item in values {\n change total := total + item\n}\nemit total\n",
+    "corpus:each-array"
+)
+assert(each_array[0] == "OK", "each/Array corpus case failed")
+assert(size(each_array[1][6][3]) > 1, "each corpus case must lower to multiple CFG blocks")
+
+make native_array_function := compiler["compile_c17"](
+    "craft add(left, right) {\n yield left + right\n}\nmake values := [20, 22]\nemit add(values[0], values[1])\n",
+    "corpus:native-array-function"
+)
+assert(native_array_function[0] == "OK", "native C17 function/array corpus case failed")
+assert(native_array_function[1][0] == "reaper.c17-artifact.v1", "native C17 artifact schema changed")
+assert(size(native_array_function[1][3]) > 1000, "native C17 corpus artifact is unexpectedly small")
+assert(size(native_array_function[1][2][4]) == 1, "native C17 corpus function record missing")
+
+make unresolved := compiler["compile_source"]("emit absent\n", "corpus:unresolved")
+assert(unresolved[0] == "ERR" and unresolved[1] == "RPR-E3101", "unresolved-name diagnostic drift")
+make immutable := compiler["compile_source"](
+    "make fixed := 1\nchange fixed := 2\n",
+    "corpus:immutable"
+)
+assert(immutable[0] == "ERR" and immutable[1] == "RPR-E3103", "immutable assignment diagnostic drift")
+make overflow := compiler["compile_source"]("emit 9223372036854775808\n", "corpus:overflow")
+assert(overflow[0] == "ERR" and overflow[1] == "RPR-E3106", "integer-overflow diagnostic drift")
+make syntax := compiler["compile_source"]("make broken 1\n", "corpus:syntax")
+assert(syntax[0] == "ERR" and syntax[1] == "RPR-E2001", "syntax-error diagnostic drift")
+
+emit "SELFHOST_COMPILER_STAGE_CORPUS_V1_OK"

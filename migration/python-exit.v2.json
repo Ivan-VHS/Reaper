@@ -67,5 +67,68 @@
     "C17 build with Python discovery disabled",
     "Native Reaper seed binary and deterministic stage-1/stage-2 rebuild",
     "Differential golden corpus with zero unexplained mismatches"
-  ]
+  ],
+  "python_file_inventory": {
+    "schema": "ivan-vhs.reaper-python-dependency-inventory.v1",
+    "version": 1,
+    "snapshot_tree_sha": "d8f4616c38e3dceda03e5371896d97173bda9e79",
+    "tracked_python_files": 772,
+    "reaper_package_files": 265,
+    "outside_reaper_files": 507,
+    "manifest": "migration/reaper-python-dependency-inventory.v1.json",
+    "status": "INVENTORIED_PATHS_ONLY",
+    "import_graph_status": "NOT_YET_ANALYZED"
+  },
+  "bootstrap_gate_status": {
+    "stage2_stage3_byte_parity": {
+      "status": "MISSING",
+      "evidence_tool": "reaper-bootstrap-evidence compare-c17",
+      "cmake_target": "reaper-verify-stage2-stage3-parity",
+      "verified": false
+    },
+    "stage2_corpus": {
+      "status": "STAGE0_CORPUS_ONLY",
+      "source": "selfhost/compiler_stage_corpus.rpr",
+      "current_host": "Python reference interpreter",
+      "verified_on_stage2": false,
+      "blockers": [
+        "No standalone Stage2 compiler executable is available yet.",
+        "selfhost/compiler.rpr has 15 nested craft declarations; the current C17 function ABI lacks closure environments and aggregate captures.",
+        "Cross-module source imports are not yet compiled and linked by compiler.rpr."
+      ]
+    },
+    "seed": {
+      "status": "MISSING",
+      "manifest": "migration/bootstrap-seed.v1.json",
+      "evidence_tool": "reaper-bootstrap-evidence verify-seed",
+      "cmake_target": "reaper-verify-bootstrap-seed",
+      "verified": false
+    },
+    "native_module_linking": {
+      "status": "PLAN_VALIDATION_ONLY",
+      "plan": "selfhost/module_link_plan.rpr",
+      "object_emission": "NOT_CONNECTED",
+      "cross_module_relocations": "NOT_IMPLEMENTED",
+      "next_required_step": "Extend compiler.rpr to emit deterministic separately linkable C17 translation units or verified relocatable objects, mangle module symbols, and test a two-module provider/consumer executable end-to-end."
+    },
+    "python_tooling_migration": {
+      "status": "PARTIAL",
+      "migrated": [
+        "CMake bootstrap reproducibility preflight",
+        "CMake Python test registrations guarded by Python3_Interpreter_FOUND"
+      ],
+      "remaining": "The 88 workflow paths found by the actions/setup-python search, Python CLI/reference host, Studio, LSP/DAP, packaging and web build generators still need owner-by-owner migration; this search is not an exhaustive Python-command scan.",
+      "known_ci_setup_python_workflows": 88,
+      "native_python_absent_workflow": "Still validates the separate native reaper-c frontend; it does not execute selfhost/compiler.rpr without Python."
+    },
+    "python_file_inventory": {
+      "schema": "ivan-vhs.reaper-python-dependency-inventory.v1",
+      "manifest": "migration/reaper-python-dependency-inventory.v1.json",
+      "snapshot_tree_sha": "d8f4616c38e3dceda03e5371896d97173bda9e79",
+      "tracked_python_files": 772,
+      "reaper_package_files": 265,
+      "outside_reaper_files": 507,
+      "status": "PATH_INVENTORY_COMPLETE_IMPORT_GRAPH_PENDING"
+    }
+  }
 }

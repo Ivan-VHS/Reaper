@@ -1,0 +1,29 @@
+{
+  "schema": "ivan-vhs.reaper-bootstrap-seed.v1",
+  "version": 1,
+  "repository": "Ivan-VHS/Reaper",
+  "status": "MISSING",
+  "seed_artifact": null,
+  "platform": null,
+  "architecture": null,
+  "file_bytes": null,
+  "sha256": null,
+  "built_from_commit": null,
+  "compiler_source": "selfhost/compiler.rpr",
+  "verification": {
+    "sha256_verified": false,
+    "stage2_stage3_byte_parity": false,
+    "full_corpus_stage2": false,
+    "build_with_python_absent": false,
+    "independently_rebuilt": false
+  },
+  "required_gates": [
+    "stage0 builds the compiler source to C17",
+    "the seed C17 output is compiled into a native executable in a Python-absent toolchain",
+    "the seed binary hash is independently pinned and verified",
+    "Stage2 and Stage3 generated C17 are byte-identical",
+    "the full compiler corpus passes on Stage2",
+    "a clean build from the seed succeeds with Python unavailable"
+  ],
+  "note": "No self-host seed binary has been published or verified. Populate artifact, platform, byte size, SHA-256 and commit only after all listed evidence is retained."
+}

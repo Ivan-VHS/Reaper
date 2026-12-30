@@ -1,0 +1,401 @@
+{
+  "schema": "ivan-vhs.reaper-python-runtime-surfaces.v1",
+  "version": 1,
+  "repository": "Ivan-VHS/Reaper",
+  "captured_from": "main",
+  "snapshot_tree_sha": "d8f4616c38e3dceda03e5371896d97173bda9e79",
+  "captured_on": "2026-12-25",
+  "status": "STATIC_SURFACE_INVENTORY",
+  "language_runtime": {
+    "requires_python": ">=3.10",
+    "build_backend": "setuptools.build_meta",
+    "build_requirements": [
+      "setuptools>=68"
+    ],
+    "optional_dependencies": {
+      "rvoid": [
+        "numpy>=1.24",
+        "torch>=2.2"
+      ]
+    }
+  },
+  "entrypoints": {
+    "console_scripts": [
+      {
+        "name": "reaper-compatibility",
+        "target": "reaper.compatibility:main"
+      },
+      {
+        "name": "reaper",
+        "target": "reaper.cli:main"
+      },
+      {
+        "name": "reaper-neural",
+        "target": "reaper.neural:main"
+      },
+      {
+        "name": "reaper-neural-teacher",
+        "target": "reaper.neural_teacher:main"
+      },
+      {
+        "name": "reaper-os",
+        "target": "reaper.os_toolchain:main"
+      },
+      {
+        "name": "reaper-lsp",
+        "target": "reaper.lsp:serve"
+      },
+      {
+        "name": "reaper-dap",
+        "target": "reaper.dap:serve"
+      },
+      {
+        "name": "reaper-qcs",
+        "target": "reaper.qcs:main"
+      },
+      {
+        "name": "reaper-neka27",
+        "target": "reaper.neka27:main"
+      },
+      {
+        "name": "reaper-polyglot",
+        "target": "reaper.polyglot:main"
+      },
+      {
+        "name": "reaper-polyglot-code",
+        "target": "reaper.polyglot_code:main"
+      },
+      {
+        "name": "reaper-embedded",
+        "target": "reaper.embedded:main"
+      },
+      {
+        "name": "reaper-noo-tah",
+        "target": "reaper.noo_tah:main"
+      },
+      {
+        "name": "reaper-toolchain",
+        "target": "reaper.toolchain_inventory:main"
+      },
+      {
+        "name": "reaper-dak-audit",
+        "target": "reaper.dak_bridge:main"
+      },
+      {
+        "name": "reaper-oplage-gpu-audit",
+        "target": "reaper.gpu_telemetry:main"
+      },
+      {
+        "name": "ivhs-installer",
+        "target": "ivhs_installer.cli:main"
+      },
+      {
+        "name": "kontexa",
+        "target": "kontexa.server:main"
+      },
+      {
+        "name": "reaper-rvoid",
+        "target": "reaper.rvoid.__main__:main"
+      },
+      {
+        "name": "reaper-rvoid-train",
+        "target": "reaper.rvoid.train:main"
+      }
+    ],
+    "gui_scripts": [
+      {
+        "name": "reaper-studio",
+        "target": "reaper.desktop:main"
+      }
+    ]
+  },
+  "cmake": {
+    "python_discovery_and_invocation": [
+      {
+        "line": 93,
+        "text": "find_package(Python3 COMPONENTS Interpreter REQUIRED)"
+      },
+      {
+        "line": 97,
+        "text": "COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_web_host.py"
+      },
+      {
+        "line": 104,
+        "text": "COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/compile_web_app.py"
+      },
+      {
+        "line": 115,
+        "text": "COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/build_web_wasm.py"
+      },
+      {
+        "line": 1263,
+        "text": "find_package(Python3 COMPONENTS Interpreter)"
+      },
+      {
+        "line": 1265,
+        "text": "add_test(NAME python-seven-scenario-backend-parity COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_backend_parity_seven)"
+      },
+      {
+        "line": 1266,
+        "text": "add_test(NAME python-bua-contract COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_bua)"
+      },
+      {
+        "line": 1267,
+        "text": "add_test(NAME python-bua-source-integration COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_bua_integration)"
+      },
+      {
+        "line": 1269,
+        "text": "add_test(NAME python-package-manager-v1 COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_package_manager)"
+      },
+      {
+        "line": 1271,
+        "text": "add_test(NAME python-processor-fabric-typed-ir COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_processor_fabric.py)"
+      },
+      {
+        "line": 1272,
+        "text": "add_test(NAME python-token-catalog COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_token_catalog.py)"
+      },
+      {
+        "line": 1273,
+        "text": "add_test(NAME reaper-diagnostic-catalog-v1 COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_diagnostics.py)"
+      },
+      {
+        "line": 1274,
+        "text": "add_test(NAME reaper-language-service-v1 COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_language_service.py)"
+      },
+      {
+        "line": 1275,
+        "text": "add_test(NAME reaper-debug-adapter-v1 COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_dap.py)"
+      },
+      {
+        "line": 1276,
+        "text": "add_test(NAME python-source-span-contract COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_source_spans.py)"
+      },
+      {
+        "line": 1277,
+        "text": "add_test(NAME python-atomic-quantum COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_atomic_quantum.py)"
+      },
+      {
+        "line": 1278,
+        "text": "add_test(NAME python-skeleton-frameworks COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_skeleton_frameworks)"
+      },
+      {
+        "line": 1279,
+        "text": "add_test(NAME python-framework-programme COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_framework_programme)"
+      },
+      {
+        "line": 1280,
+        "text": "add_test(NAME python-studio-dimension-constructors COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_studio_dimension_constructors.py)"
+      },
+      {
+        "line": 1281,
+        "text": "add_test(NAME python-graphics-minimums COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_graphics_minimums.py)"
+      },
+      {
+        "line": 1282,
+        "text": "add_test(NAME python-system-graphics-minimums COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_system_graphics_minimums.py)"
+      },
+      {
+        "line": 1283,
+        "text": "add_test(NAME python-self-hosting-bootstrap COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_self_hosting.py)"
+      },
+      {
+        "line": 1284,
+        "text": "add_test(NAME python-discourse-semantics COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_discourse_semantics)"
+      },
+      {
+        "line": 1285,
+        "text": "add_test(NAME generated-token-catalog COMMAND ${Python3_EXECUTABLE} tools/generate_token_catalog.py --check)"
+      },
+      {
+        "line": 1286,
+        "text": "add_test(NAME python-patch-pipeline COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_patch_pipeline.py)"
+      },
+      {
+        "line": 1287,
+        "text": "add_test(NAME python-feature-registry COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_feature_registry.py)"
+      },
+      {
+        "line": 1288,
+        "text": "add_test(NAME python-workframe-autoscaling COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_workframe_autoscaling.py)"
+      },
+      {
+        "line": 1289,
+        "text": "add_test(NAME most-feature-registry COMMAND ${Python3_EXECUTABLE} tools/validate_features.py language/features.json)"
+      },
+      {
+        "line": 1290,
+        "text": "add_test(NAME most-combinatorial-matrix COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_most_matrix.py)"
+      },
+      {
+        "line": 1291,
+        "text": "add_test(NAME most-combinatorial-matrix-data COMMAND ${Python3_EXECUTABLE} tools/validate_most_matrix.py language/most_matrix_20x20.json)"
+      },
+      {
+        "line": 1292,
+        "text": "add_test(NAME systems-language-matrix COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_systems_languages.py)"
+      },
+      {
+        "line": 1293,
+        "text": "add_test(NAME python-extended-runtime COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_extended_runtime.py)"
+      },
+      {
+        "line": 1294,
+        "text": "add_test(NAME python-prism-runtime COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_prism_runtime.py)"
+      },
+      {
+        "line": 1295,
+        "text": "add_test(NAME python-prism-example COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_prism_example.py)"
+      },
+      {
+        "line": 1296,
+        "text": "add_test(NAME python-maza-runtime COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_maza.py)"
+      },
+      {
+        "line": 1297,
+        "text": "add_test(NAME python-extended-metrics COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_metric_extensions.py)"
+      },
+      {
+        "line": 1298,
+        "text": "add_test(NAME python-native-ffi COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_native.py)"
+      },
+      {
+        "line": 1299,
+        "text": "add_test(NAME python-embedded-ffi COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_embedded_ffi.py)"
+      },
+      {
+        "line": 1300,
+        "text": "add_test(NAME python-dak-target-profile COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_dak_target.py)"
+      },
+      {
+        "line": 1301,
+        "text": "add_test(NAME dak-target-profile-contract COMMAND ${Python3_EXECUTABLE} tools/validate_system_target.py)"
+      },
+      {
+        "line": 1302,
+        "text": "add_test(NAME python-noo-tah-bridge COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_noo_tah.py)"
+      },
+      {
+        "line": 1303,
+        "text": "add_test(NAME python-rfs01 COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_rfs01.py)"
+      },
+      {
+        "line": 1304,
+        "text": "add_test(NAME python-rfs01-ffi COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_rfs01_ffi.py)"
+      }
+    ],
+    "no_python_profile": "cmake -DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE; Python CTest entries are now guarded by Python3_Interpreter_FOUND",
+    "web_package_and_wasm": "Python remains required when REAPER_BUILD_WEB_PACKAGE or REAPER_BUILD_WEB_WASM is enabled"
+  },
+  "ci": {
+    "exact_search_term": "actions/setup-python",
+    "search_result_files": 92,
+    "matched_workflow_files": 88,
+    "matched_non_workflow_files": [
+      "tools/python_exit_audit/audit.c",
+      "docs/REAPER_NATIVE_MIGRATION_V1.md",
+      "CodeMentor_v2.rpr",
+      "tests/test_python_exit_audit.c"
+    ],
+    "workflow_paths": [
+      ".github/workflows/agent-harness.yml",
+      ".github/workflows/agentic-experience-shell.yml",
+      ".github/workflows/application-forge.yml",
+      ".github/workflows/architecture-contract.yml",
+      ".github/workflows/audio-loudness-policy.yml",
+      ".github/workflows/automation-roadmap.yml",
+      ".github/workflows/backend-engineering.yml",
+      ".github/workflows/backend-federation.yml",
+      ".github/workflows/beelzebul-appguard.yml",
+      ".github/workflows/chatgpt-code-helper.yml",
+      ".github/workflows/chrono-synapse-contract.yml",
+      ".github/workflows/ci.yml",
+      ".github/workflows/clife-recovery.yml",
+      ".github/workflows/clife-resynthesis.yml",
+      ".github/workflows/clife.yml",
+      ".github/workflows/completeness-check.yml",
+      ".github/workflows/content-suite-contract.yml",
+      ".github/workflows/control-center-contract.yml",
+      ".github/workflows/desktop-build.yml",
+      ".github/workflows/ecosystem-contract-matrix.yml",
+      ".github/workflows/ecosystem-coordination.yml",
+      ".github/workflows/ecosystem-federation.yml",
+      ".github/workflows/ecosystem-repository-registry.yml",
+      ".github/workflows/file-workbench.yml",
+      ".github/workflows/gpu-render-compute.yml",
+      ".github/workflows/hardware-workspace.yml",
+      ".github/workflows/hmga-audit.yml",
+      ".github/workflows/hope-you-rise-graphics.yml",
+      ".github/workflows/hope-you-rise.yml",
+      ".github/workflows/identity-map.yml",
+      ".github/workflows/improvement-conflict.yml",
+      ".github/workflows/internal-ui-source-gate.yml",
+      ".github/workflows/ivhs-architecture-execution-gate.yml",
+      ".github/workflows/ivhs-installer.yml",
+      ".github/workflows/ivhs-platform-launchcheck.yml",
+      ".github/workflows/ivhs-release-contract.yml",
+      ".github/workflows/kaskad-differential.yml",
+      ".github/workflows/kontexa.yml",
+      ".github/workflows/kora-python-build.yml",
+      ".github/workflows/language-portfolio.yml",
+      ".github/workflows/language-work-router.yml",
+      ".github/workflows/lolo-thread-archive.yml",
+      ".github/workflows/mental-wellbeing-guardrails.yml",
+      ".github/workflows/migration-receipt.yml",
+      ".github/workflows/mobile-backend.yml",
+      ".github/workflows/modular-monolith-contract.yml",
+      ".github/workflows/native-c17-evidence.yml",
+      ".github/workflows/native-x86-64-typed-ir.yml",
+      ".github/workflows/neural-contract.yml",
+      ".github/workflows/nextgen-rollout-20261219-contract-gate.yml",
+      ".github/workflows/noo-tah.yml",
+      ".github/workflows/platform-evidence.yml",
+      ".github/workflows/processor-engineering.yml",
+      ".github/workflows/processor-fabric-import.yml",
+      ".github/workflows/project-contract.yml",
+      ".github/workflows/prose-quality.yml",
+      ".github/workflows/pytyre-pytyliki-integration.yml",
+      ".github/workflows/qi-mastery.yml",
+      ".github/workflows/quality-commercial.yml",
+      ".github/workflows/quality-remediation.yml",
+      ".github/workflows/quality-repeatability-native.yml",
+      ".github/workflows/readme-parity.yml",
+      ".github/workflows/readme-screenshots.yml",
+      ".github/workflows/reaper-adoption.yml",
+      ".github/workflows/reaper-bytecode-vm.yml",
+      ".github/workflows/reaper-ecosystem-migration-inventory.yml",
+      ".github/workflows/reaper-improvements.yml",
+      ".github/workflows/reaper-only-source-policy.yml",
+      ".github/workflows/reaper-package-resolver.yml",
+      ".github/workflows/reaper-verified-pr.yml",
+      ".github/workflows/replacement-tools.yml",
+      ".github/workflows/repository-completeness.yml",
+      ".github/workflows/resource-runtime-contract.yml",
+      ".github/workflows/rforge-saas-backend.yml",
+      ".github/workflows/rvoid-runtime.yml",
+      ".github/workflows/rvoid.yml",
+      ".github/workflows/security-assurance.yml",
+      ".github/workflows/semantic-graph-store.yml",
+      ".github/workflows/strict-type-contracts.yml",
+      ".github/workflows/system-capability-profile.yml",
+      ".github/workflows/technical-vocabulary.yml",
+      ".github/workflows/toolforge.yml",
+      ".github/workflows/typed-compiler-pipeline.yml",
+      ".github/workflows/typed-platform-conformance.yml",
+      ".github/workflows/verified-auto-merge.yml",
+      ".github/workflows/vhs-language-fabric.yml",
+      ".github/workflows/wild-infrastructure.yml",
+      ".github/workflows/windows-x64-exe-target.yml"
+    ],
+    "bootstrap_reference_workflow": ".github/workflows/reaper-bootstrap-recovery.yml",
+    "native_python_absent_workflow": ".github/workflows/native-python-absent.yml",
+    "bootstrap_reference_workflow_uses_python": true,
+    "native_python_absent_workflow_has_no_setup_python": true
+  },
+  "audit_limits": [
+    "The workflow list is a GitHub Code Search result snapshot for the exact token actions/setup-python; it is not proof that every Python command was found.",
+    "CMake lines are direct textual references, not target reachability analysis.",
+    "Python import edges, dynamic importlib calls, subprocess invocations and runtime entrypoint reachability have not yet been resolved.",
+    "The source-file manifest separately records all 772 tracked .py blobs at the pinned Git tree."
+  ]
+}
