@@ -1,0 +1,45 @@
+name: VentuSample source audio evidence contract
+
+on:
+  push:
+    branches: [main, "fix/**", "feat/**"]
+    paths:
+      - "ecosystem/ventusample/source_audio_evidence_v1.rpr"
+      - "tests/ventusample_source_audio_evidence_v1.rpr"
+      - ".github/workflows/ventusample-source-audio-evidence.yml"
+  pull_request:
+    paths:
+      - "ecosystem/ventusample/source_audio_evidence_v1.rpr"
+      - "tests/ventusample_source_audio_evidence_v1.rpr"
+      - ".github/workflows/ventusample-source-audio-evidence.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check source-evidence contract and tests
+        run: |
+          set -euo pipefail
+          python -m reaper --check ecosystem/ventusample/source_audio_evidence_v1.rpr
+          python -m reaper --check tests/ventusample_source_audio_evidence_v1.rpr
+      - name: Run reference interpreter conformance
+        run: |
+          set -euo pipefail
+          python -m reaper tests/ventusample_source_audio_evidence_v1.rpr | tee source-audio-evidence.txt
+          grep -qx "REAPER_VENTUSAMPLE_SOURCE_AUDIO_EVIDENCE_V1:PASS" source-audio-evidence.txt
+      - name: Run bytecode VM conformance
+        run: |
+          set -euo pipefail
+          python -m reaper --engine vm tests/ventusample_source_audio_evidence_v1.rpr | tee source-audio-evidence-vm.txt
+          grep -qx "REAPER_VENTUSAMPLE_SOURCE_AUDIO_EVIDENCE_V1:PASS" source-audio-evidence-vm.txt
