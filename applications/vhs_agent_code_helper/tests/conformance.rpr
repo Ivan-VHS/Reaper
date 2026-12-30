@@ -24,4 +24,4 @@ assert(size(chunks) >= 2, "chunker should split at the configured bound")
 assert(chunks[0]["start_line"] == 1, "first chunk line numbering mismatch")
 assert(size(cache_store.build("gpt-6.3-astra", "ask", "instructions", "hello", "")) > 20, "cache key should encode the request tuple")
 
-emit "CHATGPT_CODE_HELPER_REAPER_CONFORMANCE:PASS"
+emit "VHS_AGENT_CODE_HELPER_REAPER_CONFORMANCE:PASS"
