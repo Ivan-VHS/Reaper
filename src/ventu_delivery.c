@@ -266,12 +266,12 @@ static void add_issue(
 {
     if (report == NULL) return;
     if (hold) {
-        ++report->hold_count;
+        if (report->hold_count < REAPER_VENTU_MAX_ISSUES) ++report->hold_count;
         if (report->result == REAPER_VENTU_RESULT_PASS) {
             report->result = REAPER_VENTU_RESULT_HOLD;
         }
     } else {
-        ++report->error_count;
+        if (report->error_count < REAPER_VENTU_MAX_ISSUES) ++report->error_count;
         report->result = REAPER_VENTU_RESULT_FAIL;
     }
     if (report->issue_count < REAPER_VENTU_MAX_ISSUES) {
