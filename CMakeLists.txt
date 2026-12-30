@@ -692,7 +692,10 @@ else()
     target_compile_options(reaper_elf64_linker PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-add_library(reaper_native_x86_64_backend STATIC src/native_x86_64_backend.c)
+add_library(reaper_native_x86_64_backend STATIC
+    src/native_x86_64_backend.c
+    src/machine_ir_x86_64.c
+)
 target_include_directories(reaper_native_x86_64_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_native_x86_64_backend PUBLIC
     reaper_typed_ir
@@ -1008,7 +1011,7 @@ if(REAPER_BUILD_TESTS)
  add_executable(reaper-native-expression-elf64-tests tests/test_native_expression_elf64.c)
  target_link_libraries(reaper-native-expression-elf64-tests PRIVATE reaper_native_expression_elf64)
  target_compile_definitions(reaper-native-expression-elf64-tests PRIVATE
-  REAPER_NATIVE_EXPRESSION_FIXTURE_DIR=\\"${REAPER_NATIVE_EXPRESSION_FIXTURE_DIR}\\"
+  REAPER_NATIVE_EXPRESSION_FIXTURE_DIR=\"${REAPER_NATIVE_EXPRESSION_FIXTURE_DIR}\"
  )
  reaper_enable_native_test_assertions(reaper-native-expression-elf64-tests)
  add_test(NAME native-reaper-source-to-elf64-image
