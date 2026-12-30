@@ -318,24 +318,35 @@ class ReaperStudio(tk.Tk):
         style.configure("TNotebook.Tab", padding=(16, 11), borderwidth=0)
         style.configure("Treeview.Heading", padding=(12, 10), relief="flat")
     def _build_brand_strip(self) -> None:
-        """Draw a restrained graphite signal rail above the workbench."""
-        palette = getattr(self, "_dak_palette", {})
-        strip = tk.Frame(
-            self,
-            height=3,
-            background=palette.get("border", "#30393D"),
-            bd=0,
-            highlightthickness=0,
-        )
-        strip.pack(fill="x")
-        strip.pack_propagate(False)
-        tk.Frame(
-            strip,
-            width=76,
-            background=palette.get("brand", "#D1B45C"),
-            bd=0,
-            highlightthickness=0,
-        ).pack(side="left", fill="y")
+        """Build the white concept's compact brand and command navigation."""
+        p = self._studio_palette
+        bar = ttk.Frame(self, style="Studio.Header.TFrame", padding=(16, 8))
+        bar.pack(fill="x")
+        mark = tk.Canvas(bar, width=40, height=40, background=p["surface"], borderwidth=0, highlightthickness=0)
+        mark.pack(side="left", padx=(0, 11))
+        mark.create_oval(5, 16, 30, 32, fill=p["brand"], outline=p["brand"])
+        mark.create_oval(21, 7, 34, 23, fill=p["brand"], outline=p["brand"])
+        mark.create_polygon(31, 13, 39, 15, 32, 19, fill="#E9AC32", outline="#E9AC32")
+        mark.create_polygon(8, 28, 3, 23, 6, 32, fill=p["brand"], outline=p["brand"])
+        mark.create_oval(28, 10, 30, 12, fill=p["on_brand"], outline=p["on_brand"])
+        identity = ttk.Frame(bar, style="Studio.Header.TFrame")
+        identity.pack(side="left", anchor="center")
+        ttk.Label(identity, text="Reaper Studio 2027", style="Studio.Brand.TLabel").pack(anchor="w")
+        ttk.Label(identity, text="RPR IDE  ·  Native  ·  Fast", style="Studio.Subtitle.TLabel").pack(anchor="w")
+        nav = ttk.Frame(bar, style="Studio.Header.TFrame")
+        nav.pack(side="left", padx=(38, 0), fill="y")
+        for label, command, style_name in (
+            ("CODE", lambda: self.editor.focus_set(), "Studio.NavActive.TButton"),
+            ("CHECK", self.check_source, "Studio.Nav.TButton"),
+            ("RUN", self.run_source, "Studio.Nav.TButton"),
+            ("DEBUG", self.debug_source, "Studio.Nav.TButton"),
+            ("NEXUS", self.open_nexus_workbench, "Studio.Nav.TButton"),
+            ("TARGETS", self.embedded_show_targets, "Studio.Nav.TButton"),
+        ):
+            ttk.Button(nav, text=label, command=command, style=style_name).pack(side="left", padx=2)
+        ttk.Label(bar, text="RPR", style="Studio.Badge.TLabel").pack(side="right", padx=(10, 2))
+        ttk.Label(bar, text="Duck", style="Studio.Subtitle.TLabel").pack(side="right", padx=(0, 5))
+
 
     def _build_menu(self) -> None:
         menu = tk.Menu(self)
@@ -343,6 +354,7 @@ class ReaperStudio(tk.Tk):
         file_menu.add_command(label="Новый файл", command=self.new_file, accelerator="Ctrl+N")
         file_menu.add_command(label="Открыть файл…", command=self.open_file, accelerator="Ctrl+O")
         file_menu.add_command(label="Открыть папку проекта…", command=self.open_folder)
+        file_menu.add_command(label="Открыть Reaper Nexus…", command=self.open_nexus_workbench)
         file_menu.add_command(label="Сохранить", command=self.save_file, accelerator="Ctrl+S")
         file_menu.add_command(label="Сохранить как…", command=self.save_as, accelerator="Ctrl+Shift+S")
         file_menu.add_separator()
@@ -732,6 +744,7 @@ class ReaperStudio(tk.Tk):
             ("Создать файл", self.new_file),
             ("Открыть файл", self.open_file),
             ("Открыть папку проекта", self.open_folder),
+            ("Открыть Reaper Nexus", self.open_nexus_workbench),
             ("Сохранить файл", self.save_file),
             ("Проверить исходный код", self.check_source),
             ("Сформировать Project Atlas", self.open_project_atlas),
@@ -993,6 +1006,7 @@ class ReaperStudio(tk.Tk):
             ttk.Button(bar, text=label, command=command, style="Studio.Toolbar.TButton").pack(side="left", padx=(0, 5))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8, pady=4)
         ttk.Button(bar, text="UI Builder", command=self.open_gui_builder, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
+        ttk.Button(bar, text="Nexus", command=self.open_nexus_workbench, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="Plugins", command=self.show_plugins, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="Project Atlas", command=self.open_project_atlas, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         ttk.Button(bar, text="Embedded build", command=self.embedded_build, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
@@ -1776,61 +1790,69 @@ class ReaperStudio(tk.Tk):
         self._populate_project_tree()
         self.status.set(f"Проект: {self.project_root}")
 
-    def open_project_atlas(self) -> None:
-        """Generate and open a visual, read-only map from a canonical project manifest."""
-        root = self.project_root or (
-            self.current_file.parent if self.current_file is not None else None
-        )
-        candidate = root / "reaper.project.json" if root is not None else None
-        manifest = candidate if candidate is not None and candidate.is_file() else None
-        if manifest is None:
-            selected = filedialog.askopenfilename(
-                parent=self,
-                title="Выберите манифест проекта Reaper",
-                initialdir=str(root) if root is not None else str(Path.cwd()),
-                filetypes=(
-                    ("Reaper project manifest", "reaper.project.json"),
-                    ("JSON files", "*.json"),
-                    ("All files", "*.*"),
-                ),
-            )
-            if not selected:
-                return
-            manifest = Path(selected)
-
-        try:
-            from reaper.project_atlas import write_project_atlas
-
-            result = write_project_atlas(manifest)
-        except (OSError, UnicodeError, ValueError, RuntimeError) as error:
-            messagebox.showerror("Reaper Project Atlas", str(error), parent=self)
+    def open_nexus_workbench(self) -> None:
+        """Build and open the unified, non-executing project snapshot."""
+        if not self._confirm_discard():
             return
 
-        atlas_path = Path(result["html_path"])
-        report = result["report"]
-        try:
-            opened = webbrowser.open(atlas_path.resolve().as_uri())
-        except (OSError, webbrowser.Error) as error:
-            opened = False
-            open_error = str(error)
-        else:
-            open_error = ""
+        target = self.project_root
+        if target is None and self.current_file is not None:
+            target = (
+                self.current_file
+                if self.current_file.suffix.casefold() == ".rpr"
+                else self.current_file.parent
+            )
+        if target is None:
+            folder = filedialog.askdirectory(
+                parent=self,
+                title="Выбрать корень проекта для Reaper Nexus",
+            )
+            if not folder:
+                return
+            target = Path(folder).expanduser().resolve()
+            self.project_root = target
+            self._populate_project_tree()
 
-        state = "PASS" if report.get("ok") else "NEEDS ATTENTION"
-        summary = (
-            f"PROJECT ATLAS · {state}\n"
-            f"Project: {report.get('project', manifest.parent.name)}\n"
-            f"Modules: {report.get('module_count', 0)} · "
-            f"Imports: {len(report.get('edges', []))}\n"
-            f"Artifact: {atlas_path}"
+        try:
+            from reaper.nexus import build_nexus_report, write_artifacts
+
+            target = target.expanduser().resolve(strict=True)
+            artifact_root = target.parent if target.is_file() else target
+            if not artifact_root.is_dir():
+                raise ValueError(f"Project root is not a directory: {artifact_root}")
+            report = build_nexus_report(target)
+            artifacts = write_artifacts(
+                report,
+                artifact_root / "build" / "reaper-nexus",
+            )
+            dashboard = Path(artifacts["dashboard"])
+            opened = webbrowser.open_new_tab(dashboard.as_uri())
+        except (OSError, RuntimeError, ValueError, webbrowser.Error) as error:
+            messagebox.showerror(
+                "Reaper Nexus",
+                f"Не удалось собрать рабочую панель проекта:\n{error}",
+                parent=self,
+            )
+            return
+
+        summary = report["summary"]
+        self.status.set(
+            f"Nexus · {report['status']} · {summary['modules']} modules · "
+            f"{summary['edges']} connections"
         )
-        self._append_output(summary)
-        self.status.set(f"Project Atlas · {state}")
+        self._append_output(
+            "REAPER NEXUS SNAPSHOT READY\n"
+            f"Project: {report['project']['name']}\n"
+            f"Status: {report['status']}\n"
+            f"Sources: {summary['sources']} · Modules: {summary['modules']} · "
+            f"Connections: {summary['edges']}\n"
+            f"Dashboard: {dashboard}\n"
+            "Execution: not performed"
+        )
         if not opened:
             messagebox.showinfo(
-                "Reaper Project Atlas",
-                f"Атлас сформирован, но браузер не открылся автоматически.\n\n"
-                f"Файл: {atlas_path}\n{open_error}",
+                "Reaper Nexus",
+                f"Панель собрана, но браузер не открылся автоматически.\n\n{dashboard}",
                 parent=self,
             )
 

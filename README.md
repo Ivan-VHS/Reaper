@@ -14,12 +14,14 @@
 > **Design system:** [Shared IVHS design system](design-system/README.md) · [Color](design-system/IVHS_COLOR_SYSTEM_V1.md) · [Typography](design-system/TYPOGRAPHY_SYSTEM_V1.md)
 
 
-> **Experience system:** [IVHS Design System 2027](docs/IVHS_DESIGN_SYSTEM_2027.md) · [Product profile](docs/IVHS_EXPERIENCE_PROFILE.md)
+**Reaper Nexus** assembles a non-executing workspace snapshot: source hashes, the resolved `.rpr` import graph, static diagnostics, and an offline HTML dashboard. It uses the existing project manifests and compiler/module services rather than introducing a second project format or parser.
+
+## Highlights
 
 - Explicit language syntax and typed program structures.
 - Diagnostics and conformance tests for language behavior.
 - Command-line workflows and a desktop Studio environment.
-- **Reaper Atlas:** portable, interactive dependency map for multi-file `.rpr` projects, generated from the real static-analysis report.
+- **Reaper Nexus:** one project view for `.rpr` sources, module connections, static analysis and provenance. Reaper Studio can generate and open the same dashboard directly from its Nexus controls.
 - Shared contracts and integrations across the Ivan-VHS project family.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
 - **Visual Intelligence:** structured creative briefs, deterministic prompt compilation, visual QC, bounded repair planning and curated feedback events.
@@ -41,12 +43,10 @@ Install the source package, check an example, or build an offline project map:
 ~~~sh
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
-
-# For a multi-file project with reaper.project.json:
-python -m reaper project atlas examples/project-atlas/reaper.project.json --output build/reaper-atlas.html
+python -m reaper nexus examples/platform_v2 --out build/reaper-nexus
 ~~~
 
-The Atlas command writes a local `.reaper/atlas/index.html` dashboard and a normalized JSON report from the static project checker. See [Reaper Project Atlas v1](docs/REAPER_PROJECT_ATLAS_V1.md).
+Open `build/reaper-nexus/index.html` to inspect the generated offline dashboard. Nexus performs static inspection only; it never executes project source. See [Reaper Nexus v1](docs/REAPER_NEXUS_V1.md).
 
 ## Status
 
