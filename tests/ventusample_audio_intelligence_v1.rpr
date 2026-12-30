@@ -97,11 +97,11 @@ make dc_risk_export := [-1.2, -1.5, -14.0, 0.8, 0.01, 0.0]
 assert(director["export_quality_decision"](clean_export, -14.0, -1.0)[0] == "READY",
        "clean measured export passes automatically")
 assert(director["export_quality_decision"](loudness_deviation, -14.0, -1.0)[0] == "REJECT",
-       "out-of-profile loudness blocks instead of entering review")
+       "out-of-profile loudness is automatically rejected")
 assert(director["export_quality_decision"](phase_risk_export, -14.0, -1.0)[0] == "REJECT",
-       "mono phase risk blocks instead of entering review")
+       "mono phase risk is automatically rejected")
 assert(director["export_quality_decision"](dc_risk_export, -14.0, -1.0)[0] == "REJECT",
-       "DC risk blocks instead of entering review")
+       "DC risk is automatically rejected")
 assert(assist["export_admission"](export_profile, true, false) == "deny-render-not-user-initiated",
        "export needs a direct render request; quality is decided automatically")
 assert(assist["export_admission"](export_profile, false, true) == "deny-external-destination",
