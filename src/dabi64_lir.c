@@ -954,6 +954,46 @@ static ReaperDabiStatus execute_callable(
     ReaperDabiValue *result
 );
 
+static ReaperDabiStatus value_truthy(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiValue *value,
+    int *truthy
+) {
+    if (runtime == NULL || value == NULL || truthy == NULL)
+        return REAPER_DABI_INVALID_ARGUMENT;
+    switch (value->tag) {
+    case REAPER_DABI_TAG_UNIT:
+        *truthy = 0;
+        return REAPER_DABI_OK;
+    case REAPER_DABI_TAG_I64:
+        *truthy = value->payload.i64 != 0;
+        return REAPER_DABI_OK;
+    case REAPER_DABI_TAG_BOOL:
+        *truthy = value->payload.boolean != 0U;
+        return REAPER_DABI_OK;
+    case REAPER_DABI_TAG_STRING: {
+        const uint8_t *bytes = NULL;
+        uint64_t length = 0U;
+        ReaperDabiStatus status = reaper_dabi_string_view(value, &bytes, &length);
+        (void)bytes;
+        if (status == REAPER_DABI_OK) *truthy = length != 0U;
+        return status;
+    }
+    case REAPER_DABI_TAG_ARRAY: {
+        uint64_t length = 0U;
+        ReaperDabiStatus status = reaper_dabi_array_length(value, &length);
+        if (status == REAPER_DABI_OK) *truthy = length != 0U;
+        return status;
+    }
+    case REAPER_DABI_TAG_ITERATOR:
+    case REAPER_DABI_TAG_FUNCTION:
+        *truthy = 1;
+        return REAPER_DABI_OK;
+    default:
+        return REAPER_DABI_INVALID_VALUE;
+    }
+}
+
 static ReaperDabiStatus builtin_call(
     ReaperDabiLirExecution *execution,
     uint32_t builtin_id,
@@ -1164,10 +1204,11 @@ static ReaperDabiStatus builtin_call(
             if (status == REAPER_DABI_OK) {
                 if (builtin_id == REAPER_DABI_LIR_BUILTIN_MAP) {
                     status = reaper_dabi_array_push(runtime, result, &callback_result);
-                } else if (callback_result.tag != REAPER_DABI_TAG_BOOL) {
-                    status = REAPER_DABI_TYPE_ERROR;
-                } else if (callback_result.payload.boolean != 0U) {
-                    status = reaper_dabi_array_push(runtime, result, &item);
+                } else {
+                    int keep_item = 0;
+                    status = value_truthy(runtime, &callback_result, &keep_item);
+                    if (status == REAPER_DABI_OK && keep_item != 0)
+                        status = reaper_dabi_array_push(runtime, result, &item);
                 }
             }
             reaper_dabi_value_drop(runtime, &callback_result);
