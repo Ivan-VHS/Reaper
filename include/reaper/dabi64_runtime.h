@@ -36,6 +36,7 @@ typedef enum ReaperDabiTag {
 } ReaperDabiTag;
 
 typedef struct ReaperDabiObject ReaperDabiObject;
+typedef struct ReaperDabiFileSlot ReaperDabiFileSlot;
 
 typedef struct ReaperDabiValue {
     uint32_t tag;
@@ -87,6 +88,9 @@ typedef struct ReaperDabiRuntime {
     uint64_t live_objects;
     uint64_t live_frames;
     uint64_t allocated_bytes;
+    ReaperDabiFileSlot *file_slots;
+    uint64_t open_file_count;
+    uint64_t next_file_token;
     uint32_t initialized;
 } ReaperDabiRuntime;
 
@@ -106,7 +110,10 @@ typedef enum ReaperDabiCallId {
     REAPER_DABI_CALL_ITER_NEXT,
     REAPER_DABI_CALL_STRING_CONCAT,
     REAPER_DABI_CALL_STRING_LENGTH,
-    REAPER_DABI_CALL_EMIT
+    REAPER_DABI_CALL_EMIT,
+    REAPER_DABI_CALL_FILE_OPEN,
+    REAPER_DABI_CALL_FILE_READ,
+    REAPER_DABI_CALL_FILE_CLOSE
 } ReaperDabiCallId;
 
 typedef struct ReaperDabiCallDescriptor {
@@ -192,6 +199,29 @@ ReaperDabiStatus reaper_dabi_emit(
     ReaperDabiRuntime *runtime,
     const ReaperDabiValue *value
 );
+
+/*
+ * File handles are runtime-local integer tokens, never raw host descriptors.
+ * open returns a token, read returns an owned string (empty at EOF), and close
+ * invalidates the token only after the host confirms the close.
+ */
+ReaperDabiStatus reaper_dabi_file_open(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiValue *path,
+    uint32_t flags,
+    ReaperDabiValue *handle
+);
+ReaperDabiStatus reaper_dabi_file_read(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiValue *handle,
+    uint64_t capacity,
+    ReaperDabiValue *output
+);
+ReaperDabiStatus reaper_dabi_file_close(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiValue *handle
+);
+
 
 ReaperDabiStatus reaper_dabi_dispatch(
     ReaperDabiRuntime *runtime,
