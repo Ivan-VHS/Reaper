@@ -66,6 +66,10 @@ static void test_unsupported_source_fails_closed(void) {
     assert(reaper_native_compile_expression_elf64(
         "20 / 2", "division.rpr", &image, NULL, &error
     ) == REAPER_NATIVE_EXPRESSION_UNSUPPORTED);
+
+    assert(reaper_native_compile_expression_elf64(
+        "20 / 2", "division-no-diagnostic.rpr", &image, NULL, NULL
+    ) == REAPER_NATIVE_EXPRESSION_UNSUPPORTED);
     assert(error.message[0] != '\0');
     assert(image.data == NULL && image.size == 0u);
 
