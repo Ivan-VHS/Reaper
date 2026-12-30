@@ -471,17 +471,6 @@
         "signed": {
           "type": "boolean"
         },
-        "alignment": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "size_bytes": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "layout_id": {
-          "type": "string"
-        },
         "fields": {
           "type": "array",
           "items": {
@@ -496,12 +485,9 @@
               },
               "type_id": {
                 "type": "string"
-              },
-              "offset": {
-                "type": "integer",
-                "minimum": 0
               }
-            }
+            },
+            "additionalProperties": false
           }
         },
         "shape": {
@@ -1100,7 +1086,8 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/target_layout_entry"
-          }
+          },
+          "description": "All size, alignment, stride and field-offset values are target-specific and belong here, not in the semantic type record."
         }
       }
     },
@@ -1134,7 +1121,8 @@
           "items": {
             "type": "integer",
             "minimum": 0
-          }
+          },
+          "description": "Offsets are ordered exactly like the fields array in the corresponding target-independent type record."
         }
       }
     },
