@@ -1,0 +1,120 @@
+# REPO//FORGE declarative validation registry.
+# Four-stage pipeline: resolve -> plan -> execute -> commit.
+# Domain algorithms live in small typed handlers; public aliases remain compatible.
+
+# Stage 1: resolve an operation descriptor and its positional arguments.
+export craft resolve(rule_id, arguments) {
+    when kind(rule_id) != "text" or size(trim(rule_id)) == 0 { yield ["error", "invalid-rule-id"] }
+    when kind(arguments) != "list" { yield ["error", "invalid-arguments"] }
+    yield ["resolved", rule_id, arguments]
+}
+
+# Stage 2: produce an immutable, normalized execution plan.
+export craft plan(resolved) {
+    when kind(resolved) != "list" or size(resolved) != 3 { yield ["error", "invalid-resolved-input"] }
+    when resolved[0] != "resolved" { yield ["error", "unresolved-input"] }
+    yield ["plan", resolved[1], resolved[2]]
+}
+
+# Specialized leaf handlers. Each owns one stable family of validation rules.
+craft text_handler(rule_id, args) {
+    when rule_id == "text_nonempty" { yield size(args[0]) > 0 }
+    when rule_id == "text_trimmed" { yield size(trim(args[0])) > 0 }
+    when rule_id == "text_max" { yield size(args[0]) <= args[1] }
+    when rule_id == "text_trimmed_max" { yield size(trim(args[0])) > 0 and size(args[0]) <= args[1] }
+    when rule_id == "text_pair" { yield size(trim(args[0])) > 0 and size(trim(args[1])) > 0 }
+    when rule_id == "text_pair_raw" { yield size(args[0]) > 0 and size(args[1]) > 0 }
+    when rule_id == "enum" { yield contains(args[1], args[0]) }
+    yield ["error", "unknown-text-rule"]
+}
+
+craft numeric_handler(rule_id, args) {
+    when rule_id == "range" { yield args[0] >= args[1] and args[0] <= args[2] }
+    when rule_id == "nonnegative" { yield args[0] >= 0 }
+    when rule_id == "positive" { yield args[0] > 0 }
+    when rule_id == "percent" {
+        when args[1] <= 0 { yield 0 }
+        yield args[0] * 100 / args[1]
+    }
+    when rule_id == "sum" { yield args[0] + args[1] }
+    when rule_id == "sum_zero" { yield args[0] + args[1] == 0 }
+    when rule_id == "sum_max" { yield args[0] >= 0 and args[1] >= 0 and args[0] + args[1] <= args[2] }
+    when rule_id == "density" {
+        when args[0] <= 1 { yield 0 }
+        yield args[1] * 2 / (args[0] * (args[0] - 1))
+    }
+    yield ["error", "unknown-numeric-rule"]
+}
+
+craft relation_handler(rule_id, args) {
+    when rule_id == "not_equal" { yield args[0] != args[1] }
+    when rule_id == "equal" { yield args[0] == args[1] }
+    when rule_id == "greater_equal" { yield args[0] >= args[1] }
+    when rule_id == "nonnegative_pair" { yield args[0] >= 0 and args[1] > 0 }
+    when rule_id == "readiness" { yield args[0] > 0 and args[1] >= 0 and args[2] == 0 and args[3] == 0 }
+    when rule_id == "health" {
+        when args[0] > 0 or args[1] > 0 { yield "FAIL" }
+        when args[2] > 0 { yield "REVIEW" }
+        yield "PASS"
+    }
+    when rule_id == "curriculum_priority" {
+        when args[0] == "chapter" { yield 1 }
+        when args[0] == "concept" { yield 2 }
+        when args[0] == "module" { yield 3 }
+        when args[0] == "example" { yield 4 }
+        yield 5
+    }
+    yield ["error", "unknown-relation-rule"]
+}
+
+craft policy_handler(rule_id, args) {
+    when rule_id == "confirmed" { yield args[0] }
+    when rule_id == "restore_authorized" { yield args[0] and args[1] }
+    when rule_id == "merge_allowed" {
+        when args[0] { yield false }
+        yield args[1]
+    }
+    when rule_id == "gate_all" { yield args[0] and args[1] and args[2] }
+    when rule_id == "goal_reached" { yield args[0] >= args[1] }
+    when rule_id == "learning_status" {
+        when args[1] <= 0 { yield "NOT_STARTED" }
+        when args[0] >= args[1] and args[2] >= 80 { yield "MASTERED" }
+        when args[0] > 0 { yield "IN_PROGRESS" }
+        yield "READY"
+    }
+    yield ["error", "unknown-policy-rule"]
+}
+
+# Stage 3: deterministic execution through the narrowest specialized handler.
+export craft execute(execution_plan) {
+    when kind(execution_plan) != "list" or size(execution_plan) != 3 { yield ["error", "invalid-plan"] }
+    when execution_plan[0] != "plan" { yield ["error", "unplanned-input"] }
+    make rule_id := execution_plan[1]
+    make args := execution_plan[2]
+    when rule_id == "text_nonempty" or rule_id == "text_trimmed" or rule_id == "text_max" or rule_id == "text_trimmed_max" or rule_id == "text_pair" or rule_id == "text_pair_raw" or rule_id == "enum" {
+        yield text_handler(rule_id, args)
+    }
+    when rule_id == "range" or rule_id == "nonnegative" or rule_id == "positive" or rule_id == "percent" or rule_id == "sum" or rule_id == "sum_zero" or rule_id == "sum_max" or rule_id == "density" {
+        yield numeric_handler(rule_id, args)
+    }
+    when rule_id == "not_equal" or rule_id == "equal" or rule_id == "greater_equal" or rule_id == "nonnegative_pair" or rule_id == "readiness" or rule_id == "health" or rule_id == "curriculum_priority" {
+        yield relation_handler(rule_id, args)
+    }
+    yield policy_handler(rule_id, args)
+}
+
+# Stage 4: publish the result without changing the validated value.
+export craft commit(result) {
+    yield result
+}
+
+# Convenience facade for callers that need the complete pipeline.
+export craft evaluate(rule_id, arguments) {
+    make resolved := resolve(rule_id, arguments)
+    when resolved[0] != "resolved" { yield resolved }
+    make planned := plan(resolved)
+    when planned[0] != "plan" { yield planned }
+    yield commit(execute(planned))
+}
+
+emit "REPO_FORGE_RULE_REGISTRY_READY"
