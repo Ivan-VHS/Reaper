@@ -1,0 +1,17 @@
+name: ecosystem-single-pass
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ecosystem:
+    uses: Ivan-VHS/SAM/.github/workflows/reusable-ecosystem-single-pass.yml@16a2736079fd66f9213036c08a9fa9b186a228d463bea690acc107facc8d4c07
+    with:
+      control-plane-ref: 16a2736079fd66f9213036c08a9fa9b186a228d463bea690acc107facc8d4c07
