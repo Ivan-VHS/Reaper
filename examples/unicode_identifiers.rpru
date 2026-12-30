@@ -4,4 +4,4 @@ craft удвоїти(значення) {
 
 make café := 21
 make 结果 := удвоїти(café)
-emit "Unicode identifiers: " ++ text(结果)
+emit 结果

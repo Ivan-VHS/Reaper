@@ -58,7 +58,7 @@ class SyntaxProfileTests(unittest.TestCase):
                 "craft удвоїти(значення) { yield значення * 2 }\n"
                 "make café := 21\n"
                 "make 结果 := удвоїти(café)\n"
-                'emit "Unicode identifiers: " ++ text(结果)\n'
+                "emit 结果\n"
             )
             entry.write_text(source, encoding="utf-8")
 
@@ -67,7 +67,7 @@ class SyntaxProfileTests(unittest.TestCase):
                 Interpreter(output=output.append).run(
                     source, str(entry), engine=engine
                 )
-                self.assertEqual(output, ["Unicode identifiers: 42"])
+                self.assertEqual(output, ["42"])
 
         tokens = tokenize(
             "make café := 1\nmake e\u0301 := 2", "exact.rpru"
