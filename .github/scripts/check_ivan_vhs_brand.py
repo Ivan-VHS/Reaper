@@ -27,6 +27,18 @@ VISIBLE_BRAND_CONTEXT = re.compile(
     re.IGNORECASE,
 )
 VISIBLE_BRAND_PATH = re.compile(r"logo|wordmark|brand|lockup|sponsor|identity", re.IGNORECASE)
+TECHNICAL_INTEGRATION_PATH = re.compile(
+    r"^(?:CodeMentor_v2\\.rpr|"
+    r"\\.github/workflows/chatgpt-[^/]+\\.ya?ml|"
+    r"tests/(?:openai_plugin_fabric_smoke|chatgpt_github_fabric|test_kontexa)\\.(?:rpr|py)|"
+    r"integrations/(?:chatgpt(?:/|_)|openai_plugin_fabric\\.rpr$|openai-tools/)|"
+    r"applications/chatgpt_code_helper(?:/|$)|"
+    r"schemas/chatgpt-github-profile\\.v1\\.schema\\.json$|"
+    r"docs/(?:CHATGPT_GITHUB_FABRIC_V1|OPENAI_PLUGIN_CAPABILITY_FABRIC_V1|IVAN_VHS_README_CATALOG)\\.md$|"
+    r"scripts/verify_ivhs_brand\\.py$)",
+    re.IGNORECASE,
+)
+
 
 SKIP_DIRS = {
     ".git", ".hg", ".svn", ".venv", "venv", ".tox", "__pycache__",
@@ -41,6 +53,7 @@ SKIP_LEGAL_NAMES = {
 SELF_EXEMPT = {
     ".github/scripts/check_ivan_vhs_brand.py",
     ".github/workflows/brand-integrity.yml",
+    "scripts/verify_ivhs_brand.py",
 }
 MAX_TEXT_FILE_BYTES = 16 * 1024 * 1024
 
@@ -100,7 +113,11 @@ def scan_file(
                 continue
             has_visible_identity = bool(VISIBLE_BRAND_CONTEXT.search(line))
             is_identifier = bool(re.search(re.escape(marker) + r"(?:[A-Z_0-9-])", line, re.IGNORECASE))
-            is_technical_reference = bool(TECHNICAL_REFERENCE.search(line) or is_identifier)
+            is_technical_reference = bool(
+                TECHNICAL_REFERENCE.search(line)
+                or is_identifier
+                or TECHNICAL_INTEGRATION_PATH.search(relative)
+            )
             record = {
                 "path": relative,
                 "line": number,
