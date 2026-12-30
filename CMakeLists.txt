@@ -12,6 +12,17 @@ option(REAPER_BUILD_FUZZERS "Build Clang libFuzzer targets for native Reaper fro
 add_library(reaper_sha256 STATIC src/sha256.c)
 target_include_directories(reaper_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Explicit-path, hash-pinned native module loader for DLL/SO/dylib host extensions.
+add_library(reaper_native_module STATIC src/native_module.c)
+target_include_directories(reaper_native_module PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_native_module PUBLIC reaper_sha256 ${CMAKE_DL_LIBS})
+if(MSVC)
+    target_compile_options(reaper_native_module PRIVATE /W4)
+else()
+    target_compile_options(reaper_native_module PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+
 # Shared portable Castagnoli CRC32C framing for HARW and Workframe WFRL.
 add_library(reaper_crc32c STATIC src/crc32c.c)
 target_include_directories(reaper_crc32c PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -1982,6 +1993,26 @@ if(REAPER_BUILD_TESTS)
     reaper_enable_native_test_assertions(reaper-fundamental-atoms-tests)
     add_test(NAME reaper-fundamental-atoms-v1 COMMAND reaper-fundamental-atoms-tests)
 endif()
+
+
+if(REAPER_BUILD_TESTS)
+    add_library(reaper-test-native-module SHARED tests/fixtures/native_module_fixture.c)
+    set_target_properties(reaper-test-native-module PROPERTIES
+        C_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN YES
+    )
+    add_executable(reaper-native-module-tests tests/test_native_module.c)
+    target_link_libraries(reaper-native-module-tests PRIVATE reaper_native_module reaper_sha256)
+    reaper_enable_native_test_assertions(reaper-native-module-tests)
+    add_dependencies(reaper-native-module-tests reaper-test-native-module)
+    add_test(
+        NAME native-module-hash-pinned-load
+        COMMAND reaper-native-module-tests "$<TARGET_FILE:reaper-test-native-module>"
+    )
+endif()
+
+install(TARGETS reaper_native_module ARCHIVE DESTINATION lib)
+install(FILES include/reaper/native_module.h DESTINATION include/reaper)
 
 install(TARGETS reaper_fundamental_atoms ARCHIVE DESTINATION lib)
 install(FILES include/reaper/fundamental_atoms.h DESTINATION include/reaper)
