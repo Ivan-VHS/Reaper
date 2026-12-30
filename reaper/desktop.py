@@ -132,35 +132,32 @@ class ReaperStudio(tk.Tk):
         self.after(50, self._drain_run_queue)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
-    def _register_studio_adapters(self) -> None:
-        """Register every Reaper IDE/Studio surface against the single-window host."""
-        register = self.adapter_registry.register
-        entries = (
-            (StudioAdapter("reaper.ide", "Reaper IDE", "Workspace", "Main .rpr editor, project tree, diagnostics, runtime and debugger."), self.show_ide),
-            (StudioAdapter("reaper.rpr-file-editor", "RPR File Editor", "Workspace", "Multi-document .rpr editing with canonical diagnostics and atomic saves."), self.open_rpr_editor),
-            (StudioAdapter("reaper.native-workbench", "Native Studio Workbench", "Analysis", "AST, Program Flow, Quality Forge, theme inspection and source export."), self.show_native_workbench),
-            (StudioAdapter("reaper.polyglot-studio", "Polyglot Studio", "Workspace", "Repository fleet IDE, Git, language toolchains and LSP/DAP sessions."), self.show_polyglot_studio),
-            (StudioAdapter("reaper.imageforge", "ImageForge Studio", "Generative", "Local image generation, model catalogue and inference controls."), self.show_imageforge_studio),
-            (StudioAdapter("reaper.portfolio", "Portfolio Workspace", "Workspace", "Local project portfolio and repository workbench hosted inside Reaper Studio."), self.show_portfolio_workspace),
-            (StudioAdapter("reaper.uiux-builder", "UI/UX Builder", "Design", "Component tree, canvas, inspector and Reaper UI source workflow."), self.show_uiux_builder),
-            (StudioAdapter("reaper.gui-builder", "RGUI Designer", "Design", "Native visual GUI designer for Reaper GUI declarations."), self.open_gui_builder),
-            (StudioAdapter("reaper.native-ui-builder", "Native UI Builder", "Design", "Schema-backed native UI document editor and preview."), self.show_native_ui_builder),
-            (StudioAdapter("reaper.ast-ui-builder", "AST UI Builder", "Design", "Edits the canonical make ui declaration through the Reaper parser."), self.show_reaper_ui_builder),
-            (StudioAdapter("reaper.uiux-manifest", "UI/UX Manifest Preview", "Design", "Mounts validated Reaper UI/UX manifests in the shared design workspace."), self.show_uiux_manifest_picker),
-            (StudioAdapter("reaper.plugins", "Plugin Catalog", "Tools", "Inspect the Reaper host's registered internal products and service ownership."), self.show_plugins),
-            (StudioAdapter("reaper.vhs66", "VHS-66 Capability Browser", "Tools", "Search implementation maturity, constraints and linked IDE actions."), self.show_vhs66),
-            (StudioAdapter("reaper.motion", "Motion Settings", "Tools", "Configure reduced motion, eco visuals and bounded spring response."), self.show_motion_settings),
-            (StudioAdapter("reaper.joystick", "Joystick Authoring Mode", "Input", "Large-control block authoring mode using the canonical Reaper parser."), self.show_joystick_studio),
-            (StudioAdapter("reaper.retro", "Reaper Retro Workbench", "Runtime", "Native retro runtime and game workbench inside the same host window."), self.show_retro_studio),
-            (StudioAdapter("reaper.language-service", "Language Service / LSP", "Language", "Shared completion and current-document navigation/diagnostics service."), self.show_ide),
-            (StudioAdapter("reaper.runtime-debugger", "Runtime Debugger", "Execution", "Breakpoints, stepping, variables and call stack on the existing debugger."), self.show_ide),
-            (StudioAdapter("reaper.embedded-c", "Embedded C Workbench", "Targets", "MCU profiles, source inspection and explicit embedded build planning."), self.embedded_show_targets),
-            (StudioAdapter("reaper.noo-tah", "NOO TAH / Node.js", "Runtime", "Node runtime diagnostics and explicit JavaScript check/run/debug actions."), self.noo_tah_doctor),
+    def _configure_styles(self) -> None:
+        style = ttk.Style(self)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        # Shared concept geometry: calm surfaces, tactile controls and
+        # generous reading rhythm. Palette ownership stays in ui_theme.py.
+        style.configure("TButton", padding=(15, 10), borderwidth=1, focusthickness=2)
+        style.map("TButton", relief=[("pressed", "sunken"), ("!pressed", "flat")])
+        style.configure("TLabelFrame", padding=(14, 12), borderwidth=1)
+        style.configure("Treeview", rowheight=42, borderwidth=0, relief="flat")
+        style.configure(
+            "PaneTitle.TLabel",
+            font=("Segoe UI Semibold", 17),
+            padding=(0, 7),
         )
-        style.configure("PaneTitle.TLabel", font=(heading_font, 18))
-        style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
-        style.configure("StudioWorkspace.TNotebook.Tab", padding=(16, 9), font=("Segoe UI Semibold", 9))
-
+        style.configure(
+            "Toolbar.TButton",
+            padding=(15, 11),
+            font=("Segoe UI Semibold", 10),
+            focusthickness=2,
+        )
+        style.configure("TNotebook", padding=4)
+        style.configure("TNotebook.Tab", padding=(16, 11), borderwidth=0)
+        style.configure("Treeview.Heading", padding=(12, 10), relief="flat")
     def _build_brand_strip(self) -> None:
         """Paint the shared white-blue-red identity without changing editor layout."""
         strip = tk.Frame(self, height=5, bd=0, highlightthickness=0)
