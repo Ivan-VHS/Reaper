@@ -8,6 +8,19 @@ execute_process(
     OUTPUT_VARIABLE actual
     ERROR_VARIABLE error
 )
+if(DEFINED REAPER_EXPECT_FAILURE AND REAPER_EXPECT_FAILURE)
+    if(result EQUAL 0)
+        message(FATAL_ERROR "unsupported source unexpectedly executed successfully")
+    endif()
+    if(NOT error MATCHES "DABI64")
+        message(FATAL_ERROR "unsupported source did not fail with a DABI64 diagnostic: ${error}")
+    endif()
+    if(NOT actual STREQUAL "")
+        message(FATAL_ERROR "unsupported source produced output before failing: ${actual}")
+    endif()
+    return()
+endif()
+
 if(NOT result EQUAL 0)
     message(FATAL_ERROR "native DABI64 LIR execution failed (${result}): ${error}")
 endif()
