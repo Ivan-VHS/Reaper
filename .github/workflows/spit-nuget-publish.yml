@@ -45,6 +45,14 @@ jobs:
           -p:Version=${{ steps.version.outputs.version }}
           -p:PackageVersion=${{ steps.version.outputs.version }}
 
+      - name: Restore and pack Roslyn API Radar package
+        run: >-
+          dotnet pack polyglot/csharp/spit-roslyn/Reaper.SPIT.Roslyn.csproj
+          --configuration Release
+          --output "${{ runner.temp }}/spit-packages"
+          -p:Version=${{ steps.version.outputs.version }}
+          -p:PackageVersion=${{ steps.version.outputs.version }}
+
       - name: Restore and pack global tool
         run: >-
           dotnet pack polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj
@@ -59,6 +67,7 @@ jobs:
           test -n "$(find "${{ runner.temp }}/spit-packages" -maxdepth 1 -type f -name '*.nupkg' -print -quit)"
           ls -lh "${{ runner.temp }}/spit-packages"
           test -f "${{ runner.temp }}/spit-packages/Reaper.SPIT.${{ steps.version.outputs.version }}.nupkg"
+          test -f "${{ runner.temp }}/spit-packages/Reaper.SPIT.Roslyn.${{ steps.version.outputs.version }}.nupkg"
           test -f "${{ runner.temp }}/spit-packages/Reaper.SPIT.Tool.${{ steps.version.outputs.version }}.nupkg"
 
       - name: Publish packages to nuget.org
