@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-expressive-syntax-2027",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "reaper"
+  ],
+  "rationale": "Add a compact, versioned Reaper syntax profile with lazy null fallback and bounded integer ranges, align the reference tree-walk and VM semantics, and expose matching C17 lexer and expression-parser entry points while preserving legacy .rpr."
+}

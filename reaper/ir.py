@@ -309,6 +309,11 @@ class _Lowerer:
                 index = self.emit("OR_JUMP", None, node)
                 self.expression(children[1])
                 self.patch(index, len(self.code))
+            elif operator == "??":
+                self.expression(children[0])
+                index = self.emit("COALESCE_JUMP", None, node)
+                self.expression(children[1])
+                self.patch(index, len(self.code))
             elif operator == "::":
                 self.expression(children[0])
                 right = children[1]
@@ -407,8 +412,7 @@ _ALLOWED = {
     "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "ATTEMPT", "THROW",
-    "EVAL_AST", "EXEC_AST",
+    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "COALESCE_JUMP", "IMPORT", "MAZA", "EXPORT", "ATTEMPT", "THROW",
 }
 
 
@@ -465,8 +469,8 @@ def verify(module: CanonicalIR) -> None:
             raise IRVerificationError(f"{where}: source coordinates must use SourceSpan")
 
     binary_operators = {
-        "==", "!=", "<", "<=", ">", ">=", "IN", "++",
-        "+", "-", "*", "/", "//", "%", "**", "..", "..=", "..<", "+-", "--", "=+", "=$=",
+        "==", "!=", "<", "<=", ">", ">=", "++",
+        "+", "-", "*", "/", "//", "%", "**", "..", "..<", "..=", "??", "+-", "--", "=+", "=$=",
     }
 
     def require_name(value: Any, label: str) -> None:
@@ -522,7 +526,7 @@ def verify(module: CanonicalIR) -> None:
                 ):
                     raise IRVerificationError(f"{where}: unsupported locale metadata")
 
-            if op in {"JUMP", "JUMP_IF_FALSE", "AND_JUMP", "OR_JUMP"}:
+            if op in {"JUMP", "JUMP_IF_FALSE", "AND_JUMP", "OR_JUMP", "COALESCE_JUMP"}:
                 if type(argument) is not int or argument < 0 or argument > len(code):
                     raise IRVerificationError(f"{where}: invalid jump target")
 

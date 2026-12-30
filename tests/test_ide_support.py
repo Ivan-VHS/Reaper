@@ -70,6 +70,15 @@ class HighlightTests(unittest.TestCase):
         self.assertIn(("comment", "// yield 12"), values)
         self.assertNotIn(("keyword", "yield"), values)
 
+    def test_rpr2_files_are_indexed_and_highlighted(self) -> None:
+        from reaper.ide_support import SOURCE_EXTENSIONS
+
+        self.assertIn(".rpr2", SOURCE_EXTENSIONS)
+        source = "emit 3 ..< 5"
+        spans = highlight_spans(source, "sample.rpr2")
+        values = [(span.kind, source[span.start:span.end]) for span in spans]
+        self.assertIn(("keyword", "emit"), values)
+
     def test_russian_keywords_and_unicode_identifiers(self) -> None:
         source = "пусть значение := 7"
         spans = highlight_spans(source)

@@ -527,12 +527,29 @@ static void test_zdmo_operators(void)
     reaper_tokens_free(&tokens);
 }
 
+static void test_expressive_v2_range_lexing(void)
+{
+    ReaperTokenArray tokens = {0};
+    ReaperLexError error = {{0}, 0u, 0u};
+
+    assert(reaper_lex("1 ..< 3", &tokens, &error));
+    assert(!has(&tokens, "..<", REAPER_TOK_OPERATOR));
+    reaper_tokens_free(&tokens);
+
+    assert(reaper_lex_expressive_v2("1 .. 2 1 ..< 3 4 ..= 6", &tokens, &error));
+    assert(has(&tokens, "..", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "..<", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "..=", REAPER_TOK_OPERATOR));
+    reaper_tokens_free(&tokens);
+}
+
 int main(void)
 {
     test_mood_modifier_families();
     test_nested_brackets_precede_catalogue_operators();
     test_program();
     test_zdmo_operators();
+    test_expressive_v2_range_lexing();
     test_contextual_operator_prefix_collisions();
     test_token_byte_spans();
     test_escape();

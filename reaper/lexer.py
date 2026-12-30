@@ -72,6 +72,7 @@ class Token:
     span: SourceSpan | None = field(default=None, compare=False)
     syntax_mode: str = "classic"
     locale: str = "en"
+    grammar_id: str = "reaper-core-v1"
 
     @property
     def start(self) -> int | None:
@@ -85,22 +86,8 @@ class Token:
 class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
-    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
-    _ONE_CHAR = set("+-*/%<>(){}[],:;>.")
-
-    _MULTI_CHAR = (
-        "...", "..=", "..<", "|>>", "|=>", "&&&", "|||", "<<<", ">>>",
-        "::@", "::*", "::?", "::!", "?.", "??", "=>", "-+", "--",
-    )
-    _RESERVED_MULTI_CHAR = frozenset({
-        "...", "|>>", "|=>", "&&&", "|||", "<<<", ">>>",
-        "::@", "::*", "::?", "::!", "=>", "-+", "--",
-    })
-    _DOMAIN_TAGS = frozenset({
-        "bus", "sub", "unsub", "tx", "cfg", "env", "ctx", "hook",
-        "mock", "stub", "wire", "unwire", "bridge", "gate", "retry",
-        "rx", "glob", "tpl", "sync", "gen",
-    })
+    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+", "??"}
+    _ONE_CHAR = set("+-*/%<>(){}[],:;>")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
@@ -226,7 +213,7 @@ class Lexer:
         offset = token.start if token.start is not None else self.index
         mode, locale = self._profile_at(offset)
         self.tokens.append(
-            replace(token, syntax_mode=mode, locale=locale)
+            replace(token, syntax_mode=mode, locale=locale, grammar_id=self.profile.grammar_id)
         )
         delimiter_openers = {"(", "[", "{"}
         delimiter_closers = {")": "(", "]": "[", "}": "{"}
@@ -506,6 +493,15 @@ class Lexer:
                 return
 
         triplet = self.source[self.index:self.index + 3]
+        if self.profile.grammar_id == "reaper-expressive-v2" and triplet in {"..<", "..="}:
+            for _ in range(3):
+                self._advance()
+            self._append_token(Token(
+                triplet, triplet, start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
+            return
+
         # ZDMO's allocation sigil is a real executable token, not a catalog glyph.
         if triplet == "=$=":
             for _ in range(3):
@@ -574,7 +570,9 @@ class Lexer:
                 start, start + len(pair),
             )
 
-        if pair in self._TWO_CHAR:
+        if pair in self._TWO_CHAR and (
+            pair != "??" or self.profile.grammar_id == "reaper-expressive-v2"
+        ):
             self._advance()
             self._advance()
             self._append_token(Token(
