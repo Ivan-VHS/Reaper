@@ -1,0 +1,415 @@
+# Reaper Creative Runtime v1.
+# Reaper owns portable project semantics and admission policy.
+# Native rendering/device access stays with qualified hosts; creative DSP stays VentuSample.
+
+import "graphics_minimums.rpr" as graphics
+import "../backend/game_forge.rpr" as game_forge
+import "../backend/game_engine_logic.rpr" as game_logic
+import "../games/audio/game_audio_core.rpr" as game_audio
+import "../backend/game_physics_solver.rpr" as game_physics
+import "../backend/game_gpu.rpr" as game_gpu
+import "../backend/game_audio_device.rpr" as game_audio_device
+import "../backend/game_input_service.rpr" as game_input
+import "../backend/game_network_stack.rpr" as game_network
+import "../backend/game_crypto_auth.rpr" as game_crypto
+import "../backend/game_durable_store.rpr" as game_store
+import "../stdlib/game_engine.rpr" as game_engine
+import "../ecosystem/ventusample.rpr" as ventusample
+import "../ecosystem/ventusample/audio.rpr" as ventusample_audio
+import "../selfhost/ivhs_evolution_core.rpr" as evolution_core
+
+export make CREATIVE_RUNTIME_SCHEMA := "reaper.creative-runtime.v1"
+export make CREATIVE_ADAPTER_SCHEMA := "reaper.creative-adapter.v1"
+export make CREATIVE_EVOLUTION_SCHEMA := "reaper.creative-evolution-gate.v1"
+export make CREATIVE_MAX_ADAPTERS := 64
+export make CREATIVE_MAX_FEATURES := 32
+export make CREATIVE_MAX_SAFE_INTEGER := 9007199254740991
+
+export make CREATIVE_RENDER_FEATURES := [
+    "svg_paths", "bezier_curves", "linear_gradients", "radial_gradients",
+    "affine_transforms", "opacity", "z_order", "scene_composition",
+    "retained_layout", "hit_testing", "focus_traversal", "accessibility",
+    "clip_paths", "alpha_masks", "text_shaping", "font_fallback",
+    "raster_images", "vector_images", "hdr_output", "gpu_compute",
+    "hardware_ray_tracing", "multi_viewport", "animation_timeline",
+    "procedural_materials", "post_processing"
+]
+
+export make CREATIVE_ADAPTER_DOMAINS := [
+    "graphics", "game", "audio", "interop", "evolution"
+]
+
+export make CREATIVE_ADAPTER_STATES := [
+    "implemented", "host_adapter_required", "delegated", "experimental"
+]
+
+export craft creative_text_valid(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+export craft creative_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft creative_boolean_valid(value) {
+    yield kind(value) == "boolean"
+}
+
+export craft creative_string_set_valid(values, known, maximum) {
+    when kind(values) != "list" or size(values) > maximum { yield false }
+    vary seen := []
+    each value in values {
+        when not creative_text_valid(value, 64) or not contains(known, value) {
+            yield false
+        }
+        when contains(seen, value) { yield false }
+        change seen := push(seen, value)
+    }
+    yield true
+}
+
+export craft creative_text_list_valid(values, maximum) {
+    when kind(values) != "list" or size(values) > maximum { yield false }
+    vary seen := []
+    each value in values {
+        when not creative_text_valid(value, 64) or contains(seen, value) {
+            yield false
+        }
+        change seen := push(seen, value)
+    }
+    yield true
+}
+
+# Visual request profile: [schema, width, height, scale_milli, quality, output, required_features].
+export craft creative_render_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 7 { yield false }
+    when profile[0] != CREATIVE_RUNTIME_SCHEMA { yield false }
+    when not creative_integer_between(profile[1], 1, 32768) or
+         not creative_integer_between(profile[2], 1, 32768) or
+         not creative_integer_between(profile[3], 250, 8000) or
+         not creative_integer_between(profile[4], 1, 4) or
+         not contains(["svg", "native", "gpu", "print"], profile[5]) {
+        yield false
+    }
+    yield creative_string_set_valid(profile[6], CREATIVE_RENDER_FEATURES, CREATIVE_MAX_FEATURES)
+}
+
+export craft creative_render_features_admissible(profile, available_features) {
+    when not creative_render_profile_valid(profile) or
+         not creative_string_set_valid(available_features, CREATIVE_RENDER_FEATURES, CREATIVE_MAX_FEATURES) {
+        yield false
+    }
+    each feature in profile[6] {
+        when not contains(available_features, feature) { yield false }
+    }
+    yield true
+}
+
+export craft creative_game_profile_valid(tick_rate_hz, entities, components,
+                                          input_capacity, packet_capacity,
+                                          substeps, max_frame_delta_ns) {
+    when not game_forge["game_forge_validate"]() { yield false }
+    when not game_forge["game_forge_profile_valid"](
+        tick_rate_hz, entities, components, input_capacity, packet_capacity) {
+        yield false
+    }
+    yield game_logic["game_logic_fixed_step_profile_valid"](
+        tick_rate_hz, substeps, max_frame_delta_ns)
+}
+
+# Reaper reuses the canonical VentuSample contracts; it does not implement DSP.
+export craft creative_audio_offline_request_valid(request) {
+    yield ventusample_audio["valid_offline_audio_request"](request)
+}
+
+export craft creative_audio_offline_route_valid(route) {
+    yield ventusample_audio["valid_offline_audio_route"](route)
+}
+
+export craft creative_audio_buffer_bytes(frames, channels, bytes_per_sample) {
+    yield ventusample_audio["audio_buffer_bytes"](frames, channels, bytes_per_sample)
+}
+
+export craft creative_ventusample_catalog_valid() {
+    yield size(ventusample["systems"]()) == 86
+}
+
+export craft creative_ventusample_session_valid(session) {
+    yield ventusample["session_valid"](session)[0]
+}
+
+export craft creative_ventusample_timebase_valid(timebase) {
+    yield ventusample["timebase_valid"](timebase)[0]
+}
+
+export craft creative_ventusample_pack_manifest_valid(pack) {
+    yield ventusample["pack_manifest_valid"](pack)[0]
+}
+
+export craft creative_ventusample_chop_plan_valid(frame_count, slice_count) {
+    yield ventusample["chop_plan"](frame_count, slice_count)[0]
+}
+
+export craft creative_ventusample_analysis_valid(report) {
+    yield ventusample["analysis_valid"](report)[0]
+}
+
+export craft creative_ventusample_processing_record_valid(record_kind, record) {
+    when record_kind == "creative_session" {
+        yield ventusample["system_006_creative_session"](record)[0]
+    }
+    when record_kind == "filter_profile" {
+        yield ventusample["system_042_filter_profile"](record)[0]
+    }
+    when record_kind == "offline_chain" {
+        yield ventusample["system_049_offline_chain"](record)[0]
+    }
+    when record_kind == "processing_budget" {
+        yield ventusample["system_050_processing_budget"](record)[0]
+    }
+    when record_kind == "pack_manifest" {
+        yield ventusample["system_078_pack_manifest"](record)[0]
+    }
+    when record_kind == "render_receipt" {
+        yield ventusample["system_083_render_receipt"](record)[0]
+    }
+    when record_kind == "offline_job" {
+        yield ventusample["system_085_offline_job"](record)[0]
+    }
+    when record_kind == "production_report" {
+        yield ventusample["system_086_production_report"](record)[0]
+    }
+    yield false
+}
+
+export craft creative_game_audio_cue_valid(cue, max_entities, max_assets) {
+    yield game_audio["game_audio_cue_valid"](cue, max_entities, max_assets)
+}
+
+export craft creative_game_audio_batch_valid(cues, max_count, max_entities, max_assets) {
+    yield game_audio["game_audio_batch_valid"](cues, max_count, max_entities, max_assets)
+}
+
+# All gameplay policy is delegated to the existing bounded native-mechanism modules.
+export craft creative_game_physics_world_valid(bodies) {
+    yield game_physics["game_physics_world_valid"](bodies)
+}
+
+export craft creative_game_gpu_submission_valid(frame, commands, device, resources) {
+    yield game_gpu["game_gpu_submission_valid"](frame, commands, device, resources)
+}
+
+export craft creative_game_audio_stream_valid(config, buffer, state, device,
+                                               previous_sequence, periods_in_flight) {
+    when not game_audio_device["game_audio_stream_config_valid"](config, device) or
+         not game_audio_device["game_audio_buffer_valid"](buffer, device) {
+        yield false
+    }
+    yield game_audio_device["game_audio_submit_admissible"](
+        state, buffer, device, previous_sequence, periods_in_flight)
+}
+
+export craft creative_game_input_batch_valid(events, focus, previous_sequence,
+                                              previous_timestamp) {
+    yield game_input["game_input_batch_valid"](
+        events, focus, previous_sequence, previous_timestamp)
+}
+
+export craft creative_game_network_packet_valid(packet, session) {
+    yield game_network["game_net_packet_valid"](packet, session)
+}
+
+export craft creative_game_crypto_request_valid(request) {
+    yield game_crypto["game_crypto_auth_request_valid"](request)
+}
+
+export craft creative_game_snapshot_transaction_valid(transaction) {
+    yield game_store["game_store_transaction_valid"](transaction)
+}
+
+export craft creative_game_command_batch_valid(commands, world_generation,
+                                                previous_sequence, previous_tick) {
+    yield game_engine["game_engine_command_batch_valid"](
+        commands, world_generation, previous_sequence, previous_tick)
+}
+
+export craft creative_game_native_preflight(physics_bodies, gpu_profile,
+                                             audio_profile, input_profile,
+                                             network_profile, crypto_request,
+                                             store_transaction, engine_profile) {
+    when not game_physics["game_physics_world_valid"](physics_bodies) { yield false }
+    when kind(gpu_profile) != "list" or size(gpu_profile) != 4 or
+         not game_gpu["game_gpu_submission_valid"](
+             gpu_profile[0], gpu_profile[1], gpu_profile[2], gpu_profile[3]) {
+        yield false
+    }
+    when kind(audio_profile) != "list" or size(audio_profile) != 6 or
+         not creative_game_audio_stream_valid(
+             audio_profile[0], audio_profile[1], audio_profile[2],
+             audio_profile[3], audio_profile[4], audio_profile[5]) {
+        yield false
+    }
+    when kind(input_profile) != "list" or size(input_profile) != 4 or
+         not creative_game_input_batch_valid(
+             input_profile[0], input_profile[1], input_profile[2], input_profile[3]) {
+        yield false
+    }
+    when kind(network_profile) != "list" or size(network_profile) != 2 or
+         not creative_game_network_packet_valid(network_profile[1], network_profile[0]) {
+        yield false
+    }
+    when not creative_game_crypto_request_valid(crypto_request) or
+         not creative_game_snapshot_transaction_valid(store_transaction) {
+        yield false
+    }
+    when kind(engine_profile) != "list" or size(engine_profile) != 4 or
+         not creative_game_command_batch_valid(
+             engine_profile[0], engine_profile[1], engine_profile[2], engine_profile[3]) {
+        yield false
+    }
+    yield true
+}
+
+# Adapter: [schema, id, domain, contract, provides, accepts, effects, maturity].
+export craft creative_adapter_valid(adapter) {
+    when kind(adapter) != "list" or size(adapter) != 8 { yield false }
+    when adapter[0] != CREATIVE_ADAPTER_SCHEMA or
+         not creative_text_valid(adapter[1], 64) or
+         not contains(CREATIVE_ADAPTER_DOMAINS, adapter[2]) or
+         not creative_text_valid(adapter[3], 128) or
+         not creative_text_list_valid(adapter[4], CREATIVE_MAX_FEATURES) or
+         not creative_text_list_valid(adapter[5], CREATIVE_MAX_FEATURES) or
+         not creative_text_list_valid(adapter[6], 16) or
+         not contains(CREATIVE_ADAPTER_STATES, adapter[7]) {
+        yield false
+    }
+    yield true
+}
+
+export craft creative_adapter_registry_valid(adapters) {
+    when kind(adapters) != "list" or size(adapters) > CREATIVE_MAX_ADAPTERS {
+        yield false
+    }
+    vary ids := []
+    each adapter in adapters {
+        when not creative_adapter_valid(adapter) { yield false }
+        when contains(ids, adapter[1]) { yield false }
+        change ids := push(ids, adapter[1])
+    }
+    yield true
+}
+
+export craft creative_ventusample_adapter_present(adapters) {
+    when not creative_adapter_registry_valid(adapters) { yield false }
+    each adapter in adapters {
+        when adapter[1] == "ventusample-offline" and
+             adapter[2] == "audio" and
+             adapter[3] == "reaper.peer.ventusample.v2" and
+             adapter[7] == "delegated" and
+             contains(adapter[4], "offline_audio") and
+             contains(adapter[4], "creative_session") and
+             contains(adapter[4], "pack_manifest") and
+             contains(adapter[5], "offline_audio_request") and
+             contains(adapter[5], "offline_audio_route") {
+            yield true
+        }
+    }
+    yield false
+}
+
+# Evidence tuple: [schema, positive, negative, fuzz, differential,
+# compatibility, security, rollback, maintainer_review].
+export craft creative_evolution_gate_valid(evidence) {
+    when kind(evidence) != "list" or size(evidence) != 9 { yield false }
+    when evidence[0] != CREATIVE_EVOLUTION_SCHEMA or
+         not creative_integer_between(evidence[1], 0, 1000000) or
+         not creative_integer_between(evidence[2], 0, 1000000) or
+         not creative_integer_between(evidence[3], 0, 10000000) or
+         not creative_integer_between(evidence[4], 0, 1000000) or
+         not creative_boolean_valid(evidence[5]) or
+         not creative_boolean_valid(evidence[6]) or
+         not creative_boolean_valid(evidence[7]) or
+         not creative_boolean_valid(evidence[8]) {
+        yield false
+    }
+    yield true
+}
+
+export craft creative_evolution_decision(evidence) {
+    when not creative_evolution_gate_valid(evidence) {
+        yield ["ERR", "invalid evolution evidence"]
+    }
+    when evidence[1] == 0 or evidence[2] == 0 or evidence[3] < 1000 or
+         evidence[4] < 100 or not evidence[5] or not evidence[6] or not evidence[7] {
+        yield ["OK", "blocked"]
+    }
+    when not evidence[8] { yield ["OK", "review_required"] }
+    yield ["OK", "eligible_for_manual_promotion_review"]
+}
+
+# The canonical self-improvement ledger stays in the Reaper selfhost core.
+export craft creative_evidence_ledger_empty() {
+    yield evolution_core["evidence_ledger_empty"]()
+}
+
+export craft creative_evidence_append(ledger, record) {
+    yield evolution_core["evidence_append"](ledger, record)
+}
+
+export craft creative_improvement_ledger_empty() {
+    yield evolution_core["improvement_ledger_empty"]()
+}
+
+export craft creative_improvement_append(ledger, evidence_ledger, record) {
+    yield evolution_core["improvement_append"](ledger, evidence_ledger, record)
+}
+
+export craft creative_improvement_transition(ledger, evidence_ledger,
+                                             improvement_id, next_status) {
+    yield evolution_core["improvement_transition"](
+        ledger, evidence_ledger, improvement_id, next_status)
+}
+
+export craft creative_evolution_ledgers_valid(evidence_ledger, improvement_ledger) {
+    when not evolution_core["evidence_ledger_valid"](evidence_ledger) { yield false }
+    yield evolution_core["improvement_ledger_valid"](improvement_ledger, evidence_ledger)
+}
+
+
+export craft creative_runtime_preflight(render_profile, available_features,
+                                         game_profile, game_native_profile,
+                                         audio_request, audio_route, adapters) {
+    when not graphics["gm_graphics_minimums_contract_valid"]() {
+        yield ["ERR", "graphics minimums contract failed"]
+    }
+    when not creative_render_profile_valid(render_profile) or
+         not creative_render_features_admissible(render_profile, available_features) {
+        yield ["ERR", "render profile or host features are invalid"]
+    }
+    when kind(game_profile) != "list" or size(game_profile) != 7 or
+         not creative_game_profile_valid(game_profile[0], game_profile[1], game_profile[2],
+                                         game_profile[3], game_profile[4],
+                                         game_profile[5], game_profile[6]) {
+        yield ["ERR", "game profile failed bounded policy validation"]
+    }
+    when kind(game_native_profile) != "list" or size(game_native_profile) != 8 or
+         not creative_game_native_preflight(
+             game_native_profile[0], game_native_profile[1], game_native_profile[2],
+             game_native_profile[3], game_native_profile[4], game_native_profile[5],
+             game_native_profile[6], game_native_profile[7]) {
+        yield ["ERR", "native game mechanism contracts failed preflight"]
+    }
+    when not creative_audio_offline_request_valid(audio_request) or
+         not creative_audio_offline_route_valid(audio_route) or
+         not creative_ventusample_adapter_present(adapters) {
+        yield ["ERR", "VentuSample offline request, route or adapter is invalid"]
+    }
+    when not creative_adapter_registry_valid(adapters) {
+        yield ["ERR", "creative adapter registry failed validation"]
+    }
+    yield ["OK", [CREATIVE_RUNTIME_SCHEMA, "validated_contracts_only",
+                  "gpu_native_rendering_requires_host_adapter",
+                  "game_execution_requires_qualified_native_host",
+                  "creative_dsp_requires_ventusample_adapter"]]
+}
