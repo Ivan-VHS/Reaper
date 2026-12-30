@@ -166,7 +166,7 @@ The package-free smoke suite covers deterministic graph identity, transaction co
 The GitHub Actions workflow is configured to run these checks on Linux, Windows and macOS with the .NET 10 SDK.
 
 
-## 11. Official .NET distribution
+## 10. Official .NET distribution
 
 .SPIT is distributed as two NuGet packages, the standard package feed used by the .NET CLI:
 
@@ -192,7 +192,7 @@ Both packages target .NET 10 and carry the repository's Apache-2.0 license. The 
 
 The repository builds both packages in CI. Publishing is gated by a `spit-v<version>` Git tag and the GitHub Actions secret `NUGET_API_KEY`; see [SPIT NuGet distribution](SPIT_NUGET.md). A tag does not bypass NuGet.org package-ID ownership, validation or acceptance. The source repository and CI workflow prepare a public release but do not impersonate a Microsoft-maintained C# component or modify the C# compiler.
 
-## 10. Maturity and exclusions
+## 11. Maturity and exclusions
 
 The current implementation is a usable static project-inspection and planning slice, not a universal .NET IDE or MSBuild replacement.
 
