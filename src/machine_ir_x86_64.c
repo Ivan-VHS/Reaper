@@ -174,6 +174,9 @@ int reaper_machine_ir_x64_verify(
         module->instruction_count > MACHINE_IR_X64_MAX_VALUES ||
         module->stack_slot_count != module->instruction_count ||
         module->return_slot >= module->stack_slot_count ||
+        module->return_value_id == REAPER_TIR_NO_ID ||
+        (module->return_kind != REAPER_MACHINE_IR_X64_VALUE_I64 &&
+         module->return_kind != REAPER_MACHINE_IR_X64_VALUE_U32) ||
         module->source_map == NULL) {
         (void)reject(error, REAPER_MACHINE_IR_X64_INVALID_ARGUMENT, 0u,
                      REAPER_TIR_NO_ID,
@@ -219,7 +222,8 @@ int reaper_machine_ir_x64_verify(
                          i, instruction->source_span_id,
                          "Machine IR opcode is not supported by x86-64 v1");
             return 0;
-        }        if ((i64 && instruction->value_kind != REAPER_MACHINE_IR_X64_VALUE_I64) ||
+        }
+        if ((i64 && instruction->value_kind != REAPER_MACHINE_IR_X64_VALUE_I64) ||
             (u32 && instruction->value_kind != REAPER_MACHINE_IR_X64_VALUE_U32) ||
             (instruction->opcode == REAPER_MACHINE_IR_X64_OP_COPY_SLOT &&
              instruction->value_kind != REAPER_MACHINE_IR_X64_VALUE_I64 &&
@@ -281,6 +285,16 @@ int reaper_machine_ir_x64_verify(
                 return 0;
             }
         }
+    }
+
+    const ReaperMachineIrX64Instruction *return_instruction =
+        &module->instructions[module->return_slot];
+    if (return_instruction->value_id != module->return_value_id ||
+        return_instruction->value_kind != module->return_kind) {
+        (void)reject(error, REAPER_MACHINE_IR_X64_INVALID_OPERAND,
+                     module->return_slot, return_instruction->source_span_id,
+                     "Machine IR return slot must identify the declared return value and type");
+        return 0;
     }
 
     return 1;
@@ -411,6 +425,10 @@ ReaperMachineIrX64Status reaper_machine_ir_x64_lower_typed_ir(
         output,
         input->value_count,
         (uint32_t)return_index,
+        input->values[return_index].id,
+        value_is_i64(input, function->return_type_id)
+            ? REAPER_MACHINE_IR_X64_VALUE_I64
+            : REAPER_MACHINE_IR_X64_VALUE_U32,
         &input->source_map
     };
     if (!reaper_machine_ir_x64_verify(machine_ir, error)) {
