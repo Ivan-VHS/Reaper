@@ -1,9 +1,16 @@
 import "../studio/spatial_shell_v1.rpr" as shell
 import "../frameworks/ui_spatial_v1.rpr" as spatial
+import "../studio/spatial_shell_scene_v1.rpr" as scene
 
 assert(shell["spatial_shell_valid"](), "all spatial shell geometry, materials and lights must be valid")
 assert(shell["SPATIAL_STUDIO_SHELL_SCHEMA"] == "clo-reaper.studio-spatial-shell.v1",
        "the spatial shell schema is versioned")
+assert(scene["SCHEMA_VERSION"] == 1, "C17 renderer consumes the versioned Reaper scene manifest")
+assert(scene["CAMERA_SKEW"] == 0.22, "perspective skew is authored in Reaper")
+assert(scene["BLOOM_STRENGTH"] == 0.42, "bloom intensity is authored in Reaper")
+assert(scene["PARALLAX_PIXELS"] == 2.7, "pointer parallax is authored in Reaper")
+assert(spatial["spatial_ui_material_valid"](scene["MATERIAL_GOLD"]),
+       "runtime manifest gold material passes the Reaper PBR contract")
 
 make profile := shell["spatial_shell_profile"]()
 assert(profile["product"] == "Clo Reaper Studio", "platform product identity")
