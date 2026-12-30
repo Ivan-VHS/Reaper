@@ -1,0 +1,48 @@
+name: VentuSample delivery assurance contract
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "federation/ventusample/delivery_assurance_v1.rpr"
+      - "tests/ventusample_delivery_assurance_v1.rpr"
+      - "docs/VENTUSAMPLE_DELIVERY_ASSURANCE_V1.md"
+      - ".github/workflows/ventusample-delivery-assurance.yml"
+  pull_request:
+    paths:
+      - "federation/ventusample/delivery_assurance_v1.rpr"
+      - "tests/ventusample_delivery_assurance_v1.rpr"
+      - "docs/VENTUSAMPLE_DELIVERY_ASSURANCE_V1.md"
+      - ".github/workflows/ventusample-delivery-assurance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    name: Reaper delivery receipt contract (reference + VM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check the Reaper admission contract and fixture
+        run: |
+          set -euo pipefail
+          python -m reaper --check federation/ventusample/delivery_assurance_v1.rpr
+          python -m reaper --check tests/ventusample_delivery_assurance_v1.rpr
+      - name: Run receipt admission on the reference evaluator
+        run: |
+          set -euo pipefail
+          python -m reaper tests/ventusample_delivery_assurance_v1.rpr | tee delivery-reference.txt
+          grep -qx "REAPER_VENTUSAMPLE_DELIVERY_ASSURANCE_V1:PASS" delivery-reference.txt
+      - name: Run receipt admission on the bytecode VM
+        run: |
+          set -euo pipefail
+          python -m reaper --engine vm tests/ventusample_delivery_assurance_v1.rpr | tee delivery-vm.txt
+          grep -qx "REAPER_VENTUSAMPLE_DELIVERY_ASSURANCE_V1:PASS" delivery-vm.txt
