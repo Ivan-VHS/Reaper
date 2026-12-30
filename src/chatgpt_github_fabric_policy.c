@@ -1,4 +1,4 @@
-#include "reaper/chatgpt_github_fabric_policy.h"
+#include "reaper/vhs_agent_github_fabric_policy.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -20,7 +20,7 @@ static int matches_one_of(const char *value, const char *const *items,
     return 0;
 }
 
-int reaper_cghf_action_is_allowed(const char *action) {
+int reaper_vagf_action_is_allowed(const char *action) {
     static const char *const allowed[] = {
         "read.repository",
         "read.pull_requests",
@@ -34,7 +34,7 @@ int reaper_cghf_action_is_allowed(const char *action) {
     return matches_one_of(action, allowed, sizeof(allowed) / sizeof(allowed[0]));
 }
 
-int reaper_cghf_action_requires_human(const char *action) {
+int reaper_vagf_action_requires_human(const char *action) {
     static const char *const gated[] = {
         "write.repository_content",
         "push.branch",
@@ -48,7 +48,7 @@ int reaper_cghf_action_requires_human(const char *action) {
     return matches_one_of(action, gated, sizeof(gated) / sizeof(gated[0]));
 }
 
-int reaper_cghf_trigger_is_allowed(const char *trigger) {
+int reaper_vagf_trigger_is_allowed(const char *trigger) {
     static const char *const triggers[] = {
         "pull_request",
         "issues",
