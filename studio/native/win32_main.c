@@ -12,6 +12,7 @@
 #include "reaper/studio_shell.h"
 #include "reaper/lexer.h"
 #include "reaper/studio_theme.h"
+#include "reaper/studio_spatial_renderer.h"
 
 #include <stdint.h>
 #include <limits.h>
@@ -28,6 +29,7 @@
 #define WM_ENGINE_FINISHED (WM_APP + 17u)
 #define PROJECT_TREE_ENTRY_LIMIT 2000u
 #define PROJECT_TREE_MAX_DEPTH 4u
+#define ID_SPATIAL_REFRESH_TIMER 3002u
 
 #define ID_FILE_NEW 1000
 #define ID_FILE_OPEN 1001
@@ -95,6 +97,11 @@ typedef struct {
     int loading;
     int running;
     int close_when_finished;
+    double pointer_x;
+    double pointer_y;
+    int window_active;
+    int reduced_motion;
+    ReaperStudioSpatialRenderer *spatial_renderer;
 } StudioWindow;
 
 typedef struct {
@@ -115,6 +122,117 @@ typedef struct {
 } EngineResult;
 
 static StudioWindow g_studio;
+
+static void update_spatial_pointer(void) {
+    POINT point;
+    RECT client;
+    if (g_studio.window == NULL || !GetCursorPos(&point) ||
+        !ScreenToClient(g_studio.window, &point) ||
+        !GetClientRect(g_studio.window, &client)) return;
+    if (client.right <= client.left || client.bottom <= client.top) return;
+    g_studio.pointer_x = (double)point.x / (double)(client.right - client.left);
+    g_studio.pointer_y = (double)point.y / (double)(client.bottom - client.top);
+    if (g_studio.pointer_x < 0.0) g_studio.pointer_x = 0.0;
+    if (g_studio.pointer_x > 1.0) g_studio.pointer_x = 1.0;
+    if (g_studio.pointer_y < 0.0) g_studio.pointer_y = 0.0;
+    if (g_studio.pointer_y > 1.0) g_studio.pointer_y = 1.0;
+    InvalidateRect(g_studio.window, NULL, TRUE);
+}
+
+static LRESULT CALLBACK spatial_input_subclass_proc(
+    HWND control, UINT message, WPARAM wparam, LPARAM lparam,
+    UINT_PTR subclass_id, DWORD_PTR reference_data) {
+    (void)wparam;
+    (void)lparam;
+    (void)subclass_id;
+    (void)reference_data;
+    if (message == WM_MOUSEMOVE) {
+        TRACKMOUSEEVENT tracking;
+        update_spatial_pointer();
+        ZeroMemory(&tracking, sizeof tracking);
+        tracking.cbSize = sizeof tracking;
+        tracking.dwFlags = TME_LEAVE;
+        tracking.hwndTrack = control;
+        (void)TrackMouseEvent(&tracking);
+    } else if (message == WM_MOUSELEAVE) {
+        update_spatial_pointer();
+    } else if (message == WM_NCDESTROY) {
+        RemoveWindowSubclass(control, spatial_input_subclass_proc, 1u);
+    }
+    return DefSubclassProc(control, message, wparam, lparam);
+}
+
+static void render_spatial_backdrop(HDC dc) {
+    RECT client;
+    BITMAPINFO bitmap;
+    uint32_t width, height, render_width, render_height;
+    uint32_t divisor;
+    ReaperStudioSpatialFrame frame;
+    ReaperStudioSpatialRenderResult result;
+    const uint32_t *pixels;
+    if (dc == NULL || g_studio.window == NULL ||
+        !GetClientRect(g_studio.window, &client)) return;
+    if (client.right <= client.left || client.bottom <= client.top) return;
+    width = (uint32_t)(client.right - client.left);
+    height = (uint32_t)(client.bottom - client.top);
+    divisor = 2u;
+    if (width / divisor > REAPER_STUDIO_SPATIAL_RENDERER_MAX_EDGE ||
+        height / divisor > REAPER_STUDIO_SPATIAL_RENDERER_MAX_EDGE) {
+        uint32_t by_width = (width + REAPER_STUDIO_SPATIAL_RENDERER_MAX_EDGE - 1u) /
+                           REAPER_STUDIO_SPATIAL_RENDERER_MAX_EDGE;
+        uint32_t by_height = (height + REAPER_STUDIO_SPATIAL_RENDERER_MAX_EDGE - 1u) /
+                             REAPER_STUDIO_SPATIAL_RENDERER_MAX_EDGE;
+        divisor = by_width > by_height ? by_width : by_height;
+        if (divisor < 2u) divisor = 2u;
+    }
+    render_width = (width + divisor - 1u) / divisor;
+    render_height = (height + divisor - 1u) / divisor;
+    if (render_width == 0u) render_width = 1u;
+    if (render_height == 0u) render_height = 1u;
+    if (g_studio.spatial_renderer == NULL) {
+        result = reaper_studio_spatial_renderer_create(
+            render_width, render_height, &g_studio.spatial_renderer);
+        if (result != REAPER_STUDIO_SPATIAL_RENDER_OK) {
+            FillRect(dc, &client, g_background_brush);
+            return;
+        }
+    } else if (reaper_studio_spatial_renderer_width(g_studio.spatial_renderer) != render_width ||
+               reaper_studio_spatial_renderer_height(g_studio.spatial_renderer) != render_height) {
+        result = reaper_studio_spatial_renderer_resize(
+            g_studio.spatial_renderer, render_width, render_height);
+        if (result != REAPER_STUDIO_SPATIAL_RENDER_OK) {
+            FillRect(dc, &client, g_background_brush);
+            return;
+        }
+    }
+    frame.time_seconds = (double)GetTickCount() / 1000.0;
+    frame.pointer_x = g_studio.pointer_x;
+    frame.pointer_y = g_studio.pointer_y;
+    frame.window_focused = g_studio.window_active;
+    frame.reduced_motion = g_studio.reduced_motion;
+    result = reaper_studio_spatial_renderer_render(g_studio.spatial_renderer, &frame);
+    if (result != REAPER_STUDIO_SPATIAL_RENDER_OK) {
+        FillRect(dc, &client, g_background_brush);
+        return;
+    }
+    pixels = reaper_studio_spatial_renderer_pixels(g_studio.spatial_renderer);
+    if (pixels == NULL) {
+        FillRect(dc, &client, g_background_brush);
+        return;
+    }
+    ZeroMemory(&bitmap, sizeof bitmap);
+    bitmap.bmiHeader.biSize = sizeof bitmap.bmiHeader;
+    bitmap.bmiHeader.biWidth = (LONG)render_width;
+    bitmap.bmiHeader.biHeight = -(LONG)render_height;
+    bitmap.bmiHeader.biPlanes = 1u;
+    bitmap.bmiHeader.biBitCount = 32u;
+    bitmap.bmiHeader.biCompression = BI_RGB;
+    SetStretchBltMode(dc, HALFTONE);
+    (void)SetBrushOrgEx(dc, 0, 0, NULL);
+    (void)StretchDIBits(dc, 0, 0, (int)width, (int)height,
+        0, 0, (int)render_width, (int)render_height,
+        pixels, &bitmap, DIB_RGB_COLORS, SRCCOPY);
+}
 
 static void set_status(const wchar_t *message) {
     if (g_studio.status != NULL) SetWindowTextW(g_studio.status, message);
@@ -1685,6 +1803,20 @@ static void create_controls(HWND window) {
     SendMessageW(g_studio.output, EM_SETLIMITTEXT, APP_MAX_OUTPUT_BYTES, 0);
     SendMessageW(g_studio.inspector, EM_SETLIMITTEXT, 32768u, 0);
     SendMessageW(g_studio.editor, EM_SETMODIFY, FALSE, 0);
+    {
+        HWND input_controls[] = {
+            g_studio.project_tree, g_studio.editor, g_studio.output, g_studio.inspector,
+            g_studio.status, g_studio.open_button, g_studio.save_button,
+            g_studio.check_button, g_studio.run_button, g_studio.format_button,
+            g_studio.folder_button, g_studio.stop_button
+        };
+        size_t index;
+        for (index = 0u; index < sizeof input_controls / sizeof input_controls[0]; ++index) {
+            if (input_controls[index] != NULL)
+                (void)SetWindowSubclass(input_controls[index],
+                    spatial_input_subclass_proc, 1u, 0u);
+        }
+    }
     refresh_project_tree();
     update_inspector();
 }
@@ -1764,13 +1896,42 @@ static void handle_command(HWND window, int command_id) {
 static LRESULT CALLBACK window_proc(HWND window, UINT message,
                                     WPARAM wparam, LPARAM lparam) {
     switch (message) {
-        case WM_CREATE:
+        case WM_CREATE: {
+            BOOL animations_enabled = TRUE;
             create_controls(window);
+            g_studio.pointer_x = 0.5;
+            g_studio.pointer_y = 0.5;
+            g_studio.window_active = 1;
+            if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0,
+                                      &animations_enabled, 0u))
+                g_studio.reduced_motion = animations_enabled ? 0 : 1;
+            if (!g_studio.reduced_motion)
+                (void)SetTimer(window, ID_SPATIAL_REFRESH_TIMER, 50u, NULL);
             return 0;
+        }
         case WM_SIZE:
             layout_children(window);
+            InvalidateRect(window, NULL, TRUE);
             return 0;
+        case WM_MOUSEMOVE:
+            update_spatial_pointer();
+            return 0;
+        case WM_ACTIVATE:
+            g_studio.window_active = LOWORD(wparam) != WA_INACTIVE;
+            InvalidateRect(window, NULL, TRUE);
+            return 0;
+        case WM_PAINT: {
+            PAINTSTRUCT paint;
+            HDC dc = BeginPaint(window, &paint);
+            render_spatial_backdrop(dc);
+            EndPaint(window, &paint);
+            return 0;
+        }
         case WM_TIMER:
+            if (wparam == ID_SPATIAL_REFRESH_TIMER) {
+                if (!IsIconic(window)) InvalidateRect(window, NULL, TRUE);
+                return 0;
+            }
             if (wparam == ID_SYNTAX_HIGHLIGHT_TIMER) {
                 KillTimer(window, ID_SYNTAX_HIGHLIGHT_TIMER);
                 highlight_source_tokens();
@@ -1845,12 +2006,8 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message,
             SetTextColor((HDC)wparam, COLOR_TEXT);
             SetBkColor((HDC)wparam, COLOR_PANEL_ELEVATED);
             return (LRESULT)g_elevated_brush;
-        case WM_ERASEBKGND: {
-            RECT rect;
-            GetClientRect(window, &rect);
-            FillRect((HDC)wparam, &rect, g_background_brush);
+        case WM_ERASEBKGND:
             return 1;
-        }
         case WM_ENGINE_FINISHED: {
             EngineResult *result = (EngineResult *)lparam;
             if (result != NULL) {
@@ -1905,6 +2062,11 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message,
             DestroyWindow(window);
             return 0;
         case WM_DESTROY:
+            KillTimer(window, ID_SPATIAL_REFRESH_TIMER);
+            if (g_studio.spatial_renderer != NULL) {
+                reaper_studio_spatial_renderer_destroy(g_studio.spatial_renderer);
+                g_studio.spatial_renderer = NULL;
+            }
             PostQuitMessage(0);
             return 0;
         default:
