@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Reaper Native Web SQLite backup
+
+[Timer]
+OnCalendar=*-*-* 02:17:00
+Persistent=true
+RandomizedDelaySec=30m
+Unit=reaper-web-native-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,4 @@
+{$REAPER_WEB_DOMAIN} {
+    encode zstd gzip
+    reverse_proxy reaper-web:8080
+}

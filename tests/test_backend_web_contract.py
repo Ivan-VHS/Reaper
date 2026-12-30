@@ -16,6 +16,9 @@ class BackendWebContractTests(unittest.TestCase):
         interpreter.run(source, filename="backend/web.v1.rpr", engine="treewalk")
 
         self.assertIn("REAPER_WEB_BACKEND_V1:PASS", output)
+        self.assertIn('"http.request_head"', source)
+        self.assertIn('"http.application_runtime"', source)
+        self.assertIn('"http.template_renderer"', source)
 
 
 if __name__ == "__main__":

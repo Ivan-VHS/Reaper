@@ -1,0 +1,35 @@
+[Unit]
+Description=Reaper Native Web Runtime
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=reaper
+Group=reaper
+WorkingDirectory=/var/lib/reaper-web
+EnvironmentFile=/etc/reaper-web-native.env
+Environment=LD_LIBRARY_PATH=/opt/reaper-web/lib
+ExecStart=/opt/reaper-web/bin/reaper-web-native --app /opt/reaper-web/lib/reaper/web/reaper-web-example.so --database /var/lib/reaper-web/app.sqlite3 --bind 127.0.0.1 --port 8080 --workers 8 --cookie-secure
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+ReadWritePaths=/var/lib/reaper-web
+LimitNOFILE=16384
+TasksMax=64
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target
