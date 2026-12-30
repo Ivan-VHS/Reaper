@@ -68,7 +68,7 @@ jobs:
           profile_response="$(api "$API_ROOT/repos/$GITHUB_REPOSITORY/contents/$PROFILE_PATH?ref=$PROFILE_REF")"
           printf '%s' "$profile_response" | jq -er '.content' | tr -d '\n' | base64 --decode > "$RUNNER_TEMP/vagf-profile.json"
           jq -e '
-            .schema == "vhs.vhs-agent-github-profile.v1" and
+            .schema == "vhs.agent-github-profile.v1" and
             (.repository | type == "string") and
             (.domain | type == "string") and
             (.modules | type == "array" and length > 0) and
@@ -191,6 +191,7 @@ jobs:
             --data "$request")"
           answer="$(jq -er '.choices[0].message.content | strings | select(length > 0)' <<< "$response")"
           marker="<!-- vhs-agent-github-fabric:v1 -->"
+          legacy_marker="<!-- chatgpt-github-fabric:v1 -->"
           report="$marker"$'\n'"## VHS Agent × GitHub Fabric"$'\n\n'"$answer"$'\n\n'"_Read-only advisory. No source files, branches, merge settings, or secrets were changed._"
 
           if [[ -n "$issue_number" ]] && jq -e --arg action "write.issue_comment" '
@@ -198,7 +199,7 @@ jobs:
             (.denied_actions | index($action)) == null
           ' "$RUNNER_TEMP/vagf-profile.json" >/dev/null; then
             comments="$(api "$API_ROOT/repos/$GITHUB_REPOSITORY/issues/$issue_number/comments?per_page=100")"
-            comment_id="$(jq -r --arg marker "$marker" --arg legacy_marker "$legacy_marker" '[.[] | select((.body // "") | contains($marker) or (.body // "") | contains($legacy_marker))][0].id // empty' <<< "$comments")"
+            comment_id="$(jq -r --arg marker "$marker" --arg legacy_marker "$legacy_marker" '[.[] | select(((.body // "") | contains($marker)) or ((.body // "") | contains($legacy_marker)))][0].id // empty' <<< "$comments")"
             body="$(jq -n --arg body "$report" '{body:$body}')"
             if [[ -n "$comment_id" ]]; then
               curl --fail --silent --show-error -X PATCH \
