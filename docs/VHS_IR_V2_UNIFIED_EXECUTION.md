@@ -1,6 +1,9 @@
 # VHS-IR v2 — Unified Executable IR
 
-**Canonical contract:** `vhs.ir.v2`  
+> **Architecture update:** the canonical successor is now **Universum IR v1** (`universum.ir.v1`). This document remains the compatibility specification for `vhs.ir.v2`; existing v2 modules are not silently rewritten. New canonical producers must target Universum IR. The current v2 reference executor remains limited to its scalar/CFG profile. See [Universum IR v1](UNIVERSUM_IR_V1.md).
+
+**Compatibility contract:** `vhs.ir.v2`  
+**Canonical successor:** `universum.ir.v1`  
 **Semantic owner:** Reaper  
 **Native verifier and host owner:** Pytyliki  
 **Ecosystem:** all Ivan-VHS repositories  
@@ -8,7 +11,7 @@
 
 ## 1. Decision
 
-VHS-IR is the one canonical cross-language executable representation for the ecosystem. Every language keeps its grammar, compiler frontend, runtime semantics, diagnostics and release lifecycle. A verified frontend adapter lowers supported source constructs into VHS-IR; the common verifier then admits the module to a verified interpreter or a compatible native backend.
+Universum IR is the canonical cross-language executable representation for the ecosystem. VHS-IR v2 is retained as a compatibility serialization and initial scalar/CFG execution profile. Every language keeps its grammar, compiler frontend, runtime semantics, diagnostics and release lifecycle. A verified frontend adapter lowers supported source constructs into VHS-IR; the common verifier then admits the module to a verified interpreter or a compatible native backend.
 
 The standard does **not** force all languages through a universal AST, translate source text from one language into another, or erase language-specific behavior. A lowering is accepted only when the adapter can preserve the source language's observable semantics. Unsupported constructs fail closed and remain source-attributed migration gaps; they are never guessed into a nearby opcode.
 
@@ -37,11 +40,11 @@ source + exact compiler/toolchain identity
   -> native language frontend
   -> language-owned AST / semantic model
   -> typed semantic bridge
-  -> VHS-IR v2 producer
+  -> Universum IR v1 producer
   -> structural + type + dominance + effect + ownership + ABI verifier
   -> canonical optimization pipeline
   -> verified executable module
-       |-> VHS reference VM / interpreter
+       |-> Universum reference VM / interpreter
        |-> native target lowering -> machine object -> linker/runtime
        |-> WASM/WASI backend
        |-> explicitly qualified host/runtime bridge
