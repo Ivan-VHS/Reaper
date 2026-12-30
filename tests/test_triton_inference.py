@@ -113,12 +113,16 @@ class TritonGenerateTests(unittest.TestCase):
         TritonGenerateClient(config, opener=opener).generate("hi", request_id="req-2")
         self.assertEqual(opener.requests[0][0].get_header("Authorization"), "Bearer secret")
 
-    def test_rejects_empty_prompt_oversized_prompt_and_nul(self):
+    def test_rejects_empty_prompt_oversized_prompt_nul_and_request_id(self):
         client = TritonGenerateClient(self.config, opener=FakeOpener([]))
         for prompt in ("", "   ", "hello\x00world"):
             with self.subTest(prompt=prompt):
                 with self.assertRaises(ValueError):
                     client.generate(prompt)
+        for request_id in ("", "x" * 129):
+            with self.subTest(request_id=request_id):
+                with self.assertRaises(ValueError):
+                    client.generate("hello", request_id=request_id)
         bounded = TritonGenerateClient(
             TritonConfig("http://localhost:8000", "planner", max_prompt_chars=3),
             opener=FakeOpener([]),
