@@ -7,7 +7,7 @@ This module is the shared language/runtime contract layer for the DAK Win32 comp
 - Stable L0 intent IDs 1–24.
 - A bounded seed catalog mapping common Win32 export names to L0 intents. DLL and symbol matching is ASCII case-insensitive.
 - Deterministic provider selection. Candidates must cover every required intent; ranking is priority descending, then capability excess ascending, then provider name ascending.
-- Bounded IGG dependency validation: unknown edges, duplicate node IDs and cycles are rejected. Stable Kahn ordering uses the smallest ready node ID.
+- Bounded IGG dependency validation: up to 8,192 nodes and 65,536 edges; unknown edges, duplicate node IDs and cycles are rejected. Stable Kahn ordering uses the smallest ready node ID.
 - Deterministic little-endian RIGG v1 graph encoding.
 - Behavioral Pact resource checks for RAM, VRAM, open files, threads, CPU percentage, disk throughput and network egress.
 
