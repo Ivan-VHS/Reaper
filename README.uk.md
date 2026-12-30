@@ -1,178 +1,101 @@
 # Reaper: потоково-орієнтована мова програмування
 
-<!-- README_LANGUAGE_SWITCHER -->
-**Мови:** [English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Українська](README.uk.md)
-<!-- /README_LANGUAGE_SWITCHER -->
-> Мапа проєктів: [єдиний каталог проєктів Ivan-VHS](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_INDEX.md).
+<p align="center"><strong>ЯДРО МОВИ / TOOLCHAIN / STUDIO</strong></p>
+<p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
+<p align="center"><sub>SOVEREIGN EDITION 2027 · REAPER</sub></p>
 
-[English](README.md) · **Українська** · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
+## 1. 🜏 ОНТОЛОГІЧНИЙ КОНТРАКТ
 
-![Знімок настільного застосунку Reaper Studio](assets/screenshots/reaper-studio.png)
+Reaper — мовна основа, що перетворює авторський код на структурований і перевірюваний намір програми; редактор, компілятор, runtime та інтеграції є окремими етапами одного контрактного toolchain.
 
-> Попередній перегляд Reaper Studio; наявність desktop-дистрибутива перевіряйте окремо в GitHub Releases.
+## 2. ⚔️ ДЕКЛАРАЦІЯ СУВЕРЕНІТЕТУ
 
-**IVAN-VHS / IMPERIAL NOIR & GLASS.** Проєкт є частиною інженерного портфеля зі спільною візуальною оболонкою; ідентичність мови Reaper, технічні межі та фактична зрілість залишаються визначальними. [Стандарт бренду портфеля](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md).
+CLI і Studio працюють локально, але поточний toolchain потребує задокументованого Python-пакета/runtime. ImageForge — необов'язковий локальний сервіс без ваг foundation models. Обіцянка нульових залежностей або повністю self-hosted компілятора не дається.
 
-- Явний синтаксис мови й типізовані структури програм.
-- Діагностика та conformance-тести поведінки мови.
-- Командні сценарії та настільне середовище Studio.
-- Спільні контракти й інтеграції в екосистемі Ivan-VHS.
-- **Reaper Vision:** C#/.NET 10 GUI- та медіарушій з Avalonia-плеєром і NativeAOT-мостом до наявного C17 ABI Reaper; [інструкція з інтеграції](integrations/reaper-vision/README.md).
+## 3. 🩸 СПЕЦИФІКАЦІЯ КРИВАВОГО ПАКТУ
 
-## Швидкий старт
+- Відкриття чи збереження `.rpr` не запускає код автоматично.
+- Зберігати стабільні діагностики `RPR-E####` там, де їх визначено.
+- RPR File Editor використовує атомарне збереження в тій самій директорії та відхиляє symlink-цілі.
+- Окремо відстежувати зрілість компілятора, runtime, self-hosting і пакування.
+- Не заявляти локальний inference без сумісного backend та встановленої моделі.
 
-Потрібен Python 3.10 або новіший. Виконуйте команди з кореня репозиторію:
+## 4. 🔮 ДОРОЖНЯ КАРТА СТАДІЇ Ω
 
-~~~bash
-python -m reaper --version
-python -m reaper --repl
-~~~
+Зараз: frontend мови, діагностика, CLI, Studio та безпечний RPR editor. Далі: узгодженість компілятора/runtime, conformance-fixture та версійовані інтеграційні контракти. Ω: зрілий native toolchain із відтворюваними збірками й стабільними межами cross-project IR/ABI; це план, а не чинна гарантія.
 
-Перевірити файл без його виконання:
+## 5. ⚙️ ЛАНЦЮГ САМОЗАПУСКУ
 
-~~~bash
-python -m reaper --check path/to/program.rpr
-~~~
-
-Запустити програму Reaper:
-
-~~~bash
-python -m reaper path/to/program.rpr
-~~~
-
-## Нативні компоненти
-
-Репозиторій також містить компоненти на C17 та конфігурацію CMake. Нативні цілі можна зібрати компілятором із підтримкою C17:
-
-~~~bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-~~~
-
-## Платформи
-
-Reference runtime орієнтований на Windows, Linux і macOS. Графічне робоче середовище наразі зосереджене на Windows.
-
-## Документація
-
-- [Посібник із мови](LANGUAGE.md)
-- [Початок роботи](GETTING_STARTED.md)
-- [Контракт проєкту](docs/UNIFIED_PROJECT_CONTRACT.md)
-- [Приклади](examples/README.md)
-
-## Участь і ліцензія
-
-Makefile також надає стандартні цілі:
+Задокументований ланцюг встановлює Python-пакет у editable-режимі, перевіряє невелику програму `.rpr`, а потім переходить до редактора й runtime. ImageForge за потреби встановлюється окремо. C89 seed-компілятор або нативний bootstrap без залежностей не заявляється.
 
 ~~~sh
-make build
-make test
-~~~
-
-## Основні параметри CLI
-
-| Команда або опція | Призначення |
-|---|---|
-| python -m reaper FILE.rpr | Виконання через reference runtime |
-| --check / --lint | Парсинг і статичний аналіз без виконання |
-| --syntax-only | Лише lexer і parser |
-| --engine treewalk / --engine vm | Вибір reference execution engine |
-| --json | Структурований результат і діагностика |
-| --profile | Час і кількість кроків інтерпретатора |
-| --steps N, --items N, --text-length N | Обмеження ресурсів reference runtime |
-| --emit-c PATH | Генерація підтримуваної частини C17 |
-| --native PATH | Збирання підтримуваного native subset |
-| --capsule-root PATH | Локальне сховище Capsule |
-
-Повний список: python -m reaper --help. Завантаження native FFI вмикається явно через --allow-native-ffi; підключайте лише довірені бібліотеки.
-
-## Архітектура та документація
-
-- [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
-- [Матриця функцій](docs/FEATURES.md)
-- [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
-- [Архітектура](docs/ARCHITECTURE.md)
-- [Conformance corpus](conformance/README.md)
-- [Профіль KA](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
-- [Reaper Studio](docs/REAPER_IDE.md)
-- [Індекс документації](docs/README.md)
-- [Участь](CONTRIBUTING.md) · [Безпека](SECURITY.md)
-
-Під час змін зберігайте контракти синтаксису, семантики, IR, runtime і backend. Ліцензія: [Apache-2.0](LICENSE).
-
-## Матеріали для нових учасників
-
-- [Початок роботи](GETTING_STARTED.uk.md)
-- [Поширені запитання](FAQ.uk.md)
-
-## Повнота інженерної організації репозиторію
-Карта приймання проєкту за шкалою 0→100: [профіль інженерної повноти](docs/REPOSITORY_ENGINEERING_COMPLETENESS_V1.md). Машинний контракт шляхів і workflow: [repository-completeness.v1.json](repository-completeness.v1.json). Перевірка запускається командою `python tools/verify_repository_completeness.py`.
-
-## Reaper Studio, desktop build та інсталятор
-
-Reaper Studio — Tk desktop IDE для файлів `.rpr` і `.ka`. Workflow desktop build налаштовано на створення окремого ZIP застосунку та універсального Python runtime wheel для version tags `v*`.
-
-У [GitHub Releases](https://github.com/Ivan-VHS/Reaper/releases) зараз зазначено лише `preview-2026-12-04` без прикріплених binary assets. ZIP застосунку та wheel поки недоступні для завантаження. Python reference runtime можна встановити з вихідного коду:
-
-```sh
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
-python -m reaper examples/flow.rpr
-reaper-studio
-```
+python -m reaper --help
+~~~
 
-### IVHS-Installer
+## 6. 🛡️ МАТРИЦЯ МОДЕЛІ ЗАГРОЗ
 
-IVHS-Installer — спільний пакетний інсталятор desktop-застосунків Ivan-VHS. Він визначає ОС та архітектуру хоста, добирає сумісні assets із репозиторіїв застосунків і перевіряє SHA-256 видавця, якщо digest опубліковано. Портативні пакети встановлюються до каталогу користувача. Пакет лише для Windows не пропонується Linux або macOS.
+| Поверхня загрози | Контроль / реакція | Межа |
+|---|---|---|
+| Випадкове виконання коду | Відокремлювати редагування/збереження/форматування від запуску. | Безпечне збереження не є sandbox виконання. |
+| Symlink/path redirection | Атомарна заміна в тій самій директорії; RPR editor відхиляє symlink-цілі. | Інші файлові операції залежать від прав ОС. |
+| Недовірені model/provider inputs | ImageForge локальний та opt-in; перевіряти backend і доступність моделі. | Ваги й backend установлюються окремо. |
 
-Перший каталог охоплює Reaper Studio, Pytyliki Workbench, OPlague Workbench, VentuSample, DAK Native Desktop, Kaskad Workbench, Ynifed Workbench і MEMENTO Desktop. Фактична доступність визначається опублікованими release assets кожного проєкту. Див. [IVHS-Installer v1](docs/IVHS_INSTALLER_V1.md).
+## 7. 📐 ВЕКТОРИ ВІДПОВІДНОСТІ
 
-## Neural learning та AutoTeacher
+Відповідність перевіряється мовними прикладами, parser/type diagnostics, regression fixture, тестами файлової безпеки редактора та CLI. Відсоток компілятора чи self-hosting не заявляється без відповідних тестів і CI run.
 
-Reaper містить локальний CPU neural-learning engine із вісьмома сімействами моделей: Balam, Chinch Sopio-M, JJUUy, Bell AMI, U men YART, Soni Spros, Pbravanchio та EVANJELLY. Реалізовано локальне automatic differentiation, mini-batch training, Adam/SGD і JSON checkpoints без зовнішніх AI-сервісів.
+~~~sh
+python -m pip install -e .
+python -m reaper --check examples/flow.rpr
+python -m reaper --help
+python -m pytest
+~~~
 
-```sh
-reaper-neural catalog
-reaper-neural self-test
-reaper-neural-teacher train --data dataset.json --model all --task regression --checkpoint-dir models/learned
-reaper-neural-teacher self-test
-```
+Наведені команди визначають маршрут відтворюваної перевірки. Це не універсальна обіцянка відсотка проходження; актуальний статус перевіряйте за CI run точного commit.
 
-API `reaper.neural_teacher.AutoTeacher` виконує preflight набору даних, вибір режиму навчання, детерміноване розділення validation, обмежений training plan, early stopping та опційні JSON checkpoints. Дані залишаються локальними й використовуються лише після явного передавання. Див. [Neural Frameworks v1](docs/NEURAL_FRAMEWORKS_V1.md) та [Neural AutoTeacher v1](docs/NEURAL_AUTO_TEACHER_V1.md).
+## 8. 🗣️ ДІАЛЕКТ ПОМИЛОК
 
-## HYR / HopeYouRise — самостійний ігровий рушій
+Діалект діагностики використовує стабільні `RPR-E####` там, де їх визначено. Помилки редактора мають зберігати шлях, рядок/стовпець, операцію й OS error. Не зводити parser, type, runtime, native compiler та packaging до одного статусу.
 
-HYR у каталозі `hyr/` — незалежно збираний C17 2D runtime. Reaper поєднує його з окремо протестованими бібліотеками combat і sprite presentation; ігрові правила залишаються в Reaper contracts, а не вбудовуються в операційну систему.
+Зберігайте підсистему, операцію, контекст вводу, нативні деталі помилки та дієві кроки відновлення. Стабільні числові коди використовуються лише там, де їх справді визначено; нові сімейства кодів тут не вигадуються.
 
-Окреме збирання та тестування:
+## 9. 🧬 АЛГЕБРА ABI / ТИПІВ
 
-```sh
-cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release
-cmake --build build/hyr --parallel
-ctest --test-dir build/hyr --output-on-failure
-```
+`.rpr` — контракт вихідного коду мови. Діагностика, операції редактора, runtime та межі ImageForge provider є окремими типізованими поверхнями. Cross-project інтеграції мають фіксувати версії схем.
 
-DAK використовує HYR через user-space host boundary для введення, прав сесії та відображення поверхонь. HYR не є kernel module. Див. [HYR Engine v1](docs/HYR_ENGINE_V1.md) і [HYR ecosystem adapters v1](docs/HYR_ECOSYSTEM_ADAPTERS_V1.md).
+## 10. ⏳ ЧАСОВИЙ ЯКІР
 
-## Перевірка багатофайлового проєкту та ліміти ресурсів
+- **Anchor date:** 2026-12-28
+- **Baseline commit:** `efb9d17044465b736b31d5c6a90674e2faa55726`
+- **Git tree object:** `b44f578f2bbe95ed7ed8dc0c9bc527d1c6a1decf`
+- **Digest semantics:** native Git object ID; not relabelled as SHA-3 or a release signature.
 
-Статична перевірка багатофайлового проєкту:
+Commit і Git tree ID нижче визначають точний базовий знімок для цієї редакції README. Це нативні ідентифікатори об'єктів Git, а не вигаданий SHA-3 digest чи твердження про підписаний реліз.
 
-```sh
-python -m reaper project check reaper.project.json
-```
+## 11. 🎭 ЕСТЕТИЧНИЙ АРХЕТИП
 
-Команда перевіряє import closure та effect policy без виконання проєкту. Reference runtime підтримує обмеження `--steps N`, `--items N` і `--text-length N`. Native FFI вмикається лише явно через `--allow-native-ffi`; завантажувати слід тільки довірені бібліотеки.
+Dark Architect / Language Foundry: чорні редакційні поверхні, сувора типографічна ієрархія, точна діагностика, стримані металеві акценти й мінімум шуму. README не диктує всі дизайн-токени Studio.
 
-## Release lifecycle, стандарти якості та внесок
+## 12. 🔄 СИМБІОЗ ЕКОСИСТЕМИ
 
-- [Reaper 2027 Language Quality Standard](docs/REAPER_2027_LANGUAGE_STANDARD.md): 300 критеріїв якості та шість acceptance gates.
-- [Release lifecycle specification](release/SPEC.md): вимоги Alpha/Beta/RC/GA/LTS, SemVer, відтворювані артефакти та реагування на інциденти.
-- [Release controller policy](release/release_lifecycle.rpr) і [policy tests](release/release_lifecycle_tests.rpr).
-- [Migration policy](release/MIGRATION.md) та [реєстр відомих проблем і evidence](release/KNOWN_ISSUES.md).
-- [Product Core Audit](product-core/PRODUCT_CORE_AUDIT_V1.json): відібрані основні модулі, спостережуваний стан реалізації та productization gates.
-- [Єдиний стандарт документації](docs/UNIFIED_DOCUMENTATION_STANDARD.md) і [контроль документації](docs/DOCUMENTATION_CONTROL.md).
+Reaper є мовним та automation-шаром для production plan DIND, work order доказів OPlague, workflow-контрактів Noi та локальних інтеграцій. ImageForge надає необов'язковий локальний image inference; споживачі відповідають за review і виробничі рішення.
 
-Спільна візуальна система дотримується [IVHS Unified Visual System 2027](design-system/IVHS_UNIFIED_DESIGN_SYSTEM_2027.md). Перелік кольорів описано в [IVHS Triad 22](docs/IVHS_COLOR_SYSTEM_V1.md). CSS 2027 залишається прототипом dark mode, а не завершеною production-темою.
+## 13. 🪦 КЛАДОВИЩЕ АНТИПАТЕРНІВ
 
-Проєкт поширюється за [Apache-2.0](LICENSE). Зміни мають зберігати контракти між синтаксисом, семантикою, IR, runtime, ABI та backend.
+Жодного автоматичного виконання при відкритті. Жодної обіцянки, що frontend уже є повноцінним native-компілятором. Жодних вбудованих ваг моделей. Жодного прихованого cloud inference. Не змішувати синтаксичну перевірку, запуск, компіляцію й пакування.
+
+## 14. 📜 ЛІЦЕНЗІЯ ЯК ЗАВІТ
+
+Apache License 2.0. Зберігайте LICENSE, NOTICE і сторонні повідомлення. Патентні, атрибуційні, дистрибуційні та торговельні умови визначає фактичний Apache-2.0; README не додає пропрієтарного завіту.
+
+## 15. ✍️ АВТОРСЬКИЙ ПІДПИС
+
+Власник репозиторію / maintainer handle: `Ivan-VHS`. Цей README не заявляє персональний GPG fingerprint. Підпис commit перевіряйте через метадані GitHub.
+
+**Maintainer seal:** Ivan-VHS · **Repository:** Reaper · **Edition:** Sovereign 2027
+
+---
+
+<p align="center"><sub>Cold clarity. Explicit boundaries. Verifiable claims. No decorative promises.</sub></p>

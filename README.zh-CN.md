@@ -1,178 +1,101 @@
 # Reaper：面向流程的编程语言
 
-<!-- README_LANGUAGE_SWITCHER -->
-**语言：** [English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Українська](README.uk.md)
-<!-- /README_LANGUAGE_SWITCHER -->
-> 项目总览：[Ivan-VHS 项目组合索引](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_INDEX.md).
+<p align="center"><strong>语言核心 / 工具链 / STUDIO</strong></p>
+<p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
+<p align="center"><sub>SOVEREIGN EDITION 2027 · REAPER</sub></p>
 
-[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · **简体中文**
+## 1. 🜏 本体契约
 
-![Reaper Studio 桌面应用界面截图](assets/screenshots/reaper-studio.png)
+Reaper 是语言基础设施，将人工编写的源代码转换为结构化、可检查的程序意图；编辑器、编译器、运行时和集成是同一契约驱动工具链中的独立阶段。
 
-> Reaper Studio 界面预览；桌面发行包是否可用以 GitHub Releases 为准。
+## 2. ⚔️ 主权宣言
 
-**IVAN-VHS / IMPERIAL NOIR & GLASS.** 本项目属于采用统一视觉外壳的工程作品集；Reaper 语言自身的身份、技术边界与实际成熟度仍为首要准则。[作品集品牌规范](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md)。
+CLI 和 Studio 在本地运行，但当前工具链需要文档规定的 Python 包/运行时。ImageForge 是可选本地服务，不附带基础模型权重。不宣称零依赖或完全自托管编译。
 
-- 明确的语言语法和类型化程序结构。
-- 用于语言行为的诊断机制与一致性测试。
-- 命令行工作流和桌面 Studio 环境。
-- Ivan-VHS 项目体系内的共享契约与集成。
-- **Reaper Vision：**基于 C#/.NET 10 的 GUI 与媒体运行时，包含 Avalonia 播放器和连接现有 Reaper C17 ABI 的 NativeAOT 适配器；[集成指南](integrations/reaper-vision/README.md)。
+## 3. 🩸 血契规范
 
-## 快速开始
+- 打开或保存 `.rpr` 不会隐式执行源代码。
+- 已定义的 `RPR-E####` 诊断标识必须保持稳定。
+- RPR File Editor 使用同目录原子保存，并拒绝符号链接目标。
+- 分别跟踪编译器、运行时、自举和打包的成熟度。
+- 没有兼容后端和已安装模型时，不宣称发生了本地推理。
 
-需要 Python 3.10 或更高版本。请在仓库根目录执行：
+## 4. 🔮 Ω 阶段路线图
 
-~~~bash
-python -m reaper --version
-python -m reaper --repl
-~~~
+当前：语言前端、诊断、CLI、Studio 和安全 RPR 编辑器。下一阶段：编译器/运行时一致性、符合性 fixture 和版本化集成契约。Ω：具备可复现构建和稳定跨项目 IR/ABI 边界的成熟原生工具链；这是路线图，不是当前保证。
 
-在不执行程序的情况下检查源文件：
+## 5. ⚙️ 自举链
 
-~~~bash
-python -m reaper --check path/to/program.rpr
-~~~
-
-运行 Reaper 程序：
-
-~~~bash
-python -m reaper path/to/program.rpr
-~~~
-
-## 原生组件
-
-仓库还包含 C17 组件和 CMake 配置。可使用支持 C17 的工具链构建原生目标：
-
-~~~bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-~~~
-
-## 平台
-
-参考运行时面向 Windows、Linux 和 macOS。当前桌面工作台主要面向 Windows。
-
-## 文档
-
-- [语言指南](LANGUAGE.md)
-- [快速入门](GETTING_STARTED.md)
-- [项目契约](docs/UNIFIED_PROJECT_CONTRACT.md)
-- [示例](examples/README.md)
-
-## 参与和许可证
-
-Makefile 还提供：
+文档流程以 editable 模式安装 Python 包，检查小型 `.rpr` 程序，再进入编辑器和运行时工作流。ImageForge 按需单独安装。不宣称 C89 种子编译器或无依赖原生自举。
 
 ~~~sh
-make build
-make test
-~~~
-
-## CLI 选项
-
-| 命令或选项 | 用途 |
-|---|---|
-| python -m reaper FILE.rpr | 使用 reference runtime 执行 |
-| --check / --lint | 解析与静态分析，不执行源码 |
-| --syntax-only | 仅 lexer 和 parser 检查 |
-| --engine treewalk / --engine vm | 选择参考执行引擎 |
-| --json | 输出结构化结果和诊断 |
-| --profile | 输出耗时和解释器步骤 |
-| --steps N、--items N、--text-length N | 设置 reference runtime 资源上限 |
-| --emit-c PATH | 输出受支持的 C17 子集 |
-| --native PATH | 编译受支持的 native 子集 |
-| --capsule-root PATH | 启用本地 Capsule 快照 |
-
-完整选项请运行 python -m reaper --help。Native FFI 必须通过 --allow-native-ffi 显式启用，并且只应加载可信库。
-
-## 架构与文档
-
-- [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
-- [功能矩阵](docs/FEATURES.md)
-- [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
-- [架构](docs/ARCHITECTURE.md)
-- [Conformance corpus](conformance/README.md)
-- [KA 源代码配置](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
-- [Reaper Studio 指南](docs/REAPER_IDE.md)
-- [文档索引](docs/README.md)
-- [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md)
-
-修改语言时请维护语法、语义、IR、runtime 和 backend 契约。许可证：[Apache-2.0](LICENSE)。
-
-## 新手资源
-
-- [入门指南](GETTING_STARTED.zh-CN.md)
-- [常见问题](FAQ.zh-CN.md)
-
-## 仓库工程完整性
-项目 0→100 验收地图见[工程完整性配置](docs/REPOSITORY_ENGINEERING_COMPLETENESS_V1.md)。路径与工作流机器契约见[repository-completeness.v1.json](repository-completeness.v1.json)。运行 `python tools/verify_repository_completeness.py` 进行检查。
-
-## Reaper Studio、桌面构建与安装器
-
-Reaper Studio 是面向 `.rpr` 和 `.ka` 的 Tk 桌面 IDE。桌面构建 workflow 已配置为在版本标签（`v*`）上生成独立 ZIP 和通用 Python runtime wheel。
-
-[GitHub Releases](https://github.com/Ivan-VHS/Reaper/releases) 当前只列出 `preview-2026-12-04`，没有附加二进制资产，因此桌面 ZIP 和 wheel 暂不可下载。可先从源码安装 Python 参考 runtime：
-
-```sh
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
-python -m reaper examples/flow.rpr
-reaper-studio
-```
+python -m reaper --help
+~~~
 
-### IVHS-Installer
+## 6. 🛡️ 威胁模型矩阵
 
-IVHS-Installer 是 Ivan-VHS 桌面应用共用的包安装器。它识别主机系统和架构，从各应用仓库解析兼容资产，并在可用时验证发布者 SHA-256。它将便携包安装到当前用户目录，不会把 Windows-only 包提供给 Linux 或 macOS。
+| 威胁面 | 控制 / 响应 | 边界 |
+|---|---|---|
+| 意外执行源码 | 将编辑/保存/格式化与执行分离。 | 安全保存不是代码执行沙箱。 |
+| 符号链接/路径重定向 | RPR 编辑器采用同目录原子替换并拒绝符号链接目标。 | 其他文件操作仍受操作系统权限约束。 |
+| 不可信模型/provider 输入 | ImageForge 本地且需 opt-in；验证后端和模型可用性。 | 模型权重和后端需单独安装。 |
 
-Reaper 的目录包括 Reaper Studio、Pytyliki Workbench、OPlague Workbench、VentuSample、DAK Native Desktop、Kaskad Workbench、Ynifed Workbench 和 MEMENTO Desktop。真正可安装的版本取决于各项目 Releases 中已发布的资产。参见 [IVHS-Installer v1](docs/IVHS_INSTALLER_V1.md)。
+## 7. 📐 一致性向量
 
-## 神经学习与 AutoTeacher
+一致性路径包括语言示例、解析器/类型诊断、回归 fixture、编辑器文件安全测试和 CLI 检查。没有对应测试套件和 CI run，不宣称编译器或自举通过率。
 
-Reaper 包含离线 CPU 神经学习引擎，支持八种模型族：Balam、Chinch Sopio-M、JJUUy、Bell AMI、U men YART、Soni Spros、Pbravanchio 和 EVANJELLY。引擎提供本地自动微分、小批量训练、Adam/SGD 优化器和 JSON checkpoint，不依赖外部 AI 服务。
+~~~sh
+python -m pip install -e .
+python -m reaper --check examples/flow.rpr
+python -m reaper --help
+python -m pytest
+~~~
 
-```sh
-reaper-neural catalog
-reaper-neural self-test
-reaper-neural-teacher train --data dataset.json --model all --task regression --checkpoint-dir models/learned
-reaper-neural-teacher self-test
-```
+以下命令定义可复现的验证路径，并非对通用通过率的承诺。当前状态应以对应 commit 的 CI workflow run 为准。
 
-`reaper.neural_teacher.AutoTeacher` 负责数据集预检、学习模式选择、确定性验证划分、有界训练计划、early stopping 和可选 JSON checkpoint。训练仅使用本地明确提供的数据。参见 [Neural Frameworks v1](docs/NEURAL_FRAMEWORKS_V1.md) 和 [Neural AutoTeacher v1](docs/NEURAL_AUTO_TEACHER_V1.md)。
+## 8. 🗣️ 错误方言
 
-## HYR / HopeYouRise 独立游戏引擎
+诊断体系在已定义的地方使用稳定 `RPR-E####` 标识。编辑器错误应保留文件路径、行列、操作和 OS error。不要把解析器、类型、运行时、原生编译和打包错误合并为一个状态。
 
-HYR 位于 `hyr/`，是可独立构建的 C17 2D runtime。Reaper 使用单独测试的 combat 和 sprite-presentation policy libraries 组合该引擎；游戏规则保留在 Reaper contracts 中，不被硬编码进操作系统。
+保留子系统、操作、输入上下文、原生错误详情和可执行的恢复建议。仅在项目实际定义稳定数字代码时才使用；本文不会虚构错误代码体系。
 
-独立构建和测试：
+## 9. 🧬 ABI / 类型代数
 
-```sh
-cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release
-cmake --build build/hyr --parallel
-ctest --test-dir build/hyr --output-on-failure
-```
+`.rpr` 是语言源代码契约。诊断、编辑器操作、运行时接口和 ImageForge provider 边界是独立类型化表面。跨项目集成必须固定 schema 版本。
 
-DAK 通过用户空间 host boundary 提供输入、会话权限和 surface presentation。HYR 不是内核模块。参见 [HYR Engine v1](docs/HYR_ENGINE_V1.md) 和 [HYR ecosystem adapters v1](docs/HYR_ECOSYSTEM_ADAPTERS_V1.md)。
+## 10. ⏳ 时间锚点
 
-## 多文件项目检查与资源限制
+- **Anchor date:** 2026-12-28
+- **Baseline commit:** `efb9d17044465b736b31d5c6a90674e2faa55726`
+- **Git tree object:** `b44f578f2bbe95ed7ed8dc0c9bc527d1c6a1decf`
+- **Digest semantics:** native Git object ID; not relabelled as SHA-3 or a release signature.
 
-多文件项目检查命令：
+下方的 commit 和 Git tree ID 标识本次 README 改版所依据的精确仓库快照。它们是原生 Git 对象标识，不是虚构的 SHA-3 摘要，也不代表已签名发行版。
 
-```sh
-python -m reaper project check reaper.project.json
-```
+## 11. 🎭 美学原型
 
-它对多文件 import closure 和 effect policy 执行非执行式静态检查。Reference runtime 可通过 `--steps N`、`--items N` 和 `--text-length N` 限制执行资源。Native FFI 必须通过 `--allow-native-ffi` 显式启用；只应加载可信库。
+Dark Architect / Language Foundry：墨黑编辑表面、严格字体层次、精确诊断、克制金属色强调和极低视觉噪声。README 风格不强制 Studio 的所有设计 token。
 
-## 发布流程、质量标准与贡献
+## 12. 🔄 生态共生
 
-- [Reaper 2027 Language Quality Standard](docs/REAPER_2027_LANGUAGE_STANDARD.md)：300 项质量指标和六个验收门槛。
-- [Release lifecycle specification](release/SPEC.md)：Alpha/Beta/RC/GA/LTS 门槛、SemVer、可复现产物和事件分流。
-- [Release controller policy](release/release_lifecycle.rpr) 与 [policy tests](release/release_lifecycle_tests.rpr)。
-- [Migration policy](release/MIGRATION.md) 和 [known issues/evidence ledger](release/KNOWN_ISSUES.md)。
-- [Product Core Audit](product-core/PRODUCT_CORE_AUDIT_V1.json)：已选主应用模块、观测到的实现状态和产品化门槛。
-- [Unified documentation standard](docs/UNIFIED_DOCUMENTATION_STANDARD.md) 与 [documentation control](docs/DOCUMENTATION_CONTROL.md)。
+Reaper 是 DIND production plan、OPlague 证据 work order、Noi 工作流契约和其他本地集成的语言与自动化层。ImageForge 提供可选本地图像推理；审核与制作决策由消费方负责。
 
-共享视觉系统遵循 [IVHS Unified Visual System 2027](design-system/IVHS_UNIFIED_DESIGN_SYSTEM_2027.md)。颜色清单见 [IVHS Triad 22](docs/IVHS_COLOR_SYSTEM_V1.md)；CSS 2027 文件仍是 dark-mode prototype，不能视为完整生产主题。
+## 13. 🪦 反模式墓园
 
-项目分发采用 [Apache-2.0](LICENSE)。变更必须保留语法、语义、IR、runtime、ABI 和 backend 之间的明确契约。
+不允许打开文件时隐式执行。不宣称当前前端已是完整原生编译器。不附带模型权重。没有隐藏云推理。不得混淆语法检查、执行、编译和打包。
+
+## 14. 📜 许可证即契约
+
+Apache License 2.0。保留 LICENSE、NOTICE 和第三方声明。专利、署名、再分发和商标事项以实际 Apache-2.0 文本为准；README 不增加专有契约。
+
+## 15. ✍️ 作者签名
+
+仓库所有者 / 维护者标识：`Ivan-VHS`。本 README 不声明个人 GPG 指纹。请通过 GitHub commit 验证元数据核验提交签名。
+
+**Maintainer seal:** Ivan-VHS · **Repository:** Reaper · **Edition:** Sovereign 2027
+
+---
+
+<p align="center"><sub>Cold clarity. Explicit boundaries. Verifiable claims. No decorative promises.</sub></p>

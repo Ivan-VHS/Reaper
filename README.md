@@ -3,75 +3,102 @@
 > **Project Atlas:** [Interactive module explorer](PROJECT_ATLAS.html) · [Architecture map](PROJECT_ATLAS.md) · [Control Center](control-center/index.html)
 
 
-<p align="center"><strong>A general-purpose systems programming language and developer toolchain.</strong></p>
-<p align="center">[English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Українська](README.uk.md)</p>
+<p align="center"><strong>LANGUAGE CORE / TOOLCHAIN / STUDIO</strong></p>
+<p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
+<p align="center"><sub>SOVEREIGN EDITION 2027 · REAPER</sub></p>
 
-![Reaper — project visual preview](docs/uiux/hero.svg)
+## 1. 🜏 ONTOLOGICAL CONTRACT
 
-![Reaper Studio desktop application screenshot](assets/screenshots/reaper-studio.png)
+Reaper is the language substrate that turns authored source into structured, inspectable program intent; editor, compiler, runtime, and integrations are separate stages of one contract-driven toolchain.
 
-> Reaper Studio interface preview; desktop distribution assets are tracked separately in GitHub Releases.
-## Repository map
+## 2. ⚔️ SOVEREIGNTY DECLARATION
 
-Generate a local map for a real `.rpr` project, including its resolved imports and static checks:
+CLI and Studio run locally, but the current toolchain requires its documented Python package/runtime. ImageForge is an optional local service and does not bundle foundation-model weights. No zero-dependency or fully self-hosted compiler claim is made.
 
-```sh
-python -m reaper project atlas path/to/project
-```
+## 3. 🩸 BLOOD PACT SPEC
 
-Reaper Studio exposes the same action through **File → Project Atlas…** and the **Atlas** toolbar command.
+- Opening or saving `.rpr` never executes source implicitly.
+- Preserve stable `RPR-E####` diagnostics where defined.
+- RPR File Editor uses atomic same-directory save and rejects symlink targets.
+- Track compiler, runtime, self-hosting, and packaging maturity separately.
+- Never claim local inference without a compatible backend and installed model.
 
-## Overview
+## 4. 🔮 STAGE Ω ROADMAP
 
+Current: language frontend, diagnostics, CLI, Studio, and safe RPR editor. Next: compiler/runtime parity, conformance fixtures, and versioned integration contracts. Ω: a mature native toolchain with reproducible builds and stable cross-project IR/ABI boundaries; roadmap, not current guarantee.
 
-**Reaper Nexus** assembles a non-executing workspace snapshot: source hashes, the resolved `.rpr` import graph, static diagnostics, and an offline HTML dashboard. It uses the existing project manifests and compiler/module services rather than introducing a second project format or parser.
+## 5. ⚙️ BOOTSTRAP CHAIN
 
-## Highlights
-
-- Explicit language syntax and typed program structures.
-- Diagnostics and conformance tests for language behavior.
-- **Project Loom:** one source-backed view of `.rpr` imports, static checks, package-lock integrity and delivery evidence, with JSON and standalone HTML reports.
-- Command-line workflows and a desktop Studio environment.
-- **RGUI Studio:** visual component designer, bounded C17 layout core, native host contract, `.rpr` import/export and three ready-to-open Stand v4 presets.
-- Shared contracts and integrations across the Ivan-VHS project family.
-- **Reaper Loom:** a self-contained offline atlas for `.rpr` import graphs, module effects, static findings and project integrity fingerprints.
-- **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
-- **Reaper Vision:** opt-in C#/.NET 10 desktop media runtime, Avalonia player and NativeAOT adapter for the existing Reaper C17 bridge; see the [integration guide](integrations/reaper-vision/README.md).
-
-## Quick start
-
-Install the source package, check an example, or build an offline project map:
+The documented chain installs the Python package in editable mode, checks a small `.rpr` program, then advances to editor and runtime workflows. ImageForge is installed separately when needed. No C89 seed compiler or dependency-free native bootstrap is claimed.
 
 ~~~sh
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
-python -m reaper project atlas examples/project-atlas/reaper.project.json
+python -m reaper --help
 ~~~
 
-## Reaper Loom — Workspace Fabric
+## 6. 🛡️ THREAT MODEL MATRIX
 
-[Open the Reaper Loom workbench](web-surfaces/reaper-loom/index.html) · [Architecture and contracts](docs/REAPER_LOOM_WORKSPACE_FABRIC_V1.md)
+| Threat surface | Control / response | Limit |
+|---|---|---|
+| Accidental source execution | Separate edit/save/format operations from execution. | Safe-save is not an execution sandbox. |
+| Symlink/path redirection | Atomic replace in the same directory; RPR editor rejects symlink targets. | Other file operations still depend on OS permissions. |
+| Untrusted model/provider inputs | ImageForge is local and opt-in; validate backend and model availability. | Weights and backends are installed separately. |
 
-One read-only view across Reaper's lexer/parser, semantic core, compiler and backends, runtime/VM, self-hosting, native C17 layer, Studio and verification evidence. Loom delegates to the existing module loader, project checker, file-format registry and toolchain inventory.
+## 7. 📐 CONFORMANCE VECTORS
 
-```sh
-python -m reaper loom scan . --output reaper.loom.report.json
-python -m reaper loom doctor . --output reaper.loom.doctor.json
-python -m reaper loom graph examples/flow.rpr --output flow.loom.graph.json
-```
+Use language examples, parser/type diagnostics, regression fixtures, editor file-safety tests, and CLI checks. No compiler or self-hosting pass rate is claimed without the matching test suite and CI run.
 
-`.rpr` is Reaper language source; `.ka` selects its Ukrainian source profile. Loom does not treat `.rpr` files as DAW sessions.
-
-## Status
-
-~~~bash
-python -m reaper --check path/to/program.rpr
+~~~sh
+python -m pip install -e .
+python -m reaper --check examples/flow.rpr
+python -m reaper --help
+python -m pytest
 ~~~
 
-**Explore:** [RGUI Builder v2 (RU)](docs/REAPER_GUI_BUILDER_V2_RU.md) · [RGUI Builder architecture](docs/REAPER_GUI_BUILDER_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
+The commands below define the reproducibility route. They are not a universal pass-rate promise; use the CI run attached to the exact commit for current status.
 
-## Repository Intelligence v1
+## 8. 🗣️ ERROR DIALECT
 
-[frameworks/ecosystem/repo_intelligence.rpr](frameworks/ecosystem/repo_intelligence.rpr) · [Integration contract](docs/REAPER_REPOSITORY_INTELLIGENCE_V1.md)
+The diagnostic dialect uses stable `RPR-E####` identifiers where defined. Editor errors should retain file path, line/column, operation, and OS error. Do not collapse parser, type, runtime, native compiler, and packaging failures into one status.
 
-Reusable bounded project analysis, dependency graph review, path drift and review-only refactor planning.
+Preserve subsystem, operation, input context, native error details, and actionable recovery guidance. Stable numeric codes are used only where the project actually defines them; no code family is invented here.
+
+## 9. 🧬 ABI / TYPE ALGEBRA
+
+`.rpr` is the language-source contract. Diagnostics, editor operations, runtime interfaces, and ImageForge provider boundaries are distinct typed surfaces. Cross-project integrations must pin schema versions.
+
+## 10. ⏳ TEMPORAL ANCHOR
+
+- **Anchor date:** 2026-12-28
+- **Baseline commit:** `efb9d17044465b736b31d5c6a90674e2faa55726`
+- **Git tree object:** `b44f578f2bbe95ed7ed8dc0c9bc527d1c6a1decf`
+- **Digest semantics:** native Git object ID; not relabelled as SHA-3 or a release signature.
+
+The commit and Git tree IDs below identify the exact baseline snapshot used for this README rewrite. They are native Git object identifiers, not a fabricated SHA-3 digest or a claim of a signed release.
+
+## 11. 🎭 AESTHETIC ARCHETYPE
+
+Dark Architect / Language Foundry: ink-black editorial surfaces, severe typographic hierarchy, precise diagnostics, restrained metallic accents, and minimal visual noise. README style does not dictate every Studio theme token.
+
+## 12. 🔄 ECOSYSTEM SYMBIOSIS
+
+Reaper is the language/automation layer for DIND production plans, OPlague evidence work orders, Noi workflow contracts, and local integrations. ImageForge provides optional local image inference; consumers own review and production decisions.
+
+## 13. 🪦 ANTI-PATTERNS GRAVEYARD
+
+No implicit execution on file open. No claim that the current frontend is already a complete native compiler. No bundled model weights. No hidden cloud inference. Do not conflate syntax checking, execution, compilation, and packaging.
+
+## 14. 📜 LICENSE AS COVENANT
+
+Apache License 2.0. Preserve LICENSE, NOTICE, and third-party notices. Patent, attribution, redistribution, and trademark terms follow the actual Apache-2.0 text; this README adds no proprietary covenant.
+
+## 15. ✍️ AUTHORIAL SIGNATURE
+
+Repository owner / maintainer handle: `Ivan-VHS`. No personal GPG fingerprint is asserted in this README. Verify commit signatures through GitHub's commit-verification metadata.
+
+**Maintainer seal:** Ivan-VHS · **Repository:** Reaper · **Edition:** Sovereign 2027
+
+---
+
+<p align="center"><sub>Cold clarity. Explicit boundaries. Verifiable claims. No decorative promises.</sub></p>

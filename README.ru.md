@@ -1,39 +1,101 @@
 # Reaper: потоково-ориентированный язык программирования
 
-<!-- README_LANGUAGE_SWITCHER -->
-**Языки:** [English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Українська](README.uk.md)
-<!-- /README_LANGUAGE_SWITCHER -->
-> Карта проектов: [единый каталог проектов Ivan-VHS](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_INDEX.md).
+<p align="center"><strong>ЯДРО ЯЗЫКА / TOOLCHAIN / STUDIO</strong></p>
+<p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
+<p align="center"><sub>SOVEREIGN EDITION 2027 · REAPER</sub></p>
 
-[English](README.md) · [Українська](README.uk.md) · **Русский** · [简体中文](README.zh-CN.md)
+## 1. 🜏 ОНТОЛОГИЧЕСКИЙ КОНТРАКТ
 
-![Скриншот настольного приложения Reaper Studio](assets/screenshots/reaper-studio.png)
+Reaper — языковая основа, превращающая авторский код в структурированное и проверяемое намерение программы; редактор, компилятор, runtime и интеграции являются отдельными этапами единого контрактного toolchain.
 
-> Превью интерфейса Reaper Studio; наличие дистрибутива проверяйте отдельно в GitHub Releases.
+## 2. ⚔️ ДЕКЛАРАЦИЯ СУВЕРЕНИТЕТА
 
-**IVAN-VHS / IMPERIAL NOIR & GLASS.** Проект входит в инженерный портфель с общей визуальной оболочкой; идентичность языка Reaper, технические границы и фактическая зрелость остаются определяющими. [Стандарт портфельного бренда](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md).
+CLI и Studio работают локально, но текущий toolchain требует документированный Python-пакет/runtime. ImageForge — необязательный локальный сервис без весов foundation models. Обещание нулевых зависимостей или полностью self-hosted-компилятора не даётся.
 
-- Явный синтаксис языка и типизированные структуры программ.
-- Диагностика и conformance-тесты поведения языка.
-- Командные сценарии и настольная среда Studio.
-- **Reaper Project Hub:** единая офлайн-панель исходников .rpr, графа импортов, диагностики, пакета и целостности lock-файла.
-- Общие контракты и интеграции в экосистеме Ivan-VHS.
-- **Reaper Vision:** C#/.NET 10 GUI- и медиадвижок с Avalonia-плеером и NativeAOT-мостом к существующему C17 ABI Reaper; [инструкция по интеграции](integrations/reaper-vision/README.md).
+## 3. 🩸 СПЕЦИФИКАЦИЯ КРОВАВОГО ПАКТА
 
-## Быстрый старт
+- Открытие и сохранение `.rpr` не запускают код автоматически.
+- Сохранять стабильные диагностики `RPR-E####` там, где они определены.
+- RPR File Editor использует атомарное сохранение в той же директории и отклоняет symlink-цели.
+- Раздельно отслеживать зрелость компилятора, runtime, self-hosting и упаковки.
+- Не заявлять локальный inference без совместимого backend и установленной модели.
 
-Требуется Python 3.10 или новее. Выполняйте команды из корня репозитория:
+## 4. 🔮 ДОРОЖНАЯ КАРТА СТАДИИ Ω
+
+Сейчас: frontend языка, диагностика, CLI, Studio и безопасный RPR editor. Далее: согласованность компилятора/runtime, conformance-fixture и версионируемые контракты интеграции. Ω: зрелый native toolchain с воспроизводимыми сборками и стабильными границами cross-project IR/ABI; это план, а не текущая гарантия.
+
+## 5. ⚙️ ЦЕПОЧКА САМООБРАЗОВАНИЯ
+
+Документированный путь устанавливает Python-пакет в editable-режиме, проверяет небольшую программу `.rpr`, затем переходит к редактору и runtime. ImageForge устанавливается отдельно при необходимости. C89 seed-компилятор или native bootstrap без зависимостей не заявляется.
 
 ~~~sh
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
-python -m reaper loom examples/flow.rpr
+python -m reaper --help
 ~~~
 
-Проверить файл без его выполнения:
+## 6. 🛡️ МАТРИЦА МОДЕЛИ УГРОЗ
 
-~~~bash
-python -m reaper --check path/to/program.rpr
+| Поверхность угрозы | Контроль / реакция | Граница |
+|---|---|---|
+| Случайное исполнение исходника | Разделять редактирование/сохранение/форматирование и запуск. | Безопасное сохранение не является sandbox исполнения. |
+| Symlink/path redirection | Атомарная замена в той же директории; RPR editor отклоняет symlink-цели. | Другие файловые операции зависят от прав ОС. |
+| Недоверенные model/provider inputs | ImageForge локальный и opt-in; проверять backend и доступность модели. | Веса и backend устанавливаются отдельно. |
+
+## 7. 📐 ВЕКТОРЫ СООТВЕТСТВИЯ
+
+Соответствие проверяется языковыми примерами, parser/type diagnostics, regression fixture, тестами файловой безопасности редактора и CLI. Процент компилятора или self-hosting не заявляется без соответствующих тестов и CI run.
+
+~~~sh
+python -m pip install -e .
+python -m reaper --check examples/flow.rpr
+python -m reaper --help
+python -m pytest
 ~~~
 
-**Подробнее:** [Reaper Loom](docs/REAPER_LOOM_V1.md) · [Обзор языка](LANGUAGE.md) · [Архитектура](ARCHITECTURE.md) · [Начало работы](GETTING_STARTED.md) · [Релизы](https://github.com/Ivan-VHS/Reaper/releases) · [Лицензия](LICENSE)
+Приведённые команды определяют маршрут воспроизводимой проверки. Это не универсальное обещание процента прохождения; актуальный статус проверяйте по CI run точного commit.
+
+## 8. 🗣️ ДИАЛЕКТ ОШИБОК
+
+Диалект диагностики использует стабильные `RPR-E####` там, где они определены. Ошибки редактора должны сохранять путь, строку/столбец, операцию и OS error. Не сводите parser, type, runtime, native compiler и packaging к одному статусу.
+
+Сохраняйте подсистему, операцию, контекст ввода, нативные детали ошибки и практические шаги восстановления. Стабильные числовые коды используются только там, где проект их действительно определяет; новые семейства кодов здесь не придумываются.
+
+## 9. 🧬 АЛГЕБРА ABI / ТИПОВ
+
+`.rpr` — контракт исходного кода языка. Диагностика, операции редактора, runtime и границы ImageForge provider — отдельные типизированные поверхности. Cross-project интеграции должны фиксировать версии схем.
+
+## 10. ⏳ ВРЕМЕННОЙ ЯКОРЬ
+
+- **Anchor date:** 2026-12-28
+- **Baseline commit:** `efb9d17044465b736b31d5c6a90674e2faa55726`
+- **Git tree object:** `b44f578f2bbe95ed7ed8dc0c9bc527d1c6a1decf`
+- **Digest semantics:** native Git object ID; not relabelled as SHA-3 or a release signature.
+
+Commit и Git tree ID ниже определяют точный базовый снимок для этой редакции README. Это нативные идентификаторы объектов Git, а не выдуманный SHA-3 digest или утверждение о подписанном релизе.
+
+## 11. 🎭 ЭСТЕТИЧЕСКИЙ АРХЕТИП
+
+Dark Architect / Language Foundry: чёрные редакционные поверхности, строгая типографическая иерархия, точная диагностика, сдержанные металлические акценты и минимум шума. README не навязывает все дизайн-токены Studio.
+
+## 12. 🔄 СИМБИОЗ ЭКОСИСТЕМЫ
+
+Reaper — языковой и automation-слой для production plan DIND, work order свидетельств OPlague, workflow-контрактов Noi и локальных интеграций. ImageForge даёт необязательный локальный image inference; потребители отвечают за review и производственные решения.
+
+## 13. 🪦 КЛАДБИЩЕ АНТИПАТТЕРНОВ
+
+Никакого автоматического запуска при открытии файла. Никаких обещаний, что frontend уже является полноценным native-компилятором. Никаких включённых весов моделей. Никакого скрытого cloud inference. Не смешивать синтаксическую проверку, исполнение, компиляцию и упаковку.
+
+## 14. 📜 ЛИЦЕНЗИЯ КАК ЗАВЕТ
+
+Apache License 2.0. Сохраняйте LICENSE, NOTICE и уведомления о сторонних компонентах. Патентные, атрибуционные, дистрибуционные и торговые условия определяет фактический Apache-2.0; README не добавляет проприетарного завета.
+
+## 15. ✍️ АВТОРСКАЯ ПОДПИСЬ
+
+Владелец репозитория / maintainer handle: `Ivan-VHS`. Этот README не заявляет персональный GPG fingerprint. Подпись commit проверяйте по метаданным GitHub.
+
+**Maintainer seal:** Ivan-VHS · **Repository:** Reaper · **Edition:** Sovereign 2027
+
+---
+
+<p align="center"><sub>Cold clarity. Explicit boundaries. Verifiable claims. No decorative promises.</sub></p>
