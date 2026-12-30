@@ -1,0 +1,192 @@
+# Reaper ImageForge Visual Language v1.
+# A deterministic, provider-neutral creative brief compiler for local ImageForge.
+# This module composes prompts and request contracts; it does not claim inference ran.
+
+export craft visual_taxonomy_v1() {
+    yield {
+        "schema": "reaper.imageforge.visual_taxonomy.v1",
+        "generation": ["text_to_image", "image_to_image", "sketch_to_image", "mask_inpainting", "outpainting", "diffusion_upscaling", "controlnet_conditioning", "texture_generation", "concept_art", "photorealism", "synthetic_photography", "vector_generation", "raster_generation"],
+        "prompt_language": ["subject", "action", "environment", "composition", "camera", "lighting", "color", "medium", "style", "materials", "atmosphere", "quality", "negative_prompt", "style_embedding", "text_encoder", "token_weights"],
+        "composition": ["rule_of_thirds", "golden_spiral", "centered", "symmetrical", "asymmetrical", "foreground", "middle_ground", "background", "layered_depth", "negative_space", "panoramic", "isometric", "orthographic", "axonometric", "top_down", "low_angle", "high_angle", "eye_level", "over_the_shoulder", "point_of_view", "three_quarter", "profile", "frontal", "back_view", "dynamic_diagonal"],
+        "camera": ["wide_angle", "ultra_wide", "portrait_lens", "telephoto", "macro", "anamorphic", "film_camera", "digital_camera", "shallow_depth_of_field", "deep_focus", "bokeh", "lens_flare", "vignette", "chromatic_aberration", "motion_blur", "long_exposure", "street_photography", "documentary_frame", "studio_portrait", "fashion_editorial", "architectural_photography", "aerial_photography", "satellite_view"],
+        "lighting": ["natural_light", "studio_light", "cinematic_light", "key_light", "fill_light", "rim_light", "side_light", "backlight", "hard_light", "soft_light", "diffused_light", "volumetric_light", "god_rays", "golden_hour", "blue_hour", "twilight", "night_light", "neon_light", "practical_lights", "chiaroscuro", "sfumato", "rembrandt_lighting", "caustics", "natural_shadows", "dramatic_shadows"],
+        "color": ["warm_palette", "cool_palette", "monochrome", "duotone", "triadic_palette", "pastel", "neon", "earth_tones", "vintage_palette", "cinematic_grade", "high_contrast", "muted_saturation", "rich_saturation", "color_temperature", "color_balance", "sepia", "noir", "analog_film", "vhs_texture", "film_grain"],
+        "traditional_media": ["oil_painting", "watercolor", "gouache", "tempera", "acrylic", "pastel", "colored_pencil", "charcoal", "ink_drawing", "pen_and_ink", "etching", "lithography", "linocut", "woodcut", "engraving", "fresco", "mosaic", "stained_glass", "batik", "paper_cut", "collage", "applique", "calligraphy", "lettering", "screen_print", "pointillism", "cross_hatching", "impasto", "glazing", "palette_knife", "rough_canvas"],
+        "digital_media": ["digital_painting", "digital_illustration", "vector_art", "raster_art", "pixel_art", "voxel_art", "3d_modeling", "3d_render", "cgi", "vfx", "procedural_art", "generative_art", "fractal_art", "parametric_design", "kinetic_art", "ray_tracing", "path_tracing", "global_illumination", "ambient_occlusion", "volumetric_fog", "octane_render", "cinema4d", "blender_render", "unreal_engine"],
+        "art_movements": ["surrealism", "impressionism", "expressionism", "cubism", "fauvism", "abstraction", "minimalism", "maximalism", "brutalism", "gothic", "baroque", "rococo", "classicism", "art_nouveau", "art_deco", "pop_art", "op_art", "conceptual_art", "naive_art", "primitivism", "folk_art", "psychedelic_art", "visionary_art", "magic_realism", "mystical_realism"],
+        "genre_aesthetics": ["cyberpunk", "steampunk", "dieselpunk", "solarpunk", "biopunk", "retrofuturism", "futurism", "fantasy", "dark_fantasy", "mythology", "fairytale", "science_fiction", "space_opera", "post_apocalyptic", "cyberspace", "ethnofuturism", "gothic_fantasy", "noir", "anime", "manga", "webtoon", "comic_book", "graphic_novel", "low_fi", "retro_computer_graphics"],
+        "character_design": ["character_concept", "hero_portrait", "full_body", "waist_up", "face_closeup", "expression_sheet", "turnaround_sheet", "silhouette", "dynamic_pose", "static_pose", "facial_expression", "gaze_direction", "anatomy", "hands", "fingers", "face_identity", "hair_texture", "costume_design", "armor", "equipment", "accessories", "cybernetic_implants", "tattoos", "fabric_folds"],
+        "materials": ["skin", "natural_skin_texture", "leather", "suede", "fur", "silk", "velvet", "fabric", "wood", "stone", "clay", "ceramic", "porcelain", "paper", "canvas", "metal", "steel", "bronze", "gold", "silver", "copper", "chrome", "brass", "rust", "patina", "glass", "crystal", "mirror", "water", "ice", "snow", "fire", "smoke", "steam", "cloud", "gemstone", "crystal_formation"],
+        "atmosphere": ["fog", "haze", "mist", "smoke", "dust", "rain", "wet_asphalt", "lightning", "storm", "snowfall", "frost", "ocean_spray", "water_droplets", "embers", "sparks", "bioluminescence", "phosphorescence", "laser_beams", "hologram", "projection", "glitch", "scanlines", "light_prism", "light_dispersion", "archival_texture", "weathered_surface"],
+        "environments": ["mountain", "cliff", "canyon", "cave", "forest", "jungle", "taiga", "tundra", "desert", "dunes", "oasis", "ocean", "sea", "river", "lake", "waterfall", "swamp", "meadow", "garden", "flower_field", "city", "megacity", "street", "skyscraper", "architecture", "interior", "studio", "workshop", "laboratory", "library", "temple", "castle", "ruins", "factory", "train_station", "spaceport", "futuristic_city", "medieval_city", "alien_planet", "galaxy", "nebula", "planetary_surface"],
+        "subjects": ["person", "crowd", "animal", "bird", "mythical_creature", "dragon", "griffin", "robot", "android", "cyborg", "drone", "mechanism", "car", "motorcycle", "train", "ship", "aircraft", "spacecraft", "still_life", "food", "product", "building", "landscape", "map", "diorama", "miniature"],
+        "deliverables": ["concept_art", "character_sheet", "environment_concept", "prop_sheet", "storyboard", "poster", "cover_art", "book_illustration", "album_cover", "game_art", "splash_art", "loading_screen", "character_card", "icon", "logo", "emblem", "pattern", "seamless_texture", "texture_map", "ornament", "typographic_poster", "infographic", "diagram", "isometric_map", "3d_diorama", "architectural_visualization", "product_visual", "editorial_photo"],
+        "quality_controls": ["coherent_anatomy", "correct_hands", "five_fingers_when_visible", "consistent_face_identity", "natural_skin_texture", "plausible_materials", "clean_edges", "legible_geometry", "balanced_composition", "controlled_highlights", "natural_shadows", "artifact_detection", "aesthetic_scoring", "detail_preservation", "high_resolution", "no_unrequested_text", "no_watermark", "no_duplicate_subjects"],
+        "diffusion_terms": ["latent_diffusion", "latent_compression", "latent_noise", "noise_schedule", "denoising", "reverse_diffusion", "diffusion_sampler", "checkpoint", "quantized_model", "distilled_model", "cascaded_generation", "latent_decoder", "text_embedding", "multimodal_transformer", "visual_tokenizer", "text_encoder", "clip_embedding", "style_embedding", "prompt_weights", "negative_prompt", "super_resolution", "diffusion_upscaling", "face_restoration", "neural_retouching"]
+    }
+}
+
+export craft validate_visual_profile(profile) {
+    when len(profile["model"]) == 0 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-001: local model id is required"]
+    }
+    when len(profile["subject"]) == 0 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-002: visual subject is required"]
+    }
+    when profile["task"] != "text2img" and profile["task"] != "img2img" and profile["task"] != "inpaint" and profile["task"] != "outpaint" and profile["task"] != "controlnet" and profile["task"] != "upscale" {
+        yield ["ERR", "IMAGEFORGE-VISUAL-003: task must use a supported ImageForge operation"]
+    }
+    when profile["width"] < 64 or profile["width"] > 4096 or profile["height"] < 64 or profile["height"] > 4096 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-004: dimensions must be within 64..4096"]
+    }
+    when profile["width"] % 8 != 0 or profile["height"] % 8 != 0 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-005: dimensions must be divisible by 8"]
+    }
+    when profile["steps"] < 1 or profile["steps"] > 150 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-006: steps must be within 1..150"]
+    }
+    when profile["guidance_scale"] < 0 or profile["guidance_scale"] > 30 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-007: guidance scale must be within 0..30"]
+    }
+    when profile["seed"] < -1 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-008: seed must be -1 or non-negative"]
+    }
+    when profile["strength"] <= 0 or profile["strength"] > 1 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-015: strength must be greater than 0 and at most 1"]
+    }
+    when profile["controlnet_scale"] < 0 or profile["controlnet_scale"] > 2 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-016: ControlNet scale must be within 0..2"]
+    }
+    when profile["scheduler"] != "default" and profile["scheduler"] != "dpmpp" and profile["scheduler"] != "euler" and profile["scheduler"] != "ddim" and profile["scheduler"] != "unipc" {
+        yield ["ERR", "IMAGEFORGE-VISUAL-017: unsupported scheduler"]
+    }
+    when profile["num_images"] < 1 or profile["num_images"] > 8 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-009: batch size must be within 1..8"]
+    }
+    when (profile["task"] == "img2img" or profile["task"] == "inpaint" or profile["task"] == "outpaint" or profile["task"] == "upscale") and len(profile["image"]) == 0 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-010: selected task requires a local source image"]
+    }
+    when profile["task"] == "inpaint" and len(profile["mask"]) == 0 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-011: inpainting requires a mask"]
+    }
+    when profile["task"] == "controlnet" and len(profile["control_image"]) == 0 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-012: ControlNet requires a conditioning image"]
+    }
+    when profile["width"] * profile["height"] > 16000000 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-013: image exceeds 16 megapixels"]
+    }
+    when profile["width"] * profile["height"] * profile["num_images"] > 64000000 {
+        yield ["ERR", "IMAGEFORGE-VISUAL-014: aggregate batch exceeds 64 megapixels"]
+    }
+    yield ["OK", {"task": profile["task"], "model": profile["model"], "width": profile["width"], "height": profile["height"], "seed": profile["seed"]}]
+}
+
+export craft compose_visual_prompt(profile) {
+    make checked := validate_visual_profile(profile)
+    when checked[0] != "OK" {
+        yield checked
+    }
+    vary prompt := profile["subject"]
+    each field in ["action", "environment", "composition", "camera", "lighting", "color", "medium", "style", "materials", "atmosphere", "quality"] {
+        when len(profile[field]) > 0 {
+            change prompt := prompt ++ ", " ++ profile[field]
+        }
+    }
+    each tag in profile["tags"] {
+        when len(tag) > 0 {
+            change prompt := prompt ++ ", " ++ tag
+        }
+    }
+    when len(profile["identity_lock"]) > 0 {
+        change prompt := prompt ++ ". Preserve identity and canonical design: " ++ profile["identity_lock"]
+    }
+    vary negative := profile["negative_prompt"]
+    each tag in profile["negative_tags"] {
+        when len(tag) > 0 {
+            when len(negative) == 0 {
+                change negative := tag
+            }
+            else {
+                change negative := negative ++ ", " ++ tag
+            }
+        }
+    }
+    yield ["OK", {
+        "prompt": prompt,
+        "negative_prompt": negative,
+        "prompt_order": ["subject", "action", "environment", "composition", "camera", "lighting", "color", "medium", "style", "materials", "atmosphere", "quality", "tags", "identity_lock"],
+        "prompt_version": "imageforge.visual_prompt.v1"
+    }]
+}
+
+export craft compile_visual_request(profile) {
+    make prompt_result := compose_visual_prompt(profile)
+    when prompt_result[0] != "OK" {
+        yield prompt_result
+    }
+    yield ["REQUEST_READY", {
+        "model": profile["model"],
+        "task": profile["task"],
+        "prompt": prompt_result[1]["prompt"],
+        "negative_prompt": prompt_result[1]["negative_prompt"],
+        "width": profile["width"],
+        "height": profile["height"],
+        "steps": profile["steps"],
+        "guidance_scale": profile["guidance_scale"],
+        "seed": profile["seed"],
+        "image": profile["image"],
+        "mask": profile["mask"],
+        "control_image": profile["control_image"],
+        "strength": profile["strength"],
+        "scheduler": profile["scheduler"],
+        "lora": profile["lora"],
+        "controlnet_scale": profile["controlnet_scale"],
+        "num_images": profile["num_images"],
+        "creative_profile": {
+            "schema": "reaper.imageforge.visual_profile.v1",
+            "prompt_version": "imageforge.visual_prompt.v1",
+            "identity_lock": profile["identity_lock"],
+            "tags": profile["tags"],
+            "negative_tags": profile["negative_tags"],
+            "conditioning_mode": profile["conditioning_mode"]
+        },
+        "execution_status": "VALIDATED_NOT_SUBMITTED"
+    }]
+}
+
+export craft imageforge_visual_example() {
+    yield {
+        "model": "cinematic-xl",
+        "task": "text2img",
+        "subject": "A lone explorer standing on a black basalt ridge above a vast alien ocean",
+        "action": "coat moving in the wind, looking toward a distant ringed planet",
+        "environment": "alien coastline, distant cliffs, layered atmospheric haze",
+        "composition": "cinematic wide frame, low angle, strong foreground silhouette, rule of thirds",
+        "camera": "35mm anamorphic lens, deep environmental focus",
+        "lighting": "blue-hour rim light, soft volumetric rays, physically plausible shadows",
+        "color": "cool teal and slate palette with restrained amber highlights",
+        "medium": "high-end digital matte painting with subtle oil-paint texture",
+        "style": "grounded science-fiction concept art, premium cinematic production design",
+        "materials": "weathered basalt, woven fabric, brushed metal",
+        "atmosphere": "sea mist, windblown spray, distant storm",
+        "quality": "coherent anatomy, natural fabric folds, detailed environment, balanced highlights",
+        "tags": ["concept_art", "cinematic_frame", "high_resolution", "natural_material_response"],
+        "negative_prompt": "deformed anatomy, extra fingers, duplicate limbs, plastic skin, oversharpening, text, watermark, logo, low resolution",
+        "negative_tags": ["identity_drift", "broken_geometry", "unwanted_typography"],
+        "identity_lock": "",
+        "conditioning_mode": "text_only",
+        "width": 1536,
+        "height": 1024,
+        "steps": 38,
+        "guidance_scale": 6.5,
+        "seed": 481516,
+        "image": "",
+        "mask": "",
+        "control_image": "",
+        "strength": 0.65,
+        "scheduler": "dpmpp",
+        "lora": "",
+        "controlnet_scale": 1.0,
+        "num_images": 2
+    }
+}
