@@ -12,7 +12,9 @@ on:
   pull_request:
     paths:
       - "ecosystem/ventusample/audio_intelligence_v1.rpr"
+      - "ecosystem/ventusample/sovereign_beat_77_v1.rpr"
       - "tests/ventusample_audio_intelligence_v1.rpr"
+      - "tests/ventusample_sovereign_beat_77_v1.rpr"
       - ".github/workflows/ventusample-audio-intelligence.yml"
 
 permissions:
