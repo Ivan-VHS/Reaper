@@ -28,15 +28,7 @@ from reaper.errors import ReaperError
 from reaper.parser import parse
 from reaper.runtime import Interpreter
 from reaper.debugger import DebuggerStopped, RuntimeDebugger
-from reaper.plugins import PluginError
-
-_SOVEREIGN_UI_DIR = Path(__file__).resolve().parents[1] / "design-system" / "sovereign"
-if _SOVEREIGN_UI_DIR.is_dir():
-    sys.path.insert(0, str(_SOVEREIGN_UI_DIR))
-try:
-    from sovereign_tk import apply_sovereign_theme
-except ImportError:  # Keep the IDE runnable in minimal source packages.
-    apply_sovereign_theme = None, PluginManager
+from reaper.plugins import PluginError, PluginManager
 from reaper.products import list_products
 from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_entries, normalize_diagnostics
 from reaper.language_service import LanguageService
@@ -44,11 +36,8 @@ from reaper.codex66 import export_json as export_codex66_json
 from reaper.ui_motion import MotionController, MotionPreferences
 from reaper.sovereign_tk import apply_sovereign_ttk
 from reaper.ui_ux_builder import UIUXBuilderWindow
-from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, syntax_palette_for, toggle_theme
-from reaper.ui_materials import HardwareButton
-from reaper.studio_visual import studio_palette_for
-from reaper.studio_native import NativeStudioWorkbench
-from reaper.studio_adapters import StudioAdapter, StudioAdapterRegistry
+from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.studio_workspaces import STUDIO_WORKSPACES, get_workspace
 
 APP_TITLE = "Reaper Studio 2027 · RPR IDE"
 EDITOR_FONT_MIN = 10
@@ -168,354 +157,9 @@ class ReaperStudio(tk.Tk):
             (StudioAdapter("reaper.embedded-c", "Embedded C Workbench", "Targets", "MCU profiles, source inspection and explicit embedded build planning."), self.embedded_show_targets),
             (StudioAdapter("reaper.noo-tah", "NOO TAH / Node.js", "Runtime", "Node runtime diagnostics and explicit JavaScript check/run/debug actions."), self.noo_tah_doctor),
         )
-        for adapter, handler in entries:
-            register(adapter, handler)
-        register(StudioAdapter(
-            "reaper.lsp-stdio", "LSP stdio server", "Protocol",
-            "Separate reaper-lsp transport for external clients; the embedded IDE uses LanguageService.",
-            maturity="protocol",
-        ))
-        register(StudioAdapter(
-            "reaper.dap-stdio", "DAP stdio server", "Protocol",
-            "Separate reaper-dap transport; the embedded debugger uses RuntimeDebugger directly.",
-            maturity="protocol",
-        ))
-        register(StudioAdapter(
-            "reaper.native-c17-shell", "Native C17 Shell", "Platform",
-            "Partial alternative host. It does not replace the qualified desktop shell.",
-            maturity="partial",
-        ))
-
-    def _add_tool_page(self, notebook: ttk.Notebook, group: str, key: str, label: str) -> tk.Frame:
-        page = ttk.Frame(notebook, style="Studio.Pane.TFrame")
-        notebook.add(page, text=label)
-        self._tool_views[key] = (group, notebook, page)
-        return page
-
-    def _select_tool(self, key: str) -> None:
-        group, notebook, page = self._tool_views[key]
-        group_page = self._tool_groups[group]
-        self.main_views.select(group_page)
-        notebook.select(page)
-
-    def _build_main_views(self) -> None:
-        """Mount Workspace, Design and Tools as nested pages in the only application window."""
-        self.main_views = ttk.Notebook(self)
-        self.main_views.pack(fill="both", expand=True, padx=10, pady=(8, 7))
-        self._tool_views: dict[str, tuple[str, ttk.Notebook, tk.Misc]] = {}
-        self._tool_groups: dict[str, tk.Misc] = {}
-
-        for key, title in (("workspace", "Workspace"), ("design", "Design"), ("tools", "Tools")):
-            group_page = ttk.Frame(self.main_views, style="Studio.Pane.TFrame")
-            notebook = ttk.Notebook(group_page)
-            notebook.pack(fill="both", expand=True, padx=5, pady=5)
-            self.main_views.add(group_page, text=title)
-            self._tool_groups[key] = group_page
-            setattr(self, f"_{key}_views", notebook)
-
-        workspace_views = self._workspace_views
-        design_views = self._design_views
-        tools_views = self._tools_views
-        self.ide_page = self._add_tool_page(workspace_views, "workspace", "ide", "IDE")
-        self.rpr_page = self._add_tool_page(workspace_views, "workspace", "rpr", "RPR Files")
-        self.studio_page = self._add_tool_page(workspace_views, "workspace", "studio", "Studio Workbench")
-        self.portfolio_page = self._add_tool_page(workspace_views, "workspace", "portfolio", "Portfolio")
-        self.polyglot_page = self._add_tool_page(workspace_views, "workspace", "polyglot", "Polyglot")
-
-        self.uiux_page = self._add_tool_page(design_views, "design", "uiux", "UI/UX")
-        self.rgui_page = self._add_tool_page(design_views, "design", "rgui", "RGUI")
-        self.native_ui_page = self._add_tool_page(design_views, "design", "native_ui", "Native UI")
-        self.ast_ui_page = self._add_tool_page(design_views, "design", "ast_ui", "AST UI")
-        self.uiux_manifest_page = self._add_tool_page(design_views, "design", "uiux_manifest", "UI/UX Manifest")
-
-        self.adapters_page = self._add_tool_page(tools_views, "tools", "adapters", "Adapters")
-        self.plugins_page = self._add_tool_page(tools_views, "tools", "plugins", "Plugins")
-        self.motion_page = self._add_tool_page(tools_views, "tools", "motion", "Motion")
-        self.commands_page = self._add_tool_page(tools_views, "tools", "commands", "Commands")
-        self.codex_page = self._add_tool_page(tools_views, "tools", "codex", "VHS-66")
-        self.joystick_page = self._add_tool_page(tools_views, "tools", "joystick", "Joystick")
-        self.retro_page = self._add_tool_page(tools_views, "tools", "retro", "Retro")
-        self.imageforge_page = self._add_tool_page(tools_views, "tools", "imageforge", "ImageForge")
-
-        self._build_workspace(parent=self.ide_page)
-        from reaper.rpr_editor import RprFileEditorWindow
-        self._rpr_file_editor_window = RprFileEditorWindow(self.rpr_page, host=self)
-        self._rpr_file_editor_window.pack(fill="both", expand=True)
-        self._native_workbench = NativeStudioWorkbench(self, parent=self.studio_page)
-        self._build_adapter_page()
-        self._build_plugins_page()
-        self._build_motion_page()
-        self._build_command_palette_page()
-
-    def show_ide(self) -> None:
-        self._select_tool("ide")
-        self.editor.focus_set()
-
-    def show_native_workbench(self) -> None:
-        self._select_tool("studio")
-        self._native_workbench.refresh(log_event=False)
-
-    def show_studio_adapters(self) -> None:
-        self._select_tool("adapters")
-        self._refresh_adapter_list()
-        self._adapter_search.focus_set()
-
-    def open_rpr_editor(self) -> None:
-        """Select the embedded multi-document RPR editor page."""
-        path = self.current_file
-        if path is not None and path.suffix.lower() == ".rpr" and self._dirty:
-            if not self.save_file():
-                return
-        if path is not None and path.suffix.lower() == ".rpr":
-            try:
-                self._rpr_file_editor_window.open_path(path)
-            except (OSError, ValueError, tk.TclError) as error:
-                messagebox.showerror("RPR File Editor", str(error), parent=self)
-                return
-        self._select_tool("rpr")
-
-    def show_uiux_builder(self) -> None:
-        """Select the embedded Reaper UI/UX Builder page."""
-        if not hasattr(self, "_uiux_builder_window") or not self._uiux_builder_window.winfo_exists():
-            self._uiux_builder_window = UIUXBuilderWindow(self.uiux_page, host=self)
-            self._uiux_builder_window.pack(fill="both", expand=True)
-        self._select_tool("uiux")
-
-    def open_gui_builder(self, project_path: str | Path | None = None) -> None:
-        """Select the embedded RGUI Designer page."""
-        try:
-            current = getattr(self, "_gui_builder_window", None)
-            if current is None or not current.winfo_exists():
-                from reaper.gui_builder_studio import RguiDesignerWindow
-                current = RguiDesignerWindow(self.rgui_page, project_path, host=self)
-                current.pack(fill="both", expand=True)
-                self._gui_builder_window = current
-            elif project_path is not None:
-                current.open_project(project_path)
-            self._select_tool("rgui")
-        except (ImportError, tk.TclError, OSError, ValueError) as error:
-            messagebox.showerror("RGUI Studio", str(error), parent=self)
-
-    def show_native_ui_builder(self) -> None:
-        """Select the schema-backed Native UI Builder."""
-        try:
-            builder = getattr(self, "_native_ui_builder", None)
-            if builder is None or not builder.window.winfo_exists():
-                from reaper.studio_ui_builder import NativeUIBuilder
-                builder = NativeUIBuilder(self.native_ui_page, host=self)
-                self._native_ui_builder = builder
-            self._select_tool("native_ui")
-        except (ImportError, tk.TclError, OSError, ValueError) as error:
-            messagebox.showerror("Native UI Builder", str(error), parent=self)
-
-    def show_reaper_ui_builder(self) -> None:
-        """Select the AST-backed make ui builder, sharing the canonical editor buffer."""
-        try:
-            builder = getattr(self, "_reaper_ui_builder", None)
-            if builder is None or not builder.winfo_exists():
-                from reaper.ui_builder import ReaperUIBuilder
-                builder = ReaperUIBuilder(
-                    self.ast_ui_page,
-                    self._source,
-                    self._replace_source_from_builder,
-                    self._source_name,
-                    host=self,
-                )
-                builder.pack(fill="both", expand=True)
-                self._reaper_ui_builder = builder
-            self._select_tool("ast_ui")
-        except (ImportError, tk.TclError, OSError, ValueError) as error:
-            messagebox.showerror("AST UI Builder", str(error), parent=self)
-
-    def show_uiux_manifest_picker(self) -> None:
-        """Choose and mount a validated manifest in the embedded Design workspace."""
-        filename = filedialog.askopenfilename(
-            parent=self,
-            title="Open Reaper UI/UX manifest",
-            filetypes=(("UI/UX manifest", "*.json"), ("All files", "*.*")),
-        )
-        if not filename:
-            return
-        try:
-            from reaper.uiux import load_manifest
-            manifest = load_manifest(filename)
-        except (ImportError, OSError, ValueError, RuntimeError) as error:
-            messagebox.showerror("UI/UX Manifest", str(error), parent=self)
-            return
-        self.show_uiux_manifest(manifest)
-
-    def show_uiux_manifest(self, manifest: dict[str, Any], *, theme: str | None = None) -> None:
-        """Mount a validated manifest preview as a Design page in the single host."""
-        try:
-            from reaper.uiux import mount_tk
-            mounted = getattr(self, "_uiux_manifest_app", None)
-            if mounted is not None:
-                mounted.frame.destroy()
-            self._uiux_manifest_app = mount_tk(
-                self.uiux_manifest_page,
-                manifest,
-                theme=theme,
-                action_handler=self._dispatch_uiux_manifest_action,
-            )
-            self._select_tool("uiux_manifest")
-        except (ImportError, tk.TclError, OSError, ValueError, RuntimeError) as error:
-            messagebox.showerror("UI/UX Manifest", str(error), parent=self)
-
-    def _dispatch_uiux_manifest_action(self, action: str) -> None:
-        """Map manifest actions only to explicit Reaper Studio capabilities."""
-        actions = {
-            "open_ide": self.show_ide,
-            "open_rpr_editor": self.open_rpr_editor,
-            "open_uiux_builder": self.show_uiux_builder,
-            "open_gui_builder": self.open_gui_builder,
-            "open_workbench": self.show_native_workbench,
-            "open_adapters": self.show_studio_adapters,
-            "open_plugins": self.show_plugins,
-            "run_source": self.run_source,
-            "check_source": self.check_source,
-            "debug_source": self.debug_source,
-        }
-        callback = actions.get(action)
-        if callback is None:
-            self.status.set(f"UI/UX action is not registered: {action}")
-            return
-        callback()
-
-    def _replace_source_from_builder(self, source: str) -> None:
-        if not self._confirm_discard():
-            return
-        self.editor.delete("1.0", "end")
-        self.editor.insert("1.0", source)
-        self.editor.edit_modified(True)
-        self._on_modified()
-        self._sync_language_document()
-        self._schedule_highlight()
-        self.show_ide()
-
-    def show_plugins(self) -> None:
-        self._select_tool("plugins")
-
-    def show_motion_settings(self) -> None:
-        self._select_tool("motion")
-
-    def show_command_palette(self) -> None:
-        self._select_tool("commands")
-        self._command_search.focus_set()
-        self._command_search.selection_range(0, "end")
-
-    def show_vhs66(self) -> None:
-        try:
-            page = getattr(self, "_vhs66_page", None)
-            if page is None or not page.winfo_exists():
-                from reaper.codex66_ui import VHS66Window
-                commands = {
-                    "open_ide": self.show_ide,
-                    "open_rpr_editor": self.open_rpr_editor,
-                    "open_uiux_builder": self.show_uiux_builder,
-                    "open_gui_builder": self.open_gui_builder,
-                    "open_workbench": self.show_native_workbench,
-                    "open_adapters": self.show_studio_adapters,
-                    "open_plugins": self.show_plugins,
-                    "open_kaskad": self.open_kaskad_workspace,
-                    "run_source": self.run_source,
-                    "check_source": self.check_source,
-                    "debug_source": self.debug_source,
-                }
-                page = VHS66Window(self.codex_page, commands, host=self)
-                page.pack(fill="both", expand=True)
-                self._vhs66_page = page
-            self._select_tool("codex")
-        except (ImportError, tk.TclError, OSError, ValueError) as error:
-            messagebox.showerror("VHS-66", str(error), parent=self)
-
-    def show_portfolio_workspace(self) -> None:
-        try:
-            page = getattr(self, "_portfolio_workspace", None)
-            if page is None:
-                from reaper.studio_portfolio import PortfolioWorkspaceWindow
-                page = PortfolioWorkspaceWindow(self.portfolio_page, host=self)
-                self._portfolio_workspace = page
-            self._select_tool("portfolio")
-        except (ImportError, tk.TclError, OSError, ValueError) as error:
-            messagebox.showerror("Portfolio Workspace", str(error), parent=self)
-
-    def show_polyglot_studio(self, workspace: Path | str | None = None) -> None:
-        """Mount the repository-fleet IDE inside the same Reaper Studio window."""
-        try:
-            page = getattr(self, "_polyglot_page", None)
-            if page is None or not self._widget_exists(page.container):
-                from reaper.polyglot_studio import launch_gui
-                page = launch_gui(
-                    Path(workspace) if workspace is not None else None,
-                    parent=self.polyglot_page,
-                    host=self,
-                )
-                self._polyglot_page = page
-            elif workspace is not None:
-                page._set_workspace(Path(workspace))
-            self._select_tool("polyglot")
-        except (ImportError, tk.TclError, OSError, ValueError) as error:
-            messagebox.showerror("Polyglot Studio", str(error), parent=self)
-
-    def show_imageforge_studio(
-        self,
-        models_dir: str = "models/image",
-        output_dir: str = "output/image",
-        device: str = "auto",
-        low_vram: bool = False,
-    ) -> None:
-        """Mount local ImageForge generation controls inside Reaper Studio."""
-        try:
-            page = getattr(self, "_imageforge_studio", None)
-            if page is None or not self._widget_exists(page):
-                from reaper.imageforge.engine import ImageForge
-                from reaper.imageforge.studio import ImageForgeStudio
-                engine = ImageForge(models_dir, output_dir, device, low_vram)
-                page = ImageForgeStudio(self.imageforge_page, engine, host=self)
-                page.pack(fill="both", expand=True)
-                self._imageforge_studio = page
-            self._select_tool("imageforge")
-        except (ImportError, tk.TclError, OSError, ValueError, RuntimeError) as error:
-            messagebox.showerror("ImageForge Studio", str(error), parent=self)
-
-    def _insert_tool_source(self, source: str) -> None:
-        self.show_ide()
-        self.editor.insert("insert", source)
-        self.editor.edit_modified(True)
-        self._on_modified()
-        self._sync_language_document()
-        self._schedule_highlight()
-
-    def show_joystick_studio(self) -> None:
-        try:
-            page = getattr(self, "_joystick_studio", None)
-            if page is None or not self._widget_exists(page):
-                from reaper.input_modes_ui import JoystickStudio
-                page = JoystickStudio(self.joystick_page, self._insert_tool_source, on_close=self.show_ide)
-                page.pack(fill="both", expand=True)
-                self._joystick_studio = page
-            self._select_tool("joystick")
-        except (ImportError, tk.TclError, OSError, ValueError) as error:
-            messagebox.showerror("Joystick authoring mode", str(error), parent=self)
-
-    def show_retro_studio(self) -> None:
-        try:
-            page = getattr(self, "_retro_studio", None)
-            if page is None or not self._widget_exists(page):
-                from reaper.retro_studio import RetroStudioWindow
-                page = RetroStudioWindow(self.retro_page, on_close=self.show_ide)
-                page.pack(fill="both", expand=True)
-                self._retro_studio = page
-            self._select_tool("retro")
-        except (ImportError, tk.TclError, OSError, ValueError) as error:
-            messagebox.showerror("Reaper Retro", str(error), parent=self)
-
-    @staticmethod
-    def _widget_exists(widget: Any) -> bool:
-        try:
-            return bool(widget.winfo_exists())
-        except (AttributeError, tk.TclError):
-            return False
+        style.configure("PaneTitle.TLabel", font=(heading_font, 18))
+        style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
+        style.configure("StudioWorkspace.TNotebook.Tab", padding=(16, 9), font=("Segoe UI Semibold", 9))
 
     def _build_brand_strip(self) -> None:
         """Build the persistent Reaper Studio identity and global actions."""
@@ -960,6 +604,13 @@ class ReaperStudio(tk.Tk):
             ("Настройки движения", self.show_motion_settings),
             ("Переключить атмосферу", self.toggle_ui_theme),
         ]
+        commands.extend(
+            (
+                f"Открыть модуль: {workspace.title}",
+                lambda workspace_id=workspace.id: self.switch_workspace(workspace_id),
+            )
+            for workspace in STUDIO_WORKSPACES
+        )
         visible: list[tuple[str, Any]] = []
 
         def refresh(*_args: object) -> None:
@@ -1194,6 +845,25 @@ class ReaperStudio(tk.Tk):
         ttk.Button(bar, text="⌕", command=self.show_command_palette, style="Studio.Toolbar.TButton", width=3).pack(side="right", padx=3)
         ttk.Button(bar, text="Theme", command=self.toggle_ui_theme, style="Studio.Toolbar.TButton").pack(side="right", padx=3)
 
+    def _build_workspace(self) -> None:
+        """Build one persistent page per Studio module; pages share the same host window."""
+        self.workspace_notebook = ttk.Notebook(self, style="StudioWorkspace.TNotebook")
+        self.workspace_notebook.pack(fill="both", expand=True, padx=10, pady=(0, 8))
+        self.workspace_notebook.enable_traversal()
+        self._workspace_pages: dict[str, ttk.Frame] = {}
+        self._active_workspace_id = "ide"
+        for workspace in STUDIO_WORKSPACES:
+            page = ttk.Frame(self.workspace_notebook)
+            self.workspace_notebook.add(page, text=workspace.tab_label)
+            self._workspace_pages[workspace.id] = page
+        self.workspace_notebook.bind("<<NotebookTabChanged>>", self._on_workspace_tab_changed)
+
+        outer = ttk.Panedwindow(self._workspace_pages["ide"], orient="horizontal")
+        outer.pack(fill="both", expand=True)
+        project = ttk.Frame(outer, width=245)
+        main = ttk.Frame(outer)
+        outer.add(project, weight=1)
+        outer.add(main, weight=4)
 
     def _build_workspace(self, parent: tk.Misc | None = None) -> None:
         """Compose explorer, editor, debugger and terminal inside the IDE page."""
@@ -1345,6 +1015,175 @@ class ReaperStudio(tk.Tk):
         self.project_tree.focus_set()
 
 
+
+        self._build_engine_workspace(self._workspace_pages["engine"])
+        self._build_visual_workspace(self._workspace_pages["visual"])
+        self._build_runtime_workspace(self._workspace_pages["runtime"])
+        self._build_embedded_workspace(self._workspace_pages["embedded"])
+        self._build_products_workspace(self._workspace_pages["products"])
+        self._build_research_workspace(self._workspace_pages["research"])
+
+    def _build_module_catalog(self, page: ttk.Frame, workspace_id: str, cards: tuple) -> None:
+        """Render an honest module launchpad without fabricating unavailable services."""
+        workspace = get_workspace(workspace_id)
+        shell = ttk.Frame(page, padding=(14, 12))
+        shell.pack(fill="both", expand=True)
+        header = ttk.Frame(shell)
+        header.pack(fill="x", pady=(0, 10))
+        ttk.Label(header, text=workspace.title, style="PaneTitle.TLabel").pack(anchor="w")
+        ttk.Label(
+            header, text=workspace.description, style="Muted.TLabel",
+            wraplength=1120, justify="left",
+        ).pack(anchor="w", pady=(3, 0))
+
+        grid = ttk.Frame(shell)
+        grid.pack(fill="both", expand=True)
+        for column in range(2):
+            grid.columnconfigure(column, weight=1)
+        for index, card_data in enumerate(cards):
+            title, description, maturity, action_label, action = card_data
+            row, column = divmod(index, 2)
+            grid.rowconfigure(row, weight=1)
+            card = ttk.LabelFrame(grid, text=title, padding=(12, 10))
+            card.grid(row=row, column=column, sticky="nsew", padx=6, pady=6)
+            ttk.Label(
+                card, text=description, wraplength=455, justify="left",
+            ).pack(fill="x", expand=True, anchor="nw")
+            ttk.Label(
+                card, text=f"СОСТОЯНИЕ · {maturity}", style="Muted.TLabel",
+                wraplength=455, justify="left",
+            ).pack(fill="x", anchor="w", pady=(8, 6))
+            ttk.Button(
+                card, text=action_label, command=action, style="Toolbar.TButton",
+            ).pack(anchor="e")
+
+        ttk.Label(
+            shell, text="Модули переключаются без закрытия редактора и без потери открытого документа.",
+            style="Muted.TLabel",
+        ).pack(anchor="w", padx=6, pady=(5, 0))
+
+    def _build_engine_workspace(self, page: ttk.Frame) -> None:
+        self._build_module_catalog(page, "engine", (
+            ("Игровая логика", "Детерминированные игровые правила, fixed-step policy, collision/input contracts и replay logic.",
+             "Reaper source module", "Открыть логику", lambda: self._open_workspace_source("backend/game_engine_logic.rpr")),
+            ("2D Physics Solver", "Fixed-point OBB rigid-body solver: SAT contacts, angular impulses, friction и positional correction.",
+             "Reaper implementation", "Открыть solver", lambda: self._open_workspace_source("backend/game_physics_solver.rpr")),
+            ("GPU Renderer Path", "Проверка device/resource/frame/command descriptors. Реальное исполнение GPU-команд принадлежит доверенному native host.",
+             "Capability-gated host path", "Открыть GPU API", lambda: self._open_workspace_source("backend/game_gpu.rpr")),
+            ("Audio Device", "Контракты устройств и потоков. Реальные callbacks, clocking и PCM I/O принадлежат платформенному host.",
+             "Host adapter boundary", "Открыть Audio API", lambda: self._open_workspace_source("backend/game_audio_device.rpr")),
+            ("Focused Input", "Проверка событий клавиатуры/контроллера только для активной поверхности и с учётом focus generation.",
+             "Host input adapter boundary", "Открыть Input API", lambda: self._open_workspace_source("backend/game_input_service.rpr")),
+            ("Network & Replay", "Ограниченные сетевые сессии, sequence validation и replay policy через системный host.",
+             "Capability-gated network path", "Открыть Network API", lambda: self._open_workspace_source("backend/game_network_stack.rpr")),
+            ("Native Mechanisms Tests", "Проверочные сценарии для физики, GPU, аудио, input, network и durable snapshot contracts.",
+             "Executable Reaper fixture", "Открыть тесты", lambda: self._open_workspace_source("tests/game_native_mechanisms.rpr")),
+            ("Game Logic Tests", "Позитивные и негативные проверки игрового API, ограничений, геометрии и deterministic logic.",
+             "Executable Reaper fixture", "Открыть logic tests", lambda: self._open_workspace_source("tests/game_engine_logic.rpr")),
+            ("Engine Roadmap", "Каталог задач и критериев зрелости игрового направления; roadmap сам по себе не является runtime.",
+             "Policy / roadmap", "Открыть roadmap", lambda: self._open_workspace_source("backend/game_engine_roadmap_100.rpr")),
+            ("HYR Runtime", "Отдельная embeddable C17 2D runtime-библиотека. Открыть её архитектуру или просмотреть исходное дерево.",
+             "Separate engine runtime", "Открыть HYR README", lambda: self._open_workspace_source("hyr/README.md")),
+            ("HYR Source Tree", "Переключает дерево проекта на исходный каталог HYR; редактор и открытая вкладка сохраняются.",
+             "Project browser integration", "Открыть каталог HYR", lambda: self._open_workspace_folder("hyr")),
+        ))
+
+    def _build_visual_workspace(self, page: ttk.Frame) -> None:
+        self._build_module_catalog(page, "visual", (
+            ("RGUI Visual Builder", "Открывает существующий визуальный GUI designer и сохраняет его собственный жизненный цикл.",
+             "Available in Studio", "Запустить GUI Builder", self.open_gui_builder),
+            ("UI / UX Builder", "Визуальная сборка интерфейсов на существующем Reaper semantic model и host canvas.",
+             "Available in Studio", "Запустить UI / UX", self.show_uiux_builder),
+            ("Visual System", "Открыть единый visual contract Reaper Studio: панели, навигация, editor surfaces и состояния.",
+             "Design contract", "Открыть visual contract", lambda: self._open_workspace_source("docs/REAPER_STUDIO_VISUAL_SYSTEM_V1.md")),
+        ))
+
+    def _build_runtime_workspace(self, page: ttk.Frame) -> None:
+        self._build_module_catalog(page, "runtime", (
+            ("Reaper Runtime", "Проверка, запуск и инспекция AST выполняются существующим parser/typechecker/runtime.",
+             "Existing runtime", "Перейти к запуску", lambda: self._run_from_ide(self.run_source)),
+            ("Debugger", "Точки останова, step/continue, переменные и call stack через текущий cooperative debugger.",
+             "Existing debugger", "Начать отладку", lambda: self._run_from_ide(self.debug_source)),
+            ("Diagnostics", "Проверка синтаксиса и типов с выводом диагностик в общий output panel.",
+             "Existing language services", "Проверить исходник", lambda: self._run_from_ide(self.check_source)),
+            ("NOO TAH / Node.js", "Диагностика доступности Node.js/npm через существующий runtime adapter.",
+             "Optional local runtime", "Проверить Node.js", lambda: self._run_from_ide(self.noo_tah_doctor)),
+        ))
+
+    def _build_embedded_workspace(self, page: ttk.Frame) -> None:
+        self._build_module_catalog(page, "embedded", (
+            ("MCU Target Profiles", "Показывает поддерживаемые профили встроенных целей и доступные сведения о toolchain.",
+             "Target discovery", "Показать профили", lambda: self._run_from_ide(self.embedded_show_targets)),
+            ("C Source Inspection", "Запускает ограниченную инспекцию C-исходников текущего проекта.",
+             "Source inspection", "Инспектировать C", lambda: self._run_from_ide(self.embedded_inspect_project)),
+            ("Build Plan", "Формирует argv-style compile plan. Фактическая прошивка собирается только при наличии квалифицированного toolchain.",
+             "Build planning", "Сформировать план", lambda: self._run_from_ide(self.embedded_build)),
+        ))
+
+    def _build_products_workspace(self, page: ttk.Frame) -> None:
+        self._build_module_catalog(page, "products", (
+            ("Internal Products", "Открывает существующий каталог внутренних продуктов и их доменных назначений.",
+             "Product catalogue", "Открыть каталог", self.show_plugins),
+            ("Plugin Host API", "Открывает версионированный plugin host. Внешний Python-код требует явного trust decision и не является OS sandbox.",
+             "API / trust boundary", "Открыть Plugin API", lambda: self._open_workspace_source("reaper/plugins.py")),
+        ))
+
+    def _build_research_workspace(self, page: ttk.Frame) -> None:
+        self._build_module_catalog(page, "research", (
+            ("Kaskad Research Workbench", "Подключает выбранный локальный Kaskad repository через существующий Reaper frontend. Исходники не запускаются при открытии.",
+             "Local repository workflow", "Открыть Workbench", self.open_kaskad_workspace),
+        ))
+
+    def _run_from_ide(self, action) -> None:
+        self.switch_workspace("ide")
+        self.after_idle(action)
+
+    def _open_workspace_source(self, relative_path: str) -> None:
+        """Open a checked-in module in the canonical editor without discarding dirty work."""
+        path = (Path(__file__).resolve().parents[1] / relative_path).resolve()
+        if not path.is_file():
+            messagebox.showwarning(
+                "Reaper Studio", f"Файл модуля не найден: {relative_path}", parent=self,
+            )
+            return
+        if not self._confirm_discard():
+            return
+        self.switch_workspace("ide")
+        self._load_file(path)
+
+    def _open_workspace_folder(self, relative_path: str) -> None:
+        path = (Path(__file__).resolve().parents[1] / relative_path).resolve()
+        if not path.is_dir():
+            messagebox.showwarning(
+                "Reaper Studio", f"Каталог модуля не найден: {relative_path}", parent=self,
+            )
+            return
+        self.project_root = path
+        self._populate_project_tree()
+        self.switch_workspace("ide")
+        self.status.set(f"Проектный каталог: {path}")
+
+    def switch_workspace(self, workspace_id: str) -> bool:
+        """Select a persistent Studio page by its stable module ID."""
+        page = self._workspace_pages.get(workspace_id)
+        if page is None:
+            return False
+        self.workspace_notebook.select(page)
+        self._active_workspace_id = workspace_id
+        workspace = get_workspace(workspace_id)
+        if hasattr(self, "status"):
+            self.status.set(f"Рабочий модуль: {workspace.title}")
+        return True
+
+    def _on_workspace_tab_changed(self, _event: tk.Event | None = None) -> None:
+        selected = self.workspace_notebook.select()
+        for workspace_id, page in self._workspace_pages.items():
+            if str(page) == selected:
+                self._active_workspace_id = workspace_id
+                if hasattr(self, "status"):
+                    self.status.set(f"Рабочий модуль: {get_workspace(workspace_id).title}")
+                return
+
     def _build_statusbar(self) -> None:
         """Expose editor and language status in a quiet bottom strip."""
         self.status = tk.StringVar(value="Ready  ·  Reaper Studio")
@@ -1403,6 +1242,12 @@ class ReaperStudio(tk.Tk):
         }
         for sequence, callback in bindings.items():
             self.bind_all(sequence, lambda _event, fn=callback: (fn(), "break")[1])
+        for index, workspace in enumerate(STUDIO_WORKSPACES, start=1):
+            sequence = f"<Control-Alt-Key-{index}>"
+            self.bind_all(
+                sequence,
+                lambda _event, workspace_id=workspace.id: (self.switch_workspace(workspace_id), "break")[1],
+            )
 
     def apply_visual_theme(self) -> None:
         mode = self._theme_mode.get()
