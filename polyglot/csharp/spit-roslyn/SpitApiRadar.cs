@@ -299,7 +299,12 @@ public static class SpitApiRadar
                     diagnostics.Add(new SpitApiDiagnostic("SPIT-API-E0005", "Entry could not be inspected: " + error.Message, Relative(root, entry), 0));
                     continue;
                 }
-                if ((attributes & FileAttributes.ReparsePoint) != 0) continue;
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    diagnostics.Add(new SpitApiDiagnostic("SPIT-API-W0002",
+                        "Symbolic-link source or directory entry was skipped.", Relative(root, entry), 0));
+                    continue;
+                }
                 if ((attributes & FileAttributes.Directory) != 0)
                 {
                     if (!IgnoredDirectories.Contains(Path.GetFileName(entry))) pending.Push(entry);
@@ -363,7 +368,8 @@ public static class SpitApiRadar
                             .WithModifiers(SyntaxFactory.TokenList(method.Modifiers.Where(token =>
                                 !token.IsKind(SyntaxKind.AsyncKeyword) && !token.IsKind(SyntaxKind.PartialKeyword))))
                             .WithoutTrivia().NormalizeWhitespace().ToFullString();
-                        var abstractContract = isInterface || method.Modifiers.Any(token => token.IsKind(SyntaxKind.AbstractKeyword));
+                        var abstractContract = method.Modifiers.Any(token => token.IsKind(SyntaxKind.AbstractKeyword)) ||
+                    isInterface && method.Body is null && method.ExpressionBody is null;
                         Add(members, diagnostics, ref complete, MakeMember(id, "method", signature, sourcePath, method.GetLocation(), abstractContract));
                         break;
                     }
@@ -386,7 +392,8 @@ public static class SpitApiRadar
                             .WithoutTrivia().NormalizeWhitespace().ToFullString();
                         Add(members, diagnostics, ref complete, MakeMember(
                             "P:" + qualified + "." + property.Identifier.ValueText, "property", signature,
-                            sourcePath, property.GetLocation(), isInterface));
+                            sourcePath, property.GetLocation(), isInterface && accessors is not null &&
+                                accessors.Accessors.All(accessor => accessor.Body is null && accessor.ExpressionBody is null)));
                         break;
                     }
                     case IndexerDeclarationSyntax indexer when Visible(indexer.Modifiers, isInterface):
@@ -428,7 +435,8 @@ public static class SpitApiRadar
                             .WithoutTrivia().NormalizeWhitespace().ToFullString();
                         Add(members, diagnostics, ref complete, MakeMember(
                             "E:" + qualified + "." + eventDeclaration.Identifier.ValueText, "event", signature,
-                            sourcePath, eventDeclaration.GetLocation(), isInterface));
+                            sourcePath, eventDeclaration.GetLocation(), isInterface &&
+                                eventDeclaration.AccessorList.Accessors.All(accessor => accessor.Body is null && accessor.ExpressionBody is null)));
                         break;
                     }
                 }
