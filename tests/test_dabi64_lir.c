@@ -55,6 +55,9 @@ static const char *complete_program =
     "craft add(left, right) {\n"
     "    yield left + right\n"
     "}\n"
+    "craft nonzero(value) {\n"
+    "    yield value\n"
+    "}\n"
     "make values := range(1, 6)\n"
     "make mapped := values :: map(double)\n"
     "make kept := mapped :: keep(bigger_than_two)\n"
@@ -68,6 +71,9 @@ static const char *complete_program =
     "emit size(push(kept, 12))\n"
     "emit size(concat(kept, [12]))\n"
     "emit size(extend(kept, [12]))\n"
+    "make truthy := values :: keep(nonzero)\n"
+    "emit size(truthy)\n"
+    "emit text([true, nothing, \"x\"])\n"
     "make labels := [\"red\", \"blue\"]\n"
     "each label in labels {\n"
     "    emit label\n"
@@ -151,7 +157,7 @@ static void assert_runtime_empty(ReaperDabiRuntime *runtime) {
 
 static void test_functions_pipelines_strings_and_control_flow(void) {
     static const char expected[] =
-        "28\ntrue\n[4, 6, 8, 10]\n4\n28\n0\n5\n5\n5\nred\nblue\n3\né\ntext=3\nOK\n";
+        "28\ntrue\n[4, 6, 8, 10]\n4\n28\n0\n5\n5\n5\n5\n[true, nothing, x]\nred\nblue\n3\né\ntext=3\nOK\n";
     CompiledProgram compiled;
     TestOutput output = {{0}, 0U, 3U, 0};
     ReaperDabiRuntime runtime = make_runtime(&output);
