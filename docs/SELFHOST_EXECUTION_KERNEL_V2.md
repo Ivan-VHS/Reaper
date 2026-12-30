@@ -63,11 +63,18 @@ Function bodies live in the same verified block table as the module entry. The f
 
 ## Runtime and resource contracts
 
-The Reaper-authored VM creates isolated value and memory-slot tables per call frame. Calls share the instruction budget and output sequence; recursive depth is bounded at 64 frames. Array reads check the index and return a structured bounds error. The v2 VM result envelope is:
+The Reaper-authored VM creates isolated value and memory-slot tables per call frame. Calls share the instruction budget and output sequence. The versioned `reaper.runtime-limits.v1` record makes all four execution budgets explicit:
 
-`["reaper.vm-result.v2", outputs, main_result, instruction_count]`.
+`["reaper.runtime-limits.v1", max_steps, max_outputs, max_call_depth, max_collection_items]`.
 
-Runtime arithmetic retains checked signed-i64 overflow and division-by-zero behavior from v1.
+- `max_steps` must be a positive integer.
+- `max_outputs` must be a non-negative integer.
+- `max_call_depth` must be between 1 and 64 frames. The main function occupies one frame.
+- `max_collection_items` must be between 0 and 4096, matching the current verified fixed-array IR ceiling.
+
+`kernel_run_with_limits` and `vm_execute_with_limits` accept the versioned record. The original `kernel_run`, `vm_execute` and `vm_run_function` entry points remain available and preserve the v2 result envelope; their compatibility policy uses a 64-frame call ceiling and 4096 items. Invalid limits fail before IR execution. The VM reports separate step, output, depth and collection-limit errors. Array reads continue to check bounds.
+
+The runtime core also aligns integer admission and truthiness with the reference runtime for the currently supported scalar/array values: booleans are not i64 values, and false, zero, nothing, empty text and empty arrays are falsy. Runtime arithmetic retains checked signed-i64 overflow and division-by-zero behavior from v1.
 
 ## Native backend
 
