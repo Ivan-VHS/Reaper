@@ -16,7 +16,7 @@
     "ownership": [
       "Define typed stream, packet, clock and capability contracts",
       "Verify media graphs and target constraints",
-      "Expose adapters to DIND, Noi and Duck through versioned APIs"
+      "Expose adapters to DIND, Noi and DAK through versioned APIs"
     ],
     "consumes": [
       "Media artifacts and adapter manifests from domain owners"
@@ -47,7 +47,7 @@
       "Windows": "compiler and Studio",
       "Linux": "compiler and toolchain",
       "macOS": "portable compiler; Studio verification required",
-      "Duck": "DABI64 target contract"
+      "DAK": "DABI64 target contract"
     }
   },
   "subsystems": [
@@ -126,7 +126,7 @@
   ],
   "integrations": [
     "VentuSample owns audio DSP and production.",
-    "Duck owns native OS services, drivers and device policy.",
+    "DAK owns native OS services, drivers and device policy.",
     "DIND owns production planning; Reaper owns language/runtime semantics.",
     "SAM owns merge policy; Reaper may author and validate policy."
   ],
