@@ -3,7 +3,7 @@
   "schema_version": "1.0.0",
   "application_id": "ivan-vhs.reaper-studio",
   "project": "Ivan-VHS/Reaper",
-  "display_name": "Reaper Studio",
+  "display_name": "Clo Reaper Studio",
   "description": "Local IDE for the Reaper programming language, including source editing, checking and debugging tools.",
   "launch": {
     "kind": "local_process",
