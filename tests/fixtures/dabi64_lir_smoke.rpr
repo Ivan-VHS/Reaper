@@ -10,6 +10,10 @@ craft add(left, right) {
     yield left + right
 }
 
+craft nonzero(value) {
+    yield value
+}
+
 make values := range(1, 6)
 make mapped := values :: map(double)
 make kept := mapped :: keep(bigger_than_two)
@@ -23,6 +27,9 @@ emit size(rest([]))
 emit size(push(kept, 12))
 emit size(concat(kept, [12]))
 emit size(extend(kept, [12]))
+make truthy := values :: keep(nonzero)
+emit size(truthy)
+emit text([true, nothing, "x"])
 
 make labels := ["red", "blue"]
 each label in labels {
