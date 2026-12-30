@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-native-aot-to-executable-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "reaper",
+    "c",
+    "python"
+  ],
+  "rationale": "Reaper owns source semantics and IR; C17 provides the bounded target encoder, ELF object writer/linker implementation and execution harness for an explicitly qualified Linux x86-64 native AOT vertical slice."
+}
