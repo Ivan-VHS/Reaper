@@ -7,23 +7,24 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>spit</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <PackageId>Reaper.SPIT.Tool</PackageId>
     <Title>.SPIT command-line tool</Title>
     <Authors>Ivan-VHS</Authors>
-    <Description>Cross-platform .NET global tool for Project Compass, Impact Radar and safe evolution planning.</Description>
-    <PackageTags>reaper;dotnet;dotnet-tool;csharp;architecture;dependency-analysis</PackageTags>
+    <Description>Cross-platform .NET global tool for Project Compass, Impact Radar, API compatibility and safe evolution planning.</Description>
+    <PackageTags>reaper;dotnet;dotnet-tool;csharp;architecture;dependency-analysis;api-compatibility</PackageTags>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/Ivan-VHS/Reaper/tree/main/polyglot/csharp</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Ivan-VHS/Reaper</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>Initial public packaging of the spit command-line client.</PackageReleaseNotes>
+    <PackageReleaseNotes>Global command now includes source-level Roslyn API compatibility checks.</PackageReleaseNotes>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>spit</ToolCommandName>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../spit/Reaper.SPIT.csproj" />
+    <ProjectReference Include="../spit-roslyn/Reaper.SPIT.Roslyn.csproj" />
     <None Include="../../docs/SPIT_NUGET_README.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
 </Project>
