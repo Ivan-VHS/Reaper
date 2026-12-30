@@ -1,0 +1,1251 @@
+{
+  "schema": "ivan-vhs.fundamental-atoms.v1",
+  "version": "1.0.0",
+  "title": "Fundamental Atoms 136",
+  "atom_count": 136,
+  "semantics": "An atom is the smallest independently typed and versioned engineering concept in this catalog. The term does not claim that every listed concept is physically indivisible.",
+  "physical_hardware_access": false,
+  "domains": [
+    {
+      "id": "hardware_fabric",
+      "name": "Hardware Fabric",
+      "range": "001-060"
+    },
+    {
+      "id": "binary_semantics",
+      "name": "Binary Semantics",
+      "range": "061-100"
+    },
+    {
+      "id": "compiler_runtime",
+      "name": "Compiler & Runtime Atoms",
+      "range": "101-136"
+    }
+  ],
+  "atoms": [
+    {
+      "id": "transistor",
+      "ordinal": 1,
+      "domain": "hardware_fabric",
+      "name": "Transistor",
+      "label_ru": "Транзистор",
+      "definition_ru": "Физический переключатель, основа всей логики.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "logic_gate",
+      "ordinal": 2,
+      "domain": "hardware_fabric",
+      "name": "Logic gate (NAND/NOR)",
+      "label_ru": "Логический вентиль",
+      "definition_ru": "Минимальная булева функция.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "clock_tick",
+      "ordinal": 3,
+      "domain": "hardware_fabric",
+      "name": "Clock tick",
+      "label_ru": "Тактовый сигнал",
+      "definition_ru": "Квант времени процессора.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "signal_edge",
+      "ordinal": 4,
+      "domain": "hardware_fabric",
+      "name": "Signal edge",
+      "label_ru": "Фронт сигнала",
+      "definition_ru": "Момент переключения состояния.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "propagation_delay",
+      "ordinal": 5,
+      "domain": "hardware_fabric",
+      "name": "Propagation delay",
+      "label_ru": "Задержка распространения",
+      "definition_ru": "Время прохождения сигнала через вентиль.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "setup_hold_time",
+      "ordinal": 6,
+      "domain": "hardware_fabric",
+      "name": "Setup/Hold time",
+      "label_ru": "Setup/Hold Time",
+      "definition_ru": "Временные окна стабильности данных перед и после такта.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "metastability",
+      "ordinal": 7,
+      "domain": "hardware_fabric",
+      "name": "Metastability",
+      "label_ru": "Метастабильность",
+      "definition_ru": "Состояние неопределённости при нарушении таймингов.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "voltage_level",
+      "ordinal": 8,
+      "domain": "hardware_fabric",
+      "name": "Voltage level (VCC/GND/VTT)",
+      "label_ru": "Уровень напряжения",
+      "definition_ru": "Физическое представление логики.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "leakage_current",
+      "ordinal": 9,
+      "domain": "hardware_fabric",
+      "name": "Leakage current",
+      "label_ru": "Ток утечки",
+      "definition_ru": "Цена простоя транзистора.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "gate_capacitance",
+      "ordinal": 10,
+      "domain": "hardware_fabric",
+      "name": "Gate capacitance",
+      "label_ru": "Ёмкость затвора",
+      "definition_ru": "Инерция переключения.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "pcb_trace",
+      "ordinal": 11,
+      "domain": "hardware_fabric",
+      "name": "PCB trace",
+      "label_ru": "Дорожка",
+      "definition_ru": "Медный проводник на печатной плате.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "via",
+      "ordinal": 12,
+      "domain": "hardware_fabric",
+      "name": "Via",
+      "label_ru": "Виа",
+      "definition_ru": "Вертикальное соединение слоёв платы.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "pin",
+      "ordinal": 13,
+      "domain": "hardware_fabric",
+      "name": "Pin",
+      "label_ru": "Пин",
+      "definition_ru": "Точка физического контакта чипа и мира.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "bus",
+      "ordinal": 14,
+      "domain": "hardware_fabric",
+      "name": "Bus",
+      "label_ru": "Шина",
+      "definition_ru": "Набор линий для передачи данных или адреса.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "bus_arbitration",
+      "ordinal": 15,
+      "domain": "hardware_fabric",
+      "name": "Bus arbitration",
+      "label_ru": "Арбитраж шины",
+      "definition_ru": "Право на владение каналом.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "die",
+      "ordinal": 16,
+      "domain": "hardware_fabric",
+      "name": "Die",
+      "label_ru": "Кристалл (Die)",
+      "definition_ru": "Кристалл кремния до упаковки.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "interposer",
+      "ordinal": 17,
+      "domain": "hardware_fabric",
+      "name": "Interposer",
+      "label_ru": "Интерпозер",
+      "definition_ru": "Подложка для соединения чиплетов.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "through_silicon_via",
+      "ordinal": 18,
+      "domain": "hardware_fabric",
+      "name": "Through-silicon via (TSV)",
+      "label_ru": "TSV",
+      "definition_ru": "Сквозное отверстие в кристалле.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "flip_flop",
+      "ordinal": 19,
+      "domain": "hardware_fabric",
+      "name": "Flip-flop",
+      "label_ru": "Flip-Flop",
+      "definition_ru": "Триггер, ячейка памяти одного бита.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "latch",
+      "ordinal": 20,
+      "domain": "hardware_fabric",
+      "name": "Latch",
+      "label_ru": "Latch",
+      "definition_ru": "Прозрачная защёлка с чувствительностью к уровню.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "sram_cell",
+      "ordinal": 21,
+      "domain": "hardware_fabric",
+      "name": "SRAM cell (6T)",
+      "label_ru": "SRAM Cell",
+      "definition_ru": "Статическая ячейка памяти кеша.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "dram_capacitor",
+      "ordinal": 22,
+      "domain": "hardware_fabric",
+      "name": "DRAM capacitor (1T1C)",
+      "label_ru": "DRAM Capacitor",
+      "definition_ru": "Конденсатор динамической памяти.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "row_column_address",
+      "ordinal": 23,
+      "domain": "hardware_fabric",
+      "name": "Row/column address",
+      "label_ru": "Адрес строки и столбца",
+      "definition_ru": "Координаты в матрице памяти.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "refresh_cycle",
+      "ordinal": 24,
+      "domain": "hardware_fabric",
+      "name": "Refresh cycle",
+      "label_ru": "Refresh Cycle",
+      "definition_ru": "Регенерация заряда DRAM.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "bank_group",
+      "ordinal": 25,
+      "domain": "hardware_fabric",
+      "name": "Bank group",
+      "label_ru": "Bank Group",
+      "definition_ru": "Независимая группа банков памяти.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "memory_channel",
+      "ordinal": 26,
+      "domain": "hardware_fabric",
+      "name": "Memory channel",
+      "label_ru": "Channel",
+      "definition_ru": "Физический интерфейс контроллера памяти.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "memory_rank",
+      "ordinal": 27,
+      "domain": "hardware_fabric",
+      "name": "Memory rank",
+      "label_ru": "Rank",
+      "definition_ru": "Набор чипов памяти, работающих синхронно.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "ecc_bit",
+      "ordinal": 28,
+      "domain": "hardware_fabric",
+      "name": "ECC bit",
+      "label_ru": "ECC Bit",
+      "definition_ru": "Бит коррекции ошибок.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "parity_bit",
+      "ordinal": 29,
+      "domain": "hardware_fabric",
+      "name": "Parity bit",
+      "label_ru": "Parity Bit",
+      "definition_ru": "Бит чётности.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "cache_line",
+      "ordinal": 30,
+      "domain": "hardware_fabric",
+      "name": "Cache line (64B)",
+      "label_ru": "Cache Line",
+      "definition_ru": "Атомарная единица пересылки в кеше.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "cache_tag_set_way",
+      "ordinal": 31,
+      "domain": "hardware_fabric",
+      "name": "Cache tag/set/way",
+      "label_ru": "Tag/Sets/Ways",
+      "definition_ru": "Параметры ассоциативности кеша.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "mesi_state",
+      "ordinal": 32,
+      "domain": "hardware_fabric",
+      "name": "MESI state",
+      "label_ru": "MESI State",
+      "definition_ru": "Состояние строки кеша: Modified, Exclusive, Shared или Invalid.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "store_buffer_entry",
+      "ordinal": 33,
+      "domain": "hardware_fabric",
+      "name": "Store-buffer entry",
+      "label_ru": "Store Buffer Entry",
+      "definition_ru": "Запись в буфере записи CPU.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "load_queue_entry",
+      "ordinal": 34,
+      "domain": "hardware_fabric",
+      "name": "Load-queue entry",
+      "label_ru": "Load Queue Entry",
+      "definition_ru": "Запись в очереди чтений.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "reorder_buffer_entry",
+      "ordinal": 35,
+      "domain": "hardware_fabric",
+      "name": "Reorder-buffer entry",
+      "label_ru": "ROB Entry",
+      "definition_ru": "Слот буфера внеочередного исполнения.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "reservation_station",
+      "ordinal": 36,
+      "domain": "hardware_fabric",
+      "name": "Reservation station",
+      "label_ru": "Reservation Station",
+      "definition_ru": "Буфер ожидания операндов.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "branch_predictor_entry",
+      "ordinal": 37,
+      "domain": "hardware_fabric",
+      "name": "Branch-predictor entry",
+      "label_ru": "Branch Predictor Entry",
+      "definition_ru": "Запись предсказателя переходов BHT, BTB или RAS.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "tlb_entry",
+      "ordinal": 38,
+      "domain": "hardware_fabric",
+      "name": "TLB entry",
+      "label_ru": "TLB Entry",
+      "definition_ru": "Трансляция виртуальной страницы в физическую.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "page_table_entry",
+      "ordinal": 39,
+      "domain": "hardware_fabric",
+      "name": "Page-table entry (PTE)",
+      "label_ru": "Page Table Entry",
+      "definition_ru": "Дескриптор страницы памяти.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "model_specific_register",
+      "ordinal": 40,
+      "domain": "hardware_fabric",
+      "name": "Model-specific register (MSR)",
+      "label_ru": "MSR",
+      "definition_ru": "Регистр конфигурации ядра.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "control_status_register",
+      "ordinal": 41,
+      "domain": "hardware_fabric",
+      "name": "Control/status register (CSR)",
+      "label_ru": "CSR",
+      "definition_ru": "Регистр управления ISA.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "general_purpose_register",
+      "ordinal": 42,
+      "domain": "hardware_fabric",
+      "name": "General-purpose register (GPR)",
+      "label_ru": "GPR",
+      "definition_ru": "Регистр общего назначения.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "vector_register",
+      "ordinal": 43,
+      "domain": "hardware_fabric",
+      "name": "Vector register (YMM/ZMM)",
+      "label_ru": "Vector Register",
+      "definition_ru": "SIMD-регистр.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "flag_condition_code",
+      "ordinal": 44,
+      "domain": "hardware_fabric",
+      "name": "Flag/condition code",
+      "label_ru": "Flag/Condition Code",
+      "definition_ru": "Бит статуса ALU.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "micro_operation",
+      "ordinal": 45,
+      "domain": "hardware_fabric",
+      "name": "Micro-operation (µop)",
+      "label_ru": "Micro-op",
+      "definition_ru": "Внутренняя инструкция процессора.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "efuse",
+      "ordinal": 46,
+      "domain": "hardware_fabric",
+      "name": "eFuse",
+      "label_ru": "Fuse",
+      "definition_ru": "Программируемый перманентный бит.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "jtag_test_access_port",
+      "ordinal": 47,
+      "domain": "hardware_fabric",
+      "name": "JTAG test access port",
+      "label_ru": "JTAG TAP",
+      "definition_ru": "Тестовый порт доступа к ядру.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "scan_chain",
+      "ordinal": 48,
+      "domain": "hardware_fabric",
+      "name": "Scan chain",
+      "label_ru": "Scan Chain",
+      "definition_ru": "Цепочка сканирования для отладки.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "power_gate",
+      "ordinal": 49,
+      "domain": "hardware_fabric",
+      "name": "Power gate",
+      "label_ru": "Power Gate",
+      "definition_ru": "Выключатель питания домена.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "clock_gate",
+      "ordinal": 50,
+      "domain": "hardware_fabric",
+      "name": "Clock gate",
+      "label_ru": "Clock Gate",
+      "definition_ru": "Блокировщик тактового сигнала.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "pll_phase",
+      "ordinal": 51,
+      "domain": "hardware_fabric",
+      "name": "PLL phase",
+      "label_ru": "PLL Phase",
+      "definition_ru": "Фаза умножителя частоты.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "serdes_lane",
+      "ordinal": 52,
+      "domain": "hardware_fabric",
+      "name": "SerDes lane",
+      "label_ru": "SerDes Lane",
+      "definition_ru": "Линия высокоскоростной передачи.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "link_symbol",
+      "ordinal": 53,
+      "domain": "hardware_fabric",
+      "name": "Link symbol (PCIe/USB)",
+      "label_ru": "Symbol",
+      "definition_ru": "Кодированный блок на линии.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "scrambler_seed",
+      "ordinal": 54,
+      "domain": "hardware_fabric",
+      "name": "Scrambler seed",
+      "label_ru": "Scrambler Seed",
+      "definition_ru": "Начальное значение рандомизации потока.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "training_pattern",
+      "ordinal": 55,
+      "domain": "hardware_fabric",
+      "name": "Training pattern",
+      "label_ru": "Training Pattern",
+      "definition_ru": "Последовательность калибровки канала.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "eye_diagram_point",
+      "ordinal": 56,
+      "domain": "hardware_fabric",
+      "name": "Eye-diagram point",
+      "label_ru": "Eye Diagram Point",
+      "definition_ru": "Точка оценки качества сигнала.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "impedance_match",
+      "ordinal": 57,
+      "domain": "hardware_fabric",
+      "name": "Impedance match",
+      "label_ru": "Impedance Match",
+      "definition_ru": "Согласование сопротивления линии.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "crosstalk_victim",
+      "ordinal": 58,
+      "domain": "hardware_fabric",
+      "name": "Crosstalk victim",
+      "label_ru": "Crosstalk Victim",
+      "definition_ru": "Сигнальная линия, на которую действует паразитная наводка.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "ground_bounce",
+      "ordinal": 59,
+      "domain": "hardware_fabric",
+      "name": "Ground bounce",
+      "label_ru": "Ground Bounce",
+      "definition_ru": "Всплеск потенциала земли при переключении.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "thermal_throttle_step",
+      "ordinal": 60,
+      "domain": "hardware_fabric",
+      "name": "Thermal throttle step",
+      "label_ru": "Thermal Throttle Step",
+      "definition_ru": "Ступень снижения частоты.",
+      "execution_class": "hardware_model"
+    },
+    {
+      "id": "sign_bit",
+      "ordinal": 61,
+      "domain": "binary_semantics",
+      "name": "Sign bit",
+      "label_ru": "Sign Bit",
+      "definition_ru": "Бит знака числа.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "exponent_field",
+      "ordinal": 62,
+      "domain": "binary_semantics",
+      "name": "Exponent field",
+      "label_ru": "Exponent Field",
+      "definition_ru": "Поле порядка IEEE 754.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "mantissa_significand",
+      "ordinal": 63,
+      "domain": "binary_semantics",
+      "name": "Mantissa/significand",
+      "label_ru": "Mantissa/Significand",
+      "definition_ru": "Поле мантиссы или значащей части.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "nan_payload",
+      "ordinal": 64,
+      "domain": "binary_semantics",
+      "name": "NaN payload",
+      "label_ru": "NaN Payload",
+      "definition_ru": "Полезная нагрузка значения «не-число».",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "denormal_subnormal",
+      "ordinal": 65,
+      "domain": "binary_semantics",
+      "name": "Denormal/subnormal",
+      "label_ru": "Denormal/Subnormal",
+      "definition_ru": "Денормализованное число.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "infinity_representation",
+      "ordinal": 66,
+      "domain": "binary_semantics",
+      "name": "Infinity representation",
+      "label_ru": "Infinity Representation",
+      "definition_ru": "Код представления бесконечности.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "twos_complement",
+      "ordinal": 67,
+      "domain": "binary_semantics",
+      "name": "Two's complement",
+      "label_ru": "Two’s Complement",
+      "definition_ru": "Дополнительный код целого числа.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "saturation_flag",
+      "ordinal": 68,
+      "domain": "binary_semantics",
+      "name": "Saturation flag",
+      "label_ru": "Saturation Flag",
+      "definition_ru": "Флаг насыщения арифметики.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "carry_borrow_propagate",
+      "ordinal": 69,
+      "domain": "binary_semantics",
+      "name": "Carry/borrow propagate",
+      "label_ru": "Carry/Borrow Propagate",
+      "definition_ru": "Распространение переноса или займа.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "alignment_padding",
+      "ordinal": 70,
+      "domain": "binary_semantics",
+      "name": "Alignment padding",
+      "label_ru": "Alignment Padding",
+      "definition_ru": "Выравнивающий байт или область заполнения.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "endianness_marker",
+      "ordinal": 71,
+      "domain": "binary_semantics",
+      "name": "Endianness marker",
+      "label_ru": "Endianness Marker",
+      "definition_ru": "Порядок байтов: little-endian или big-endian.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "bitfield_mask",
+      "ordinal": 72,
+      "domain": "binary_semantics",
+      "name": "Bitfield mask",
+      "label_ru": "Bitfield Mask",
+      "definition_ru": "Маска выделения поля.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "shift_amount",
+      "ordinal": 73,
+      "domain": "binary_semantics",
+      "name": "Shift amount",
+      "label_ru": "Shift Amount",
+      "definition_ru": "Величина сдвига.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "rotate_wrap",
+      "ordinal": 74,
+      "domain": "binary_semantics",
+      "name": "Rotate wrap",
+      "label_ru": "Rotate Wrap",
+      "definition_ru": "Циклический перенос бита.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "population_count",
+      "ordinal": 75,
+      "domain": "binary_semantics",
+      "name": "Population count (popcnt)",
+      "label_ru": "Population Count",
+      "definition_ru": "Количество установленных единичных битов.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "leading_zero_count",
+      "ordinal": 76,
+      "domain": "binary_semantics",
+      "name": "Leading-zero count (clz)",
+      "label_ru": "Leading Zero Count",
+      "definition_ru": "Количество старших нулей.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "trailing_zero_count",
+      "ordinal": 77,
+      "domain": "binary_semantics",
+      "name": "Trailing-zero count (ctz)",
+      "label_ru": "Trailing Zero Count",
+      "definition_ru": "Количество младших нулей.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "bit_scan_forward_reverse",
+      "ordinal": 78,
+      "domain": "binary_semantics",
+      "name": "Bit scan forward/reverse",
+      "label_ru": "Bit Scan Forward/Reverse",
+      "definition_ru": "Поиск первого установленного бита от младшего или старшего края.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "byte_swap",
+      "ordinal": 79,
+      "domain": "binary_semantics",
+      "name": "Byte swap (bswap)",
+      "label_ru": "Byte Swap",
+      "definition_ru": "Реверс порядка байтов.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "nibble",
+      "ordinal": 80,
+      "domain": "binary_semantics",
+      "name": "Nibble (4 bit)",
+      "label_ru": "Nibble",
+      "definition_ru": "Полубайт, единица BCD.",
+      "execution_class": "portable_binary_primitive"
+    },
+    {
+      "id": "machine_word_halfword_doubleword",
+      "ordinal": 81,
+      "domain": "binary_semantics",
+      "name": "Machine word/halfword/doubleword",
+      "label_ru": "Word/Halfword/Doubleword",
+      "definition_ru": "Машинное слово и его стандартные кратные.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "sentinel_value",
+      "ordinal": 82,
+      "domain": "binary_semantics",
+      "name": "Sentinel value",
+      "label_ru": "Sentinel Value",
+      "definition_ru": "Маркер конца или ошибки, например -1 или NULL.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "magic_number",
+      "ordinal": 83,
+      "domain": "binary_semantics",
+      "name": "Magic number",
+      "label_ru": "Magic Number",
+      "definition_ru": "Сигнатура формата файла.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "checksum_crc_residue",
+      "ordinal": 84,
+      "domain": "binary_semantics",
+      "name": "Checksum/CRC residue",
+      "label_ru": "Checksum/CRC Residue",
+      "definition_ru": "Остаток контрольной суммы.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "hash_digest_word",
+      "ordinal": 85,
+      "domain": "binary_semantics",
+      "name": "Hash digest word",
+      "label_ru": "Hash Digest Word",
+      "definition_ru": "Слово хеш-функции.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "nonce",
+      "ordinal": 86,
+      "domain": "binary_semantics",
+      "name": "Nonce",
+      "label_ru": "Nonce",
+      "definition_ru": "Однократное уникальное число.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "salt",
+      "ordinal": 87,
+      "domain": "binary_semantics",
+      "name": "Salt",
+      "label_ru": "Salt",
+      "definition_ru": "Случайная примесь к паролю.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "initialization_vector",
+      "ordinal": 88,
+      "domain": "binary_semantics",
+      "name": "Initialization vector (IV)",
+      "label_ru": "IV",
+      "definition_ru": "Вектор инициализации шифра.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "key_schedule_round_key",
+      "ordinal": 89,
+      "domain": "binary_semantics",
+      "name": "Key-schedule round key",
+      "label_ru": "Key Schedule Round Key",
+      "definition_ru": "Раундовый ключ.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "s_box_entry",
+      "ordinal": 90,
+      "domain": "binary_semantics",
+      "name": "S-box entry",
+      "label_ru": "S-Box Entry",
+      "definition_ru": "Элемент таблицы подстановки.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "permutation_index",
+      "ordinal": 91,
+      "domain": "binary_semantics",
+      "name": "Permutation index",
+      "label_ru": "Permutation Index",
+      "definition_ru": "Индекс перестановки.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "entropy_bit",
+      "ordinal": 92,
+      "domain": "binary_semantics",
+      "name": "Entropy bit",
+      "label_ru": "Entropy Bit",
+      "definition_ru": "Бит истинной случайности.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "timestamp_tick",
+      "ordinal": 93,
+      "domain": "binary_semantics",
+      "name": "Timestamp tick",
+      "label_ru": "Timestamp Tick",
+      "definition_ru": "Тик аппаратного таймера.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "epoch_offset",
+      "ordinal": 94,
+      "domain": "binary_semantics",
+      "name": "Epoch offset",
+      "label_ru": "Epoch Offset",
+      "definition_ru": "Смещение от начала эры.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "leap_second_indicator",
+      "ordinal": 95,
+      "domain": "binary_semantics",
+      "name": "Leap-second indicator",
+      "label_ru": "Leap Second Indicator",
+      "definition_ru": "Флаг високосной секунды.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "timezone_bias",
+      "ordinal": 96,
+      "domain": "binary_semantics",
+      "name": "Timezone bias",
+      "label_ru": "Timezone Bias",
+      "definition_ru": "Смещение часового пояса.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "utf_8_continuation_byte",
+      "ordinal": 97,
+      "domain": "binary_semantics",
+      "name": "UTF-8 continuation byte",
+      "label_ru": "UTF-8 Continuation Byte",
+      "definition_ru": "Байт продолжения многобайтового символа.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "utf_16_surrogate_pair",
+      "ordinal": 98,
+      "domain": "binary_semantics",
+      "name": "UTF-16 surrogate pair",
+      "label_ru": "UTF-16 Surrogate Pair",
+      "definition_ru": "Суррогатная пара кодовых единиц.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "null_terminator",
+      "ordinal": 99,
+      "domain": "binary_semantics",
+      "name": "Null terminator (\\0)",
+      "label_ru": "Null Terminator",
+      "definition_ru": "Нулевой байт завершения строки C.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "length_prefix",
+      "ordinal": 100,
+      "domain": "binary_semantics",
+      "name": "Length prefix (VLQ)",
+      "label_ru": "Length Prefix",
+      "definition_ru": "Префикс длины, в том числе VLQ.",
+      "execution_class": "binary_representation"
+    },
+    {
+      "id": "token_kind",
+      "ordinal": 101,
+      "domain": "compiler_runtime",
+      "name": "Token kind",
+      "label_ru": "Token Kind",
+      "definition_ru": "Тип лексемы.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "source_location",
+      "ordinal": 102,
+      "domain": "compiler_runtime",
+      "name": "Source location (line/column/file)",
+      "label_ru": "Source Location",
+      "definition_ru": "Позиция в исходном файле: строка, столбец и файл.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "span_range",
+      "ordinal": 103,
+      "domain": "compiler_runtime",
+      "name": "Span/range",
+      "label_ru": "Span/Range",
+      "definition_ru": "Диапазон символов исходного текста.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "interned_string_id",
+      "ordinal": 104,
+      "domain": "compiler_runtime",
+      "name": "Interned string ID",
+      "label_ru": "Interned String ID",
+      "definition_ru": "Идентификатор уникализированной строки.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "symbol_index",
+      "ordinal": 105,
+      "domain": "compiler_runtime",
+      "name": "Symbol index",
+      "label_ru": "Symbol Index",
+      "definition_ru": "Индекс в таблице символов.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "scope_depth",
+      "ordinal": 106,
+      "domain": "compiler_runtime",
+      "name": "Scope depth",
+      "label_ru": "Scope Depth",
+      "definition_ru": "Уровень вложенности области видимости.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "de_bruijn_index",
+      "ordinal": 107,
+      "domain": "compiler_runtime",
+      "name": "De Bruijn index",
+      "label_ru": "De Bruijn Index",
+      "definition_ru": "Безымянная ссылка на переменную по глубине связывания.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "type_tag",
+      "ordinal": 108,
+      "domain": "compiler_runtime",
+      "name": "Type tag",
+      "label_ru": "Type Tag",
+      "definition_ru": "Тег типа в tagged union или enum.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "vtable_slot",
+      "ordinal": 109,
+      "domain": "compiler_runtime",
+      "name": "VTable slot",
+      "label_ru": "VTable Slot",
+      "definition_ru": "Слот виртуальной функции.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "itable_offset",
+      "ordinal": 110,
+      "domain": "compiler_runtime",
+      "name": "Itable offset",
+      "label_ru": "Itable Offset",
+      "definition_ru": "Смещение в таблице интерфейса.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "stack_frame_pointer",
+      "ordinal": 111,
+      "domain": "compiler_runtime",
+      "name": "Stack-frame pointer (FP/BP)",
+      "label_ru": "Stack Frame Pointer",
+      "definition_ru": "Указатель кадра стека.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "return_address",
+      "ordinal": 112,
+      "domain": "compiler_runtime",
+      "name": "Return address (RA/LR)",
+      "label_ru": "Return Address",
+      "definition_ru": "Адрес возврата из вызова.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "stack_slot",
+      "ordinal": 113,
+      "domain": "compiler_runtime",
+      "name": "Stack slot",
+      "label_ru": "Stack Slot",
+      "definition_ru": "Ячейка стека для spill или локального значения.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "register_class",
+      "ordinal": 114,
+      "domain": "compiler_runtime",
+      "name": "Register class",
+      "label_ru": "Register Class",
+      "definition_ru": "Класс доступных регистров.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "live_interval",
+      "ordinal": 115,
+      "domain": "compiler_runtime",
+      "name": "Live interval",
+      "label_ru": "Live Interval",
+      "definition_ru": "Интервал жизни значения в регистровом распределении.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "use_def_chain_link",
+      "ordinal": 116,
+      "domain": "compiler_runtime",
+      "name": "Use-def chain link",
+      "label_ru": "Use-Def Chain Link",
+      "definition_ru": "Связь определения и использования значения.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "phi_node_operand",
+      "ordinal": 117,
+      "domain": "compiler_runtime",
+      "name": "Phi-node operand",
+      "label_ru": "Phi Node Operand",
+      "definition_ru": "Аргумент φ-функции SSA.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "basic_block_id",
+      "ordinal": 118,
+      "domain": "compiler_runtime",
+      "name": "Basic-block ID",
+      "label_ru": "Basic Block ID",
+      "definition_ru": "Идентификатор базового блока.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "dominance_frontier_node",
+      "ordinal": 119,
+      "domain": "compiler_runtime",
+      "name": "Dominance-frontier node",
+      "label_ru": "Dominance Frontier Node",
+      "definition_ru": "Узел границы доминирования.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "loop_nest_depth",
+      "ordinal": 120,
+      "domain": "compiler_runtime",
+      "name": "Loop-nest depth",
+      "label_ru": "Loop Nest Depth",
+      "definition_ru": "Глубина вложенности циклов.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "induction_variable_step",
+      "ordinal": 121,
+      "domain": "compiler_runtime",
+      "name": "Induction-variable step",
+      "label_ru": "Induction Variable Step",
+      "definition_ru": "Шаг индуктивной переменной.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "memory_alias_set",
+      "ordinal": 122,
+      "domain": "compiler_runtime",
+      "name": "Memory alias set",
+      "label_ru": "Memory Alias Set",
+      "definition_ru": "Множество возможных псевдонимов памяти.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "escape_analysis_bit",
+      "ordinal": 123,
+      "domain": "compiler_runtime",
+      "name": "Escape-analysis bit",
+      "label_ru": "Escape Analysis Bit",
+      "definition_ru": "Флаг выхода объекта за пределы области видимости.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "inline_threshold_score",
+      "ordinal": 124,
+      "domain": "compiler_runtime",
+      "name": "Inline-threshold score",
+      "label_ru": "Inline Threshold Score",
+      "definition_ru": "Оценка стоимости встраивания функции.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "debug_info_tag",
+      "ordinal": 125,
+      "domain": "compiler_runtime",
+      "name": "Debug-info tag (DWARF DIE)",
+      "label_ru": "Debug Info Tag",
+      "definition_ru": "Тег записи отладочной информации DWARF.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "relocation_type",
+      "ordinal": 126,
+      "domain": "compiler_runtime",
+      "name": "Relocation type",
+      "label_ru": "Relocation Type",
+      "definition_ru": "Тип исправления адреса при связывании.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "section_attribute",
+      "ordinal": 127,
+      "domain": "compiler_runtime",
+      "name": "Section attribute (R/W/X/TLS)",
+      "label_ru": "Section Attribute",
+      "definition_ru": "Атрибут секции ELF или PE: чтение, запись, исполнение или TLS.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "segment_selector",
+      "ordinal": 128,
+      "domain": "compiler_runtime",
+      "name": "Segment selector",
+      "label_ru": "Segment Selector",
+      "definition_ru": "Селектор сегмента x86.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "descriptor_privilege_level",
+      "ordinal": 129,
+      "domain": "compiler_runtime",
+      "name": "Descriptor privilege level (DPL)",
+      "label_ru": "Descriptor Privilege Level",
+      "definition_ru": "Уровень привилегий дескриптора.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "interrupt_vector_index",
+      "ordinal": 130,
+      "domain": "compiler_runtime",
+      "name": "Interrupt-vector index",
+      "label_ru": "Interrupt Vector Index",
+      "definition_ru": "Номер вектора прерывания.",
+      "execution_class": "compiler_metadata"
+    },
+    {
+      "id": "syscall_number",
+      "ordinal": 131,
+      "domain": "compiler_runtime",
+      "name": "Syscall number",
+      "label_ru": "Syscall Number",
+      "definition_ru": "Номер системного вызова.",
+      "execution_class": "host_runtime_handle"
+    },
+    {
+      "id": "file_descriptor",
+      "ordinal": 132,
+      "domain": "compiler_runtime",
+      "name": "File descriptor (FD)",
+      "label_ru": "File Descriptor",
+      "definition_ru": "Индекс открытого файла или другого ресурса ОС.",
+      "execution_class": "host_runtime_handle"
+    },
+    {
+      "id": "inode_number",
+      "ordinal": 133,
+      "domain": "compiler_runtime",
+      "name": "Inode number",
+      "label_ru": "Inode Number",
+      "definition_ru": "Идентификатор индексного узла файловой системы.",
+      "execution_class": "host_runtime_handle"
+    },
+    {
+      "id": "block_number",
+      "ordinal": 134,
+      "domain": "compiler_runtime",
+      "name": "Block number (LBA)",
+      "label_ru": "Block Number",
+      "definition_ru": "Логический номер блока диска.",
+      "execution_class": "host_runtime_handle"
+    },
+    {
+      "id": "mutex_spin_count",
+      "ordinal": 135,
+      "domain": "compiler_runtime",
+      "name": "Mutex spin count",
+      "label_ru": "Mutex Spin Count",
+      "definition_ru": "Счётчик итераций активного ожидания блокировки.",
+      "execution_class": "host_runtime_handle"
+    },
+    {
+      "id": "futex_word",
+      "ordinal": 136,
+      "domain": "compiler_runtime",
+      "name": "Futex word",
+      "label_ru": "Futex Word",
+      "definition_ru": "Слово пользовательской памяти, связанное с быстрой блокировкой ядра.",
+      "execution_class": "host_runtime_handle"
+    }
+  ]
+}
