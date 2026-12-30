@@ -47,9 +47,15 @@ def _python_source(data: dict[str, Any]) -> str:
     py = data["python_profiles"]
     right = data["right_associative"]["python"]
     limits = data["limits"]
+    v1_json = json.dumps(py["reaper.syntax/implemented-v1"], separators=(",", ":"))
+    v2_json = json.dumps(py["reaper.syntax/expressive-v2"], separators=(",", ":"))
+    v1_right_json = json.dumps(right["reaper.syntax/implemented-v1"], separators=(",", ":"))
+    v2_right_json = json.dumps(right["reaper.syntax/expressive-v2"], separators=(",", ":"))
     lines = [
         '"""Generated from grammar/reaper_frontend_contract.v1.json. Do not edit."""',
         "from __future__ import annotations",
+        "",
+        "import json",
         "",
         f"MAX_BLOCK_DEPTH = {limits['max_block_depth']}",
         f"MAX_EXPRESSION_DEPTH = {limits['max_expression_depth']}",
@@ -58,10 +64,10 @@ def _python_source(data: dict[str, Any]) -> str:
         f"RECOVERY_DEFAULT_DIAGNOSTICS = {limits['recovery_default_diagnostics']}",
         f"RECOVERY_MAX_DIAGNOSTICS = {limits['recovery_max_diagnostics']}",
         "",
-        "PRECEDENCE_V1 = " + pformat(py["reaper.syntax/implemented-v1"], sort_dicts=False),
-        "PRECEDENCE_V2 = " + pformat(py["reaper.syntax/expressive-v2"], sort_dicts=False),
-        "RIGHT_ASSOCIATIVE_V1 = frozenset(" + repr(tuple(right["reaper.syntax/implemented-v1"])) + ")",
-        "RIGHT_ASSOCIATIVE_V2 = frozenset(" + repr(tuple(right["reaper.syntax/expressive-v2"])) + ")",
+        f"PRECEDENCE_V1 = json.loads({v1_json!r})",
+        f"PRECEDENCE_V2 = json.loads({v2_json!r})",
+        f"RIGHT_ASSOCIATIVE_V1 = frozenset(json.loads({v1_right_json!r}))",
+        f"RIGHT_ASSOCIATIVE_V2 = frozenset(json.loads({v2_right_json!r}))",
         "",
         "def is_right_associative(operator: str, grammar_id: str) -> bool:",
         '    if grammar_id == "reaper-expressive-v2":',
