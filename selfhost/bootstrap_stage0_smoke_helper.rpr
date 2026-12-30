@@ -1,0 +1,4 @@
+# Reaper-native helper imported by the stage-zero bootstrap smoke fixture.
+export craft add_offset(value, offset) {
+    yield value + offset
+}

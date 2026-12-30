@@ -36,6 +36,11 @@ class OperatorCatalogueCliTests(unittest.TestCase):
         self.assertTrue(payload)
         self.assertTrue(all(isinstance(item, dict) for item in payload))
 
+    def test_operator_switches_are_mutually_exclusive(self) -> None:
+        parser = build_parser()
+        with self.assertRaises(SystemExit):
+            parser.parse_args(["--operators", "--operators-json"])
+
 
 if __name__ == "__main__":
     unittest.main()

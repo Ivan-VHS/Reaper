@@ -110,5 +110,11 @@ class SelfHostingBootstrapTests(unittest.TestCase):
             "SELFHOST_EXECUTION_KERNEL_V2_OK",
         )
 
+    def test_stage_zero_smoke_covers_functions_loops_lists_imports_and_output(self) -> None:
+        self._run_selfhost_program(
+            "selfhost/bootstrap_stage0_smoke.rpr",
+            "BOOTSTRAP_STAGE0_SMOKE_OK",
+        )
+
 if __name__ == "__main__":
     unittest.main()
