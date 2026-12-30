@@ -28,6 +28,52 @@ PROJECT_SCHEMA = "reaper.uiux.project.v1"
 GRID_SIZE = 8
 MAX_HISTORY = 64
 
+def snap_to_grid(value: float, grid_size: int = GRID_SIZE) -> int:
+    """Round a logical-pixel coordinate to the nearest grid intersection."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+        raise ValueError("coordinate must be a finite number")
+    if isinstance(grid_size, bool) or not isinstance(grid_size, int) or not 1 <= grid_size <= 256:
+        raise ValueError("grid size must be an integer between 1 and 256")
+    return int(round(float(value) / grid_size) * grid_size)
+
+
+def resize_node_geometry(
+    node: dict[str, Any],
+    delta_x: float,
+    delta_y: float,
+    *,
+    snap: bool = True,
+    grid_size: int = GRID_SIZE,
+) -> tuple[int, int]:
+    """Return safe component dimensions after a drag-resize gesture."""
+    if not isinstance(node, dict):
+        raise TypeError("node must be a component dictionary")
+    width, height = node.get("width"), node.get("height")
+    if any(isinstance(value, bool) or not isinstance(value, int) for value in (width, height)):
+        raise ValueError("component dimensions must be integers")
+    if any(
+        isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value))
+        for value in (delta_x, delta_y)
+    ):
+        raise ValueError("resize delta must contain finite numbers")
+    if type(snap) is not bool:
+        raise ValueError("snap must be boolean")
+
+    component_type = node.get("type")
+    minimums = {
+        "button": (48, 48), "input": (48, 48),
+        "toggle": (48, 48), "slider": (48, 48),
+        "badge": (32, 24), "divider": (24, 2),
+    }
+    minimum_width, minimum_height = minimums.get(component_type, (24, 16))
+
+    def resolve(value: float, minimum: int) -> int:
+        bounded = max(minimum, min(8192, value))
+        rounded = snap_to_grid(bounded, grid_size) if snap else int(round(bounded))
+        return max(minimum, min(8192, rounded))
+
+    return resolve(width + float(delta_x), minimum_width), resolve(height + float(delta_y), minimum_height)
+
 COMPONENTS: tuple[tuple[str, str, int, int], ...] = (
     ("container", "Container", 480, 280),
     ("card", "Card", 320, 180),
@@ -217,9 +263,12 @@ class UIUXBuilderWindow(tk.Frame):
         self.current_path: Path | None = None
         self.selected_id = "root"
         self.zoom = 1.0
+        self.grid_visible = tk.BooleanVar(self, value=True)
+        self.snap_enabled = tk.BooleanVar(self, value=True)
         self._undo: list[dict[str, Any]] = []
         self._redo: list[dict[str, Any]] = []
         self._drag_id: str | None = None
+        self._drag_mode: str | None = None
         self._drag_origin: tuple[float, float, dict[str, Any]] | None = None
         self._inspector_after: str | None = None
         inherited = dict(getattr(master, "_studio_palette", getattr(master, "_dak_palette", {})))
@@ -283,6 +332,12 @@ class UIUXBuilderWindow(tk.Frame):
         zoom.pack(side="left")
         self.zoom_label = ttk.Label(bar, text="100%")
         self.zoom_label.pack(side="left", padx=(5, 0))
+        ttk.Checkbutton(
+            bar, text="Grid", variable=self.grid_visible, command=self._draw_canvas,
+        ).pack(side="left", padx=(14, 4))
+        ttk.Checkbutton(
+            bar, text="Snap 8 px", variable=self.snap_enabled,
+        ).pack(side="left", padx=(4, 0))
 
     def _build_workspace(self) -> None:
         panes = ttk.Panedwindow(self, orient="horizontal")
@@ -351,12 +406,18 @@ class UIUXBuilderWindow(tk.Frame):
             wraplength=190,
         ).pack(anchor="w", pady=(6, 0))
 
-        ttk.Label(center, text="Canvas · logical pixels", style="UIUX.Heading.TLabel").pack(anchor="w", pady=(0, 5))
+        canvas_header = ttk.Frame(center)
+        canvas_header.pack(fill="x", pady=(0, 5))
+        ttk.Label(canvas_header, text="Canvas · logical pixels", style="UIUX.Heading.TLabel").pack(side="left")
+        ttk.Label(
+            canvas_header,
+            text="Drag to move · lower-right handle to resize · arrows to nudge",
+        ).pack(side="right")
         canvas_frame = ttk.Frame(center)
         canvas_frame.pack(fill="both", expand=True)
         self.canvas = tk.Canvas(
             canvas_frame, background=self.palette["canvas"], highlightthickness=1,
-            highlightbackground=self.palette["border"], relief="flat",
+            highlightbackground=self.palette["border"], relief="flat", takefocus=True, cursor="crosshair",
         )
         x_scroll = ttk.Scrollbar(canvas_frame, orient="horizontal", command=self.canvas.xview)
         y_scroll = ttk.Scrollbar(canvas_frame, orient="vertical", command=self.canvas.yview)
@@ -370,6 +431,14 @@ class UIUXBuilderWindow(tk.Frame):
         self.canvas.bind("<B1-Motion>", self._canvas_drag)
         self.canvas.bind("<ButtonRelease-1>", self._canvas_release)
         self.canvas.bind("<MouseWheel>", self._canvas_wheel)
+        self.canvas.bind("<Delete>", self._canvas_delete)
+        self.canvas.bind("<Control-z>", self._canvas_undo)
+        self.canvas.bind("<Control-y>", self._canvas_redo)
+        self.canvas.bind("<Left>", lambda event: self._canvas_nudge(event, -1, 0))
+        self.canvas.bind("<Right>", lambda event: self._canvas_nudge(event, 1, 0))
+        self.canvas.bind("<Up>", lambda event: self._canvas_nudge(event, 0, -1))
+        self.canvas.bind("<Down>", lambda event: self._canvas_nudge(event, 0, 1))
+        self.canvas.bind("<Escape>", self._canvas_cancel_drag)
 
         self.right_tabs = ttk.Notebook(right, style="UIUX.TNotebook")
         self.right_tabs.pack(fill="both", expand=True)
@@ -501,7 +570,7 @@ class UIUXBuilderWindow(tk.Frame):
             fill=self.palette["surface"], outline=self.palette["border"], width=1, tags=("artboard",),
         )
         grid_step = max(4, int(GRID_SIZE * scale))
-        if grid_step >= 4:
+        if self.grid_visible.get() and grid_step >= 4:
             for x in range(padding, padding + canvas_width + 1, grid_step):
                 self.canvas.create_line(x, padding, x, padding + canvas_height, fill=self.palette["border"], stipple="gray25", tags=("grid",))
             for y in range(padding, padding + canvas_height + 1, grid_step):
@@ -556,6 +625,23 @@ class UIUXBuilderWindow(tk.Frame):
                 font=studio_font(self, "ui", max(8, int(9*scale))), tags=tags,
             )
 
+        if selected:
+            grip_size = 14
+            grip_tags = tags + ("resize-grip",)
+            self.canvas.create_rectangle(
+                max(x1, x2 - grip_size), max(y1, y2 - grip_size), x2, y2,
+                fill=self.palette["accent"], outline=self.palette["on_accent"],
+                width=1, tags=grip_tags,
+            )
+            self.canvas.create_line(
+                x2 - 10, y2 - 3, x2 - 3, y2 - 10,
+                fill=self.palette["on_accent"], width=1, tags=grip_tags,
+            )
+            self.canvas.create_line(
+                x2 - 7, y2 - 3, x2 - 3, y2 - 7,
+                fill=self.palette["on_accent"], width=1, tags=grip_tags,
+            )
+
     def _select_node(self, node_id: str) -> None:
         if not any(node["id"] == node_id for node in self.document["nodes"]):
             return
@@ -583,14 +669,19 @@ class UIUXBuilderWindow(tk.Frame):
         node_id = self._canvas_node_at(event)
         if node_id is None:
             return
+        self.canvas.focus_set()
         self._select_node(node_id)
         if node_id == "root":
             return
         node = self._selected_node()
         px = self.canvas.canvasx(event.x)
         py = self.canvas.canvasy(event.y)
+        right = 32 + (node["x"] + node["width"]) * self.zoom
+        bottom = 32 + (node["y"] + node["height"]) * self.zoom
+        self._drag_mode = "resize" if px >= right - 16 and py >= bottom - 16 else "move"
         self._drag_id = node_id
         self._drag_origin = (px, py, deepcopy(self.document))
+        self.canvas.configure(cursor="sizing" if self._drag_mode == "resize" else "fleur")
 
     def _canvas_drag(self, event: tk.Event) -> None:
         if not self._drag_id or not self._drag_origin:
@@ -602,21 +693,85 @@ class UIUXBuilderWindow(tk.Frame):
         delta_x = (self.canvas.canvasx(event.x) - start_x) / self.zoom
         delta_y = (self.canvas.canvasy(event.y) - start_y) / self.zoom
         origin_node = next(item for item in original["nodes"] if item["id"] == self._drag_id)
-        node["x"] = max(0, int(round((origin_node["x"] + delta_x) / GRID_SIZE) * GRID_SIZE))
-        node["y"] = max(0, int(round((origin_node["y"] + delta_y) / GRID_SIZE) * GRID_SIZE))
+        if self._drag_mode == "resize":
+            node["width"], node["height"] = resize_node_geometry(
+                origin_node, delta_x, delta_y,
+                snap=self.snap_enabled.get(), grid_size=GRID_SIZE,
+            )
+        else:
+            target_x = origin_node["x"] + delta_x
+            target_y = origin_node["y"] + delta_y
+            if self.snap_enabled.get():
+                node["x"] = max(0, min(100000, snap_to_grid(target_x)))
+                node["y"] = max(0, min(100000, snap_to_grid(target_y)))
+            else:
+                node["x"] = max(0, min(100000, int(round(target_x))))
+                node["y"] = max(0, min(100000, int(round(target_y))))
         self._draw_canvas()
 
     def _canvas_release(self, _event: tk.Event) -> None:
         if not self._drag_id or not self._drag_origin:
             return
         before = self._drag_origin[2]
+        drag_mode = self._drag_mode or "move"
         self._drag_id = None
+        self._drag_mode = None
         self._drag_origin = None
+        self.canvas.configure(cursor="crosshair")
         candidate = deepcopy(self.document)
         if candidate["nodes"] == before["nodes"]:
             return
         candidate["revision"] = before["revision"] + 1
-        self._commit_candidate(before, candidate, "Moved component")
+        action = "Resized component" if drag_mode == "resize" else "Moved component"
+        self._commit_candidate(before, candidate, action)
+
+    def _canvas_delete(self, _event: tk.Event) -> str:
+        self.delete_component()
+        return "break"
+
+    def _canvas_undo(self, _event: tk.Event) -> str:
+        self.undo()
+        return "break"
+
+    def _canvas_redo(self, _event: tk.Event) -> str:
+        self.redo()
+        return "break"
+
+    def _canvas_nudge(self, event: tk.Event, delta_x: int, delta_y: int) -> str:
+        if self.selected_id == "root":
+            return "break"
+        before = deepcopy(self.document)
+        candidate = deepcopy(self.document)
+        node = next((item for item in candidate["nodes"] if item["id"] == self.selected_id), None)
+        if node is None:
+            return "break"
+        step = GRID_SIZE if self.snap_enabled.get() else 1
+        if event.state & 0x0001:
+            step *= 4
+        target_x = node["x"] + delta_x * step
+        target_y = node["y"] + delta_y * step
+        if self.snap_enabled.get():
+            node["x"] = max(0, min(100000, snap_to_grid(target_x)))
+            node["y"] = max(0, min(100000, snap_to_grid(target_y)))
+        else:
+            node["x"] = max(0, min(100000, target_x))
+            node["y"] = max(0, min(100000, target_y))
+        if node["x"] == self._selected_node()["x"] and node["y"] == self._selected_node()["y"]:
+            return "break"
+        candidate["revision"] = before["revision"] + 1
+        self._commit_candidate(before, candidate, "Nudged component")
+        return "break"
+
+    def _canvas_cancel_drag(self, _event: tk.Event) -> str:
+        if self._drag_origin is not None:
+            self.document = deepcopy(self._drag_origin[2])
+        self._drag_id = None
+        self._drag_mode = None
+        self._drag_origin = None
+        self.canvas.configure(cursor="crosshair")
+        self._refresh_everything()
+        self.status_var.set("Mouse edit cancelled")
+        return "break"
 
     def _canvas_wheel(self, event: tk.Event) -> str:
         if event.state & 0x0004:

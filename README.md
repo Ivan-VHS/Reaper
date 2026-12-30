@@ -68,4 +68,10 @@ python -m reaper loom graph examples/flow.rpr --output flow.loom.graph.json
 python -m reaper --check path/to/program.rpr
 ~~~
 
-**Explore:** [ImageForge](docs/IMAGEFORGE_V1.md) · [Native GUI + Video Engine](docs/REAPER_GUI_VIDEO_ENGINE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
+**Explore:** [UI/UX Builder](docs/UI_UX_BUILDER_V1_RU.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
+
+## Repository Intelligence v1
+
+[frameworks/ecosystem/repo_intelligence.rpr](frameworks/ecosystem/repo_intelligence.rpr) · [Integration contract](docs/REAPER_REPOSITORY_INTELLIGENCE_V1.md)
+
+Reusable bounded project analysis, dependency graph review, path drift and review-only refactor planning.
