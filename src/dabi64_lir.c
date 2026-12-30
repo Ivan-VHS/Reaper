@@ -1645,11 +1645,11 @@ ReaperDabiStatus reaper_dabi_lir_program_verify(
                 program->instruction_count - function->first_pc ||
             function->entry_pc < function->first_pc ||
             function->entry_pc - function->first_pc >= function->instruction_count ||
-            function->vreg_count > REAPER_DABI_PROGRAM_MAX_SLOTS ||
-            function->local_count > REAPER_DABI_PROGRAM_MAX_SLOTS ||
+            function->vreg_count > REAPER_DABI_LIR_MAX_SLOTS ||
+            function->local_count > REAPER_DABI_LIR_MAX_SLOTS ||
             function->vreg_count > UINT64_MAX - function->local_count ||
             function->vreg_count + function->local_count >
-                REAPER_DABI_PROGRAM_MAX_SLOTS ||
+                REAPER_DABI_LIR_MAX_SLOTS ||
             (function->parameter_count != 0U &&
              (function->parameter_offset > program->parameter_count ||
               function->parameter_count >
