@@ -1,0 +1,172 @@
+{
+  "schema": "reaper.workspace/v1",
+  "name": "Reaper",
+  "version": "1.0",
+  "components": [
+    {
+      "id": "language-core",
+      "title": "Language Core",
+      "role": "Canonical Reaper frontend, semantic services, module resolution, type system and diagnostics.",
+      "roots": [
+        "reaper",
+        "language"
+      ],
+      "consumes": []
+    },
+    {
+      "id": "native-pipeline",
+      "title": "Native Pipeline",
+      "role": "Native compiler sources, public ABI, runtime implementation, freestanding support and target profiles.",
+      "roots": [
+        "src",
+        "include/reaper",
+        "runtime",
+        "targets",
+        "native",
+        "freestanding",
+        "cmake",
+        "platform"
+      ],
+      "consumes": [
+        "language-core"
+      ]
+    },
+    {
+      "id": "language-sources",
+      "title": "Language Sources",
+      "role": "Standard library, self-hosted compiler, canonical examples and reusable Reaper source modules.",
+      "roots": [
+        "stdlib",
+        "selfhost",
+        "examples",
+        "modules"
+      ],
+      "consumes": [
+        "language-core"
+      ]
+    },
+    {
+      "id": "studio",
+      "title": "Reaper Studio & UX",
+      "role": "Studio workbench, editor surfaces, Mora shell, design system and supporting application surfaces.",
+      "roots": [
+        "studio",
+        "editors",
+        "mora",
+        "design-system",
+        "control-center",
+        "mini-apps",
+        "mobile"
+      ],
+      "consumes": [
+        "language-core"
+      ]
+    },
+    {
+      "id": "rpr-workspaces",
+      "title": "RPR Product Workspaces",
+      "role": "Domain logic, frameworks, applications, backend modules and feature compositions expressed in Reaper.",
+      "roots": [
+        "domains",
+        "frameworks",
+        "applications",
+        "backend",
+        "integrations",
+        "ecosystem",
+        "dom",
+        "web-surfaces",
+        "plague",
+        "games",
+        "hyr",
+        "kontexa",
+        "policy",
+        "rivet"
+      ],
+      "consumes": [
+        "language-core",
+        "language-sources"
+      ]
+    },
+    {
+      "id": "verification",
+      "title": "Verification & Conformance",
+      "role": "Language tests, specifications, conformance fixtures and engineering audit evidence.",
+      "roots": [
+        "tests",
+        "spec",
+        "conformance",
+        "audit"
+      ],
+      "consumes": [
+        "language-core",
+        "native-pipeline",
+        "rpr-workspaces"
+      ]
+    },
+    {
+      "id": "ecosystem-contracts",
+      "title": "Ecosystem Contracts",
+      "role": "Versioned schemas, federation metadata, governance registries and cross-project contracts.",
+      "roots": [
+        "schemas",
+        ".vhs",
+        "vhs",
+        "reaper_ecosystem",
+        "federation",
+        "language-fabric",
+        "contracts",
+        ".architecture",
+        ".ecosystem",
+        ".ivhs",
+        ".knowledge",
+        ".migration",
+        ".realization",
+        ".veelsevul",
+        ".beelzebul",
+        ".dakstory",
+        ".clife",
+        ".ivhs-package-manager"
+      ],
+      "consumes": [
+        "language-core"
+      ]
+    },
+    {
+      "id": "delivery-tooling",
+      "title": "Delivery & Tooling",
+      "role": "Build tools, repository automation, packaging, release and distribution workflows.",
+      "roots": [
+        "tools",
+        "scripts",
+        ".github",
+        "release",
+        "distribution",
+        "packaging",
+        "ivhs_installer",
+        "reaper_scripts"
+      ],
+      "consumes": [
+        "language-core",
+        "native-pipeline",
+        "verification"
+      ]
+    },
+    {
+      "id": "docs-ux",
+      "title": "Documentation & Product Content",
+      "role": "Product documentation, site content, localized resources, assets and structured reference data.",
+      "roots": [
+        "docs",
+        "assets",
+        "site",
+        "i18n",
+        "data"
+      ],
+      "consumes": [
+        "language-core",
+        "studio",
+        "rpr-workspaces"
+      ]
+    }
+  ]
+}
