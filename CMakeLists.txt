@@ -854,6 +854,8 @@ else()
     )
 endif()
 
+# Reaper's native DABI64 LIR module path is part of the Python-absent C17 build.
+# Keep the source-to-runtime compiler slice in this target; no host-language fallback.
 # Complete-source frontend, verified HIR/MIR/LIR pipeline and DABI64 module lowering.
 add_library(reaper_native_backend STATIC
     src/parser_recovery.c
