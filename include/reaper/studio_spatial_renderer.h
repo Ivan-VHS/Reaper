@@ -31,6 +31,10 @@ typedef struct {
     float pulse_rate;
     float bloom_strength;
     float hover_lift;
+    float hover_emission;
+    float hover_spring_mass;
+    float hover_spring_stiffness;
+    float hover_spring_damping;
     float hover_shadow;
     float idle_shadow;
     float key_direction[3];
