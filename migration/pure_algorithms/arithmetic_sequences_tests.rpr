@@ -1,0 +1,42 @@
+# Reaper conformance fixtures for reaper.arithmetic sequence APIs.
+import "arithmetic_sequences.rpr" as arithmetic
+
+assert(arithmetic["reaper_sequence_product"]([2, 3, 4]) == 24,
+    "product matches Python reference")
+assert(arithmetic["reaper_sequence_product"]([]) == 1,
+    "empty product is the multiplicative identity")
+assert(arithmetic["reaper_sequence_accumulate"]([1, 2, 3, 4]) == [1, 3, 6, 10],
+    "prefix accumulation order is stable")
+assert(arithmetic["reaper_sequence_accumulate"]([]) == [],
+    "empty accumulation is empty")
+
+assert(arithmetic["reaper_sequence_combine"]([1, 2], [3, 4]) == [4, 6],
+    "combine adds corresponding elements")
+assert(arithmetic["reaper_sequence_compound"]([1, 2], [3, 4]) == [3, 8],
+    "compound multiplies corresponding elements")
+assert(arithmetic["reaper_sequence_cross_multiply"]([1, 2], [3, 4]) ==
+    [[3, 4], [6, 8]], "cross multiply creates the outer product")
+assert(arithmetic["reaper_sequence_cartesianize"](["a", "b"], [1, 2]) ==
+    [["a", 1], ["a", 2], ["b", 1], ["b", 2]],
+    "Cartesian product preserves left-major order")
+assert(arithmetic["reaper_sequence_couple"](["a", "b"], [1, 2]) ==
+    [["a", 1], ["b", 2]], "couple pairs items by position")
+assert(arithmetic["reaper_sequence_fuse"]([1, 2], [3]) == [1, 2, 3],
+    "fuse concatenates both sequences")
+assert(arithmetic["reaper_sequence_pair"]("x", 2) == ["x", 2],
+    "pair accepts arbitrary values")
+
+assert(arithmetic["reaper_integer_factorization"](360) == [2, 2, 2, 3, 3, 5],
+    "factorization preserves prime factors and multiplicity")
+assert(arithmetic["reaper_integer_factorization"](1) == [],
+    "one has no prime factors")
+
+make summary := arithmetic["reaper_sequence_aggregate"]([1, 2, 3])
+assert(summary["count"] == 3 and summary["sum"] == 6,
+    "aggregate count and sum")
+assert(summary["product"] == 6 and summary["mean"] == 2,
+    "aggregate product and mean")
+assert(summary["minimum"] == 1 and summary["maximum"] == 3,
+    "aggregate extrema")
+
+emit "REAPER_ARITHMETIC_SEQUENCES_V1:PASS"
