@@ -4,7 +4,7 @@
 
 ## 1. Продуктовая граница
 
-Reaper — самостоятельный системный язык с исходным форматом `.rpr`, собственным семантическим контрактом, frontend, промежуточными представлениями, VM, инструментами разработчика и IDE Reaper Studio.
+Reaper — самостоятельный системный язык с исходным форматом `.rpr`, собственным семантическим контрактом, frontend, промежуточными представлениями, VM, инструментами разработчика и IDE Clo Reaper Studio.
 
 Цель — не присоединить к репозиторию набор независимых приложений, а обеспечить один сквозной контур:
 
@@ -19,7 +19,7 @@ Reaper — самостоятельный системный язык с исх�
   → optimization with invariant checks
   → Reaper VM or explicitly qualified native backend
   → diagnostics / debug events / source maps
-  → Reaper Studio
+  → Clo Reaper Studio
 ```
 
 **Нормативное поведение** задают Semantic Core, профиль грамматики и versioned conformance corpus. Ни Python reference runtime, ни отдельный backend, ни редактор не являются источником семантики.
@@ -107,9 +107,9 @@ Package manager — самостоятельная часть языка/toolcha
 
 Сегодня stdio LSP/DAP transport существует. Навигация и rename ограничены lexical/open-buffer моделью; полноценного cross-file semantic resolution, expression evaluation и полного debugger parity нет. Объявлять такие функции реализованными можно только вместе с handler tests и воспроизводимыми сценариями.
 
-### Правило 7. Reaper Studio — полноценная IDE, а не оболочка над CLI
+### Правило 7. Clo Reaper Studio — полноценная IDE, а не оболочка над CLI
 
-Целевая Reaper Studio состоит из согласованных рабочих областей:
+Целевая Clo Reaper Studio состоит из согласованных рабочих областей:
 
 - **Workspace:** проекты, модули, зависимости, targets и build profiles;
 - **Editor:** multi-document tabs, split views, устойчивые diagnostics, syntax/semantic highlighting, completion и безопасные refactorings;
