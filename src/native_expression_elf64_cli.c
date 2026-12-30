@@ -112,7 +112,7 @@ int main(int argc, char **argv) {
     source_path = argv[1];
     output_path = argv[3];
     if (strcmp(source_path, output_path) == 0) {
-        (void)fprintf(stderr, "reaper-native-aot: source and output paths must be different\\n");
+        (void)fprintf(stderr, "reaper-native-aot: source and output paths must be different\n");
         return 2;
     }
 
