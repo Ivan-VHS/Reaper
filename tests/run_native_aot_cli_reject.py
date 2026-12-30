@@ -57,7 +57,7 @@ def main() -> int:
         temporary_path = pathlib.Path(temporary)
         nul_source = temporary_path / "embedded-nul.rpr"
         nul_output = temporary_path / "embedded-nul.elf"
-        nul_source.write_bytes(b"20 + 22\\x00 + 100")
+        nul_source.write_bytes(b"20 + 22\x00 + 100")
         embedded_nul = subprocess.run(
             [str(compiler), str(nul_source), "-o", str(nul_output)],
             stdin=subprocess.DEVNULL,
