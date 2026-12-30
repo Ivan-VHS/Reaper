@@ -1,0 +1,86 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Ivan-VHS/Builder-UPT/main/schemas/ivan-vhs-velocity-profile.v1.schema.json",
+  "schema": "ivan-vhs.velocity-profile.v1",
+  "version": 1,
+  "project": {
+    "id": "reaper",
+    "repository": "Ivan-VHS/Reaper",
+    "role": "General-purpose language semantics, reference runtime, compiler policy and developer tooling.",
+    "primary_lane": "Language Engineering"
+  },
+  "style": {
+    "signature": "Ivan-VHS / VHS Signal Architect",
+    "operating_mode": [
+      "high-agency",
+      "builder-first",
+      "low-ceremony",
+      "evidence-led",
+      "reversible-by-default"
+    ],
+    "code": "Human-written, direct, cohesive functions, meaningful names, local conventions, no template sludge or ornamental abstractions.",
+    "visual": "Black, white and signal-yellow; analog VHS texture as a restrained accent; crisp hierarchy, low visual noise and no decorative clutter.",
+    "interaction": "Keyboard-first, fast feedback, clear ownership and user-directed control."
+  },
+  "autonomy": {
+    "default_required_approvals_for_routine_changes": 0,
+    "do_not_forge_github_reviews": true,
+    "fast_lane": {
+      "enabled": true,
+      "opt_in_marker": "[VHS-FASTLANE]",
+      "label": "vhs:auto-merge",
+      "merge_method": "squash",
+      "requires_same_repository_branch": true,
+      "requires_all_workflows_success": true,
+      "requires_all_check_runs_success": true,
+      "docs_only": true,
+      "allowed_prefixes": [
+        "docs/"
+      ],
+      "allowed_root_files": [
+        "README.md",
+        "README.ru.md",
+        "README.uk.md",
+        "README.zh-CN.md",
+        "CHANGELOG.md"
+      ],
+      "blocked_prefixes": [
+        ".github/",
+        "security/",
+        "src/",
+        "runtime/",
+        "native/",
+        "stdlib/",
+        "language/",
+        "grammar/",
+        "compiler/",
+        "tests/",
+        "docs/semantics/",
+        "docs/language-spec/",
+        "docs/compatibility/"
+      ],
+      "max_changed_files": 25,
+      "max_changed_lines": 500
+    },
+    "human_review_required_for": [
+      "Keep Reaper language semantics and public syntax contracts versioned.",
+      "Do not claim native parity, self-hosting or AOT coverage without fresh evidence.",
+      "Protect parser, runtime, ABI, grammar and migration fixtures from documentation fast-lane automation."
+    ]
+  },
+  "delivery": {
+    "build_orchestrator": "Builder-UPT",
+    "manifest": "builder-upt.json",
+    "fast_feedback": [
+      "python -m pytest -q",
+      "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON",
+      "cmake --build build --parallel",
+      "ctest --test-dir build --output-on-failure"
+    ],
+    "verification_status": "partial-unverified-on-this-run"
+  },
+  "boundaries": [
+    "Keep Reaper language semantics and public syntax contracts versioned.",
+    "Do not claim native parity, self-hosting or AOT coverage without fresh evidence.",
+    "Protect parser, runtime, ABI, grammar and migration fixtures from documentation fast-lane automation."
+  ]
+}

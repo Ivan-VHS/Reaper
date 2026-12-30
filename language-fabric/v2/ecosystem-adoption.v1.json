@@ -1,7 +1,7 @@
 {
   "schema": "vhs.ecosystem-adoption.v1",
   "version": "1.0.0",
-  "canonical_ir": "vhs.ir.v2",
+  "canonical_ir": "universum.ir.v1",
   "snapshot_date": "2026-12-09",
   "status_values": [
     "implemented",
@@ -26,7 +26,7 @@
         "conformance/"
       ],
       "current_status": "partial",
-      "next_gate": "v2 producer and complete structural/type/effect/dominance verifier; preserve v1"
+      "next_gate": "native Universum IR v1 producer and complete structural/type/effect/dominance verifier; preserve VHS-IR v2 compatibility"
     },
     {
       "repository": "Ivan-VHS/Pytyliki",
@@ -43,7 +43,7 @@
         "conformance/"
       ],
       "current_status": "partial",
-      "next_gate": "independent v2 verifier, dominance/block-argument checks and verifier parity corpus"
+      "next_gate": "independent Universum IR verifier, dominance/block-argument checks and verifier parity corpus"
     },
     {
       "repository": "Ivan-VHS/SAM",
@@ -195,5 +195,6 @@
       "current_status": "specified",
       "next_gate": "RIFT frontend, typed query/persistence effects and transaction-safe lowering"
     }
-  ]
+  ],
+  "compatibility_ir": "vhs.ir.v2"
 }
