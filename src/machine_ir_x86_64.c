@@ -307,13 +307,13 @@ ReaperMachineIrX64Status reaper_machine_ir_x64_lower_typed_ir(
     ReaperMachineIrX64Module *machine_ir,
     ReaperMachineIrX64Error *error
 ) {
+    ReaperMachineIrX64Error local_error = {0};
+    if (error == NULL) error = &local_error;
     if (machine_ir != NULL) memset(machine_ir, 0, sizeof *machine_ir);
-    if (error != NULL) {
-        error->status = REAPER_MACHINE_IR_X64_OK;
-        error->instruction_index = 0u;
-        error->source_span_id = REAPER_TIR_NO_ID;
-        error->message[0] = '\0';
-    }
+    error->status = REAPER_MACHINE_IR_X64_OK;
+    error->instruction_index = 0u;
+    error->source_span_id = REAPER_TIR_NO_ID;
+    error->message[0] = '\0';
     if (input == NULL || output == NULL || machine_ir == NULL ||
         input->target_triple == NULL ||
         strcmp(input->target_triple, MACHINE_IR_X64_TARGET) != 0 ||
@@ -433,7 +433,7 @@ ReaperMachineIrX64Status reaper_machine_ir_x64_lower_typed_ir(
     };
     if (!reaper_machine_ir_x64_verify(machine_ir, error)) {
         memset(machine_ir, 0, sizeof *machine_ir);
-        return error != NULL ? error->status : REAPER_MACHINE_IR_X64_INVALID_ARGUMENT;
+        return error->status;
     }
     return REAPER_MACHINE_IR_X64_OK;
 }
