@@ -17,7 +17,8 @@
 typedef enum ReaperDabiObjectKind {
     REAPER_DABI_OBJECT_STRING = 1,
     REAPER_DABI_OBJECT_ARRAY,
-    REAPER_DABI_OBJECT_ITERATOR
+    REAPER_DABI_OBJECT_ITERATOR,
+    REAPER_DABI_OBJECT_FILE_HANDLE
 } ReaperDabiObjectKind;
 
 struct ReaperDabiFileSlot {
@@ -40,6 +41,7 @@ struct ReaperDabiObject {
             ReaperDabiObject *array;
             uint64_t index;
         } iterator;
+        uint64_t file_token;
     } data;
 };
 
@@ -57,7 +59,9 @@ static ReaperDabiStatus object_status(
     if (value->tag != (uint32_t)(expected == REAPER_DABI_OBJECT_STRING
             ? REAPER_DABI_TAG_STRING
             : expected == REAPER_DABI_OBJECT_ARRAY
-                ? REAPER_DABI_TAG_ARRAY : REAPER_DABI_TAG_ITERATOR))
+                ? REAPER_DABI_TAG_ARRAY
+                : expected == REAPER_DABI_OBJECT_ITERATOR
+                    ? REAPER_DABI_TAG_ITERATOR : REAPER_DABI_TAG_FILE))
         return REAPER_DABI_TYPE_ERROR;
     object = value->payload.object;
     if (object == NULL || object->magic != REAPER_DABI_OBJECT_MAGIC ||
@@ -111,6 +115,32 @@ ReaperDabiValue reaper_dabi_bool(int input) {
     return value;
 }
 
+static ReaperDabiFileSlot *file_slot_find(
+    ReaperDabiRuntime *runtime,
+    uint64_t token
+) {
+    if (token == 0U || runtime->file_slots == NULL) return NULL;
+    for (uint64_t i = 0U; i < REAPER_DABI_DEFAULT_MAX_OPEN_FILES; ++i) {
+        ReaperDabiFileSlot *slot = &runtime->file_slots[i];
+        if (slot->active != 0U && slot->token == token) return slot;
+    }
+    return NULL;
+}
+
+static int file_slot_close(
+    ReaperDabiRuntime *runtime,
+    ReaperDabiFileSlot *slot
+) {
+    if (!runtime_valid(runtime) || slot == NULL || slot->active == 0U ||
+        runtime->host.close == NULL)
+        return 0;
+    if (runtime->host.close(runtime->host.context, slot->descriptor) != 0)
+        return 0;
+    memset(slot, 0, sizeof *slot);
+    if (runtime->open_file_count != 0U) runtime->open_file_count--;
+    return 1;
+}
+
 static int object_tag_matches(
     uint32_t tag,
     const ReaperDabiObject *object
@@ -124,7 +154,9 @@ static int object_tag_matches(
         (tag == REAPER_DABI_TAG_ARRAY &&
             object->kind == REAPER_DABI_OBJECT_ARRAY) ||
         (tag == REAPER_DABI_TAG_ITERATOR &&
-            object->kind == REAPER_DABI_OBJECT_ITERATOR);
+            object->kind == REAPER_DABI_OBJECT_ITERATOR) ||
+        (tag == REAPER_DABI_TAG_FILE &&
+            object->kind == REAPER_DABI_OBJECT_FILE_HANDLE);
 }
 
 static int value_is_valid_scalar(const ReaperDabiValue *value) {
@@ -138,6 +170,7 @@ static int value_is_valid_scalar(const ReaperDabiValue *value) {
     case REAPER_DABI_TAG_STRING:
     case REAPER_DABI_TAG_ARRAY:
     case REAPER_DABI_TAG_ITERATOR:
+    case REAPER_DABI_TAG_FILE:
         return object_tag_matches(value->tag, value->payload.object);
     default:
         return 0;
@@ -162,7 +195,8 @@ ReaperDabiStatus reaper_dabi_value_copy(
     copy = *source;
     if (copy.tag == REAPER_DABI_TAG_STRING ||
         copy.tag == REAPER_DABI_TAG_ARRAY ||
-        copy.tag == REAPER_DABI_TAG_ITERATOR) {
+        copy.tag == REAPER_DABI_TAG_ITERATOR ||
+        copy.tag == REAPER_DABI_TAG_FILE) {
         ReaperDabiObject *object = copy.payload.object;
         if (object->owner != runtime) return REAPER_DABI_INVALID_VALUE;
         if (object->references == UINT64_MAX) return REAPER_DABI_RANGE_ERROR;
@@ -181,7 +215,8 @@ void reaper_dabi_value_drop(
     old = *value;
     if (old.tag == REAPER_DABI_TAG_STRING ||
         old.tag == REAPER_DABI_TAG_ARRAY ||
-        old.tag == REAPER_DABI_TAG_ITERATOR) {
+        old.tag == REAPER_DABI_TAG_ITERATOR ||
+        old.tag == REAPER_DABI_TAG_FILE) {
         if (!runtime_valid(runtime) ||
             !object_tag_matches(old.tag, old.payload.object) ||
             old.payload.object->owner != runtime)
@@ -225,6 +260,9 @@ static void object_release(ReaperDabiRuntime *runtime, ReaperDabiObject *object)
         source.tag = REAPER_DABI_TAG_ARRAY;
         source.payload.object = object->data.iterator.array;
         reaper_dabi_value_drop(runtime, &source);
+    } else if (object->kind == REAPER_DABI_OBJECT_FILE_HANDLE) {
+        ReaperDabiFileSlot *slot = file_slot_find(runtime, object->data.file_token);
+        if (slot != NULL) (void)file_slot_close(runtime, slot);
     }
     runtime->allocated_bytes =
         sizeof *object <= runtime->allocated_bytes
@@ -364,19 +402,6 @@ ReaperDabiStatus reaper_dabi_string_view(
     return REAPER_DABI_OK;
 }
 
-static ReaperDabiFileSlot *file_slot_find(
-    ReaperDabiRuntime *runtime,
-    int64_t token
-) {
-    if (token <= 0 || runtime->file_slots == NULL) return NULL;
-    for (uint64_t i = 0U; i < REAPER_DABI_DEFAULT_MAX_OPEN_FILES; ++i) {
-        ReaperDabiFileSlot *slot = &runtime->file_slots[i];
-        if (slot->active != 0U && slot->token == (uint64_t)token)
-            return slot;
-    }
-    return NULL;
-}
-
 ReaperDabiStatus reaper_dabi_file_open(
     ReaperDabiRuntime *runtime,
     const ReaperDabiValue *path,
@@ -386,7 +411,9 @@ ReaperDabiStatus reaper_dabi_file_open(
     const uint8_t *path_bytes = NULL;
     uint64_t path_length = 0U;
     ReaperDabiFileSlot *free_slot = NULL;
+    ReaperDabiObject *handle_object;
     int64_t descriptor = -1;
+    uint64_t token;
     ReaperDabiStatus status;
 
     if (!runtime_valid(runtime) || path == NULL || handle == NULL ||
@@ -401,7 +428,7 @@ ReaperDabiStatus reaper_dabi_file_open(
     status = reaper_dabi_string_view(path, &path_bytes, &path_length);
     if (status != REAPER_DABI_OK) return status;
     if (path->payload.object->owner != runtime ||
-        path_length == 0U || path_length > SIZE_MAX ||
+        path_length == 0U || path_length >= SIZE_MAX ||
         memchr(path_bytes, 0, (size_t)path_length) != NULL)
         return REAPER_DABI_INVALID_VALUE;
 
@@ -416,15 +443,22 @@ ReaperDabiStatus reaper_dabi_file_open(
         runtime->next_file_token > (uint64_t)INT64_MAX)
         return REAPER_DABI_RANGE_ERROR;
 
+    handle_object = object_new(runtime, REAPER_DABI_OBJECT_FILE_HANDLE);
+    if (handle_object == NULL) return REAPER_DABI_OUT_OF_MEMORY;
     if (runtime->host.open(runtime->host.context, path_bytes,
-            path_length, flags, &descriptor) != 0 || descriptor < 0)
+            path_length, flags, &descriptor) != 0 || descriptor < 0) {
+        object_release(runtime, handle_object);
         return REAPER_DABI_IO_ERROR;
+    }
 
+    token = runtime->next_file_token++;
     free_slot->descriptor = descriptor;
-    free_slot->token = runtime->next_file_token++;
+    free_slot->token = token;
     free_slot->active = 1U;
     runtime->open_file_count++;
-    *handle = reaper_dabi_i64((int64_t)free_slot->token);
+    handle_object->data.file_token = token;
+    handle->tag = REAPER_DABI_TAG_FILE;
+    handle->payload.object = handle_object;
     return REAPER_DABI_OK;
 }
 
@@ -434,6 +468,7 @@ ReaperDabiStatus reaper_dabi_file_read(
     uint64_t capacity,
     ReaperDabiValue *output
 ) {
+    ReaperDabiObject *handle_object;
     ReaperDabiFileSlot *slot;
     uint8_t *buffer = NULL;
     uint64_t bytes_read = 0U;
@@ -445,12 +480,12 @@ ReaperDabiStatus reaper_dabi_file_read(
     if (output->tag != REAPER_DABI_TAG_UNIT ||
         output->payload.object != NULL)
         return REAPER_DABI_INVALID_ARGUMENT;
-    if (handle->tag != REAPER_DABI_TAG_I64)
-        return REAPER_DABI_TYPE_ERROR;
-    slot = file_slot_find(runtime, handle->payload.i64);
+    status = object_status(handle, REAPER_DABI_OBJECT_FILE_HANDLE, &handle_object);
+    if (status != REAPER_DABI_OK) return status;
+    if (handle_object->owner != runtime) return REAPER_DABI_INVALID_VALUE;
+    slot = file_slot_find(runtime, handle_object->data.file_token);
     if (slot == NULL) return REAPER_DABI_INVALID_VALUE;
-    if (capacity > REAPER_DABI_RUNTIME_MAX_FILE_READ_BYTES ||
-        capacity > SIZE_MAX)
+    if (capacity > REAPER_DABI_RUNTIME_MAX_FILE_READ_BYTES)
         return REAPER_DABI_RANGE_ERROR;
     if (capacity == 0U)
         return reaper_dabi_string_new(runtime, NULL, 0U, output);
@@ -472,18 +507,17 @@ ReaperDabiStatus reaper_dabi_file_close(
     ReaperDabiRuntime *runtime,
     const ReaperDabiValue *handle
 ) {
+    ReaperDabiObject *handle_object;
     ReaperDabiFileSlot *slot;
+    ReaperDabiStatus status;
     if (!runtime_valid(runtime) || handle == NULL)
         return REAPER_DABI_INVALID_ARGUMENT;
-    if (handle->tag != REAPER_DABI_TAG_I64)
-        return REAPER_DABI_TYPE_ERROR;
-    slot = file_slot_find(runtime, handle->payload.i64);
+    status = object_status(handle, REAPER_DABI_OBJECT_FILE_HANDLE, &handle_object);
+    if (status != REAPER_DABI_OK) return status;
+    if (handle_object->owner != runtime) return REAPER_DABI_INVALID_VALUE;
+    slot = file_slot_find(runtime, handle_object->data.file_token);
     if (slot == NULL) return REAPER_DABI_INVALID_VALUE;
-    if (runtime->host.close == NULL) return REAPER_DABI_UNSUPPORTED;
-    if (runtime->host.close(runtime->host.context, slot->descriptor) != 0)
-        return REAPER_DABI_IO_ERROR;
-    memset(slot, 0, sizeof *slot);
-    if (runtime->open_file_count != 0U) runtime->open_file_count--;
+    if (!file_slot_close(runtime, slot)) return REAPER_DABI_IO_ERROR;
     return REAPER_DABI_OK;
 }
 
@@ -767,7 +801,8 @@ ReaperDabiStatus reaper_dabi_emit(
         return REAPER_DABI_INVALID_ARGUMENT;
     if ((value->tag == REAPER_DABI_TAG_STRING ||
          value->tag == REAPER_DABI_TAG_ARRAY ||
-         value->tag == REAPER_DABI_TAG_ITERATOR) &&
+         value->tag == REAPER_DABI_TAG_ITERATOR ||
+         value->tag == REAPER_DABI_TAG_FILE) &&
         value->payload.object->owner != runtime)
         return REAPER_DABI_INVALID_VALUE;
 
