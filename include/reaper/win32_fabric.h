@@ -10,6 +10,7 @@ extern "C" {
 
 #define REAPER_WIN32_FABRIC_VERSION 1u
 #define REAPER_WIN32_FABRIC_MAX_GRAPH_NODES 8192u
+#define REAPER_WIN32_FABRIC_MAX_GRAPH_EDGES 65536u
 
 /* Stable L0 identifiers shared with DAK's native compatibility planner. */
 typedef enum {
