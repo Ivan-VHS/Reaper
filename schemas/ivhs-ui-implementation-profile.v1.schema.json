@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/ui/stack-foundation-2026-12/schemas/ivhs-ui-implementation-profile.v1.schema.json",
+  "title": "IVHS UI Implementation Profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "repository",
+    "product",
+    "status",
+    "primary_surface",
+    "renderer",
+    "supporting_stack",
+    "shared_contracts",
+    "reuse_from",
+    "owned_surfaces",
+    "guardrails",
+    "next_steps",
+    "validation"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ivhs.ui-implementation-profile.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+    },
+    "product": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "existing-native-ui",
+        "existing-editorial-site",
+        "existing-read-only-web-workbench",
+        "native-ui-contract-only",
+        "ui-shell-not-yet-implemented",
+        "native-game-ui-needs-source-validation",
+        "no-ui-source-found"
+      ]
+    },
+    "primary_surface": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "renderer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "framework",
+        "language",
+        "platform",
+        "maturity"
+      ],
+      "properties": {
+        "framework": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "maturity": {
+          "enum": [
+            "implemented",
+            "implemented-partial",
+            "proposed",
+            "not-applicable"
+          ]
+        }
+      }
+    },
+    "supporting_stack": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "shared_contracts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "reuse_from": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repository",
+          "contract",
+          "mode"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+          },
+          "contract": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mode": {
+            "enum": [
+              "versioned-data",
+              "schema",
+              "policy",
+              "tooling",
+              "asset",
+              "host-capability"
+            ]
+          }
+        }
+      }
+    },
+    "owned_surfaces": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "guardrails": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "next_steps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "validation": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    }
+  }
+}
