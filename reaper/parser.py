@@ -14,8 +14,8 @@ from .mood import build_mood_profile, is_mood_modifier
 
 
 # Keep recursive-descent work bounded before Python's own recursion ceiling.
-MAX_BLOCK_DEPTH = 128
-MAX_EXPRESSION_DEPTH = 128
+MAX_BLOCK_DEPTH = 256
+MAX_EXPRESSION_DEPTH = 256
 MAX_PATTERN_DEPTH = 128
 
 
@@ -53,6 +53,15 @@ class Node:
         spans.append(getattr(self.end_token, "span", None))
         self.span = _cover_spans(*spans)
 
+    @property
+    def span(self) -> SourceSpan | None:
+        return self._span_override
+
+    @span.setter
+    def span(self, value: SourceSpan | None) -> None:
+        self._span_override = value
+
+
 def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
     """Return a half-open source span covering the supplied source locations."""
     present = [span for span in spans if span is not None]
@@ -75,7 +84,9 @@ def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
     )
 
 
-
+# Bound recursive descent before Python's own recursion limit is reached.
+MAX_EXPRESSION_DEPTH = 256
+MAX_BLOCK_DEPTH = 256
 
 _PRECEDENCE = {
     "::": 1,
