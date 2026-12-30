@@ -13,27 +13,27 @@ export craft spatial_shell_materials() {
     yield [
         {
             "id": "obsidian-shell",
-            "pbr": scene["MATERIAL_OBSIDIAN"],
+            "pbr": [[scene["MATERIAL_OBSIDIAN"][0], scene["MATERIAL_OBSIDIAN"][1], scene["MATERIAL_OBSIDIAN"][2]], scene["MATERIAL_OBSIDIAN"][3], scene["MATERIAL_OBSIDIAN"][4], scene["MATERIAL_OBSIDIAN"][5], [scene["MATERIAL_OBSIDIAN"][6], scene["MATERIAL_OBSIDIAN"][7], scene["MATERIAL_OBSIDIAN"][8]]],
             "role": "deep chassis, low-reflection outer shell"
         },
         {
             "id": "graphite-metal",
-            "pbr": scene["MATERIAL_GRAPHITE"],
+            "pbr": [[scene["MATERIAL_GRAPHITE"][0], scene["MATERIAL_GRAPHITE"][1], scene["MATERIAL_GRAPHITE"][2]], scene["MATERIAL_GRAPHITE"][3], scene["MATERIAL_GRAPHITE"][4], scene["MATERIAL_GRAPHITE"][5], [scene["MATERIAL_GRAPHITE"][6], scene["MATERIAL_GRAPHITE"][7], scene["MATERIAL_GRAPHITE"][8]]],
             "role": "raised workspace decks and structural panels"
         },
         {
             "id": "smoked-glass",
-            "pbr": scene["MATERIAL_GLASS"],
+            "pbr": [[scene["MATERIAL_GLASS"][0], scene["MATERIAL_GLASS"][1], scene["MATERIAL_GLASS"][2]], scene["MATERIAL_GLASS"][3], scene["MATERIAL_GLASS"][4], scene["MATERIAL_GLASS"][5], [scene["MATERIAL_GLASS"][6], scene["MATERIAL_GLASS"][7], scene["MATERIAL_GLASS"][8]]],
             "role": "translucent-look overlays and floating inspectors"
         },
         {
             "id": "signal-gold",
-            "pbr": scene["MATERIAL_GOLD"],
+            "pbr": [[scene["MATERIAL_GOLD"][0], scene["MATERIAL_GOLD"][1], scene["MATERIAL_GOLD"][2]], scene["MATERIAL_GOLD"][3], scene["MATERIAL_GOLD"][4], scene["MATERIAL_GOLD"][5], [scene["MATERIAL_GOLD"][6], scene["MATERIAL_GOLD"][7], scene["MATERIAL_GOLD"][8]]],
             "role": "Clo Reaper action metal and emissive edge"
         },
         {
             "id": "ivory-edge",
-            "pbr": scene["MATERIAL_IVORY"],
+            "pbr": [[scene["MATERIAL_IVORY"][0], scene["MATERIAL_IVORY"][1], scene["MATERIAL_IVORY"][2]], scene["MATERIAL_IVORY"][3], scene["MATERIAL_IVORY"][4], scene["MATERIAL_IVORY"][5], [scene["MATERIAL_IVORY"][6], scene["MATERIAL_IVORY"][7], scene["MATERIAL_IVORY"][8]]],
             "role": "restrained bright trim and focus-safe edge"
         }
     ]
