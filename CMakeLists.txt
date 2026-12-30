@@ -12,6 +12,17 @@ option(REAPER_BUILD_FUZZERS "Build Clang libFuzzer targets for native Reaper fro
 add_library(reaper_sha256 STATIC src/sha256.c)
 target_include_directories(reaper_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Host-neutral delivery evidence gate. Audio decoding and DSP remain owned by
+# VentuSample; this module validates the re-opened file/measurement attestations.
+add_library(reaper_ventu_delivery STATIC src/ventu_delivery.c)
+target_include_directories(reaper_ventu_delivery PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_ventu_delivery PUBLIC reaper_sha256)
+if(MSVC)
+    target_compile_options(reaper_ventu_delivery PRIVATE /W4)
+else()
+    target_compile_options(reaper_ventu_delivery PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Shared portable Castagnoli CRC32C framing for HARW and Workframe WFRL.
 add_library(reaper_crc32c STATIC src/crc32c.c)
 target_include_directories(reaper_crc32c PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -1983,6 +1994,15 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME reaper-fundamental-atoms-v1 COMMAND reaper-fundamental-atoms-tests)
 endif()
 
+if(REAPER_BUILD_TESTS)
+    add_executable(reaper-ventu-delivery-tests tests/test_ventu_delivery.c)
+    target_link_libraries(reaper-ventu-delivery-tests PRIVATE reaper_ventu_delivery)
+    reaper_enable_native_test_assertions(reaper-ventu-delivery-tests)
+    add_test(NAME native-ventusample-delivery-assurance-v1 COMMAND reaper-ventu-delivery-tests)
+endif()
+
+install(TARGETS reaper_ventu_delivery ARCHIVE DESTINATION lib)
+install(FILES include/reaper/ventu_delivery.h DESTINATION include/reaper)
 install(TARGETS reaper_fundamental_atoms ARCHIVE DESTINATION lib)
 install(FILES include/reaper/fundamental_atoms.h DESTINATION include/reaper)
 
