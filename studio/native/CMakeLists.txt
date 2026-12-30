@@ -4,7 +4,7 @@ add_library(reaper_studio_native STATIC
 target_include_directories(reaper_studio_native PUBLIC
     ${PROJECT_SOURCE_DIR}/include
 )
-target_link_libraries(reaper_studio_native PUBLIC reaper_core reaper_ui_extent)
+target_link_libraries(reaper_studio_native PUBLIC reaper_core reaper_ui_extent reaper_ui_spatial)
 if(MSVC)
     target_compile_options(reaper_studio_native PRIVATE /W4)
 else()
@@ -28,6 +28,28 @@ if(REAPER_BUILD_TESTS)
         )
     endif()
     add_test(NAME native-studio-shell-contract COMMAND reaper-studio-shell-tests)
+
+    add_executable(reaper-ui-spatial-tests ../../tests/test_ui_spatial.c)
+    target_link_libraries(reaper-ui-spatial-tests PRIVATE reaper_ui_spatial)
+    if(MSVC)
+        target_compile_options(reaper-ui-spatial-tests PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(reaper-ui-spatial-tests PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+        )
+    endif()
+    add_test(NAME native-ui-spatial-mesh-material-plan COMMAND reaper-ui-spatial-tests)
+
+    add_executable(reaper-studio-spatial-renderer-tests ../../tests/test_studio_spatial_renderer.c)
+    target_link_libraries(reaper-studio-spatial-renderer-tests PRIVATE reaper_ui_spatial)
+    if(MSVC)
+        target_compile_options(reaper-studio-spatial-renderer-tests PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(reaper-studio-spatial-renderer-tests PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+        )
+    endif()
+    add_test(NAME native-studio-spatial-renderer COMMAND reaper-studio-spatial-renderer-tests)
 endif()
 
 if(WIN32)
