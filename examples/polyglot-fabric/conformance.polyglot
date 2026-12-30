@@ -1,0 +1,8 @@
+%% python
+print("python-worker")
+
+%% forth
+2 3 + .
+
+%% brainfuck
+++++++++[>++++++++<-]>+.

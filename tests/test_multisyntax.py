@@ -215,6 +215,38 @@ class PolyglotTests(unittest.TestCase):
         self.assertEqual(result["output"], ["3\n", "9 ", "A"])
         self.assertEqual([item["output"] for item in result["blocks"]], [["3\n"], ["9 "], ["A"]])
 
+    def test_parallel_polyglot_blocks_keep_results_and_output_in_source_order(self):
+        source = (
+            "%% python\n"
+            "print('python')\n"
+            "%% forth\n"
+            "2 3 + .\n"
+            "%% brainfuck\n"
+            "++++++++[>++++++++<-]>+.\n"
+        )
+        result = run_polyglot(source, parallel=True, jobs=2)
+        self.assertEqual(result["execution_order"], "source_stable_parallel")
+        self.assertEqual(result["scheduler"], "spawned_process_pool")
+        self.assertEqual(result["worker_processes"], 2)
+        self.assertEqual(
+            [item["syntax"] for item in result["blocks"]],
+            ["python", "forth", "brainfuck"],
+        )
+        self.assertEqual(result["output"], ["python\n", "5 ", "A"])
+        self.assertLessEqual(result["steps"], 1_000_000)
+
+    def test_parallel_polyglot_requires_a_positive_budget_per_block(self):
+        source = "%% python\nprint('one')\n%% forth\n1 ."
+        with self.assertRaisesRegex(MultiSyntaxError, "at least one step per syntax block"):
+            run_polyglot(source, parallel=True, max_steps=1)
+
+    def test_parallel_polyglot_rejects_invalid_worker_counts(self):
+        source = "%% python\nprint('one')"
+        with self.assertRaisesRegex(MultiSyntaxError, "jobs must be a positive integer"):
+            run_polyglot(source, parallel=True, jobs=0)
+        with self.assertRaisesRegex(MultiSyntaxError, "only be set"):
+            run_polyglot(source, jobs=2)
+
     def test_polyglot_parser_requires_headers_and_known_syntaxes(self):
         with self.assertRaisesRegex(MultiSyntaxError, "start with"):
             parse_polyglot("print(1)")

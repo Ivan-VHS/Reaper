@@ -12,7 +12,10 @@ import ast
 import hashlib
 import json
 import math
+import multiprocessing
 import operator
+import os
+from concurrent.futures import ProcessPoolExecutor
 import re
 import sys
 from dataclasses import dataclass
@@ -1162,6 +1165,60 @@ def parse_polyglot(source: str) -> list[tuple[str, str]]:
     return blocks
 
 
+def _parallel_result_snapshot(value: Any, depth: int = 0) -> Any:
+    """Return a deterministic, process-safe snapshot of a block result."""
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if depth >= 32:
+        return {"type": type(value).__name__, "snapshot_available": False}
+    if isinstance(value, (list, tuple)):
+        if len(value) > MAX_COLLECTION_ITEMS:
+            return {"type": type(value).__name__, "snapshot_available": False}
+        return [_parallel_result_snapshot(item, depth + 1) for item in value]
+    if isinstance(value, dict):
+        if len(value) > MAX_COLLECTION_ITEMS:
+            return {"type": "dict", "snapshot_available": False}
+        snapshot: dict[str, Any] = {}
+        for key, item in value.items():
+            if not isinstance(key, (str, int, float, bool)):
+                return {"type": "dict", "snapshot_available": False}
+            snapshot[str(key)] = _parallel_result_snapshot(item, depth + 1)
+        return snapshot
+    if isinstance(value, set):
+        return {
+            "type": "set",
+            "items": sorted(
+                (_parallel_result_snapshot(item, depth + 1) for item in value),
+                key=lambda item: json.dumps(item, ensure_ascii=False, sort_keys=True, default=str),
+            ),
+        }
+    return {
+        "type": f"{type(value).__module__}.{type(value).__qualname__}",
+        "snapshot_available": False,
+    }
+
+
+def _run_parallel_polyglot_block(
+    task: tuple[int, str, str, str, str, int],
+) -> dict[str, Any]:
+    """Run one independent syntax block in a spawned worker process."""
+    index, syntax, body, filename, input_text, step_budget = task
+    result = run_source(
+        syntax,
+        body,
+        filename=f"{filename}#{index + 1}:{syntax}",
+        input_text=input_text,
+        max_steps=step_budget,
+    )
+    return {
+        "index": index,
+        "syntax": syntax,
+        "steps": result["steps"],
+        "output": result["output"],
+        "result": _parallel_result_snapshot(result["result"]),
+    }
+
+
 def run_polyglot(
     source: str,
     *,
@@ -1169,16 +1226,90 @@ def run_polyglot(
     input_text: str = "",
     max_steps: int = 1_000_000,
     output: Callable[[str], None] | None = None,
+    parallel: bool = False,
+    jobs: int | None = None,
 ) -> dict[str, Any]:
-    budget = _Budget(max_steps)
+    if not isinstance(max_steps, int) or isinstance(max_steps, bool) or max_steps < 1:
+        raise MultiSyntaxError("max_steps must be a positive integer")
+    if jobs is not None and (
+        not isinstance(jobs, int) or isinstance(jobs, bool) or jobs < 1
+    ):
+        raise MultiSyntaxError("jobs must be a positive integer")
+    if jobs is not None and not parallel:
+        raise MultiSyntaxError("jobs can only be set when parallel execution is enabled")
+
     blocks = parse_polyglot(source)
+    if parallel:
+        if max_steps < len(blocks):
+            raise MultiSyntaxError(
+                "parallel execution requires at least one step per syntax block"
+            )
+        requested_workers = jobs if jobs is not None else (os.cpu_count() or 1)
+        worker_count = max(1, min(requested_workers, len(blocks), 32))
+        base_budget, extra_budget = divmod(max_steps, len(blocks))
+        tasks = [
+            (
+                index,
+                syntax,
+                body,
+                filename,
+                input_text,
+                base_budget + (1 if index < extra_budget else 0),
+            )
+            for index, (syntax, body) in enumerate(blocks)
+        ]
+        try:
+            with ProcessPoolExecutor(
+                max_workers=worker_count,
+                mp_context=multiprocessing.get_context("spawn"),
+            ) as executor:
+                results = list(executor.map(_run_parallel_polyglot_block, tasks))
+        except MultiSyntaxError:
+            raise
+        except Exception as error:
+            raise MultiSyntaxError(
+                f"parallel polyglot worker failed: {type(error).__name__}: {error}"
+            ) from error
+
+        emitted = [
+            line
+            for block in results
+            for line in block["output"]
+        ]
+        if output is not None:
+            for line in emitted:
+                output(line)
+        return {
+            "schema": "reaper.polyglot-program.v1",
+            "filename": filename,
+            "block_count": len(results),
+            "blocks": results,
+            "output": emitted,
+            "steps": sum(block["steps"] for block in results),
+            "execution_performed": True,
+            "execution_order": "source_stable_parallel",
+            "scheduler": "spawned_process_pool",
+            "worker_processes": worker_count,
+            "step_budget_mode": "even_per_block_partition",
+            "state_isolation": (
+                "each block runs in a separate worker process with isolated language state; "
+                "results and output are collected in source order"
+            ),
+        }
+
+    budget = _Budget(max_steps)
     emitted: list[str] = []
     results: list[dict[str, Any]] = []
     emit = output or emitted.append
     for index, (syntax, body) in enumerate(blocks):
         result = run_source(
-            syntax, body, filename=f"{filename}#{index + 1}:{syntax}",
-            input_text=input_text, max_steps=max_steps, output=emit, _budget=budget,
+            syntax,
+            body,
+            filename=f"{filename}#{index + 1}:{syntax}",
+            input_text=input_text,
+            max_steps=max_steps,
+            output=emit,
+            _budget=budget,
         )
         results.append({
             "index": index,
@@ -1198,7 +1329,6 @@ def run_polyglot(
         "execution_order": "source",
         "state_isolation": "each block has its own language state; output is shared in source order",
     }
-
 
 def _validate_python_tree(tree: ast.AST) -> None:
     allowed = {
@@ -1324,7 +1454,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("source", nargs="?", type=Path)
     parser.add_argument("--syntax", default="auto", help="reaper, python, pipeline, lisp, forth, brainfuck or befunge93")
-    parser.add_argument("--polyglot", action="store_true", help="execute or validate %% syntax blocks in source order")
+    parser.add_argument("--polyglot", action="store_true", help="execute or validate %% syntax blocks")
+    parser.add_argument("--parallel", action="store_true", help="run independent polyglot blocks in isolated worker processes")
+    parser.add_argument("--jobs", type=int, help="maximum parallel worker processes (requires --parallel)")
     parser.add_argument("--check", action="store_true", help="validate syntax without executing the program")
     parser.add_argument("--list", action="store_true", help="list registered syntax frontends")
     parser.add_argument("--json", action="store_true")
@@ -1344,6 +1476,12 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error("source is required unless --list is used")
             if args.steps < 1:
                 parser.error("--steps must be positive")
+            if args.parallel and not args.polyglot:
+                parser.error("--parallel requires --polyglot")
+            if args.jobs is not None and (not args.parallel or args.jobs < 1):
+                parser.error("--jobs requires --parallel and must be positive")
+            if args.check and args.parallel:
+                parser.error("--parallel cannot be combined with --check")
             source = args.source.read_text(encoding="utf-8")
             if args.check:
                 result = (
@@ -1359,6 +1497,8 @@ def main(argv: list[str] | None = None) -> int:
                 result = run_polyglot(
                     source, filename=str(args.source), input_text=args.input,
                     max_steps=args.steps,
+                    parallel=args.parallel,
+                    jobs=args.jobs,
                 )
             else:
                 syntax = detect_syntax(args.source, args.syntax, source)
