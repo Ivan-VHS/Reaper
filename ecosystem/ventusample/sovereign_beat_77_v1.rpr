@@ -1,0 +1,120 @@
+# Sovereign Edition: mandatory 77-element beat coverage policy for VentuSample.
+# Reaper owns the versioned policy and admission decision.
+# VentuSample owns offline audio rendering, DSP, assets and pack export.
+make SOVEREIGN_BEAT_SCHEMA := "ventusample.sovereign-beat-77.v1"
+
+export craft sovereign_beat_catalog() {
+    yield [
+        [1, "bpm_tempo", "foundation", "parameter", "parameters.bpm"],
+        [2, "time_signature", "foundation", "parameter", "renderer.time_signature"],
+        [3, "key_tonality", "foundation", "parameter", "parameters.rootNote+parameters.scale"],
+        [4, "grid_swing", "foundation", "parameter", "parameters.swingPercent"],
+        [5, "quantization_level", "foundation", "parameter", "renderer.sixteenth_grid+microHumanize"],
+        [6, "bar_structure", "foundation", "parameter", "parameters.bars"],
+        [7, "phrase_length", "foundation", "arrangement", "renderer.four_bar_phrase_turnaround"],
+        [8, "dynamic_range", "foundation", "renderer", "velocity+envelope"],
+        [9, "headroom", "foundation", "dsp", "mastering.true_peak_ceiling"],
+        [10, "sample_rate", "foundation", "parameter", "parameters.sampleRate"],
+        [11, "kick_drum", "drums", "renderer", "render.kick"],
+        [12, "snare_clap", "drums", "renderer", "render.snare+OneShots/clap"],
+        [13, "closed_hats", "drums", "renderer", "render.closed_hat"],
+        [14, "open_hats", "drums", "asset", "OneShots/open_hat"],
+        [15, "percussion_loop", "drums", "renderer", "render.percussion_events"],
+        [16, "ride_cymbal", "drums", "asset", "OneShots/ride"],
+        [17, "crash_cymbal", "drums", "asset", "OneShots/crash"],
+        [18, "tom_toms", "drums", "asset", "OneShots/tom"],
+        [19, "shaker", "drums", "asset", "OneShots/shaker"],
+        [20, "cowbell_woodblock", "drums", "asset", "OneShots/cowbell+OneShots/woodblock"],
+        [21, "ghost_notes", "drums", "renderer", "render.ghost_snare"],
+        [22, "flams_rolls", "drums", "renderer", "render.triplet_rolls+OneShots/flam"],
+        [23, "sidechain_trigger", "drums", "dsp", "workstation.sidechain_trigger"],
+        [24, "velocity_curve", "drums", "renderer", "renderer.velocity_curve"],
+        [25, "humanization", "drums", "renderer", "renderer.micro_humanize"],
+        [26, "bassline", "harmony", "renderer", "render.bassline"],
+        [27, "sub_bass", "harmony", "renderer", "render.sub_bass_lane"],
+        [28, "chord_progression", "harmony", "renderer", "render.chord_progression"],
+        [29, "pad_atmosphere", "harmony", "renderer", "render.pad_layer"],
+        [30, "lead_synth", "harmony", "renderer", "render.lead_voice"],
+        [31, "arpeggiator", "harmony", "renderer", "render.arp_pattern"],
+        [32, "pluck_stab", "harmony", "renderer", "render.pluck_voice"],
+        [33, "counter_melody", "harmony", "renderer", "render.counter_melody"],
+        [34, "harmonic_layering", "harmony", "renderer", "render.chord_and_lead_layers"],
+        [35, "voicing", "harmony", "renderer", "render.chord_voicing"],
+        [36, "modulation_wheel", "harmony", "automation", "render.modulation_lanes"],
+        [37, "pitch_bend", "harmony", "automation", "render.pitch_expression"],
+        [38, "glide_portamento", "harmony", "renderer", "render.bass_pitch_glide"],
+        [39, "scale_selection", "harmony", "parameter", "parameters.scale"],
+        [40, "melodic_motif", "harmony", "renderer", "render.seeded_melodic_motif"],
+        [41, "main_sample", "texture", "source", "parameters.sourceSamplePath"],
+        [42, "one_shot", "texture", "asset", "OneShots/*"],
+        [43, "looped_sample", "texture", "asset", "Music/*"],
+        [44, "chop_slice", "texture", "renderer", "render.source_chop_map"],
+        [45, "granular_texture", "texture", "renderer", "render.granular_texture_fallback"],
+        [46, "vinyl_crackle", "texture", "renderer", "render.vinylDust"],
+        [47, "tape_hiss", "texture", "renderer", "render.tape_noise_fallback"],
+        [48, "field_recording", "texture", "source_or_synthesis", "source_sample_or_procedural_fallback"],
+        [49, "foley", "texture", "source_or_synthesis", "user_source_or_procedural_fallback"],
+        [50, "vocal_chops", "texture", "source_or_synthesis", "user_vocal_or_formant_synthesis"],
+        [51, "adlibs", "texture", "source_or_synthesis", "user_vocal_or_formant_synthesis"],
+        [52, "breath_air", "texture", "renderer", "render.breath_noise_fallback"],
+        [53, "reverse_cymbal", "texture", "renderer", "render.reverse_envelope_fallback"],
+        [54, "riser", "texture", "renderer", "render.riser_envelope"],
+        [55, "downlifter", "texture", "renderer", "render.downlifter_envelope"],
+        [56, "eq", "processing", "dsp", "workstation.eq"],
+        [57, "compression", "processing", "dsp", "parameters.busCompressionRatio"],
+        [58, "saturation_distortion", "processing", "dsp", "parameters.saturationPercent"],
+        [59, "reverb", "processing", "dsp", "workstation.reverb"],
+        [60, "delay_echo", "processing", "dsp", "workstation.delay"],
+        [61, "filter_lp_hp_bp", "processing", "dsp", "parameters.highPassHz+parameters.lowPassHz"],
+        [62, "lfo", "processing", "dsp", "workstation.modulation"],
+        [63, "adsr_envelope", "processing", "dsp", "renderer.instrument_envelopes"],
+        [64, "stereo_imaging", "processing", "dsp", "parameters.stereoPercent"],
+        [65, "phase_alignment", "processing", "dsp", "workstation.phase_alignment"],
+        [66, "transient_shaping", "processing", "dsp", "workstation.transient_shaper"],
+        [67, "bitcrushing", "processing", "dsp", "workstation.bitcrusher"],
+        [68, "glitch_stutter", "processing", "dsp", "workstation.glitch"],
+        [69, "intro", "structure", "arrangement", "arrangement.section_map.intro"],
+        [70, "build_up", "structure", "arrangement", "arrangement.section_map.build_up"],
+        [71, "drop_hook", "structure", "arrangement", "arrangement.section_map.drop_hook"],
+        [72, "breakdown", "structure", "arrangement", "arrangement.section_map.breakdown"],
+        [73, "outro", "structure", "arrangement", "arrangement.section_map.outro"],
+        [74, "call_response", "structure", "arrangement", "arrangement.call_response_map"],
+        [75, "tension_release", "structure", "arrangement", "arrangement.tension_release_map"],
+        [76, "ear_candy", "structure", "arrangement", "arrangement.ear_candy_map"],
+        [77, "vibe_mood", "structure", "intent", "request.prompt+parameters.style+mood"]
+    ]
+}
+
+# Plan shape: [schema, version, items].
+# Each item: [id, key, group, realization, evidence, status, receipt].
+export craft sovereign_beat_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != 3 { yield false }
+    when plan[0] != SOVEREIGN_BEAT_SCHEMA or kind(plan[1]) != "number" or plan[1] != 1 {
+        yield false
+    }
+    when kind(plan[2]) != "list" or size(plan[2]) != 77 { yield false }
+    make catalog := sovereign_beat_catalog()
+    each index in range(0, 77) {
+        make expected := catalog[index]
+        make actual := plan[2][index]
+        when kind(actual) != "list" or size(actual) != 7 { yield false }
+        when actual[0] != expected[0] or actual[1] != expected[1] or
+             actual[2] != expected[2] or actual[3] != expected[3] or
+             actual[4] != expected[4] {
+            yield false
+        }
+        when actual[5] != "resolved" { yield false }
+        when kind(actual[6]) != "text" or size(actual[6]) == 0 { yield false }
+    }
+    yield true
+}
+
+export craft sovereign_beat_coverage_count(plan) {
+    when not sovereign_beat_plan_valid(plan) { yield 0 }
+    yield 77
+}
+
+export craft sovereign_beat_admission(plan) {
+    when not sovereign_beat_plan_valid(plan) { yield "deny-incomplete-sovereign-77" }
+    yield "admit-complete-sovereign-77"
+}
