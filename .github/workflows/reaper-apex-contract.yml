@@ -1,0 +1,49 @@
+name: Reaper APEX governance contract
+
+on:
+  pull_request:
+    paths:
+      - "AGENTS.md"
+      - "SYSTEM_CONTEXT.prompt"
+      - "README.md"
+      - ".github/copilot-instructions.md"
+      - ".github/PULL_REQUEST_TEMPLATE.md"
+      - ".github/workflows/reaper-apex-contract.yml"
+      - ".architecture/reaper-apex.policy.v1.json"
+      - "docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md"
+      - "scripts/check_reaper_apex_contract.py"
+  push:
+    branches: [main]
+    paths:
+      - "AGENTS.md"
+      - "SYSTEM_CONTEXT.prompt"
+      - "README.md"
+      - ".github/copilot-instructions.md"
+      - ".github/PULL_REQUEST_TEMPLATE.md"
+      - ".github/workflows/reaper-apex-contract.yml"
+      - ".architecture/reaper-apex.policy.v1.json"
+      - "docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md"
+      - "scripts/check_reaper_apex_contract.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reaper-apex-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  governance-contract:
+    name: Validate APEX governance wiring
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out reviewed source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate APEX document and integration points
+        run: python scripts/check_reaper_apex_contract.py
