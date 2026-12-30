@@ -18,7 +18,7 @@ static inline int reaper_contract_precedence(const char *text, int expressive_v2
     if (strcmp(text, "or") == 0 || strcmp(text, "||") == 0) return 3;
     if (strcmp(text, "and") == 0 || strcmp(text, "&&") == 0) return 4;
     if (strcmp(text, "==") == 0 || strcmp(text, "!=") == 0) return 5;
-    if (strcmp(text, "<") == 0 || strcmp(text, ">") == 0 || strcmp(text, "<=") == 0 || strcmp(text, ">=") == 0) return 6;
+    if (strcmp(text, "<") == 0 || strcmp(text, ">") == 0 || strcmp(text, "<=") == 0 || strcmp(text, ">=") == 0 || strcmp(text, "in") == 0) return 6;
     if (strcmp(text, "..") == 0 || strcmp(text, "..<") == 0 || strcmp(text, "..=") == 0) return 7;
     if (strcmp(text, "++") == 0) return 8;
     if (strcmp(text, "|") == 0) return 9;
@@ -26,7 +26,7 @@ static inline int reaper_contract_precedence(const char *text, int expressive_v2
     if (strcmp(text, "&") == 0) return 11;
     if (strcmp(text, "<<") == 0 || strcmp(text, ">>") == 0) return 12;
     if (strcmp(text, "+") == 0 || strcmp(text, "-") == 0 || strcmp(text, "+-") == 0 || strcmp(text, "--") == 0 || strcmp(text, "+%") == 0 || strcmp(text, "+|") == 0) return 13;
-    if (strcmp(text, "*") == 0 || strcmp(text, "/") == 0 || strcmp(text, "%") == 0) return 14;
+    if (strcmp(text, "*") == 0 || strcmp(text, "/") == 0 || strcmp(text, "%") == 0 || strcmp(text, "//") == 0) return 14;
     if (strcmp(text, "**") == 0) return 15;
         return 0;
     }
@@ -35,13 +35,13 @@ static inline int reaper_contract_precedence(const char *text, int expressive_v2
     if (strcmp(text, "or") == 0 || strcmp(text, "||") == 0) return 3;
     if (strcmp(text, "and") == 0 || strcmp(text, "&&") == 0) return 4;
     if (strcmp(text, "==") == 0 || strcmp(text, "!=") == 0) return 5;
-    if (strcmp(text, "<") == 0 || strcmp(text, ">") == 0 || strcmp(text, "<=") == 0 || strcmp(text, ">=") == 0) return 6;
+    if (strcmp(text, "<") == 0 || strcmp(text, ">") == 0 || strcmp(text, "<=") == 0 || strcmp(text, ">=") == 0 || strcmp(text, "in") == 0) return 6;
     if (strcmp(text, "|") == 0) return 7;
     if (strcmp(text, "^") == 0) return 8;
     if (strcmp(text, "&") == 0) return 9;
     if (strcmp(text, "<<") == 0 || strcmp(text, ">>") == 0) return 10;
     if (strcmp(text, "+") == 0 || strcmp(text, "-") == 0 || strcmp(text, "+-") == 0 || strcmp(text, "--") == 0 || strcmp(text, "+%") == 0 || strcmp(text, "+|") == 0) return 11;
-    if (strcmp(text, "*") == 0 || strcmp(text, "/") == 0 || strcmp(text, "%") == 0) return 12;
+    if (strcmp(text, "*") == 0 || strcmp(text, "/") == 0 || strcmp(text, "%") == 0 || strcmp(text, "//") == 0) return 12;
     if (strcmp(text, "**") == 0) return 13;
     return 0;
 }
