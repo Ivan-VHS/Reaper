@@ -392,8 +392,8 @@ public static class SpitApiRadar
                             .WithoutTrivia().NormalizeWhitespace().ToFullString();
                         Add(members, diagnostics, ref complete, MakeMember(
                             "P:" + qualified + "." + property.Identifier.ValueText, "property", signature,
-                            sourcePath, property.GetLocation(), isInterface && accessors is not null &&
-                                accessors.Accessors.All(accessor => accessor.Body is null && accessor.ExpressionBody is null)));
+                            sourcePath, property.GetLocation(), property.Modifiers.Any(token => token.IsKind(SyntaxKind.AbstractKeyword)) ||
+                                isInterface && accessors is not null && accessors.Accessors.All(accessor => accessor.Body is null && accessor.ExpressionBody is null)));
                         break;
                     }
                     case IndexerDeclarationSyntax indexer when Visible(indexer.Modifiers, isInterface):
@@ -435,8 +435,8 @@ public static class SpitApiRadar
                             .WithoutTrivia().NormalizeWhitespace().ToFullString();
                         Add(members, diagnostics, ref complete, MakeMember(
                             "E:" + qualified + "." + eventDeclaration.Identifier.ValueText, "event", signature,
-                            sourcePath, eventDeclaration.GetLocation(), isInterface &&
-                                eventDeclaration.AccessorList.Accessors.All(accessor => accessor.Body is null && accessor.ExpressionBody is null)));
+                            sourcePath, eventDeclaration.GetLocation(), eventDeclaration.Modifiers.Any(token => token.IsKind(SyntaxKind.AbstractKeyword)) ||
+                                isInterface && eventDeclaration.AccessorList.Accessors.All(accessor => accessor.Body is null && accessor.ExpressionBody is null)));
                         break;
                     }
                     case DelegateDeclarationSyntax nestedDelegate when Visible(nestedDelegate.Modifiers, isInterface):
