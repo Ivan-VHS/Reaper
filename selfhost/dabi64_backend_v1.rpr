@@ -4,8 +4,6 @@
 # DABI64 entry: R10 = DuckCallFrame*, R11 = DuckCallResult*.
 # No SysV parameter mapping, assembler, C compiler or host runtime is used.
 
-import "native_aot_x86_64.rpr" as x64
-
 make DABI64_SCHEMA := "reaper.dabi64.native-artifact.v1"
 make DABI64_MAGIC := 1229078852
 make DABI64_MAJOR := 1
@@ -16,6 +14,39 @@ make DABI64_RESULT_SIZE := 16
 make DABI64_MAX_ARGUMENTS := 64
 make DABI64_KIND_I64 := 1
 make DABI64_STATUS_OK := 0
+
+export craft dabi64_extend(left, right) {
+    vary output := left
+    each value in right {
+        change output := push(output, value)
+    }
+    yield output
+}
+
+export craft dabi64_little_endian(value, width) {
+    when kind(value) != "number" or value % 1 != 0 or
+         value < -9223372036854775808 or value > 9223372036854775807 {
+        yield ["ERR", "RPR-DABI64-0004", "little-endian input is outside signed i64"]
+    }
+    when width != 8 {
+        yield ["ERR", "RPR-DABI64-0005", "DABI64 v1 scalar writer requires eight bytes"]
+    }
+    vary remaining := value
+    vary output := []
+    vary index := 0
+    loop while index < width {
+        vary quotient := remaining // 256
+        vary remainder := remaining - quotient * 256
+        when remainder < 0 {
+            change quotient := quotient - 1
+            change remainder := remainder + 256
+        }
+        change output := push(output, remainder)
+        change remaining := quotient
+        change index := index + 1
+    }
+    yield ["OK", output]
+}
 
 export craft dabi64_error(code, message) {
     yield ["ERR", code, message]
@@ -107,7 +138,7 @@ export craft dabi64_emit_i64_return(value) {
         yield dabi64_error("RPR-DABI64-0001", "DABI64 i64 return requires a signed 64-bit integer")
     }
 
-    make immediate := x64["aot_x64_little_endian"](value, 8)
+    make immediate := dabi64_little_endian(value, 8)
     when immediate[0] != "OK" {
         yield dabi64_error("RPR-DABI64-0002", "cannot encode DABI64 i64 return immediate")
     }
@@ -119,7 +150,7 @@ export craft dabi64_emit_i64_return(value) {
     # xor eax, eax              ; DUCK_STATUS_OK
     # ret
     vary code := [72, 184]
-    change code := x64["aot_x64_extend"](code, immediate[1])
+    change code := dabi64_extend(code, immediate[1])
     change code := x64["aot_x64_extend"](code, [
         73, 137, 3,
         65, 199, 67, 8, 1, 0, 0, 0,
