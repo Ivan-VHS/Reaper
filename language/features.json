@@ -11196,6 +11196,24 @@
         "collection-limit",
         "treewalk-vm-parity"
       ]
+    },
+    {
+      "id": "MOST-UNI-001",
+      "name": "bounded Unicode scalar, normalization and strict UTF-8 text builtins",
+      "area": "stdlib",
+      "status": "partial",
+      "depends_on": [],
+      "acceptance": [
+        "unicode-scalar-iteration",
+        "invalid-scalar-rejection",
+        "strict-utf8-round-trip",
+        "malformed-utf8-rejection",
+        "explicit-normalization",
+        "unicode-database-version",
+        "collection-and-text-limits",
+        "reference-runtime-tests",
+        "native-backend-parity-not-claimed"
+      ]
     }
   ],
   "profile": "МОСТ — exact Russian keyword aliases; no separate parser, semantics, runtime or backend",

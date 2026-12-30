@@ -64,6 +64,18 @@ from .neuro456 import Neuro456
 from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
 from .source import SourceMap
+from .unicode_text import (
+    unicode_casefold,
+    unicode_chars,
+    unicode_codepoints,
+    unicode_data_version,
+    unicode_from_codepoints,
+    unicode_is_normalized,
+    unicode_normalize,
+    unicode_profile,
+    utf8_bytes,
+    utf8_text,
+)
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
 from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
@@ -2001,6 +2013,34 @@ class Interpreter:
         register("trim", lambda value: self._require_text(value).strip(), 1, 1)
         register("lower", lambda value: self._require_text(value).lower(), 1, 1)
         register("upper", lambda value: self._require_text(value).upper(), 1, 1)
+        register("unicode_chars", lambda value: unicode_chars(
+            value, max_items=self.max_collection_items, max_text_length=self.max_text_length
+        ), 1, 1)
+        register("unicode_codepoints", lambda value: unicode_codepoints(
+            value, max_items=self.max_collection_items, max_text_length=self.max_text_length
+        ), 1, 1)
+        register("unicode_from_codepoints", lambda values: unicode_from_codepoints(
+            values, max_items=self.max_collection_items, max_text_length=self.max_text_length
+        ), 1, 1)
+        register("unicode_normalize", lambda value, *form: unicode_normalize(
+            value, form[0] if form else "NFC", max_text_length=self.max_text_length
+        ), 1, 2)
+        register("unicode_is_normalized", lambda value, *form: unicode_is_normalized(
+            value, form[0] if form else "NFC", max_text_length=self.max_text_length
+        ), 1, 2)
+        register("unicode_casefold", lambda value: unicode_casefold(
+            value, max_text_length=self.max_text_length
+        ), 1, 1)
+        register("utf8_bytes", lambda value: utf8_bytes(
+            value, max_items=self.max_collection_items, max_text_length=self.max_text_length
+        ), 1, 1)
+        register("utf8_text", lambda values: utf8_text(
+            values, max_items=self.max_collection_items, max_text_length=self.max_text_length
+        ), 1, 1)
+        register("unicode_profile", lambda value: unicode_profile(
+            value, max_items=self.max_collection_items, max_text_length=self.max_text_length
+        ), 1, 1)
+        register("unicode_data_version", unicode_data_version, 0, 0)
         register("replace", self._replace_text, 3, 4)
         register("contains", self._contains, 2, 2)
         register("starts_with", self._starts_with, 2, 2)
