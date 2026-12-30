@@ -22,6 +22,8 @@ typedef struct RuntimeHostState {
     int fail_read;
     int fail_close;
     int overreport_read;
+    int zero_progress_write;
+    int overreport_write;
 } RuntimeHostState;
 
 static int32_t host_write(
@@ -33,9 +35,18 @@ static int32_t host_write(
 ) {
     RuntimeHostState *state = (RuntimeHostState *)context;
     uint64_t count;
-    if (state == NULL || written == NULL || descriptor != 1 ||
+    if (state == NULL || written == NULL ||
+        (descriptor != 1 && descriptor < INT64_C(1000)) ||
         state->fail_write || (length != 0U && bytes == NULL))
         return -1;
+    if (state->zero_progress_write) {
+        *written = 0U;
+        return 0;
+    }
+    if (state->overreport_write) {
+        *written = length + 1U;
+        return 0;
+    }
     count = state->max_write != 0U && length > state->max_write
         ? state->max_write : length;
     if (count > sizeof state->output - state->output_length)
@@ -371,11 +382,43 @@ static void test_file_calls_keep_host_descriptors_private(void) {
     reaper_dabi_value_drop(&runtime, &result);
     assert(host.read_calls == 3U);
 
+    {
+        ReaperDabiValue payload = reaper_dabi_unit();
+        assert(reaper_dabi_string_new(&runtime, (const uint8_t *)"xyz",
+            3U, &payload) == REAPER_DABI_OK);
+        host.max_write = 2U;
+        arguments[0] = handle;
+        arguments[1] = payload;
+        assert(reaper_dabi_dispatch(&runtime, REAPER_DABI_CALL_FILE_WRITE,
+            arguments, 2U, &result, &auxiliary) == REAPER_DABI_OK);
+        assert(result.tag == REAPER_DABI_TAG_I64 && result.payload.i64 == 3);
+        assert(host.output_length == 3U);
+        assert(memcmp(host.output, "xyz", 3U) == 0);
+        result = reaper_dabi_unit();
+
+        host.zero_progress_write = 1;
+        assert(reaper_dabi_dispatch(&runtime, REAPER_DABI_CALL_FILE_WRITE,
+            arguments, 2U, &result, &auxiliary) == REAPER_DABI_IO_ERROR);
+        assert(result.tag == REAPER_DABI_TAG_UNIT);
+        host.zero_progress_write = 0;
+        host.overreport_write = 1;
+        assert(reaper_dabi_dispatch(&runtime, REAPER_DABI_CALL_FILE_WRITE,
+            arguments, 2U, &result, &auxiliary) == REAPER_DABI_IO_ERROR);
+        assert(result.tag == REAPER_DABI_TAG_UNIT);
+        host.overreport_write = 0;
+        host.fail_write = 1;
+        assert(reaper_dabi_dispatch(&runtime, REAPER_DABI_CALL_FILE_WRITE,
+            arguments, 2U, &result, &auxiliary) == REAPER_DABI_IO_ERROR);
+        host.fail_write = 0;
+        reaper_dabi_value_drop(&runtime, &payload);
+    }
+
     table = reaper_dabi_call_table(&descriptor_count);
-    assert(table != NULL && descriptor_count >= 12U);
+    assert(table != NULL && descriptor_count >= 13U);
     assert(strcmp(table[9].name, "file.open") == 0);
     assert(strcmp(table[10].name, "file.read") == 0);
     assert(strcmp(table[11].name, "file.close") == 0);
+    assert(strcmp(table[12].name, "file.write") == 0);
 
     arguments[0] = handle;
     assert(reaper_dabi_dispatch(&runtime, REAPER_DABI_CALL_FILE_CLOSE,
