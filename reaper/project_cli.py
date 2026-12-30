@@ -335,47 +335,38 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         for report in entry_reports
         for effect in report["effect_closure"]
     })
-    def module_label(filename: str | Path) -> str:
+    def module_label(filename: str) -> str:
         path = Path(filename).resolve()
         if _inside(path, root):
             return path.relative_to(root).as_posix()
         if _inside(path, package_stdlib):
             return "reaper-stdlib/" + path.relative_to(package_stdlib).as_posix()
-        return "external/" + path.name
+        raise ProjectCheckError(f"module is outside the project and standard library: {filename}")
 
-    normalized_modules: dict[str, dict[str, Any]] = {}
+    module_payload: dict[str, dict[str, Any]] = {}
+    edge_set: set[tuple[str, str]] = set()
     for filename, record in sorted(all_modules.items()):
-        normalized_modules[module_label(filename)] = {
-            "source_sha256": record["source_sha256"],
-            "size_bytes": record["size_bytes"],
-            "local_effects": sorted(record["local_effects"]),
-            "imports": sorted(module_label(item) for item in record["imports"]),
-            "exports": record["exports"],
-            "diagnostics": record["diagnostics"],
-            "ok": record["ok"],
+        module_id = module_label(filename)
+        imports = sorted({module_label(target) for target in record["imports"]})
+        module_payload[module_id] = {
+            **record,
+            "imports": imports,
         }
+        for target in imports:
+            edge_set.add((module_id, target))
 
+    edges = [
+        {"from": source, "to": target}
+        for source, target in sorted(edge_set)
+    ]
     graph_payload = {
         "schema": REPORT_SCHEMA,
         "entrypoints": [
-            {
-                "entrypoint": item["entrypoint"],
-                "ok": item["ok"],
-                "effect_closure": item["effect_closure"],
-                "module_count": item["module_count"],
-            }
+            {key: value for key, value in item.items() if key != "graph_sha256"}
             for item in entry_reports
         ],
-        "modules": {
-            path: {
-                key: module[key]
-                for key in (
-                    "source_sha256", "size_bytes", "local_effects",
-                    "imports", "exports", "ok",
-                )
-            }
-            for path, module in sorted(normalized_modules.items())
-        },
+        "modules": module_payload,
+        "edges": edges,
     }
     graph_sha256 = hashlib.sha256(
         json.dumps(
@@ -429,7 +420,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
-        "modules": module_rows,
+        "modules": module_payload,
         "edges": edges,
         "errors": errors,
     }
@@ -451,36 +442,28 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("manifest", type=Path, help="path to reaper.project.json")
     check.add_argument("--json", action="store_true", help="emit a machine-readable report")
+
     atlas = commands.add_parser(
-        "atlas", help="generate an offline visual graph and inventory for a Reaper project"
+        "atlas", help="generate a visual HTML and JSON map of a Reaper project"
     )
     atlas.add_argument("manifest", type=Path, help="path to reaper.project.json")
-    atlas.add_argument("--output", type=Path, help="HTML output path (default: project/reaper-project-atlas.html)")
-    atlas.add_argument("--json-output", type=Path, help="optional machine-readable report path")
+    atlas.add_argument(
+        "--out", type=Path, default=Path("build/reaper-atlas"),
+        help="output directory (default: build/reaper-atlas)",
+    )
+    atlas.add_argument(
+        "--open", action="store_true",
+        help="open the generated local HTML atlas in the default browser",
+    )
     args = parser.parse_args(argv)
 
     if args.command == "atlas":
-        try:
-            from .project_atlas import write_project_atlas
+        from .project_atlas import main as atlas_main
 
-            result = write_project_atlas(args.manifest, args.output, args.json_output)
-        except (ProjectCheckError, OSError, UnicodeError, ValueError) as error:
-            print(f"reaper project atlas: {error}")
-            return 2
-        report = result["report"]
-        print(f"Project Atlas: {result['html_path']}")
-        if result["json_path"]:
-            print(f"Project report: {result['json_path']}")
-        print(
-            f"{report.get('module_count', 0)} module(s) · "
-            f"{len(report.get('edges', []))} import link(s) · "
-            f"{report.get('total_source_bytes', 0)} source byte(s)"
-        )
-        for error in report.get("errors", []):
-            print("ERROR: " + error)
-        state = "PASS" if report["ok"] else "FAIL"
-        print(f"REAPER_PROJECT_ATLAS_V1:{state}")
-        return 0 if report["ok"] else 1
+        atlas_args = [str(args.manifest), "--out", str(args.out)]
+        if args.open:
+            atlas_args.append("--open")
+        return atlas_main(atlas_args)
 
     try:
         report = check_project(args.manifest)
