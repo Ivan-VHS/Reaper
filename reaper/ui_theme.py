@@ -37,12 +37,12 @@ PALETTES: dict[str, dict[str, str]] = {
         "selection": "#3B3500", "selection_fg": "#FFFFFF", "disabled": "#7F8792",
     },
     "mora": {
-        "bg": "#08090B", "surface": "#12151A", "elevated": "#191D23",
-        "fg": "#F6F7F4", "secondary": "#D2D5D9", "muted": "#A5ABB4",
-        "heading": "#F6F7F4", "blue": "#FFE600", "blue_hover": "#FFF29A", "on_blue": "#101109",
-        "red": "#E37C78", "red_hover": "#F09B96", "on_red": "#111111",
-        "border": "#343941", "focus": "#FFE600",
-        "selection": "#3B3500", "selection_fg": "#FFFFFF", "disabled": "#7F8792",
+        "bg": "#050505", "surface": "#101010", "elevated": "#181818", 
+        "fg": "#FFFFFF", "secondary": "#D8D8D8", "muted": "#A3A3A3",
+        "heading": "#FFFFFF", "blue": "#FFE600", "blue_hover": "#FFF29A", "on_blue": "#070707",
+        "red": "#FF7777", "red_hover": "#FF9A9A", "on_red": "#070707",
+        "border": "#343434", "focus": "#FFE600",
+        "selection": "#29250D", "selection_fg": "#FFFFFF", "disabled": "#858585",
     },
 }
 
@@ -85,11 +85,11 @@ def _install_semantic_status_tokens() -> None:
         })
         if theme_name == "mora":
             palette.update({
-                "success": "#6EDAA3", "warning": "#FFD700",
-                "error": "#FF7777", "info": "#79B8FF",
-                "brand": "#FFD700", "brand_hover": "#FFE45C",
-                "on_brand": "#080808", "brand_secondary": "#E5E5E5",
-                "on_brand_secondary": "#080808",
+                "success": "#6EDAA3", "warning": "#FFE600",
+                "error": "#FF7777", "info": "#D7D7D2",
+                "brand": "#FFE600", "brand_hover": "#FFF29A",
+                "on_brand": "#070707", "brand_secondary": "#D7D7D2",
+                "on_brand_secondary": "#070707",
             })
             continue
 
