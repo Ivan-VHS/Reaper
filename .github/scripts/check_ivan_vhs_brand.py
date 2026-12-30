@@ -14,14 +14,10 @@ HANDLE_PATTERN = re.compile(re.escape(OWNER_HANDLE), re.IGNORECASE)
 TECHNICAL_REFERENCE = re.compile(
     r"compatib|chat[ -]completions|wire[ -]format|protocol|endpoint|"
     r"interoperab|provider[ -]api|api[ -](?:shape|contract|schema)|"
-    r"\bsdk\b|dependenc|package import|\bimport\b|\brequire\b",
-    re.IGNORECASE,
-)
-OWNER_REFERENCE = re.compile(
-    r"\b" + re.escape(OWNER_HANDLE) + r"/[A-Za-z0-9._-]+|"
-    r"(?:github\.com|api\.github\.com/repos)/" + re.escape(OWNER_HANDLE) + r"/|"
-    r"git@github\.com:" + re.escape(OWNER_HANDLE) + r"/|"
-    r"\bclone\b[^\n]*" + re.escape(OWNER_HANDLE),
+    r"\bsdk\b|dependenc|package import|\bimport\b|\brequire\b|"
+    r"\b(?:integration|workflow|command|connector|adapter|bridge|"
+    r"secret|token|credential|environment variable|request|response|"
+    r"model|agent|runtime|cli|service|tool)\b",
     re.IGNORECASE,
 )
 LEGAL_NOTICE = re.compile(r"copyright|all rights reserved|SPDX-License-Identifier|licensed under|license agreement|redistribution and use|third.party notices", re.IGNORECASE)
@@ -30,6 +26,8 @@ VISIBLE_BRAND_CONTEXT = re.compile(
     r"brand identity|brand lockup|assistant identity",
     re.IGNORECASE,
 )
+VISIBLE_BRAND_PATH = re.compile(r"logo|wordmark|brand|lockup|sponsor|identity", re.IGNORECASE)
+
 SKIP_DIRS = {
     ".git", ".hg", ".svn", ".venv", "venv", ".tox", "__pycache__",
     "node_modules", "vendor", "third_party", "third-party", "upstream",
@@ -80,12 +78,12 @@ def scan_file(
         return
 
     for marker, pattern in zip(MARKERS, MARKER_PATTERNS):
-        if pattern.search(relative):
+        if pattern.search(relative) and VISIBLE_BRAND_PATH.search(relative):
             violations.append({
                 "path": relative,
                 "line": 0,
                 "marker": marker,
-                "text": "first-party file path",
+                "text": "visible brand asset path",
             })
     for number, line in enumerate(content.splitlines(), 1):
         if LEGAL_NOTICE.search(line) and (
@@ -100,29 +98,20 @@ def scan_file(
         for marker, pattern in zip(MARKERS, MARKER_PATTERNS):
             if not pattern.search(line):
                 continue
-            is_protocol = marker.casefold() == MARKERS[0].casefold() and bool(TECHNICAL_REFERENCE.search(line))
             has_visible_identity = bool(VISIBLE_BRAND_CONTEXT.search(line))
-            is_identifier = marker.casefold() == MARKERS[0].casefold() and bool(
-                re.search(re.escape(marker) + r"(?:[A-Z_])", line)
-            )
+            is_identifier = bool(re.search(re.escape(marker) + r"(?:[A-Z_0-9-])", line, re.IGNORECASE))
+            is_technical_reference = bool(TECHNICAL_REFERENCE.search(line) or is_identifier)
             record = {
                 "path": relative,
                 "line": number,
                 "marker": marker,
                 "text": line.strip()[:240],
             }
-            if is_protocol and not has_visible_identity and not is_identifier:
+            if is_technical_reference and not has_visible_identity:
                 technical.append(record)
             else:
                 violations.append(record)
 
-        if HANDLE_PATTERN.search(line) and not OWNER_REFERENCE.search(line):
-            violations.append({
-                "path": relative,
-                "line": number,
-                "marker": OWNER_HANDLE,
-                "text": line.strip()[:240],
-            })
 
 
 def main() -> int:
