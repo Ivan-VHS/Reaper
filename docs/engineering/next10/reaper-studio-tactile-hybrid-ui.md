@@ -1,4 +1,4 @@
-# NEXT-10 — Reaper Studio tactile instrument UI
+# NEXT-10 — Clo Reaper Studio tactile instrument UI
 
 **Task:** `reaper-studio-tactile-hybrid-ui-v1`  
 **Repository:** `Ivan-VHS/Reaper`  
@@ -17,14 +17,14 @@
 | 5 | Align the initial desktop frame to exact 16:9 and add the native aspect-fit primitive. | Same display contract must be represented in Python and C17. | Python tests cover 4K, 1080p and intermediate resolutions; C tests cover wide/tall/failure paths. | Native host may apply scaling differently; verify on a real Windows display before sign-off. | High | In progress |
 | 6 | Run focused Python theme/desktop tests and the CMake native geometry target. | Validates current implementation. | `python -m pytest tests/test_desktop_ergonomics.py tests/test_ui_theme.py tests/test_ui_theme_constitution.py tests/test_visual_system.py`; `cmake --build ...`; `ctest -R native-ui-extent-geometry`. | Toolchain or baseline test drift may block; fix root causes and report skipped checks. | Medium | Ready |
 | 7 | Review keyboard/focus, text contrast, tree density and reduced-motion behavior. | Required before visual acceptance. | Palette contrast tests pass; manual keyboard/focus pass recorded; source/log remain opaque. | GUI test environment may lack a desktop; use automated checks and mark manual review pending. | Medium | Predicted |
-| 8 | Capture a native Windows 4K screenshot and compare the actual rendered window with the visual contract. | Requires a Windows desktop at 4K and real fonts. | Screenshot from running Reaper Studio, with the 16:9 frame and pane layout visible. | No Windows desktop is available in the current execution environment; do not substitute a mock screenshot. | Low | Predicted |
+| 8 | Capture a native Windows 4K screenshot and compare the actual rendered window with the visual contract. | Requires a Windows desktop at 4K and real fonts. | Screenshot from running Clo Reaper Studio, with the 16:9 frame and pane layout visible. | No Windows desktop is available in the current execution environment; do not substitute a mock screenshot. | Low | Predicted |
 | 9 | Publish the visual contract, task manifest and developer entry-point link. | Records implementation limits and future compositor boundary. | New visual contract, NEXT-10 record, task manifest and README link are committed to the feature branch. | Keep claims matched to implemented Tk/native behavior. | High | Verified |
 | 10 | Review the branch diff, open a focused PR and inspect CI results. | Final delivery gate. | Draft PR #977 is open; Windows live capture passed; Python/C17 and repository workflows remain pending in GitHub Actions. | Protected main and required checks remain authoritative; do not bypass them. | Medium | In progress |
 
 ## Known / Inferred / Unknown
 
 ### Known
-- Reaper Studio currently uses a Tk desktop host and the existing `reaper/ui_theme.py` theme boundary.
+- Clo Reaper Studio currently uses a Tk desktop host and the existing `reaper/ui_theme.py` theme boundary.
 - `src/ui_extent.c` is compiled as C17 and has an established native test target.
 - The theme already has a contrast validator and a Windows Mica request with opaque fallback.
 - The implementation branch adds material tokens, compact ttk styles, desktop pane styling, 16:9 geometry and C17 aspect-fit regression coverage.
