@@ -98,22 +98,36 @@ export craft media_quality_decision(current_tier, p95_gpu_ms, target_fps, stable
          not media_integer_between(stable_frames, 0, 600) {
         yield ["ERR", "RMR-001", "quality policy input is invalid"]
     }
-    # Missing GPU timestamps are not estimated from CPU wall time.
+    # Missing GPU timestamps never fall back to CPU time and break the stable-headroom streak.
     when p95_gpu_ms == nothing {
-        yield ["HOLD", current_tier, stable_frames, "gpu-timing-unavailable"]
+        yield ["HOLD", current_tier, 0, "gpu-timing-unavailable"]
     }
     when not media_number_between(p95_gpu_ms, 0, 1000) {
         yield ["ERR", "RMR-002", "GPU percentile is invalid"]
     }
     make frame_budget_ms := 1000 / target_fps
-    make tier_index := index_of(REAPER_MEDIA_QUALITY_TIERS, current_tier)
-    when p95_gpu_ms > frame_budget_ms * 0.95 and tier_index < 4 {
-        yield ["DOWNGRADE", REAPER_MEDIA_QUALITY_TIERS[tier_index + 1], 0, "p95-over-budget"]
+    vary tier_index := 0
+    when current_tier == "high" { change tier_index := 1 }
+    when current_tier == "medium" { change tier_index := 2 }
+    when current_tier == "low" { change tier_index := 3 }
+    when current_tier == "cpu-reference" { change tier_index := 4 }
+
+    when p95_gpu_ms > frame_budget_ms * 0.95 {
+        when tier_index < 4 {
+            yield ["DOWNGRADE", REAPER_MEDIA_QUALITY_TIERS[tier_index + 1], 0, "p95-over-budget"]
+        }
+        yield ["HOLD", current_tier, 0, "fallback-tier-reached"]
     }
-    when p95_gpu_ms <= frame_budget_ms * 0.80 and stable_frames >= 120 and tier_index > 0 {
-        yield ["UPGRADE", REAPER_MEDIA_QUALITY_TIERS[tier_index - 1], 0, "stable-headroom"]
+    when p95_gpu_ms <= frame_budget_ms * 0.80 {
+        when stable_frames + 1 >= 120 and tier_index > 0 {
+            yield ["UPGRADE", REAPER_MEDIA_QUALITY_TIERS[tier_index - 1], 0, "stable-headroom"]
+        }
+        make next_stable_frames := stable_frames + 1
+        when next_stable_frames > 600 { change next_stable_frames := 600 }
+        yield ["HOLD", current_tier, next_stable_frames, "within-stable-headroom"]
     }
-    yield ["HOLD", current_tier, min(stable_frames + 1, 600), "within-hysteresis-band"]
+    # Samples inside the hysteresis band are not stable-headroom evidence.
+    yield ["HOLD", current_tier, 0, "hysteresis-reset"]
 }
 
 export craft media_gpu_system_requirements(hdr_requested) {
