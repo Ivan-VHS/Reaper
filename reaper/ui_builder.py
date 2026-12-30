@@ -1,4 +1,4 @@
-"""Reaper-native declarative UI design model and Reaper Studio visual builder.
+"""Reaper-native declarative UI design model and Clo Reaper Studio visual builder.
 
 The builder edits a `make ui := {...}` declaration in ordinary .rpr source.
 The Reaper parser remains the syntax authority; no parallel source grammar or
@@ -455,7 +455,7 @@ class ReaperUIBuilder(tk.Frame):
         self.checked_var = tk.BooleanVar(value=False)
         self.disabled_var = tk.BooleanVar(value=False)
         self.status_var = tk.StringVar(value="AST-backed design · изменения синхронизируются с редактором")
-        self.title("Reaper Studio // UI Builder")
+        self.title("Clo Reaper Studio // UI Builder")
         fit_studio_window(self, preferred_width=1440, preferred_height=900,
                           min_width=960, min_height=580, aspect_ratio=16 / 9)
         self.transient(master)
@@ -471,7 +471,7 @@ class ReaperUIBuilder(tk.Frame):
 
         header = ttk.Frame(root)
         header.pack(fill="x", pady=(0, 10))
-        ttk.Label(header, text="REAPER STUDIO · UI BUILDER", style="PaneTitle.TLabel").pack(side="left")
+        ttk.Label(header, text="CLO REAPER STUDIO · UI BUILDER", style="PaneTitle.TLabel").pack(side="left")
         ttk.Label(header, text="AST / SOURCE SYNC", style="Muted.TLabel").pack(side="left", padx=14)
         ttk.Label(header, text="Viewport").pack(side="right", padx=(8, 4))
         viewport = ttk.Combobox(
@@ -573,7 +573,7 @@ class ReaperUIBuilder(tk.Frame):
             return
 
         dialog = tk.Toplevel(self)
-        dialog.title("Reaper Studio · UI Workbench Gallery")
+        dialog.title("Clo Reaper Studio · UI Workbench Gallery")
         dialog.geometry("660x560")
         dialog.minsize(560, 440)
         dialog.transient(self)
@@ -656,7 +656,7 @@ class ReaperUIBuilder(tk.Frame):
             self._refresh_inspector()
             self._draw_preview()
             self.status_var.set(
-                f"{template.name} loaded into the editor buffer · press Ctrl+S in Reaper Studio to save"
+                f"{template.name} loaded into the editor buffer · press Ctrl+S in Clo Reaper Studio to save"
             )
             dialog.destroy()
 
