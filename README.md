@@ -5,6 +5,8 @@
 > **Design system:** [Shared IVHS design system](design-system/README.md) · [Color](design-system/IVHS_COLOR_SYSTEM_V1.md) · [Typography](design-system/TYPOGRAPHY_SYSTEM_V1.md)
 
 
+> **Experience system:** [IVHS Design System 2027](docs/IVHS_DESIGN_SYSTEM_2027.md) · [Product profile](docs/IVHS_EXPERIENCE_PROFILE.md)
+
 > Portfolio map: [Ivan-VHS project portfolio](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_INDEX.md).
 > **Unified experience:** [IVHS Unified Experience 2027](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVHS_UNIFIED_EXPERIENCE_2027.md)
 

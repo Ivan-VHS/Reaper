@@ -12,7 +12,7 @@ Use these exact display names and spellings in titles, prose, UI, release notes 
 
 | Canonical name | Product area | Repository / compatibility note |
 |---|---|---|
-| **Duck** | Operating system, kernel, platform services and desktop environment | GitHub repository slug `DAK` remains a stable locator only; the user-facing product name is Duck |
+| **Duck** | Operating system, kernel, platform services and desktop environment | Existing repository slug `DAK` remains a technical repository locator |
 | **Reaper** | Programming language, compiler and developer toolchain | `Ivan-VHS/Reaper` |
 | **Pytyliki** | Native processor diagnostics and repeatable measurement toolkit | `Ivan-VHS/Pytyliki` |
 | **OPlague** | Hardware inventory, driver intelligence and controlled lifecycle workbench | `Ivan-VHS/OPlague`; `OPL` remains a distinct technical language/format identifier |
@@ -30,7 +30,7 @@ These names are registered as first-party product/application identities. Their 
 | Canonical name | Role |
 |---|---|
 | **Mora** | Duck desktop shell and desktop environment |
-| **Potreby** | Fighting game for Duck |
+| **Potreby** | Offline 1-v-1 fighting game for Duck |
 | **Klipot** | Unified security center and security product family |
 | **Illidia** | Game launcher |
 | **Kavun** | Photo gallery |
@@ -41,8 +41,8 @@ Use each name exactly as written. Do not split, respell, translate or change the
 
 ## 2. Mandatory spelling rules
 
-- The operating system's only user-facing name is **Duck**. Use Duck in product names, UI, documentation, release notes and diagrams. The GitHub repository slug `DAK` is preserved only as a stable locator; established `dak` and `DAK_*` technical identifiers remain compatible.
-- Do not use **DAK**, **Dak** or **Dac** as user-facing names for the operating system.
+- The operating system is **Duck**. Use only Duck in user-facing product references. The repository slug DAK and dak_* technical namespace are internal locators, not product names.
+- Do not use DAK, Dak, Dac, DAK OS, Dak OS, DuckOS or Duck OS as alternate user-facing operating-system names.
 - **Reaper** is the programming language and toolchain. Never spell the language name `RIPER`, `Riper` or `REAPER` in user-facing product copy.
 - The hardware product is **OPlague**. Do not normalize it to `Oplague` or `OPLAGUE`. The separate identifier `OPL` is not a spelling of the product name.
 - **MEMENTO** and **KUNGEN** retain their uppercase display identities. Their existing repository slugs remain locators.
@@ -86,7 +86,7 @@ Choose names that communicate the actual domain role, state, unit or operation. 
 
 ## 5. Compatibility and migration
 
-Established technical uses of the word `duck` are not alternative OS names. Preserve the standard term **duck typing**, the Reaper structural-inspection profile and its `duck_*` built-ins. Preserve the existing `ReaperDuck*` C ABI symbol family until a separately versioned ABI migration is designed; these public symbols are compatibility identifiers, not the Duck product spelling.
+Established technical uses of the word `duck` are not alternative OS names. Preserve the standard term **duck typing**, the Reaper structural-inspection profile and its `duck_*` built-ins. Preserve the existing `ReaperDuck*` C ABI symbol family until a separately versioned ABI migration is designed; these public symbols are compatibility identifiers, not the Duck product name.
 
 The machine identifier `duckos` is retained as a legacy value where a versioned schema already accepts it. New cross-repository records should use `dak`; consumers must continue to read legacy `duckos` records during the compatibility period.
 

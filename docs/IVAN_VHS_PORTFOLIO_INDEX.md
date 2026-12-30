@@ -58,11 +58,7 @@ For the exact supported targets and optional dependencies, follow the repository
 4. Commands must be copied from current manifests, scripts or workflows. Label optional dependencies and host-specific requirements.
 5. Distinguish implemented and tested behavior from partial implementations, prototypes, examples, research, proposals and roadmap items.
 6. Never claim that a release, CI job, platform or hardware path is verified unless the corresponding artifact or successful run is available.
-7. Use the canonical names **Duck** for the operating-system project and **Reaper** for the programming language.
-
-## Open implementation threads
-
-A dated [portfolio inventory of open, potentially unimplemented GitHub threads](PORTFOLIO_UNIMPLEMENTED_THREADS_2026-12-24.md) records 52 open Issues across eight repositories, excludes the Potreby fighting game, and notes known PR overlaps and stale findings. Treat it as a snapshot; issue acceptance criteria and current checks remain authoritative.
+7. Use the canonical name **Duck** for the operating-system project and **Reaper** for the programming language.
 
 ## Component README catalog
 
