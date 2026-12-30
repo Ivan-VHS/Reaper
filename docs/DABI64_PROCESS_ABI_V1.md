@@ -6,7 +6,7 @@
 
 DABI64 Process ABI v1 defines a transport-neutral, kernel-owned snapshot of x86-64 user process state. Architecture-specific entry stubs convert their hardware state into this canonical 160-byte frame. The snapshot is not supplied by user memory and contains no user-provided capability mask, PID, kernel pointer or authority token.
 
-Reaper's System Runtime operation catalogue supplies stable operation IDs and capability requirements. The kernel derives process identity, address-space ownership, handle tables and capability grants from trusted task state, then dispatches only an operation admitted by the current process.
+Reaper's System Runtime operation catalogue supplies stable operation IDs and capability requirements. The console output operation is `console.write` (ID `0xB001`), gated by `REAPER_SYSTEM_CAP_CONSOLE_WRITE`; process termination remains `process.exit` (ID `0x1004`), gated by `REAPER_SYSTEM_CAP_PROCESS_CONTROL`. These IDs are resolved through the same append-only registry in both Reaper and the DAK vendored ABI. The kernel derives process identity, address-space ownership, handle tables and capability grants from trusted task state, then dispatches only an operation admitted by the current process.
 
 ## Register convention and architecture transports
 
