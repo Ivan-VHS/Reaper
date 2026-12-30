@@ -12,7 +12,7 @@
 
 Reaper is being engineered as one universal programming language and native compiler platform for the whole software stack: product and AI/data systems, cloud and distributed services, full-stack applications and developer tools, operating systems and security software, and enterprise/financial infrastructure. Its defining architectural goal is one coherent semantic core—from types, ownership and effects through verified IR and target-specific code generation—instead of five disconnected languages or runtimes.
 
-The product promise is ambitious; implementation claims stay evidence-based. The current direct native executable path is a bounded signed-i64 expression profile for Linux x86-64/ELF64. It is not yet full-language AOT, a general Machine IR backend, or a direct PE/COFF compiler. See [the native AOT contract](docs/REAPER_NATIVE_AOT_TO_EXECUTABLE_V1.md) for the exact supported subset and promotion gates.
+The product promise is ambitious; implementation claims stay evidence-based. The current direct native executable path is a bounded signed-i64 expression profile for Linux x86-64/ELF64. It is not yet full-language AOT, a general-purpose target-neutral Machine IR backend, or a direct PE/COFF compiler. The scalar target-specific x86-64 Machine IR v1 is implemented and verified. See [the native AOT contract](docs/REAPER_NATIVE_AOT_TO_EXECUTABLE_V1.md) for the exact supported subset and promotion gates.
 
 ## 2. ⚔️ SOVEREIGNTY DECLARATION
 
