@@ -1672,12 +1672,13 @@ static void draw_toolbar_button(const DRAWITEMSTRUCT *draw) {
     HGDIOBJ old_brush;
     wchar_t caption[64];
     unsigned int index;
-    const int disabled = (draw->itemState & ODS_DISABLED) != 0u;
-    const int pressed = (draw->itemState & ODS_SELECTED) != 0u;
-    const int hot = (draw->itemState & ODS_HOTLIGHT) != 0u;
-    const int focused = (draw->itemState & ODS_FOCUS) != 0u;
+    int disabled, pressed, hot, focused;
 
     if (draw == NULL || draw->hDC == NULL) return;
+    disabled = (draw->itemState & ODS_DISABLED) != 0u;
+    pressed = (draw->itemState & ODS_SELECTED) != 0u;
+    hot = (draw->itemState & ODS_HOTLIGHT) != 0u;
+    focused = (draw->itemState & ODS_FOCUS) != 0u;
     rect = draw->rcItem;
     if (rect.right <= rect.left || rect.bottom <= rect.top) return;
 
