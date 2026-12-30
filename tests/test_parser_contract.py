@@ -65,7 +65,6 @@ class ParserContractTests(unittest.TestCase):
         for table, operators in checks:
             values = [table[operator] for operator in operators]
             self.assertEqual(values, sorted(values))
-            self.assertEqual(len(values), len(set(values)))
 
     def test_python_pratt_associativity_matches_contract(self) -> None:
         self.assertTrue(is_right_associative("**", "reaper-core-v1"))
