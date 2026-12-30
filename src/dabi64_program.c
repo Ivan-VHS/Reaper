@@ -53,18 +53,26 @@ static const ReaperDabiCallDescriptor *find_call(uint32_t id) {
     return NULL;
 }
 
-static int pointer_range_contains(
-    const void *base,
-    size_t size,
-    const void *candidate
+static int pointer_ranges_overlap(
+    const void *left,
+    size_t left_size,
+    const void *right,
+    size_t right_size
 ) {
-    uintptr_t begin;
-    uintptr_t address;
-    if (base == NULL || candidate == NULL || size == 0u) return 0;
-    begin = (uintptr_t)base;
-    address = (uintptr_t)candidate;
-    if ((uintmax_t)size > (uintmax_t)(UINTPTR_MAX - begin)) return 1;
-    return address >= begin && address - begin < (uintptr_t)size;
+    uintptr_t left_begin;
+    uintptr_t right_begin;
+    uintptr_t left_end;
+    uintptr_t right_end;
+    if (left == NULL || right == NULL || left_size == 0u || right_size == 0u)
+        return 0;
+    left_begin = (uintptr_t)left;
+    right_begin = (uintptr_t)right;
+    if ((uintmax_t)left_size > (uintmax_t)(UINTPTR_MAX - left_begin) ||
+        (uintmax_t)right_size > (uintmax_t)(UINTPTR_MAX - right_begin))
+        return 1;
+    left_end = left_begin + (uintptr_t)left_size;
+    right_end = right_begin + (uintptr_t)right_size;
+    return left_begin < right_end && right_begin < left_end;
 }
 
 static void program_frame_destroy_borrowed(ReaperDabiFrame *frame) {
@@ -286,13 +294,25 @@ static ReaperDabiStatus program_execute_internal(
     int returned = 0;
 
     if (use_workspace != 0 && workspace != NULL) {
+        size_t workspace_bytes;
         if (workspace_capacity > SIZE_MAX / sizeof *workspace)
             return program_fail(error, 0u, REAPER_DABI_RANGE_ERROR,
                                 "caller workspace size overflows addressable memory");
-        if (pointer_range_contains(workspace,
-                (size_t)workspace_capacity * sizeof *workspace, result))
+        workspace_bytes = (size_t)workspace_capacity * sizeof *workspace;
+        if ((uintptr_t)workspace % (uintptr_t)_Alignof(ReaperDabiValue) != 0U)
+            return program_fail(error, 0u, REAPER_DABI_INVALID_ARGUMENT,
+                                "caller workspace is not correctly aligned");
+        if ((uintmax_t)workspace_bytes >
+            (uintmax_t)(UINTPTR_MAX - (uintptr_t)workspace))
+            return program_fail(error, 0u, REAPER_DABI_RANGE_ERROR,
+                                "caller workspace address range overflows");
+        if (pointer_ranges_overlap(workspace, workspace_bytes,
+                result, sizeof *result))
             return program_fail(error, 0u, REAPER_DABI_INVALID_ARGUMENT,
                                 "result output must not overlap caller workspace");
+        if (pointer_ranges_overlap(workspace, workspace_bytes,
+                error, sizeof *error))
+            return REAPER_DABI_INVALID_ARGUMENT;
     }
     if (result != NULL) *result = reaper_dabi_unit();
     if (runtime == NULL || result == NULL)
@@ -301,9 +321,25 @@ static ReaperDabiStatus program_execute_internal(
     status = reaper_dabi_program_verify(program, error);
     if (status != REAPER_DABI_OK) return status;
     if (use_workspace != 0) {
+        size_t workspace_bytes;
+        size_t instruction_bytes;
         if (workspace == NULL || workspace_capacity < program->slot_count)
             return program_fail(error, 0u, REAPER_DABI_RANGE_ERROR,
                                 "caller workspace is smaller than program slots");
+        workspace_bytes = (size_t)workspace_capacity * sizeof *workspace;
+        if (program->instruction_count > SIZE_MAX / sizeof *program->instructions)
+            return program_fail(error, 0u, REAPER_DABI_RANGE_ERROR,
+                                "program instruction range overflows addressable memory");
+        instruction_bytes = (size_t)program->instruction_count *
+            sizeof *program->instructions;
+        if (pointer_ranges_overlap(workspace, workspace_bytes,
+                program, sizeof *program) ||
+            pointer_ranges_overlap(workspace, workspace_bytes,
+                program->instructions, instruction_bytes) ||
+            pointer_ranges_overlap(workspace, workspace_bytes,
+                runtime, sizeof *runtime))
+            return program_fail(error, 0u, REAPER_DABI_INVALID_ARGUMENT,
+                                "caller workspace overlaps runtime or program input");
         status = reaper_dabi_frame_init(&frame, runtime);
         if (status == REAPER_DABI_OK) {
             /*
