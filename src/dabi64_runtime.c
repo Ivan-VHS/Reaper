@@ -32,6 +32,8 @@ struct ReaperDabiObject {
         struct {
             ReaperDabiObject *array;
             uint64_t index;
+            ReaperDabiValue current;
+            uint32_t has_current;
         } iterator;
     } data;
 };
@@ -104,6 +106,13 @@ ReaperDabiValue reaper_dabi_bool(int input) {
     return value;
 }
 
+ReaperDabiValue reaper_dabi_function(uint64_t function_id) {
+    ReaperDabiValue value = reaper_dabi_unit();
+    value.tag = REAPER_DABI_TAG_FUNCTION;
+    value.payload.boolean = function_id;
+    return value;
+}
+
 static int object_tag_matches(
     uint32_t tag,
     const ReaperDabiObject *object
@@ -128,6 +137,8 @@ static int value_is_valid_scalar(const ReaperDabiValue *value) {
         return 1;
     case REAPER_DABI_TAG_BOOL:
         return value->payload.boolean <= 1U;
+    case REAPER_DABI_TAG_FUNCTION:
+        return 1;
     case REAPER_DABI_TAG_STRING:
     case REAPER_DABI_TAG_ARRAY:
     case REAPER_DABI_TAG_ITERATOR:
@@ -215,6 +226,8 @@ static void object_release(ReaperDabiRuntime *runtime, ReaperDabiObject *object)
         }
     } else if (object->kind == REAPER_DABI_OBJECT_ITERATOR) {
         ReaperDabiValue source = reaper_dabi_unit();
+        if (object->data.iterator.has_current != 0U)
+            reaper_dabi_value_drop(runtime, &object->data.iterator.current);
         source.tag = REAPER_DABI_TAG_ARRAY;
         source.payload.object = object->data.iterator.array;
         reaper_dabi_value_drop(runtime, &source);
@@ -561,14 +574,47 @@ ReaperDabiStatus reaper_dabi_iterator_next(
     if (array == NULL || array->magic != REAPER_DABI_OBJECT_MAGIC ||
         array->owner != runtime || array->kind != REAPER_DABI_OBJECT_ARRAY)
         return REAPER_DABI_INVALID_VALUE;
+    if (iterator->data.iterator.has_current != 0U) {
+        reaper_dabi_value_drop(runtime, &iterator->data.iterator.current);
+        iterator->data.iterator.has_current = 0U;
+    }
     if (iterator->data.iterator.index >= array->length)
         return REAPER_DABI_OK;
     status = reaper_dabi_value_copy(runtime,
-        &array->data.items[iterator->data.iterator.index], value);
+        &array->data.items[iterator->data.iterator.index],
+        &iterator->data.iterator.current);
     if (status != REAPER_DABI_OK) return status;
+    iterator->data.iterator.has_current = 1U;
+    status = reaper_dabi_value_copy(runtime,
+        &iterator->data.iterator.current, value);
+    if (status != REAPER_DABI_OK) {
+        reaper_dabi_value_drop(runtime, &iterator->data.iterator.current);
+        iterator->data.iterator.has_current = 0U;
+        return status;
+    }
     iterator->data.iterator.index++;
     *has_value = 1;
     return REAPER_DABI_OK;
+}
+
+ReaperDabiStatus reaper_dabi_iterator_current(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiValue *iterator_value,
+    ReaperDabiValue *value
+) {
+    ReaperDabiObject *iterator;
+    ReaperDabiStatus status;
+    if (!runtime_valid(runtime) || value == NULL || value == iterator_value)
+        return REAPER_DABI_INVALID_ARGUMENT;
+    *value = reaper_dabi_unit();
+    status = object_status(iterator_value, REAPER_DABI_OBJECT_ITERATOR,
+                           &iterator);
+    if (status != REAPER_DABI_OK) return status;
+    if (iterator->owner != runtime) return REAPER_DABI_INVALID_VALUE;
+    if (iterator->data.iterator.has_current == 0U)
+        return REAPER_DABI_RANGE_ERROR;
+    return reaper_dabi_value_copy(runtime,
+        &iterator->data.iterator.current, value);
 }
 
 static ReaperDabiStatus write_all(
