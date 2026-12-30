@@ -1,0 +1,154 @@
+# Reaper unified capability federation v1.
+# This is a maturity/evidence registry, not a device dispatcher.
+# External providers remain authoritative for native rendering, audio and host effects.
+
+export make CAPABILITY_SCHEMA := "reaper.capability-federation.v1"
+export make CAPABILITY_COUNT := 27
+export make CAPABILITY_DOMAINS := ["visual", "game", "audio", "interop", "evolution"]
+export make CAPABILITY_STATES := ["implemented_core", "partial", "delegated", "planned"]
+
+export craft capability_catalog() {
+    yield [
+        ["VIS-001", "visual", "Deterministic SVG glyph, icon, surface and diagram generators", "reaper", "reaper.generative", "implemented_core", "reaper.generative-studios.manifest", "v1", [], ["reaper/generative/glyphloom.rpr", "reaper/generative/markforge.rpr", "reaper/generative/surfacecraft.rpr", "reaper/generative/diagramica.rpr", "tests/test_generative_studios.py"]],
+        ["VIS-002", "visual", "Font metrics, kerning and bounded typographic geometry", "reaper", "reaper.generative.glyphloom", "partial", "reaper.generative-studios.manifest", "v1", [], ["reaper/generative/glyphloom.rpr", "docs/GENERATIVE_STUDIOS_V1.md"]],
+        ["VIS-003", "visual", "OpenType and TrueType containers, Unicode shaping and font export", "reaper", "font-provider", "planned", "reaper.visual.font-io", "v1", ["host.fs.read", "host.fs.write"], ["docs/GENERATIVE_STUDIOS_V1.md"]],
+        ["VIS-004", "visual", "Layered raster editing, masks, retouch, RAW import and image codecs", "reaper", "raster-provider", "planned", "reaper.visual.raster", "v1", ["host.fs.read", "host.fs.write"], ["docs/REAPER_CONTENT_SUITE_BACKEND_V1.md"]],
+        ["VIS-005", "visual", "Procedural heightmaps, material descriptors and vector layout primitives", "reaper", "reaper.generative.surfacecraft", "partial", "reaper.generative-studios.manifest", "v1", [], ["reaper/generative/surfacecraft.rpr", "docs/GENERATIVE_STUDIOS_V1.md"]],
+        ["VIS-006", "visual", "Full 2D/2.5D/3D GPU rendering, shader compilation and presentation", "platform-host", "duck.gpu-provider", "planned", "hope-you-rise.render-provider", "v1", ["host.gpu.compute"], ["docs/HOPE_YOU_RISE_TECHNOLOGY_ROADMAP_V1.md", "docs/HYR_ENGINE_V1.md"]],
+
+        ["GAME-001", "game", "World lifecycle, generation-safe entities and fixed-step simulation", "hyr", "hyr.c17", "partial", "hyr.runtime", "v1", [], ["hyr/src/hyr.c", "hyr/tests/test_hyr.c", "docs/HYR_ENGINE_V1.md"]],
+        ["GAME-002", "game", "Bounded CPU reference renderer for ARGB8888 rectangle surfaces", "hyr", "hyr.cpu-renderer", "implemented_core", "hyr.render.cpu", "v1", [], ["hyr/src/render.c", "hyr/tests/test_hyr.c"]],
+        ["GAME-003", "game", "Fixed-point scene graph, matrix and orthographic/perspective projection", "hyr", "hyr.c17", "implemented_core", "hyr.scene", "v1", [], ["hyr/src/scene.c", "hyr/tests/test_hyr_systems.c"]],
+        ["GAME-004", "game", "AABB collision queries and deterministic 3D contact selection", "hyr", "hyr.c17", "partial", "hyr.collision", "v1", [], ["hyr/src/collision.c", "hyr/tests/test_hyr_systems.c"]],
+        ["GAME-005", "game", "Tick-based once, loop and ping-pong animation with frame events", "hyr", "hyr.c17", "implemented_core", "hyr.animation", "v1", [], ["hyr/src/animation.c", "hyr/tests/test_hyr_systems.c"]],
+        ["GAME-006", "game", "Full rigid-body response, continuous collision, navigation and 3D physics", "hyr", "hyr.physics-provider", "planned", "hyr.physics.full", "v1", [], ["docs/HYR_ENGINE_V1.md", "docs/GAME_ENGINE_AND_HYR_PORTFOLIO_V1.md"]],
+        ["GAME-007", "game", "Generation-bound asset packages, chunk manifests and stream planning", "reaper", "reaper.hyr-pipeline", "partial", "hope-you-rise.pipeline", "v1", ["host.fs.read"], ["stdlib/hope_you_rise_pipeline.rpr", "docs/HOPE_YOU_RISE_TECHNOLOGY_ROADMAP_V1.md"]],
+        ["GAME-008", "game", "Window, input, session and presentation host services", "platform-host", "duck.host", "delegated", "reaper.peer.duck.v2", "v2", ["host.window.surface", "host.input.read"], ["ecosystem/duck.rpr", "docs/HOPE_YOU_RISE_REAPER_INTEGRATION_V1.md"]],
+        ["GAME-009", "game", "Production editor, durable save, authenticated networking and rollback", "game-platform", "game-platform-provider", "planned", "hyr.game-services", "v1", ["host.fs.read", "host.fs.write", "host.network"], ["docs/HYR_ENGINE_V1.md", "docs/GAME_ENGINE_AND_HYR_PORTFOLIO_V1.md"]],
+
+        ["AUDIO-001", "audio", "Session, tempo-map, MIDI-event and audio-analysis metadata contracts", "reaper", "reaper.ventusample-adapter", "partial", "reaper.peer.ventusample.v2", "v2", [], ["ecosystem/ventusample.rpr", "reaper/generative/kinetica.rpr", "docs/AUDIO_DOMAIN_OWNERSHIP.md"]],
+        ["AUDIO-002", "audio", "Audio editing, offline DSP, sample processing, rendering and export", "ventusample", "ventusample", "delegated", "reaper.peer.ventusample.v2", "v2", ["host.fs.read", "host.fs.write"], ["ecosystem/ventusample.rpr", "docs/AUDIO_DOMAIN_OWNERSHIP.md", "docs/REAPER_ECOSYSTEM_FEDERATION_V1.md", "schemas/reaper.capability-provider-receipt.v1.schema.json"]],
+        ["AUDIO-003", "audio", "Realtime audio devices, plugin hosting and low-latency transport", "ventusample", "ventusample", "delegated", "reaper.peer.ventusample.v2", "v2", ["host.audio.device"], ["docs/AUDIO_DOMAIN_OWNERSHIP.md", "docs/FEDERATED_SELF_HOSTING.md"]],
+
+        ["INT-001", "interop", "Nine-peer repository federation and Reaper reference-runtime contracts", "reaper", "reaper.ecosystem-federation", "implemented_core", "reaper.repository-federation.v3", "v3", [], ["ecosystem/repository_federation.v3.json", "examples/ecosystem_federation_smoke.rpr", "docs/REAPER_ECOSYSTEM_FEDERATION_V1.md"]],
+        ["INT-002", "interop", "Pytyliki native processor and C ABI handoff", "pytyliki", "pytyliki", "partial", "reaper.peer.pytyliki.v2", "v2", [], ["ecosystem/pytyliki.rpr", "docs/PYTYRE_UNIFIED_ARCHITECTURE.md"]],
+        ["INT-003", "interop", "Duck user-space host, session and platform capability boundary", "platform-host", "duck", "partial", "reaper.peer.duck.v2", "v2", ["host.session"], ["ecosystem/duck.rpr", "docs/HOPE_YOU_RISE_REAPER_INTEGRATION_V1.md"]],
+        ["INT-004", "interop", "Native Framework Federation C17 registry and bounded callback bridge", "reaper", "reaper.framework-cabi", "partial", "reaper.framework-cabi.v2", "v2", [], ["include/reaper/framework_suite.h", "docs/REAPER_FRAMEWORK_FEDERATION_V2.md"]],
+        ["INT-005", "interop", "Reaper source-level bindings to native framework handlers", "reaper", "reaper.framework-binding", "planned", "reaper.framework-source-binding", "v1", [], ["docs/REAPER_FRAMEWORK_FEDERATION_V2.md"]],
+
+        ["EVO-001", "evolution", "Bounded syntax/test quality cycles and evidence-based improvement proposals", "reaper", "reaper.evolution", "implemented_core", "reaper.evolution-report", "v1", [], ["reaper/evolution.py", "tests/test_evolution.py"]],
+        ["EVO-002", "evolution", "Offline CPU neural training, validation and explicit checkpoints", "reaper", "reaper.neural-teacher", "partial", "reaper.neural-auto-teacher", "v1", [], ["docs/NEURAL_AUTO_TEACHER_V1.md", "tests/test_neural_teacher.py"]],
+        ["EVO-003", "evolution", "Semantics-preserving compiler optimizer with differential verification", "reaper", "reaper.compiler-optimizer", "planned", "reaper.optimizer", "v1", [], ["docs/FEDERATED_SELF_HOSTING.md"]],
+        ["EVO-004", "evolution", "Approved code-patch generation, isolated verification and rollback", "reaper", "reaper.evolution", "planned", "reaper.evolution-patch", "v1", [], ["reaper/evolution.py", "docs/FEDERATED_SELF_HOSTING.md"]]
+    ]
+}
+
+export craft capability_find(rows, key) {
+    when kind(rows) != "list" or kind(key) != "text" { yield nothing }
+    each row in rows {
+        when kind(row) == "list" and size(row) == 10 {
+            when row[0] == key { yield row }
+        }
+    }
+    yield nothing
+}
+
+export craft capability_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft capability_row_valid(row) {
+    when kind(row) != "list" or size(row) != 10 { yield false }
+    when kind(row[0]) != "text" or size(trim(row[0])) == 0 { yield false }
+    when not contains(CAPABILITY_DOMAINS, row[1]) { yield false }
+    when kind(row[2]) != "text" or size(trim(row[2])) == 0 { yield false }
+    when kind(row[3]) != "text" or size(trim(row[3])) == 0 { yield false }
+    when kind(row[4]) != "text" or size(trim(row[4])) == 0 { yield false }
+    when not contains(CAPABILITY_STATES, row[5]) { yield false }
+    when kind(row[6]) != "text" or size(trim(row[6])) == 0 { yield false }
+    when kind(row[7]) != "text" or size(trim(row[7])) == 0 { yield false }
+    when kind(row[8]) != "list" or size(unique(row[8])) != size(row[8]) { yield false }
+    when kind(row[9]) != "list" or size(row[9]) == 0 or size(unique(row[9])) != size(row[9]) { yield false }
+    each required_capability in row[8] {
+        when kind(required_capability) != "text" or size(trim(required_capability)) == 0 { yield false }
+    }
+    each evidence_path in row[9] {
+        when kind(evidence_path) != "text" or size(trim(evidence_path)) == 0 { yield false }
+    }
+    when row[5] == "delegated" and row[4] == "reaper" { yield false }
+    yield true
+}
+
+export craft capability_validate_catalog(rows) {
+    when kind(rows) != "list" or size(rows) != CAPABILITY_COUNT { yield false }
+    vary identifiers := []
+    each row in rows {
+        when not capability_row_valid(row) { yield false }
+        change identifiers := push(identifiers, row[0])
+    }
+    yield size(unique(identifiers)) == size(identifiers)
+}
+
+export craft capability_validate() {
+    yield capability_validate_catalog(capability_catalog())
+}
+
+export craft capability_domain_summary(rows, domain) {
+    when kind(rows) != "list" or not contains(CAPABILITY_DOMAINS, domain) {
+        yield ["ERR", "CF-0001", "unknown capability domain"]
+    }
+    vary total := 0
+    vary implemented := 0
+    vary partial := 0
+    vary delegated := 0
+    vary planned := 0
+    each row in rows {
+        when kind(row) == "list" and size(row) == 10 and row[1] == domain {
+            change total := total + 1
+            when row[5] == "implemented_core" { change implemented := implemented + 1 }
+            when row[5] == "partial" { change partial := partial + 1 }
+            when row[5] == "delegated" { change delegated := delegated + 1 }
+            when row[5] == "planned" { change planned := planned + 1 }
+        }
+    }
+    yield [domain, total, implemented, partial, delegated, planned]
+}
+
+export craft capability_provider_receipt_shape_valid(capability_id, receipt) {
+    make row := capability_find(capability_catalog(), capability_id)
+    when row == nothing { yield false }
+    when row[5] == "implemented_core" or row[5] == "planned" { yield false }
+    when kind(receipt) != "list" or size(receipt) != 9 { yield false }
+    when receipt[0] != "reaper.capability-provider-receipt.v1" { yield false }
+    when receipt[1] != row[0] or receipt[2] != row[4] { yield false }
+    when receipt[3] != row[6] or receipt[4] != row[7] { yield false }
+    when kind(receipt[5]) != "text" or (size(receipt[5]) != 40 and size(receipt[5]) != 64) { yield false }
+    when not capability_integer_between(receipt[6], 1, 100000) { yield false }
+    when not capability_integer_between(receipt[7], 1, 100000) or receipt[6] != receipt[7] { yield false }
+    when kind(receipt[8]) != "list" or size(unique(receipt[8])) != size(receipt[8]) { yield false }
+    each granted_capability in receipt[8] {
+        when kind(granted_capability) != "text" or size(trim(granted_capability)) == 0 { yield false }
+    }
+    each required_capability in row[8] {
+        when not contains(receipt[8], required_capability) { yield false }
+    }
+    yield true
+}
+
+export craft capability_provider_receipt_status(capability_id, receipt) {
+    make row := capability_find(capability_catalog(), capability_id)
+    when row == nothing {
+        yield ["ERR", "CF-0002", "unknown capability identifier"]
+    }
+    when row[5] == "planned" {
+        yield ["ERR", "CF-0003", "planned capability cannot be enabled by a provider receipt"]
+    }
+    when row[5] == "implemented_core" {
+        yield ["ERR", "CF-0004", "core capability does not use a delegated provider receipt"]
+    }
+    when not capability_provider_receipt_shape_valid(capability_id, receipt) {
+        yield ["ERR", "CF-0005", "provider receipt does not match the capability contract"]
+    }
+    yield ["OK", "provider-receipt-shape-valid", row[5]]
+}
