@@ -371,6 +371,6 @@ int main(void) {
     test_unsupported_and_malformed_inputs_fail_closed();
     test_checked_failure_objects();
     test_five_domain_profiles_emit_native_objects();
-    puts("native x86-64 typed IR ELF backend tests: 5 groups passed");
+    puts("native x86-64 Machine IR / Typed IR ELF backend tests: 6 groups passed");
     return 0;
 }
