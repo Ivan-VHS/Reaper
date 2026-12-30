@@ -308,12 +308,18 @@ def _value_to_design(value: Any) -> UIDesign:
 def _ui_declarations(tree: Node) -> list[Node]:
     declarations = []
     for statement in tree.children or []:
-        if statement.kind == "declare" and isinstance(statement.value, tuple):
-            name, mutable = statement.value
-            if name == "ui":
-                if mutable:
-                    raise UIBuilderError("the UI design must use 'make ui', not 'vary ui'")
-                declarations.append(statement)
+        if statement.kind != "declare" or not isinstance(statement.value, tuple):
+            continue
+        if len(statement.value) != 3:
+            raise UIBuilderError("malformed Reaper declaration in UI source")
+        name, mutable, declared_type = statement.value
+        if name != "ui":
+            continue
+        if mutable:
+            raise UIBuilderError("the UI design must use 'make ui', not 'vary ui'")
+        if declared_type is not None:
+            raise UIBuilderError("the UI design must not use a host-specific declared type")
+        declarations.append(statement)
     return declarations
 
 
@@ -491,6 +497,11 @@ class ReaperUIBuilder(tk.Frame):
         )
         self.component_box.pack(fill="x", pady=(0, 6))
         ttk.Button(left, text="＋ Добавить дочерний", command=self._add_component).pack(fill="x")
+        ttk.Button(
+            left,
+            text="Открыть галерею шаблонов",
+            command=self._open_workbench_gallery,
+        ).pack(fill="x", pady=(6, 0))
         self.tree = ttk.Treeview(left, show="tree", selectmode="browse", height=18)
         self.tree.pack(fill="both", expand=True, pady=8)
         self.tree.bind("<<TreeviewSelect>>", self._on_tree_select)
@@ -551,6 +562,110 @@ class ReaperUIBuilder(tk.Frame):
         footer = ttk.Frame(root)
         footer.pack(fill="x", pady=(8, 0))
         ttk.Label(footer, textvariable=self.status_var, style="Muted.TLabel").pack(anchor="w")
+
+    def _open_workbench_gallery(self) -> None:
+        from .ui_workbench_catalog import UIWorkbenchCatalogError, load_workbench_catalog
+
+        try:
+            templates = load_workbench_catalog()
+        except (UIWorkbenchCatalogError, OSError) as error:
+            messagebox.showerror("UI Builder · Gallery", str(error), parent=self)
+            return
+
+        dialog = tk.Toplevel(self)
+        dialog.title("Reaper Studio · UI Workbench Gallery")
+        dialog.geometry("660x560")
+        dialog.minsize(560, 440)
+        dialog.transient(self)
+
+        body = ttk.Frame(dialog, padding=14)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text="15 CANONICAL REAPER WORKBENCHES", style="PaneTitle.TLabel").pack(anchor="w")
+        ttk.Label(
+            body,
+            text="Choose a starting layout. The current source file is preserved outside its make ui declaration.",
+            style="Muted.TLabel",
+            wraplength=610,
+        ).pack(anchor="w", pady=(4, 12))
+
+        content = ttk.Frame(body)
+        content.pack(fill="both", expand=True)
+        listbox = tk.Listbox(content, width=34, height=18, exportselection=False)
+        listbox.pack(side="left", fill="y")
+        scrollbar = ttk.Scrollbar(content, orient="vertical", command=listbox.yview)
+        scrollbar.pack(side="left", fill="y")
+        listbox.configure(yscrollcommand=scrollbar.set)
+
+        details = ttk.Frame(content, padding=(14, 0, 0, 0))
+        details.pack(side="left", fill="both", expand=True)
+        name_var = tk.StringVar(value=templates[0].name)
+        category_var = tk.StringVar(value=templates[0].category)
+        description_var = tk.StringVar(value=templates[0].description)
+        ttk.Label(details, textvariable=name_var, style="PaneTitle.TLabel", wraplength=330).pack(anchor="w")
+        ttk.Label(details, textvariable=category_var, style="Muted.TLabel").pack(anchor="w", pady=(4, 12))
+        ttk.Label(
+            details,
+            textvariable=description_var,
+            wraplength=330,
+            justify="left",
+        ).pack(anchor="w")
+
+        for template in templates:
+            listbox.insert("end", f"{template.name}  ·  {template.category}")
+        listbox.selection_set(0)
+
+        def show_selection(_event: tk.Event | None = None) -> None:
+            selection = listbox.curselection()
+            if not selection:
+                return
+            template = templates[selection[0]]
+            name_var.set(template.name)
+            category_var.set(template.category)
+            description_var.set(template.description)
+
+        listbox.bind("<<ListboxSelect>>", show_selection)
+
+        def apply_template() -> None:
+            selection = listbox.curselection()
+            if not selection:
+                messagebox.showinfo("UI Builder · Gallery", "Select a workbench first.", parent=dialog)
+                return
+            template = templates[selection[0]]
+            confirmed = messagebox.askyesno(
+                "Replace current UI design?",
+                f"Load {template.name}? Only the current make ui declaration will be replaced; other Reaper source is preserved. The editor buffer will become modified.",
+                parent=dialog,
+            )
+            if not confirmed:
+                return
+            try:
+                design = load_design_from_source(template.source, template.file)
+                updated_source = upsert_ui_source(
+                    self.source_provider(),
+                    design,
+                    self.source_name_provider(),
+                )
+                self.source_setter(updated_source)
+            except (UIWorkbenchCatalogError, UIBuilderError, OSError, UnicodeError) as error:
+                messagebox.showerror("UI Builder · Gallery", str(error), parent=dialog)
+                return
+
+            self.design = design
+            self.selected_id = design.root.id
+            self._refresh_tree()
+            self._refresh_inspector()
+            self._draw_preview()
+            self.status_var.set(
+                f"{template.name} loaded into the editor buffer · press Ctrl+S in Reaper Studio to save"
+            )
+            dialog.destroy()
+
+        footer = ttk.Frame(body)
+        footer.pack(fill="x", pady=(14, 0))
+        ttk.Button(footer, text="Закрыть", command=dialog.destroy).pack(side="right")
+        ttk.Button(footer, text="Применить шаблон", command=apply_template).pack(side="right", padx=(0, 8))
+        listbox.bind("<Double-Button-1>", lambda _event: apply_template())
+        listbox.focus_set()
 
     @staticmethod
     def _field(parent: ttk.Frame, label: str, variable: tk.StringVar) -> None:
