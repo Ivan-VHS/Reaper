@@ -1,8 +1,10 @@
 # Reaper: Flow-First Programming Language
 
-<!-- README_LANGUAGE_SWITCHER -->
-**Read this in:** [English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Українська](README.uk.md)
-<!-- /README_LANGUAGE_SWITCHER -->
+> **Project Atlas:** [Interactive module explorer](PROJECT_ATLAS.html) · [Architecture map](PROJECT_ATLAS.md) · [Control Center](control-center/index.html)
+
+
+<p align="center"><strong>A general-purpose systems programming language and developer toolchain.</strong></p>
+<p align="center">[English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Українська](README.uk.md)</p>
 
 ![Reaper — project visual preview](docs/uiux/hero.svg)
 
