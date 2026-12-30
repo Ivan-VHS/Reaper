@@ -101,6 +101,7 @@ CALLBACK_ARGUMENTS = MappingProxyType({
     "reduce": (2,),
     "map_ok": (1,),
     "map_err": (1,),
+    "filter_entries": (1,),
 })
 
 
