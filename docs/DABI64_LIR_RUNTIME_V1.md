@@ -54,7 +54,7 @@ This provides deterministic runtime resource release at function boundaries and 
 
 - Maximum functions, instructions, argument count, text bytes, frame slots, call depth, runtime objects, allocated bytes, collection items, and execution steps are bounded.
 - Calls must resolve to a function or a recognized built-in in the verified LIR module. Dynamic host function loading, indirect function pointers, closures, and arbitrary FFI are rejected.
-- The current profile rejects F64, maps/records, arbitrary generic types, async, exception handlers, and unimplemented host effects. Unsupported syntax or values fail before execution rather than falling back to Python.
+- The current profile rejects F64, maps/records, arbitrary generic types, async, exception handlers, and unimplemented host effects. Plain `/`, lazy `and/or`, and `??` are rejected until their floating-point or lazy CFG semantics are represented in verified LIR. Unsupported syntax or values fail before execution rather than falling back to Python.
 - The DABI64 LIR module is a C17 runtime program, not yet a native machine-code/ELF compiler output. The existing scalar DAK assembly backend remains separately supported.
 - The Python runtime remains the compatibility reference for constructs outside this native profile.
 
