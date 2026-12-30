@@ -142,7 +142,8 @@ def _tokenize(source: str, filename: str) -> list[Token]:
             tokens.append(Token("STRING", value, start_line, start_column))
             advance(raw)
         elif source.startswith("->", index):
-            tokens.append(Token("ARROW", "->", start_line, start_column))            index += 2
+            tokens.append(Token("ARROW", "->", start_line, start_column))
+            index += 2
             advance("->")
         else:
             identifier = _IDENTIFIER_RE.match(source, index)

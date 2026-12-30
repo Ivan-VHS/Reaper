@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .errors import ReaperError
-from .effects import CALLBACK_ARGUMENTS
+from .effects import CALLBACK_ARGUMENTS, SUPPORTED_EFFECTS
 from .parser import Node, parse
 from .fixed_width import fixed_integer_fits, is_fixed_integer_type
 from .source_profile import localize_type_message, span_for_node
@@ -34,49 +34,6 @@ ANY = "Any"
 NOTHING = "Nothing"
 NUMERIC = {"Int", "Float", "Number", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "isize", "usize"}
 
-SUPPORTED_EFFECTS = frozenset({
-    "bridge",
-    "clock",
-    "console",
-    "ffi",
-    "filesystem",
-    "hardware",
-    "memory",
-    "network",
-    "process",
-    "random",
-    "security",
-    "ui",
-})
-
-BUILTIN_EFFECTS: dict[str, str] = {
-    "say": "console",
-    "ask": "console",
-    "file_open": "filesystem",
-    "file_read": "filesystem",
-    "file_write": "filesystem",
-    "file_close": "filesystem",
-    "with_file": "filesystem",
-    "read_json": "filesystem",
-    "write_json": "filesystem",
-    "resource_stats": "memory",
-    "heap_stats": "memory",
-    "heap_collect": "memory",
-    "region_begin": "memory",
-    "region_end": "memory",
-    "ffi_open": "ffi",
-    "ffi_bind": "ffi",
-    "ffi_close": "ffi",
-    "app_run": "process",
-    "pytyliki_open": "bridge",
-    "maza_status": "bridge",
-    "maza_links": "bridge",
-    "maza_refresh": "bridge",
-    "maza_detach": "bridge",
-    "consent_check": "security",
-    "consent_revoke": "security",
-}
-
 
 BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "ok": (1, 2), "err": (1, 4), "some": (1, 1), "none": (0, 0),
@@ -93,6 +50,7 @@ BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "has_key": (2, 2), "get": (2, 3), "set_path": (3, 3), "list_set": (3, 3),
     "range": (1, 3), "push": (2, 2), "first": (1, 1), "rest": (1, 1),
     "sum": (1, 1), "min": (1, 1), "max": (1, 1),
+    "filter_entries": (2, 2),
     "abs": (1, 1), "floor": (1, 1), "sqrt": (1, 1),
     "sorted": (1, 3), "sort": (1, 3), "sort_by": (2, 3),
     "program_args": (0, 0), "args": (0, 0),
@@ -167,35 +125,41 @@ BUILTIN_RETURN: dict[str, str] = {
 BUILTIN_ARITY.update({name: (1, 2) for name in SHELLFISH_FUNCTION_NAMES})
 BUILTIN_RETURN.update({name: "Map" for name in SHELLFISH_FUNCTION_NAMES})
 
-SUPPORTED_EFFECTS = frozenset({
-    "console",
-    "file.read",
-    "file.write",
-    "process",
-    "clock",
-    "network",
-    "device.read",
-    "device.write",
-    "randomness",
-})
 
 BUILTIN_EFFECTS: dict[str, str] = {
     "say": "console",
     "ask": "console",
-    "file_open": "file.read",
-    "file_read": "file.read",
-    "file_write": "file.write",
-    "file_close": "file.write",
-    "with_file": "file.write",
-    "read_json": "file.read",
-    "write_json": "file.write",
+    "file_open": "filesystem",
+    "file_read": "filesystem",
+    "file_write": "filesystem",
+    "file_close": "filesystem",
+    "with_file": "filesystem",
+    "read_json": "filesystem",
+    "write_json": "filesystem",
+    "resource_stats": "memory",
+    "heap_stats": "memory",
+    "heap_collect": "allocate",
+    "region_begin": "allocate",
+    "region_end": "allocate",
+    "ffi_open": "native",
+    "ffi_bind": "native",
+    "ffi_close": "native",
     "app_run": "process",
-    "ffi_open": "device.read",
-    "ffi_bind": "device.read",
-    "ffi_close": "device.write",
-    "pytyliki_open": "device.read",
+    "pytyliki_open": "native",
+    "maza_status": "network",
+    "maza_links": "network",
     "maza_refresh": "network",
+    "maza_detach": "network",
+    "consent_check": "security",
+    "consent_revoke": "unsafe",
 }
+
+# Resource-producing builtins have an additional allocation requirement.
+BUILTIN_ADDITIONAL_EFFECTS: dict[str, tuple[str, ...]] = {
+    "file_open": ("allocate",),
+    "with_file": ("allocate",),
+}
+
 
 
 @dataclass(frozen=True, slots=True)
@@ -1114,7 +1078,11 @@ class TypeChecker:
         if not self.function_stack:
             return
         info = self.function_stack[-1]
-        for effect in sorted(BUILTIN_EFFECTS.get(name, frozenset())):
+        required_effects = set(BUILTIN_ADDITIONAL_EFFECTS.get(name, ()))
+        primary_effect = BUILTIN_EFFECTS.get(name)
+        if primary_effect is not None:
+            required_effects.add(primary_effect)
+        for effect in sorted(required_effects):
             info.direct_effects.add(effect)
             info.effect_sites.append((name, effect, node))
 

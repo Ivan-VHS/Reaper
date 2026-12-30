@@ -62,6 +62,7 @@ def effect_scope(effects: Mapping[str, Any] | None = None, **bindings: Any) -> I
 SUPPORTED_EFFECTS = frozenset({
     "console", "filesystem", "network", "clock", "native",
     "process", "device", "unsafe", "allocate", "synchronize",
+    "bridge", "ffi", "hardware", "memory", "random", "security", "ui",
 })
 
 # A declared effect is a requirement contract, never a capability grant.
@@ -98,6 +99,9 @@ CALLBACK_ARGUMENTS = MappingProxyType({
     "sort_by": (1,),
     "fold": (2,),
     "reduce": (2,),
+    "map_ok": (1,),
+    "map_err": (1,),
+    "filter_entries": (1,),
 })
 
 
