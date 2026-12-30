@@ -1,0 +1,120 @@
+# Reaper N-2 software GPU catalogue and admission policy v2.
+# Metadata is descriptive. Pytyliki performs bounded CPU-backed execution.
+
+export make SOFTWARE_GPU_CATALOG_SCHEMA := "reaper.software-gpu-catalog/v2"
+export make SOFTWARE_GPU_PROFILE_SCHEMA := "reaper.software-gpu-profile/v2"
+export make SOFTWARE_GPU_MAX_VIRTUAL_VRAM_BYTES := 25769803776
+export make SOFTWARE_GPU_MAX_HOST_BUDGET_BYTES := 4294967296
+
+# [id, vendor, model, architecture, current, previous, target, gap,
+#  nominal_vram_bytes, shader_units, boost_mhz, bandwidth_gbs]
+export make SOFTWARE_GPU_CATALOG := [
+    ["nvidia-geforce-rtx-3090", "NVIDIA", "GeForce RTX 3090", "Ampere",
+     "RTX 50", "RTX 40", "RTX 30", 2, 25769803776, 10496, 1700, 936],
+    ["amd-radeon-rx-6950-xt", "AMD", "Radeon RX 6950 XT", "RDNA 2",
+     "RX 9000", "RX 7000", "RX 6000", 2, 17179869184, 5120, 2310, 576]
+]
+
+export craft software_gpu_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 12 { yield false }
+    when kind(profile[0]) != "text" or profile[0] == "" or
+         not contains(["NVIDIA", "AMD"], profile[1]) or
+         kind(profile[2]) != "text" or profile[2] == "" or
+         kind(profile[3]) != "text" or profile[3] == "" or
+         kind(profile[4]) != "text" or profile[4] == "" or
+         kind(profile[5]) != "text" or profile[5] == "" or
+         kind(profile[6]) != "text" or profile[6] == "" or
+         profile[7] != 2 or
+         kind(profile[8]) != "number" or profile[8] <= 0 or
+         kind(profile[9]) != "number" or profile[9] <= 0 or
+         kind(profile[10]) != "number" or profile[10] <= 0 or
+         kind(profile[11]) != "number" or profile[11] <= 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft software_gpu_catalog_valid(catalog) {
+    when kind(catalog) != "list" or size(catalog) == 0 or size(catalog) > 128 {
+        yield false
+    }
+    vary ids := []
+    each profile in catalog {
+        when not software_gpu_profile_valid(profile) { yield false }
+        when contains(ids, profile[0]) { yield false }
+        change ids := push(ids, profile[0])
+    }
+    yield true
+}
+
+export craft software_gpu_profile_find(catalog, profile_id) {
+    when not software_gpu_catalog_valid(catalog) or
+         kind(profile_id) != "text" or profile_id == "" {
+        yield nothing
+    }
+    each profile in catalog {
+        when profile[0] == profile_id { yield profile }
+    }
+    yield nothing
+}
+
+export craft software_gpu_profile_request_valid(profile, virtual_vram_bytes,
+                                                 host_memory_budget_bytes,
+                                                 hardware_accelerated) {
+    when not software_gpu_profile_valid(profile) or
+         kind(virtual_vram_bytes) != "number" or
+         virtual_vram_bytes % 1 != 0 or
+         virtual_vram_bytes < 1 or virtual_vram_bytes > profile[8] or
+         virtual_vram_bytes > SOFTWARE_GPU_MAX_VIRTUAL_VRAM_BYTES or
+         kind(host_memory_budget_bytes) != "number" or
+         host_memory_budget_bytes % 1 != 0 or
+         host_memory_budget_bytes < 1 or
+         host_memory_budget_bytes > SOFTWARE_GPU_MAX_HOST_BUDGET_BYTES or
+         kind(hardware_accelerated) != "boolean" or
+         hardware_accelerated != false {
+        yield false
+    }
+    yield true
+}
+
+export craft software_gpu_profile_descriptor(profile, slot, generation,
+                                              virtual_vram_bytes,
+                                              host_memory_budget_bytes) {
+    when not software_gpu_profile_request_valid(profile, virtual_vram_bytes,
+             host_memory_budget_bytes, false) or
+         kind(slot) != "number" or slot % 1 != 0 or slot < 0 or slot > 1048575 or
+         kind(generation) != "number" or generation % 1 != 0 or
+         generation < 1 or generation > 4294967295 {
+        yield nothing
+    }
+    yield [SOFTWARE_GPU_PROFILE_SCHEMA, [slot, generation], "ready",
+           "pytyliki-softgpu", profile[0], profile[1], profile[2], profile[3],
+           profile[4], profile[5], profile[6], profile[7],
+           profile[8], profile[9], profile[10], profile[11],
+           virtual_vram_bytes, host_memory_budget_bytes, 0, false, true]
+}
+
+export craft software_gpu_profile_descriptor_valid(device) {
+    when kind(device) != "list" or size(device) != 21 or
+         device[0] != SOFTWARE_GPU_PROFILE_SCHEMA or
+         kind(device[1]) != "list" or size(device[1]) != 2 or
+         kind(device[1][0]) != "number" or device[1][0] < 0 or
+         kind(device[1][1]) != "number" or device[1][1] < 1 or
+         device[2] != "ready" or device[3] != "pytyliki-softgpu" {
+        yield false
+    }
+    make profile := software_gpu_profile_find(SOFTWARE_GPU_CATALOG, device[4])
+    when profile == nothing or
+         device[5] != profile[1] or device[6] != profile[2] or
+         device[7] != profile[3] or device[8] != profile[4] or
+         device[9] != profile[5] or device[10] != profile[6] or
+         device[11] != profile[7] or device[12] != profile[8] or
+         device[13] != profile[9] or device[14] != profile[10] or
+         device[15] != profile[11] or
+         not software_gpu_profile_request_valid(profile, device[16],
+                                                device[17], device[19]) or
+         device[18] != 0 or device[19] != false or device[20] != true {
+        yield false
+    }
+    yield true
+}

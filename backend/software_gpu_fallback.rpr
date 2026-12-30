@@ -1,5 +1,6 @@
 # Reaper software-GPU fallback policy v1.
 import "game_gpu.rpr" as gpu
+import "software_gpu_catalog_v2.rpr" as catalog
 # This module admits bounded Pytyliki CPU-backend work; it executes no kernels.
 
 export make SOFTWARE_GPU_SCHEMA := "reaper.software-gpu/v1"
@@ -75,4 +76,27 @@ export craft software_gpu_fallback_decision(hardware_device,
     }
     yield ["reaper.gpu-route/v1", "software",
            software_device[1], "hardware_unavailable"]
+}
+
+
+# N-2 profiles are descriptors for the CPU provider, not hardware claims.
+export craft software_gpu_n2_profile_route(profile_id, slot, generation,
+                                             virtual_vram_bytes,
+                                             host_memory_budget_bytes) {
+    make profile := catalog["software_gpu_profile_find"](
+        catalog["SOFTWARE_GPU_CATALOG"], profile_id)
+    when profile == nothing {
+        yield ["reaper.gpu-route/v2", "unavailable", [],
+               "unknown_software_gpu_profile"]
+    }
+    make descriptor := catalog["software_gpu_profile_descriptor"](
+        profile, slot, generation, virtual_vram_bytes,
+        host_memory_budget_bytes)
+    when descriptor == nothing or
+         not catalog["software_gpu_profile_descriptor_valid"](descriptor) {
+        yield ["reaper.gpu-route/v2", "unavailable", [],
+               "software_gpu_profile_or_memory_budget_rejected"]
+    }
+    yield ["reaper.gpu-route/v2", "software", descriptor,
+           "cpu_host_memory_backed"]
 }
