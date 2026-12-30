@@ -1,32 +1,63 @@
-# Reaper
+# Reaper：面向流程的编程语言
 
-<p align="center"><strong>通用系统编程语言与开发工具链。</strong></p>
-<p align="center">[English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Українська](README.uk.md)</p>
+> Reaper 是一种以流程为核心的编程语言，提供 Python 参考运行时、显式模块系统、开发工具以及持续演进的原生 C17 实现。
 
-<p align="center"><img src="assets/screenshots/reaper-studio.png" alt="Reaper Studio 桌面预览" width="100%"></p>
+[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · **简体中文**
 
-## 项目简介
+## 语言与运行时
 
-Reaper 是面向可读系统代码和应用代码的编程语言及工具链项目。仓库包含语言前端、参考运行时、编译器与工具链开发、诊断系统、测试以及 Reaper Studio。
+- 为 .rpr 源文件提供词法分析器、语法分析器、语法配置和结构化运行时。
+- 通过命令行提供静态分析与诊断。
+- 显式模块导入、隔离作用域、缓存导出以及依赖循环诊断。
+- 支持 Canonical IR 和可选的 Python 字节码 VM；树遍历解释器仍作为兼容执行路径保留。
+- 提供 REPL、JSON 输出、执行限制和可选的哈希链审计日志。
+- 为编辑器、框架和本地开发工作台提供工具与集成。
 
-## 主要功能
+## 实现状态
 
-- 明确的语言语法和类型化程序结构。
-- 用于语言行为的诊断机制与一致性测试。
-- 命令行工作流和桌面 Studio 环境。
-- Ivan-VHS 项目体系内的共享契约与集成。
+Python 参考运行时是当前主要的可执行语言实现。原生 C17 库和集成正在同步开发，但这并不代表所有语言功能都已具备完整的原生编译器一致性、自举能力或原生 AOT 编译支持。
 
 ## 快速开始
 
-安装源码包并检查示例：
+需要 Python 3.10 或更高版本。请在仓库根目录执行：
 
-~~~sh
-python -m pip install -e .
-python -m reaper --check examples/flow.rpr
+~~~bash
+python -m reaper --version
+python -m reaper --repl
 ~~~
 
-## 当前状态
+在不执行程序的情况下检查源文件：
 
-编译器、运行时、自举能力和桌面安装包分别跟踪成熟度。请先查看功能文档和 Releases，不要据此假定某项能力或二进制包已经可用。
+~~~bash
+python -m reaper --check path/to/program.rpr
+~~~
 
-**了解更多：**[语言概览](LANGUAGE.md) · [架构](ARCHITECTURE.md) · [入门指南](GETTING_STARTED.md) · [发布版本](https://github.com/Ivan-VHS/Reaper/releases) · [许可证](LICENSE)
+运行 Reaper 程序：
+
+~~~bash
+python -m reaper path/to/program.rpr
+~~~
+
+## 原生组件
+
+仓库还包含 C17 组件和 CMake 配置。可使用支持 C17 的工具链构建原生目标：
+
+~~~bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+~~~
+
+## 平台
+
+参考运行时面向 Windows、Linux 和 macOS。当前桌面工作台主要面向 Windows。
+
+## 文档
+
+- [语言指南](LANGUAGE.md)
+- [快速入门](GETTING_STARTED.md)
+- [项目契约](docs/UNIFIED_PROJECT_CONTRACT.md)
+- [示例](examples/README.md)
+
+## 参与和许可证
+
+请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)、[SECURITY.md](SECURITY.md) 和 [LICENSE](LICENSE)。
