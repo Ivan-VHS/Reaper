@@ -1,4 +1,4 @@
-"""IVHS Triad 22 visual theme primitives for Reaper Studio."""
+"""UTKA Noir / Signal Yellow theme primitives for Reaper Studio."""
 from __future__ import annotations
 
 import ctypes
@@ -37,12 +37,12 @@ PALETTES: dict[str, dict[str, str]] = {
         "selection": "#342A50", "selection_fg": "#FFFFFF", "disabled": "#858585",
     },
     "mora": {
-        "bg": "#050505", "surface": "#111111", "elevated": "#1D1D1D",
-        "fg": "#F7F7F3", "secondary": "#D0D0CB", "muted": "#A5A5A0",
-        "heading": "#F7F7F3", "blue": "#A78BFA", "blue_hover": "#C4B5FD", "on_blue": "#080808",
-        "red": "#FF7777", "red_hover": "#FF9A9A", "on_red": "#080808",
-        "border": "#303030", "focus": "#C4B5FD",
-        "selection": "#342A50", "selection_fg": "#FFFFFF", "disabled": "#858585",
+        "bg": "#050505", "surface": "#101010", "elevated": "#181818",
+        "fg": "#FFFFFF", "secondary": "#D8D8D8", "muted": "#A3A3A3",
+        "heading": "#FFFFFF", "blue": "#FFD600", "blue_hover": "#FFF1A3", "on_blue": "#070707",
+        "red": "#FF7777", "red_hover": "#FF9A9A", "on_red": "#070707",
+        "border": "#343434", "focus": "#FFD600",
+        "selection": "#3B3000", "selection_fg": "#FFFFFF", "disabled": "#858585",
     },
 }
 
@@ -79,7 +79,7 @@ def _install_semantic_status_tokens() -> None:
         dark = theme_name in {"dark", "night", "mora"}
         palette.update({
             "success": "#2EAD68" if dark else "#187A45",
-            "warning": "#FFD700" if dark else "#8A5A00",
+            "warning": "#FFD600" if dark else "#8A5A00",
             "error": "#FF6B72" if dark else "#B5122D",
             "info": "#6CA8FF" if dark else "#0039A6",
         })
@@ -87,7 +87,7 @@ def _install_semantic_status_tokens() -> None:
             palette.update({
                 "success": "#6EDAA3", "warning": "#FFD700",
                 "error": "#FF7777", "info": "#79B8FF",
-                "brand": "#FFD700", "brand_hover": "#FFE36E",
+                "brand": "#FFD600", "brand_hover": "#FFF1A3",
                 "on_brand": "#070707", "brand_secondary": "#79B8FF",
                 "on_brand_secondary": "#070707",
             })
