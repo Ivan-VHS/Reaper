@@ -62,7 +62,7 @@ The machine-readable source of truth is [typography-v1.json](typography-v1.json)
 
 ## Adoption by project
 
-- **DAK / Mora:** Inter for navigation and controls; Archivo Black only for short product display; JetBrains Mono for system identifiers and terminal text. Preserve Mora's own palette and surfaces.
+- **Duck / Mora:** Inter for navigation and controls; Archivo Black only for short product display; JetBrains Mono for system identifiers and terminal text. Preserve Mora's own palette and surfaces.
 - **Reaper:** Inter for Studio chrome, Source Sans 3 for documentation, JetBrains Mono for source/editor/debugger, and Literata only for editorial content.
 - **Pytyliki:** Inter / IBM Plex Sans for controls; JetBrains Mono or IBM Plex Mono for diagnostics, addresses and measurements. Decorative faces never enter the diagnostic core.
 - **OPlague:** Inter for controls and reports; IBM Plex Mono for evidence identifiers and machine output. Read-only and safety states stay explicit.

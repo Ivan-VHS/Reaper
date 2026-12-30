@@ -6,6 +6,7 @@
 
 
 > Portfolio map: [Ivan-VHS project portfolio](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_INDEX.md).
+> **Unified experience:** [IVHS Unified Experience 2027](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVHS_UNIFIED_EXPERIENCE_2027.md)
 
 > **Portfolio design:** [IVHS Modern 2027 — shared visual and interaction standard](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVHS_PORTFOLIO_DESIGN_SYSTEM_2027.md). Product-specific identity and domain semantics remain authoritative.
 
@@ -29,8 +30,65 @@
 
 Build server-side web applications in .rpr: route handlers, JSON endpoints, HTML/text responses, escaped server-rendered templates, static assets, bearer authentication and host-granted capabilities. The reference host has no PHP dependency and runs only on numeric loopback addresses.
 
-~~~sh
-reaper-web serve examples/reaper_web/app.rpr
+[![CI](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/desktop-build.yml)
+[![CodeQL](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Ivan-VHS/Reaper/actions/workflows/codeql.yml)
+
+## Desktop application
+
+[**GitHub Releases — no binary package currently published**](https://github.com/Ivan-VHS/Reaper/releases)
+
+The `desktop-build.yml` workflow is configured to build a standalone Reaper Studio desktop ZIP and a universal Python runtime wheel (`reaper_lang-<version>-py3-none-any.whl`) for version tags (`v*`). The currently published Releases entry is `preview-2026-12-04` and has no attached assets (checked 2026-12-22), so neither binary package is currently downloadable. Install the Python reference runtime from source using the instructions below.
+
+
+## IVHS-Installer
+
+**IVHS-Installer** is the shared package installer for Ivan-VHS desktop applications. It detects the current host OS and architecture, resolves compatible assets from the application repositories, verifies publisher SHA-256 digests when available, and installs portable packages into a per-user directory.
+
+Install the source package with `python -m pip install -e .`, then use:
+
+```sh
+ivhs-installer platform
+ivhs-installer catalog
+ivhs-installer list
+ivhs-installer install reaper-studio
+ivhs-installer install-all
+```
+
+The first catalog covers Reaper Studio, Pytyliki Workbench, OPlague Workbench, VentuSample, Duck Native Desktop, Kaskad Workbench, Ynifed Workbench and MEMENTO Desktop. Actual availability is determined from each repository's published release assets: a Windows-only package is never offered to Linux or macOS. The installer binary is built for Windows, Linux and macOS; other Python-supported hosts can use the source package when a matching application archive is published. See [IVHS-Installer v1](docs/IVHS_INSTALLER_V1.md) for the contract and current platform boundaries.
+
+
+
+### Host-broker integration and release gates
+
+The first-party application installer discovers versioned releases, verifies SHA-256 metadata, then hands installation to the Duck host broker for publisher-attestation verification, native admission, explicit approval and transactional per-user installation.
+
+- [IVHS-Installer architecture, trust model and platform matrix](docs/IVHS_INSTALLER_V1.md)
+- Standalone coordinator: `python tools/build_ivhs_installer_zipapp.py --output dist/ivhs-installer.pyz`
+- Portable commands: `host`, `catalog`, `plan`, `install`, `list`, `rollback`
+- Default install backend: Duck `dak-app` + C11 `dak_app_install_policy` + GitHub CLI `gh`
+
+Windows x64, Linux x86_64 and macOS arm64 package selectors are registered. A project/target is supported only after its release build, smoke test and GitHub artifact attestation pass; macOS notarization is a separate publisher requirement.
+
+## Language model
+
+- **Flow composition:** the :: operator composes transformations in an explicit order.
+- **Contracts:** supported constructs express preconditions, postconditions and state invariants.
+- **Effects:** I/O, state changes and privileged operations have explicit boundaries.
+- **Diagnostics:** stable diagnostic codes and source locations serve CLI and editor workflows.
+- **Execution:** the Python reference runtime is the behavioral reference for the supported language slice.
+- **KA profile:** Ukrainian keywords and Unicode identifiers map to the same canonical semantics.
+
+Example:
+
+~~~rpr
+craft double(value) {
+    yield value * 2
+}
+
+make values := [1, 2, 3, 4, 5]
+make doubled := values :: map(double)
+emit doubled
 ~~~
 
 This is a Reaper web application stack, not a PHP syntax interpreter or Composer-compatible drop-in. See [Reaper Web Runtime v1](docs/REAPER_WEB_RUNTIME_V1.md) for the application model, security boundary and feature gaps.
@@ -155,7 +213,7 @@ cmake --build build/hyr --parallel
 ctest --test-dir build/hyr --output-on-failure
 ```
 
-The integrated Reaper build also exposes `reaper_hope_you_rise_combat` and `reaper_hope_you_rise_presentation`. DAK consumes HYR through a user-space host boundary for input, session rights and surface presentation. HYR is never a kernel module. Current engine limits and ownership boundaries are documented in [HYR Engine v1](docs/HYR_ENGINE_V1.md) and [HYR ecosystem adapters v1](docs/HYR_ECOSYSTEM_ADAPTERS_V1.md). The new [HYR Audio Engine v1](hyr/docs/AUDIO_ENGINE_V1.md) adds bounded realtime music/SFX mixing and DSP; the DAK integration boundary is documented in [HYR Audio Integration v1](docs/HYR_AUDIO_INTEGRATION_V1.md).
+The integrated Reaper build also exposes `reaper_hope_you_rise_combat` and `reaper_hope_you_rise_presentation`. Duck consumes HYR through a user-space host boundary for input, session rights and surface presentation. HYR is never a kernel module. Current engine limits and ownership boundaries are documented in [HYR Engine v1](docs/HYR_ENGINE_V1.md) and [HYR ecosystem adapters v1](docs/HYR_ECOSYSTEM_ADAPTERS_V1.md).
 
 ## Documentation and contribution
 

@@ -30,7 +30,7 @@ Use the shared Ivan-VHS black / white / yellow design tokens. Studio owns projec
 
 ## Boundaries and completion
 
-DAK owns OS/kernel policy; Pytyliki owns hardware characterization; VentuSample owns audio/DSP; OPlague owns supported driver lifecycle. Integrate through versioned contracts. A feature is complete only with API/grammar, implementation, positive and negative tests, diagnostics, docs, target compatibility and reproducible build evidence. The exact language spelling is **Reaper**.
+Duck owns OS/kernel policy; Pytyliki owns hardware characterization; VentuSample owns audio/DSP; OPlague owns supported driver lifecycle. Integrate through versioned contracts. A feature is complete only with API/grammar, implementation, positive and negative tests, diagnostics, docs, target compatibility and reproducible build evidence. The exact language spelling is **Reaper**.
 
 ## Application access and writable development
 
