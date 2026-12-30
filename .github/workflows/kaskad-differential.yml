@@ -1,0 +1,76 @@
+name: Kaskad Python-Reaper Differential
+
+on:
+  pull_request:
+    paths:
+      - "ecosystem/kaskad/**"
+      - "tests/kaskad_k3_runner.rpr"
+      - "scripts/differential_kaskad.py"
+      - "reaper/**"
+      - "pyproject.toml"
+      - ".github/workflows/kaskad-differential.yml"
+  push:
+    branches:
+      - main
+      - migration/kaskad-pure-algorithms-v1
+    paths:
+      - "ecosystem/kaskad/**"
+      - "tests/kaskad_k3_runner.rpr"
+      - "scripts/differential_kaskad.py"
+      - "reaper/**"
+      - "pyproject.toml"
+      - ".github/workflows/kaskad-differential.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kaskad-differential-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  differential:
+    name: Python reference vs Reaper runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out Reaper
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check out the Kaskad Python reference
+        uses: actions/checkout@v7
+        with:
+          repository: Ivan-VHS/Kaskad
+          ref: main
+          path: kaskad-reference
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install the Reaper reference runtime
+        run: python -m pip install -e .
+
+      - name: Run Kaskad's existing exact-arithmetic tests
+        env:
+          PYTHONPATH: kaskad-reference/src
+        run: |
+          python -m unittest discover -s kaskad-reference/tests -p "test_core.py" -v
+
+      - name: Parse and type-check the Reaper implementation and runner
+        run: |
+          python -m reaper --check ecosystem/kaskad/k3_core.rpr
+          python -m reaper --check ecosystem/kaskad/cascade_graph.rpr
+          python -m reaper --check tests/kaskad_k3_runner.rpr
+
+      - name: Compare Python and Reaper behavior on shared cases
+        run: |
+          python scripts/differential_kaskad.py \
+            --python-root kaskad-reference \
+            --runner tests/kaskad_k3_runner.rpr
