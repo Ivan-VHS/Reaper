@@ -19,4 +19,4 @@ make outside := "diff --git a/../secret.txt b/../secret.txt\n--- a/../secret.txt
 make outside_parsed := diff_parser.parse_unified_diff(outside)
 assert(outside_parsed[0] == "ok", "parser records paths; workspace policy validates them later")
 
-emit "CHATGPT_CODE_HELPER_PATCH_CONFORMANCE:PASS"
+emit "VHS_AGENT_CODE_HELPER_PATCH_CONFORMANCE:PASS"
