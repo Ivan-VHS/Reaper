@@ -1,4 +1,4 @@
-# ChatGPT × GitHub Fabric v1
+# VHS Agent × GitHub Fabric v1
 
 This is the shared, reusable GitHub Actions host for the Reaper-owned integration policy.
 
@@ -17,7 +17,7 @@ This is the shared, reusable GitHub Actions host for the Reaper-owned integratio
 2. Optionally set the Actions variable `OPENAI_MODEL` by changing the caller's `model` input from its default.
 3. Merge the Reaper host workflow before enabling the repository wrappers.
 
-A ChatGPT subscription does not automatically provide OpenAI API credits or an API key. API usage is billed separately according to the OpenAI API account and model.
+The current VHS Agent transport uses the OpenAI API. Its provider API key and usage billing are managed separately from the VHS Agent product identity.
 
 ## Trust boundary
 
