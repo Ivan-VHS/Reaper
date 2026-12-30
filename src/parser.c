@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct Parser {
+typedef struct {
     const ReaperTokenArray *tokens;
     size_t pos;
     unsigned depth;
@@ -16,9 +16,7 @@ typedef struct Parser {
 
 static void clear_ast(ReaperAst *ast)
 {
-    if (ast == NULL) {
-        return;
-    }
+    if (ast == NULL) return;
     memset(ast, 0, sizeof(*ast));
     ast->root = REAPER_AST_NO_NODE;
 }
@@ -206,8 +204,7 @@ static uint32_t add_node(
 static int precedence(const char *text)
 {
     if (strcmp(text, "::") == 0) return 1;
-    if (strcmp(text, "??") == 0 ||
-        strcmp(text, "=+") == 0 ||
+    if (strcmp(text, "??") == 0 || strcmp(text, "=+") == 0 ||
         strcmp(text, "=$=") == 0) return 2;
     if (strcmp(text, "or") == 0 || strcmp(text, "||") == 0) return 3;
     if (strcmp(text, "and") == 0 || strcmp(text, "&&") == 0) return 4;
@@ -412,14 +409,9 @@ static uint32_t parse_bp(Parser *parser, int min_binding_power)
         column = operation->column;
         ++parser->pos;
 
-        {
-            const int right_associative =
-                strcmp(name, "**") == 0 ||
-                strcmp(name, "=+") == 0 ||
-                strcmp(name, "=$=") == 0;
-            next_binding_power = binding_power +
-                (right_associative ? 0 : 1);
-        }
+        next_binding_power = binding_power +
+            ((strcmp(name, "**") == 0 || strcmp(name, "=+") == 0 ||
+              strcmp(name, "=$=") == 0) ? 0 : 1);
         right = parse_bp(parser, next_binding_power);
         if (right == REAPER_AST_NO_NODE) {
             --parser->depth;

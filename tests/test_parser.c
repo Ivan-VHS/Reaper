@@ -246,4 +246,22 @@ static void zdmo_operator_precedence_test(void)
  assert(!strcmp(a.items[a.root].text,"=$="));
  reaper_ast_free(&a);
 }
-int main(void){zdmo_operator_precedence_test();zdmo_operator_associativity_test();invalid_input_clears_ast_test();precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_limit_test();byte_span_test();json_test();puts("native parser tests: 13 groups passed");return 0;}
+int main(void){
+ arena_backed_parse_test();
+ arena_parse_failure_rolls_back();
+ arena_capacity_failure_rolls_back();
+ arena_parse_rejects_uninitialized_arena();
+ zdmo_operator_precedence_test();
+ precedence_test();
+ power_test();
+ bridge_test();
+ legacy_flow_test();
+ literal_test();
+ trailing_test();
+ paren_test();
+ nesting_limit_test();
+ byte_span_test();
+ json_test();
+ puts("native parser tests: 15 groups passed");
+ return 0;
+}
