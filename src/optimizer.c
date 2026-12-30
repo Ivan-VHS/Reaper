@@ -129,7 +129,9 @@ static int fold_constants_verified(
                         return fail(error, i, "constant division by zero");
                     if (lhs->immediate == INT64_MIN && rhs->immediate == -1)
                         return fail(error, i, "constant division overflows signed i64");
-                    value = lhs->immediate / rhs->immediate;
+                    if (!reaper_ir_floor_div_i64_checked(lhs->immediate,
+                            rhs->immediate, &value))
+                        return fail(error, i, "constant signed i64 floor division failed");
                     break;
                 case REAPER_IR_OP_BIT_AND_I64:
                 case REAPER_IR_OP_BIT_OR_I64:
