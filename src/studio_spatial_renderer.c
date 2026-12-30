@@ -35,6 +35,10 @@ struct ReaperStudioSpatialRenderer {
     float *glow;
     float *glow_temp;
     ReaperStudioSpatialManifest manifest;
+    float hover_amount[SPATIAL_BUTTON_COUNT];
+    float hover_velocity[SPATIAL_BUTTON_COUNT];
+    double last_frame_time_seconds;
+    int has_frame_time;
 };
 
 static int finite_range(double value, double low, double high) {
@@ -169,6 +173,78 @@ static void surface_set(SpatialSurface *surface, float x, float y,
     surface->material = *material;
 }
 
+static void update_hover_dynamics(ReaperStudioSpatialRenderer *renderer,
+                                  const ReaperStudioSpatialFrame *frame) {
+    const ReaperStudioSpatialManifest *manifest = &renderer->manifest;
+    const float width = (float)renderer->width;
+    const float height = (float)renderer->height;
+    const float margin = fmaxf(5.0f, width * 0.008f);
+    const float top = fmaxf(18.0f, height * 0.064f);
+    const float parallax = frame->reduced_motion ? 0.0f : manifest->parallax_pixels;
+    const float px = ((float)frame->pointer_x - 0.5f) * parallax;
+    const float py = ((float)frame->pointer_y - 0.5f) * parallax;
+    const float pointer_x = (float)frame->pointer_x * width;
+    const float pointer_y = (float)frame->pointer_y * height;
+    const float button_width = 40.0f;
+    const float button_height = fmaxf(8.0f, top - 6.0f);
+    double elapsed = renderer->has_frame_time
+        ? frame->time_seconds - renderer->last_frame_time_seconds : 0.05;
+    unsigned int steps, step;
+    float delta;
+    size_t index;
+
+    if (frame->reduced_motion) {
+        memset(renderer->hover_amount, 0, sizeof renderer->hover_amount);
+        memset(renderer->hover_velocity, 0, sizeof renderer->hover_velocity);
+        renderer->last_frame_time_seconds = frame->time_seconds;
+        renderer->has_frame_time = 1;
+        return;
+    }
+
+    if (!isfinite(elapsed) || elapsed < 0.0) elapsed = 0.0;
+    if (elapsed > 0.10) elapsed = 0.10;
+    steps = (unsigned int)(elapsed * 120.0 + 0.5);
+    if (steps < 1u) steps = 1u;
+    if (steps > 12u) steps = 12u;
+    delta = (float)elapsed / (float)steps;
+
+    for (index = 0u; index < SPATIAL_BUTTON_COUNT; ++index) {
+        const float bx = margin + 3.0f + (float)index * 47.0f + px * 1.1f;
+        const float by = 4.5f + py * 1.1f;
+        const int hovered = pointer_x >= bx && pointer_x <= bx + button_width &&
+                            pointer_y >= by && pointer_y <= by + button_height;
+        const float target = hovered ? 1.0f : 0.0f;
+        float amount = renderer->hover_amount[index];
+        float velocity = renderer->hover_velocity[index];
+
+        for (step = 0u; step < steps; ++step) {
+            const float spring_force =
+                manifest->hover_spring_stiffness * (target - amount);
+            const float damping_force = manifest->hover_spring_damping * velocity;
+            const float acceleration =
+                (spring_force - damping_force) / manifest->hover_spring_mass;
+            velocity += acceleration * delta;
+            amount += velocity * delta;
+            if (amount < 0.0f) {
+                amount = 0.0f;
+                if (velocity < 0.0f) velocity = 0.0f;
+            } else if (amount > 1.0f) {
+                amount = 1.0f;
+                if (velocity > 0.0f) velocity = 0.0f;
+            }
+        }
+        if (fabsf(target - amount) < 0.0005f && fabsf(velocity) < 0.001f) {
+            amount = target;
+            velocity = 0.0f;
+        }
+        renderer->hover_amount[index] = amount;
+        renderer->hover_velocity[index] = velocity;
+    }
+
+    renderer->last_frame_time_seconds = frame->time_seconds;
+    renderer->has_frame_time = 1;
+}
+
 static size_t build_scene(const ReaperStudioSpatialRenderer *renderer,
                           const ReaperStudioSpatialFrame *frame,
                           SpatialSurface surfaces[SPATIAL_MAX_SURFACES]) {
@@ -229,17 +305,19 @@ static size_t build_scene(const ReaperStudioSpatialRenderer *renderer,
         const float by = 4.5f;
         const float bw = 40.0f;
         const float bh = fmaxf(8.0f, top - 6.0f);
-        const float pointer_x = (float)frame->pointer_x * width;
-        const float pointer_y = (float)frame->pointer_y * height;
-        const int hovered = pointer_x >= bx && pointer_x <= bx + bw &&
-                            pointer_y >= by && pointer_y <= by + bh;
-        const float lift = hovered && !frame->reduced_motion ? manifest->hover_lift : 0.0f;
+        const float hover = renderer->hover_amount[i];
+        const float lift = manifest->hover_lift * hover;
+        const float shadow = manifest->idle_shadow +
+            (manifest->hover_shadow - manifest->idle_shadow) * hover;
         const ReaperUiSpatialMaterial *button_material =
             (i == 3u) ? &gold : (i == 2u || i == 4u) ? &white : &glass;
+        ReaperUiSpatialMaterial material = *button_material;
+        material.emissive[0] += manifest->hover_emission * hover;
+        material.emissive[1] += manifest->hover_emission * hover * 0.72f;
+        material.emissive[2] += manifest->hover_emission * hover * 0.18f;
         surface_set(&surfaces[count++], bx + px * 1.1f, by + py * 1.1f,
                     bw, bh, 5.0f + lift, 13.0f + lift, 4.0f, 1.2f,
-                    hovered ? manifest->hover_shadow : manifest->idle_shadow,
-                    0.98f, button_material);
+                    shadow, 0.98f, &material);
     }
     return count;
 }
@@ -513,6 +591,7 @@ ReaperStudioSpatialRenderResult reaper_studio_spatial_renderer_render(
         (frame->reduced_motion != 0 && frame->reduced_motion != 1)) {
         return REAPER_STUDIO_SPATIAL_RENDER_INVALID_ARGUMENT;
     }
+    update_hover_dynamics(renderer, frame);
     surface_count = build_scene(renderer, frame, surfaces);
     if (surface_count > SPATIAL_MAX_SURFACES) return REAPER_STUDIO_SPATIAL_RENDER_INVALID_ARGUMENT;
     fill_background(renderer, frame);
