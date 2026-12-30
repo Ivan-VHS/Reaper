@@ -90,6 +90,7 @@ endif()
 # The renderer is a bounded C17 CPU path; a later GPU adapter may consume the same mesh ABI.
 add_library(reaper_ui_spatial STATIC
     src/ui_spatial.c
+    src/studio_spatial_manifest.c
     src/studio_spatial_renderer.c
 )
 target_include_directories(reaper_ui_spatial PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
