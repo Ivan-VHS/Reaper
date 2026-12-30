@@ -1,0 +1,146 @@
+import "../ecosystem/ventusample/audio_intelligence_v1.rpr" as assist
+
+make baseline := [
+    "ventu.audio-quality-snapshot.v1", 1, 48000, 2, 480000,
+    -1.2, -1.5, -9.0, -10.0, 8.6, -82.0,
+    28.0, 47.0, 25.0, 18.0, 0.72, 93.0, 0.91, 93093
+]
+make candidate := [
+    "ventu.audio-quality-snapshot.v1", 1, 48000, 2, 480000,
+    -1.5, -1.7, -9.2, -10.2, 8.8, -90.0,
+    29.0, 47.0, 24.0, 17.0, 0.78, 93.0, 0.91, 93093
+]
+make intent := ["ventu.generation-intent.v1", 70, 65, 55, 50]
+
+assert(assist["audio_snapshot_valid"](baseline), "complete measured stereo snapshot is accepted")
+assert(not assist["audio_snapshot_valid"]([
+    "ventu.audio-quality-snapshot.v1", 1, 44100, 2, 480000,
+    -1.2, -1.5, -9.0, -10.0, 8.6, -82.0,
+    28.0, 47.0, 25.0, 18.0, 0.72, 93.0, 0.91, 93093
+]), "unsupported sample rate is rejected")
+assert(not assist["audio_snapshot_valid"]([
+    "ventu.audio-quality-snapshot.v1", 1, 48000, 2, 480000,
+    -1.2, -1.5, -9.0, -10.0, 8.6, -82.0,
+    28.0, 47.0, 20.0, 18.0, 0.72, 93.0, 0.91, 93093
+]), "spectral bands must sum to one hundred percent")
+assert(not assist["audio_snapshot_valid"]([
+    "ventu.audio-quality-snapshot.v1", 1, 48000, 1, 480000,
+    -1.2, -1.5, -9.0, -10.0, 8.6, -82.0,
+    28.0, 47.0, 25.0, 10.0, 0.72, 93.0, 0.91, 93093
+]), "mono must not claim stereo width or correlation")
+
+assert(assist["generation_intent_valid"](intent), "bounded generation intent is accepted")
+assert(not assist["generation_intent_valid"](["ventu.generation-intent.v1", 101, 65, 55, 50]),
+       "intent biases above one hundred are rejected")
+assert(not assist["generation_intent_valid"](["ventu.generation-intent.v1", 70, "65", 55, 50]),
+       "intent values must be numeric")
+
+make findings := assist["quality_findings"](baseline)
+assert(size(findings) == 8, "quality findings have a stable eight-flag layout")
+assert(findings[0] == false and findings[1] == false, "clean headroom has no clipping or true-peak warning")
+assert(findings[2] == false and findings[3] == false, "balanced low band and crest are not flagged")
+assert(findings[4] == false and findings[5] == false, "stable stereo and restrained high band are not flagged")
+assert(findings[6] == false and findings[7] == false, "clean DC and confident tempo are not flagged")
+
+make profile := assist["build_assist_profile"](baseline, intent, "heavyweight-east-coast")
+assert(size(profile) == 14, "assist profile has the versioned fourteen-field shape")
+assert(profile[0] == "reaper.ventu-audio-assist.v1" and profile[1] == 1,
+       "assist profile carries its versioned schema")
+assert(profile[2] == "heavyweight-east-coast" and profile[3] == 93093,
+       "style and deterministic seed are preserved")
+assert(profile[4] == true and profile[5] == 0.62,
+       "Living Audio Enhancer is enabled with measurement-aware warmth")
+assert(profile[6] == 0.57 and profile[7] == 0.36 and profile[8] == 0.29,
+       "punch, safe width and de-harsh values are deterministic")
+assert(profile[9] == 0.92 and profile[10] == 0.0,
+       "output ceiling and mastering trim stay within safe defaults")
+assert(profile[11] == "examples/audio-scripts/heavyweight-punch.vas",
+       "assist points to the local Ventu Audio Script chain")
+assert(assist["assist_profile_valid"](profile), "generated assist profile validates")
+assert(assist["assist_profile_admission"](profile, false) == "deny-user-approval",
+       "processing profile needs explicit user approval")
+assert(assist["assist_profile_admission"](profile, true) == "dispatch-local-offline-enhancement",
+       "approved profile routes only to the local offline engine")
+
+make hot_snapshot := [
+    "ventu.audio-quality-snapshot.v1", 1, 48000, 2, 480000,
+    0.2, 0.4, -4.0, -5.0, 3.0, -35.0,
+    17.0, 38.0, 45.0, 65.0, -0.35, 93.0, 0.20, 93093
+]
+make hot_findings := assist["quality_findings"](hot_snapshot)
+assert(hot_findings[0] and hot_findings[1] and hot_findings[2],
+       "clipping, hot true peak and thin low band are reported")
+assert(hot_findings[4] and hot_findings[5] and hot_findings[6] and hot_findings[7],
+       "phase, harshness, DC and weak-tempo evidence are reported")
+make hot_profile := assist["build_assist_profile"](hot_snapshot, intent, "heavyweight-east-coast")
+assert(hot_profile[10] == -3.0, "over-level source receives a conservative mastering trim")
+assert(hot_profile[7] == 0.10, "phase-risk source cannot receive aggressive width")
+
+make mono_snapshot := [
+    "ventu.audio-quality-snapshot.v1", 1, 48000, 1, 240000,
+    -2.0, -2.2, -12.0, -13.0, 9.0, -85.0,
+    25.0, 50.0, 25.0, 0.0, 1.0, 93.0, 0.9, 93093
+]
+make mono_profile := assist["build_assist_profile"](mono_snapshot, intent, "heavyweight-east-coast")
+assert(mono_profile[7] == 0.0, "mono assist never suggests stereo widening")
+assert(assist["build_assist_profile"](baseline, intent, "unknown-style") == [],
+       "unknown styles fail closed")
+
+make export_profile := profile[12]
+assert(assist["export_profile_valid"](export_profile), "recommended local PCM24 export profile is valid")
+assert(assist["export_admission"](export_profile, true, false) == "deny-user-approval",
+       "export needs explicit confirmation")
+assert(assist["export_admission"](export_profile, false, true) == "deny-external-destination",
+       "external audio export is denied")
+assert(assist["export_admission"](export_profile, true, true) == "dispatch-local-export",
+       "approved export stays local")
+assert(not assist["export_profile_valid"]([
+    "ventu.export-profile.v1", 1, 48000, 2, "float32", -1.0, true, 93093
+]), "Float32 export must not apply integer-format TPDF dither")
+
+assert(assist["candidate_review"](baseline, candidate) == "ready-for-a-b-review",
+       "safe deterministic candidate is ready for listening review")
+assert(assist["candidate_promotion"](baseline, candidate, false) == "hold-for-human-audition",
+       "candidate cannot promote without listening approval")
+assert(assist["candidate_promotion"](baseline, candidate, true) == "approve-local-profile-promotion",
+       "manual approval can authorize local profile promotion")
+assert(assist["candidate_review"](baseline, [
+    "ventu.audio-quality-snapshot.v1", 1, 96000, 2, 480000,
+    -1.5, -1.7, -9.2, -10.2, 8.8, -90.0,
+    29.0, 47.0, 24.0, 17.0, 0.78, 93.0, 0.91, 93093
+]) == "reject-render-identity-mismatch", "candidate comparison requires matching render identity")
+assert(assist["candidate_review"](baseline, [
+    "ventu.audio-quality-snapshot.v1", 1, 48000, 2, 480000,
+    -0.2, -0.8, -9.2, -10.2, 8.8, -90.0,
+    29.0, 47.0, 24.0, 17.0, 0.78, 93.0, 0.91, 93093
+]) == "reject-safety-gate", "hot candidate cannot pass self-improvement gate")
+
+
+make harlem_style := assist["generation_style_assist"]("harlem_dip_trap")
+make gunit_style := assist["generation_style_assist"]("g_unit")
+make reviewed_vst3 := ["vst3:reviewed-local-effect", true, true, true, false]
+make unsafe_vst3 := ["vst3:unreviewed-effect", false, true, true, false]
+make callback_safe := [false, false, false, false, 512, 5000]
+make callback_unsafe := [true, false, false, false, 512, 5000]
+
+assert(assist["generation_style_assist_valid"](harlem_style), "Harlem/Dipset style recommendation validates")
+assert(harlem_style[0] == 93 and harlem_style[1] == 58 and harlem_style[7] == 38,
+       "Harlem/Dipset keeps its measured tempo, swing and punch recommendation")
+assert(assist["generation_style_assist_valid"](gunit_style), "G-Unit style recommendation validates")
+assert(gunit_style[0] == 93 and gunit_style[4] == 36, "G-Unit recommendation retains its own density/drive balance")
+assert(assist["generation_style_assist"]("unsupported") == [], "unknown genre receives no guessed recommendation")
+assert(not assist["generation_style_assist_valid"]([93, 70, 72, 28, 34, 58, 56, 38, 44, 32]),
+       "out-of-range swing recommendation is rejected")
+
+assert(assist["plugin_chain_admission"]([reviewed_vst3]) == "admit-reviewed-local-plugin-chain",
+       "reviewed local VST3 descriptor passes shared plugin policy")
+assert(assist["plugin_chain_admission"]([unsafe_vst3]) == "deny-unreviewed-or-unsafe-plugin",
+       "unreviewed or unsafe plug-in descriptor is rejected")
+assert(assist["vst3_plugin_admission"](reviewed_vst3, callback_safe) == "admit-realtime-safe-callback",
+       "reviewed VST3 descriptor with real-time-safe callback passes")
+assert(assist["vst3_plugin_admission"](reviewed_vst3, callback_unsafe) == "deny-allocation-in-callback",
+       "allocation inside a VST3 callback is rejected")
+assert(assist["vst3_plugin_admission"](unsafe_vst3, callback_safe) == "deny-unverified-plugin",
+       "unsafe plug-in is rejected before callback admission")
+
+emit "REAPER_VENTUSAMPLE_AUDIO_INTELLIGENCE_V1:PASS"
