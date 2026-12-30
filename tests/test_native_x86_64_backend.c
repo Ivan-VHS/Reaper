@@ -142,6 +142,10 @@ static void test_typed_ir_lowers_to_verified_machine_ir(void) {
     assert(reaper_machine_ir_x64_lower_typed_ir(
         &module, instructions, 3u, &machine_ir, &error
     ) == REAPER_MACHINE_IR_X64_TARGET_MISMATCH);
+
+    assert(reaper_machine_ir_x64_lower_typed_ir(
+        &module, instructions, 3u, &machine_ir, NULL
+    ) == REAPER_MACHINE_IR_X64_TARGET_MISMATCH);
 }
 
 static void test_direct_typed_ir_to_elf_object(void) {
