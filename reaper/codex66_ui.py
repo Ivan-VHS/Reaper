@@ -1,4 +1,4 @@
-"""Native VHS-66 feature browser for Reaper Studio."""
+"""Native VHS-66 feature browser for Clo Reaper Studio."""
 from __future__ import annotations
 
 from .ui_theme import apply_studio_surface, fit_studio_window
@@ -30,7 +30,7 @@ class VHS66Window(tk.Frame):
         self.commands = dict(commands)
         self._visible = ()
         self._selected_id: str | None = None
-        self.title("VHS-66 // Reaper Studio IDE")
+        self.title("VHS-66 // Clo Reaper Studio IDE")
         fit_studio_window(self, preferred_width=1440, preferred_height=900,
                           min_width=900, min_height=560, aspect_ratio=16 / 9)
         self.transient(master)
@@ -50,7 +50,7 @@ class VHS66Window(tk.Frame):
         title.pack(anchor="w")
         ttk.Label(
             heading,
-            text="Каталог возможностей Reaper Studio · реализация, ограничения и ближайшие действия",
+            text="Каталог возможностей Clo Reaper Studio · реализация, ограничения и ближайшие действия",
             style="Muted.TLabel",
         ).pack(anchor="w", pady=(2, 10))
 
