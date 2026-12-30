@@ -37,7 +37,12 @@ PCM asset worker -> stream ring -> HYR voice mixer -> bus gain -> platform profi
 
 The simulation must not acquire input or audio devices, open files, allocate operating-system objects, create windows or make network requests. The audio callback must not read simulation state, perform I/O, allocate, lock, wait, log or invoke host callbacks.
 
-The full design is organized into six cooperating layers:
+- HYR is independently buildable through its own CMake project and has a native C17 static-library target.
+- HYR includes a bounded offline C17 technique pack for dirty-tile invalidation, grid DDA ray casting, BSP/PVS visibility, visplane merging, generation-aware resource caching, triangle-to-span conversion/fill, Bezier tessellation, fixed-point math, trig lookup and 2D light accumulation. See [HYR Carmack-era technique adoption v1](../hyr/docs/CARMACK_35_ENGINE_ADOPTION_V1.md) for all 35 decisions and their maturity.
+- Reaper composes HYR with independently tested combat and sprite-presentation libraries and ships `.rpr` policy modules.
+- The canonical state hash is a replay divergence diagnostic. It is not a cryptographic attestation or anti-cheat proof.
+- Duck's adapter is a host-side contract; concrete input, window and present providers remain separate work.
+- Engine source remains a user-space dependency. It is not copied into or loaded by the Duck kernel.
 
 - HYR has an independently buildable C17 world/render static library.
 - \`hyr_audio\` is an independently buildable optional C17 static library with a fixed voice pool, SPSC control queue, PCM clip playback, a caller-owned streaming ring, eight buses and runtime platform-character profiles.
@@ -62,7 +67,8 @@ The standalone C17 target is built from hyr/ and does not require Python or a gr
 |---|---|
 | Fixed-step world and entity lifecycle | Implemented in HYR |
 | AABB candidate query | Implemented; no response solver |
-| Software rectangle fallback renderer | Implemented; no texture/GPU backend |
+| Software rectangle fallback renderer | Implemented; no texture backend |
+| Bounded CPU scanline spans, span fill and technique kernels | Implemented as separate C17 APIs; not yet a full material/depth triangle renderer |
 | Canonical world-state hash | Implemented |
 | Combat decision/contact policy | Reaper native policy; trusted physics evidence is a host obligation |
 | Sprite clip/presentation policy | Reaper native policy; decoded texture provider remains external |

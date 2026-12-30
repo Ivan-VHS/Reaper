@@ -1,0 +1,42 @@
+{
+  "schema": "reaper.task-result.v1",
+  "outcome": "partial",
+  "revision": "50740d57b5787dd145f2210b2e7dfdb5cacf1402",
+  "checks": [
+    {
+      "id": "c17-span-tests-gcc",
+      "status": "passed",
+      "command": "gcc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror; run Seadlow span test executable"
+    },
+    {
+      "id": "c17-span-tests-asan-ubsan",
+      "status": "passed",
+      "command": "gcc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -fsanitize=address,undefined; run Seadlow span test executable"
+    },
+    {
+      "id": "c17-span-tests-clang",
+      "status": "passed",
+      "command": "clang -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror; run Seadlow span test executable"
+    },
+    {
+      "id": "catalogue-static-shape",
+      "status": "passed",
+      "command": "Python static check: 35 sequential unique C35-01..C35-35 records"
+    },
+    {
+      "id": "reaper-treewalk-vm",
+      "status": "unknown",
+      "command": "python -m unittest tests.test_carmack_35_solutions -v; local run stopped before discovery because the Reaper checkout is not mounted (ModuleNotFoundError: No module named 'tests')"
+    },
+    {
+      "id": "cmake-ctest-integration",
+      "status": "skipped",
+      "command": "cmake configure/build and ctest --test-dir build --output-on-failure; full repository checkout unavailable"
+    }
+  ],
+  "observations": [
+    "The Reaper catalogue preserves all 35 ordered ideas with stable IDs, applicability profiles, owner boundaries, maturity and cautions; only C35-07 is marked implemented-c17.",
+    "The C17 scanline primitive passed GCC, Clang and AddressSanitizer/UndefinedBehaviorSanitizer focused tests; GPU rendering, texture/material execution, network transport and VR presentation remain unverified host/backend capabilities.",
+    "The Reaper tree-walk/VM and integrated CMake/CTest checks could not be executed without a repository checkout; those checks are registered for CI and remain pending."
+  ]
+}

@@ -13,7 +13,20 @@ HYR is a standalone, embeddable C17 game-runtime library. It can be hosted by Re
 - caller-owned scene serialization, an edit-command/undo model, snapshot rollback ring and per-player input timeline;
 - fixed-capacity PCM16 voice mixer.
 
-~~~sh
+- Caller-owned fixed-capacity world storage; no heap allocation in the core.
+- World-scoped, generation-checked entity handles; stale and cross-world handles fail closed.
+- Q16.16 fixed-step movement with a bounded accumulator and per-frame step budget.
+- Layer-masked AABB collision-pair reporting with explicit output-capacity reporting.
+- Deterministic ARGB8888 software rectangle renderer with camera transform, zoom, clipping, stable layer order and source-over alpha blending.
+- Canonical field-by-field FNV-1a state hash. The hash does not read struct padding and serializes integers in a fixed byte order, so identical logical states produce identical replay evidence on supported C implementations.
+- Bounded Carmack-era technique pack in `hyr/techniques.h`: dirty-tile invalidation, fixed-point 2.5D grid ray casting, front-to-back BSP traversal, visplane span merging, PVS bitsets, generation-aware LRU surface/page cache, triangle scan conversion, cubic Bezier tessellation, validated material-pass descriptors, Q16.16 square-root/reciprocal-square-root and trigonometric LUT, 2D software light accumulation, asset-descriptor admission and frame-budget evidence.
+- Offline execution policy: network prediction/transport/server discovery and VR timewarp/stereo are not built into the runtime. Self-modifying code is explicitly disabled. GPU stencil shadow volumes remain a future qualified backend capability.
+
+The engine library itself is native C17. Reaper's `.rpr` modules define application/game policy and validation. Duck is a host and platform provider; the engine is not a kernel module.
+
+## Build HYR on its own
+
+```sh
 cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release
 cmake --build build/hyr --parallel
 ctest --test-dir build/hyr --output-on-failure

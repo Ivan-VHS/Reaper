@@ -1,0 +1,182 @@
+# Reaper-native catalogue for 35 rendering and engine engineering patterns.
+# This is a policy/reference module, not a complete renderer or network runtime.
+
+export make CARMACK35_SCHEMA := "reaper.carmack-rendering-catalog/v1"
+export make CARMACK35_COUNT := 35
+export make CARMACK35_FIELDS := 9
+
+export craft carmack35_catalog() {
+    yield [
+        ["C35-01", "adaptive-tile-refresh", "2d-rendering", "Adaptive tile refresh", "Track dirty screen tiles and redraw only regions invalidated by camera or scene changes.", "render-host", "offline-capable", "catalog-only", "Tile size and invalidation granularity must be measured for the target framebuffer."],
+        ["C35-02", "raycasting-2-5d", "visibility", "2.5D ray casting", "Cast one ray per screen column and emit bounded vertical wall spans for grid-based worlds.", "render-host", "2d-2-5d", "catalog-only", "A grid-world approximation; it does not represent arbitrary 3D geometry or replace a depth buffer."],
+        ["C35-03", "bsp-trees", "visibility", "BSP visibility ordering", "Partition static level geometry and traverse front-to-back to reduce unnecessary visibility work.", "render-host", "2d-3d", "catalog-only", "Build cost, tree balance and dynamic-geometry handling must be included in the content pipeline."],
+        ["C35-04", "visplanes", "rasterization", "Visplane span merging", "Group compatible floor and ceiling regions and emit scanline spans instead of treating every pixel as an independent object.", "render-host", "software-2d-2-5d", "catalog-only", "Plane keys must include every property that changes the resulting material or lighting."],
+        ["C35-05", "pvs-bitsets", "visibility", "Potentially visible set bitsets", "Precompute conservative cluster or leaf visibility and reject regions outside the current visibility set.", "render-host", "static-3d-worlds", "catalog-only", "The result must remain conservative; stale or under-approximated data can hide visible geometry."],
+        ["C35-06", "surface-caching", "caching", "Cached shaded surfaces", "Cache stable surface or lightmap results and invalidate them through explicit content and lighting generations.", "render-host", "static-or-slowly-changing-worlds", "catalog-only", "Cache keys need resource generations and bounded memory/eviction policy."],
+        ["C35-07", "span-buffering", "rasterization", "Deterministic scanline span buffering", "Convert a triangle into clipped half-open horizontal spans using pixel-center sampling and bounded integer arithmetic.", "reaper-seadlow-c17", "offline-2d", "implemented-c17", "Implemented as reaper_seadlow_triangle_spans; this is a CPU span primitive, not a full triangle material or depth renderer."],
+        ["C35-08", "bezier-patches", "geometry", "Bezier patch tessellation", "Evaluate curved control-point patches and choose tessellation density from projected error or an explicit LOD budget.", "render-host", "3d-curved-surfaces", "catalog-only", "Crack-free shared boundaries require consistent edge subdivision across neighboring patches."],
+        ["C35-09", "shader-scripts", "materials", "Declarative material passes", "Describe material pass order, blend state, texture inputs and render-state transitions as validated data.", "gpu-backend", "gpu-rendering", "catalog-only", "A material script is data only; shader compilation and GPU execution require a qualified backend."],
+        ["C35-10", "stencil-shadows-zfail", "lighting", "Stencil shadow volumes with z-fail", "Count front/back shadow-volume depth failures in the stencil buffer to classify shadowed pixels.", "gpu-backend", "3d-stencil-capable", "catalog-only", "Requires correct closed volumes, depth/stencil support and robust handling of near-plane intersections."],
+        ["C35-11", "fast-inverse-square-root", "math", "Approximate reciprocal square root", "Use a measured approximation for reciprocal square root in normalization or lighting paths that tolerate bounded error.", "math-kernel", "numeric-hot-path", "catalog-only", "The historical bit-hack is approximation-specific; validate domain, IEEE assumptions, error bounds and target performance."],
+        ["C35-12", "fixed-point-math", "math", "Fixed-point world arithmetic", "Use explicitly scaled integer values for deterministic geometry or simulation where fixed precision is sufficient.", "reaper-policy-and-native-kernel", "deterministic-simulation", "catalog-only", "Scale, rounding, overflow and conversion rules must be part of the versioned numeric contract."],
+        ["C35-13", "unrolled-draw-loops", "optimization", "Measured loop unrolling", "Unroll small hot loops only when profiling shows a benefit and the resulting code remains within instruction and cache budgets.", "native-renderer", "target-specific-hot-path", "catalog-only", "Unrolling can increase code size and instruction-cache pressure; it is not a universal optimization."],
+        ["C35-14", "self-modifying-assembly", "legacy-optimization", "Self-modifying machine code", "Historical runtime code patching can specialize a hot path, but modern targets should prefer immutable generated code and explicit dispatch.", "native-toolchain", "legacy-only", "legacy-do-not-adopt", "Do not write executable pages at runtime; preserve W^X, control-flow integrity and platform code-signing policies."],
+        ["C35-15", "lookup-trig-tables", "math", "Lookup trigonometric tables", "Precompute sine/cosine values for bounded angle domains when lookup cost and quantization error beat target math instructions.", "math-kernel", "bounded-angle-domains", "catalog-only", "Table resolution, interpolation error, storage size and cache behavior must be measured."],
+        ["C35-16", "deterministic-gamestate", "simulation", "Deterministic fixed-step state", "Advance authoritative state using an integer tick and stable operation/input order, independently from render cadence.", "reaper-policy", "offline-and-networked-simulation", "catalog-only", "Determinism also requires controlled arithmetic, random streams, iteration order and external inputs."],
+        ["C35-17", "virtual-texturing", "resources", "Virtual texture pages", "Map large texture spaces to bounded physical pages and stream page residency from an explicit resource provider.", "asset-host-and-gpu-backend", "large-world-textures", "catalog-only", "Page tables, feedback, residency, eviction and I/O scheduling are host/backend responsibilities."],
+        ["C35-18", "unified-per-pixel-lighting", "lighting", "Unified per-pixel lighting", "Evaluate compatible light contributions in a shared material/lighting model rather than maintaining unrelated lighting paths.", "gpu-backend", "3d-per-pixel-lighting", "catalog-only", "The model must define light limits, shadow policy, precision and bandwidth costs."],
+        ["C35-19", "client-side-prediction", "networking", "Client-side prediction", "Apply local input immediately and reconcile predicted state against authoritative remote snapshots.", "network-host-and-game-policy", "networked-only", "catalog-only", "Requires an actual client/server authority model; do not enable for an offline-only game."],
+        ["C35-20", "delta-compression", "networking", "Snapshot delta compression", "Encode a bounded difference from a known baseline snapshot instead of retransmitting unchanged state.", "network-host", "networked-only", "catalog-only", "Baseline identity, sequence windows, decode limits and periodic full refreshes are mandatory."],
+        ["C35-21", "udp-unreliable-channel", "networking", "Unreliable datagram channel", "Use an unreliable low-latency datagram path for replaceable real-time state when loss is explicitly tolerated.", "network-host", "networked-only", "catalog-only", "Transport choice is a host decision; reliable delivery, congestion control and authentication are separate concerns."],
+        ["C35-22", "snapshot-interpolation", "networking", "Remote snapshot interpolation", "Render remote entities between timestamped snapshots using a bounded interpolation delay.", "network-host-and-render-host", "networked-only", "catalog-only", "Requires clock mapping, bounded buffering and explicit behavior for missing or out-of-order snapshots."],
+        ["C35-23", "server-authority", "networking", "Server-authoritative state", "Treat remote state as untrusted input and let the designated authority validate game transitions.", "network-host-and-game-policy", "networked-only", "catalog-only", "Server authority is inapplicable without a server; local checks are not server authority."],
+        ["C35-24", "master-server-browser", "networking", "Remote server discovery", "Discover service endpoints through an explicitly configured directory and rank only validated responses.", "network-host", "networked-only", "catalog-only", "Not part of offline gameplay; discovery needs a real service, privacy policy and abuse controls."],
+        ["C35-25", "pure-functional-slices", "architecture", "Pure functional computation slices", "Keep deterministic calculations free from hidden global mutation and expose state changes at explicit boundaries.", "reaper-policy", "general", "catalog-only", "Purity is a local contract, not a claim that the full engine or host is effect-free."],
+        ["C35-26", "inlined-linear-hot-paths", "architecture", "Readable linear hot paths", "Keep short, measured hot paths direct and cohesive; extract helpers when they clarify invariants or remove real duplication.", "reaper-and-native-code", "general", "catalog-only", "Inlining and source adjacency are not performance proofs; inspect generated code and benchmark."],
+        ["C35-27", "strict-static-analysis", "quality", "Strict compiler and static analysis", "Treat actionable warnings and analyzer findings as defects and keep diagnostics stable and reproducible.", "toolchain", "general", "catalog-only", "Warnings must be triaged by target/compiler and not hidden through broad suppressions."],
+        ["C35-28", "assert-invariants", "quality", "Executable invariant checks", "Check bounds, generations, ordering and state assumptions at trust boundaries and fail before corrupting shared state.", "reaper-and-native-code", "general", "catalog-only", "Assertions supplement typed error handling and must not be the only validation of untrusted input."],
+        ["C35-29", "data-driven-assets", "content", "Data-driven engine content", "Separate validated level, material and asset descriptions from executable engine logic.", "content-pipeline", "general", "catalog-only", "WAD/PK3 are historical examples, not implicit Reaper file-format or loader support."],
+        ["C35-30", "open-source-engine-legacy", "engineering-practice", "Open-source engine learning", "Publish source, reproducible build instructions and licensing/provenance so other engineers can inspect and learn.", "project-governance", "general", "catalog-only", "Release only code with verified ownership, license compatibility and third-party provenance."],
+        ["C35-31", "asynchronous-timewarp", "vr", "Asynchronous head-pose reprojection", "Reproject a completed eye image using the latest qualified head pose to reduce perceived motion-to-photon latency.", "vr-runtime-and-gpu-backend", "vr-only", "catalog-only", "Needs a real VR compositor, pose provider and late-latch/present integration; not a generic 2D renderer stage."],
+        ["C35-32", "single-pass-stereo", "vr", "Shared stereo scene preparation", "Reuse scene visibility and suitable draw preparation across two eye views where camera and material constraints permit.", "vr-runtime-and-gpu-backend", "vr-only", "catalog-only", "The eye views still need correct per-eye transforms, visibility and backend submission."],
+        ["C35-33", "latency-first-budget", "performance", "Latency-first frame budget", "Set a target-specific frame and input-to-present budget, then remove measured sources of avoidable delay.", "render-host-and-platform-host", "general", "catalog-only", "Do not treat 16 ms as universal; refresh rate, queue depth and latency objectives vary by target."],
+        ["C35-34", "fast-tools-iteration", "workflow", "Fast build and test iteration", "Keep edit, build, launch and inspect loops short with deterministic fixtures and reproducible inputs.", "developer-tooling", "general", "catalog-only", "Speed must not bypass validation, review or release gates."],
+        ["C35-35", "measure-simplest-fix", "engineering-practice", "Measure before the simplest effective fix", "Profile the actual bottleneck, state the invariant and prefer the smallest change that solves the measured problem.", "engineering-practice", "general", "catalog-only", "A benchmark must represent the target workload and report variance rather than a single flattering run."]
+    ]
+}
+
+export craft carmack35_find(rows, key) {
+    when kind(rows) != "list" { yield nothing }
+    each row in rows {
+        when kind(row) == "list" and size(row) == CARMACK35_FIELDS {
+            when row[0] == key or row[1] == key {
+                yield row
+            }
+        }
+    }
+    yield nothing
+}
+
+export craft carmack35_validate(rows) {
+    when kind(rows) != "list" or size(rows) != CARMACK35_COUNT {
+        yield false
+    }
+
+    vary seen_ids := []
+    vary seen_slugs := []
+    vary implemented_span_records := 0
+    vary legacy_records := 0
+
+    each row in rows {
+        when kind(row) != "list" or size(row) != CARMACK35_FIELDS {
+            yield false
+        }
+        when kind(row[0]) != "text" or kind(row[1]) != "text" or
+             kind(row[2]) != "text" or kind(row[3]) != "text" or
+             kind(row[4]) != "text" or kind(row[5]) != "text" or
+             kind(row[6]) != "text" or kind(row[7]) != "text" or
+             kind(row[8]) != "text" {
+            yield false
+        }
+        when not starts_with(row[0], "C35-") or size(row[1]) == 0 {
+            yield false
+        }
+        when contains(seen_ids, row[0]) or contains(seen_slugs, row[1]) {
+            yield false
+        }
+        when not contains(["catalog-only", "implemented-c17", "legacy-do-not-adopt"], row[7]) {
+            yield false
+        }
+        change seen_ids := push(seen_ids, row[0])
+        change seen_slugs := push(seen_slugs, row[1])
+        when row[0] == "C35-07" and row[7] == "implemented-c17" {
+            change implemented_span_records := implemented_span_records + 1
+        }
+        when row[7] == "legacy-do-not-adopt" {
+            change legacy_records := legacy_records + 1
+        }
+    }
+
+    yield implemented_span_records == 1 and legacy_records == 1
+}
+
+export craft carmack35_by_profile(rows, profile) {
+    when kind(rows) != "list" { yield [] }
+    vary selected := []
+    each row in rows {
+        when kind(row) == "list" and size(row) == CARMACK35_FIELDS {
+            when row[6] == profile {
+                change selected := push(selected, row)
+            }
+        }
+    }
+    yield selected
+}
+
+export craft carmack35_by_status(rows, status) {
+    when kind(rows) != "list" { yield [] }
+    vary selected := []
+    each row in rows {
+        when kind(row) == "list" and size(row) == CARMACK35_FIELDS {
+            when row[7] == status {
+                change selected := push(selected, row)
+            }
+        }
+    }
+    yield selected
+}
+
+export craft carmack35_recommended_offline(rows) {
+    when kind(rows) != "list" { yield [] }
+    vary selected := []
+    each row in rows {
+        when kind(row) == "list" and size(row) == CARMACK35_FIELDS {
+            when row[6] != "networked-only" and row[6] != "vr-only" and
+                 row[7] != "legacy-do-not-adopt" {
+                change selected := push(selected, row)
+            }
+        }
+    }
+    yield selected
+}
+
+export craft carmack35_chain_valid(rows, chain) {
+    when kind(rows) != "list" or kind(chain) != "list" or size(chain) == 0 {
+        yield false
+    }
+    vary seen := []
+    each key in chain {
+        when kind(key) != "text" or contains(seen, key) {
+            yield false
+        }
+        when carmack35_find(rows, key) == nothing {
+            yield false
+        }
+        change seen := push(seen, key)
+    }
+    yield true
+}
+
+export craft carmack35_offline_chain_valid(rows, chain) {
+    when not carmack35_chain_valid(rows, chain) {
+        yield false
+    }
+    each key in chain {
+        make row := carmack35_find(rows, key)
+        when row[6] == "networked-only" or row[6] == "vr-only" or
+             row[7] == "legacy-do-not-adopt" {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Preserves the supplied reference chain. It is not a universal or offline pipeline.
+export craft carmack35_reference_chain() {
+    yield ["C35-01", "C35-03", "C35-05", "C35-10", "C35-11", "C35-19", "C35-25", "C35-31", "C35-35"]
+}
+
+# A practical offline-capable subset with network, VR-only and unsafe legacy stages removed.
+export craft carmack35_offline_chain() {
+    yield ["C35-01", "C35-03", "C35-05", "C35-10", "C35-11", "C35-25", "C35-33", "C35-35"]
+}
