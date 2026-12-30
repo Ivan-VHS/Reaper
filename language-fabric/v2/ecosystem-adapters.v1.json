@@ -1,7 +1,7 @@
 {
   "schema": "vhs.language-adapters.v1",
   "version": "1.0.0",
-  "canonical_ir": "vhs.ir.v2",
+  "canonical_ir": "universum.ir.v1",
   "snapshot_date": "2026-12-09",
   "status_values": [
     "implemented",
@@ -16,7 +16,7 @@
       "status": "partial",
       "owner": "Ivan-VHS/Reaper",
       "frontend": "Reaper lexer/parser and compiler pipeline",
-      "semantic_bridge": "Reaper source semantics to typed CFG; v2 producer pending",
+      "semantic_bridge": "Reaper source semantics to Universum IR v1; scalar reference adapter exists, native whole-program producer pending",
       "preserve": [
         ":: evaluation and argument insertion",
         "explicit effects",
@@ -245,5 +245,6 @@
         "host effects"
       ]
     }
-  ]
+  ],
+  "compatibility_ir": "vhs.ir.v2"
 }

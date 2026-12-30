@@ -1,0 +1,75 @@
+{
+  "schema": "universum.execution-profile.v1",
+  "version": "1.0.0",
+  "canonical_ir": "universum.ir.v1",
+  "id": "scalar.cfg.reference.v1",
+  "status": "partial",
+  "purpose": "Small deterministic execution profile for integer/boolean scalar values and verified CFG control flow.",
+  "supported_types": [
+    {
+      "kind": "integer",
+      "ownership_model": "value",
+      "width_min": 1,
+      "width_max": 128,
+      "signedness": [
+        "signed",
+        "unsigned"
+      ]
+    },
+    {
+      "kind": "boolean",
+      "ownership_model": "value"
+    },
+    {
+      "kind": "unit",
+      "ownership_model": "value"
+    }
+  ],
+  "executable_opcodes": [
+    "const.int",
+    "const.bool",
+    "value.copy",
+    "arith.add.checked"
+  ],
+  "executable_terminators": [
+    "return",
+    "branch",
+    "conditional_branch",
+    "unreachable"
+  ],
+  "semantic_constraints": {
+    "evaluation_order": "left-to-right",
+    "integer_overflow": "checked",
+    "concurrency_model": "single-threaded",
+    "allocation_model": "value",
+    "host_capabilities": "none required by this profile"
+  },
+  "verifier_guarantees": [
+    "source digest and UTF-8 byte-span bounds",
+    "fixed-width integer range checks",
+    "unique SSA value and instruction identities",
+    "definition-before-use and cross-block dominance",
+    "typed block-argument edge compatibility",
+    "closed opcode and terminator sets",
+    "declared effect subset checks",
+    "explicit instruction and wall-time budgets",
+    "host capabilities are not implicitly granted"
+  ],
+  "unsupported_until_qualified": [
+    "floating-point and decimal execution",
+    "text and byte-string operations",
+    "aggregate, collection, pointer and reference operations",
+    "memory loads/stores and region/ownership transitions",
+    "effect-token and memory-token execution",
+    "exceptions beyond checked-operation failure",
+    "async, tasks, threads, actors and channels",
+    "SQL, audio, graphics, spatial, tensor, SIMD and hardware operations",
+    "native machine-code emission and multi-target ABI lowering"
+  ],
+  "implementation": {
+    "adapter": "reaper/universum_ir_v1.py",
+    "execution_engine": "reaper/vhs_ir_v2.py",
+    "tests": "tests/test_universum_ir_v1.py",
+    "status": "adapter and scalar reference path added; native compiler producer and non-scalar backends remain future gates"
+  }
+}
