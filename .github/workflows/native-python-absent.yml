@@ -59,5 +59,7 @@ jobs:
           build/no-python/reaper-c --check-program examples/native/program.rpr
           build/no-python/reaper-c --emit-asm --target dak-dabi64-v1 examples/native/program.rpr -o build/no-python/native-program.s
           test -s build/no-python/native-program.s
+          build/no-python/reaper-c --run-dabi64-program tests/fixtures/dabi64_lir_smoke.rpr > build/no-python/dabi64-lir.out
+          test -s build/no-python/dabi64-lir.out
       - name: Inventory remaining Python migration blockers
         run: git ls-files -z | build/no-python/reaper-python-exit-audit --root .
