@@ -38,7 +38,7 @@
     {
       "priority": 1,
       "id": "studio",
-      "name": "Reaper Studio",
+      "name": "Clo Reaper Studio",
       "observed_status": "host",
       "source_paths": [
         "reaper_desktop.py",
