@@ -118,6 +118,41 @@ static int opcode_is_u32(ReaperMachineIrX64Opcode opcode) {
            opcode == REAPER_MACHINE_IR_X64_OP_DIV_U32_CHECKED;
 }
 
+static int instruction_is_i64(const ReaperMachineIrX64Instruction *instruction) {
+    return instruction != NULL &&
+        (instruction->opcode == REAPER_MACHINE_IR_X64_OP_MOV_IMM_I64 ||
+         instruction->opcode == REAPER_MACHINE_IR_X64_OP_ADD_I64_CHECKED ||
+         instruction->opcode == REAPER_MACHINE_IR_X64_OP_SUB_I64_CHECKED ||
+         instruction->opcode == REAPER_MACHINE_IR_X64_OP_MUL_I64_CHECKED);
+}
+
+static int instruction_is_u32(const ReaperMachineIrX64Instruction *instruction) {
+    return instruction != NULL &&
+        (instruction->opcode == REAPER_MACHINE_IR_X64_OP_MOV_IMM_U32 ||
+         instruction->opcode == REAPER_MACHINE_IR_X64_OP_ADD_U32_CHECKED ||
+         instruction->opcode == REAPER_MACHINE_IR_X64_OP_SUB_U32_CHECKED ||
+         instruction->opcode == REAPER_MACHINE_IR_X64_OP_MUL_U32_CHECKED ||
+         instruction->opcode == REAPER_MACHINE_IR_X64_OP_DIV_U32_CHECKED);
+}
+
+static int slot_kind_matches(
+    const ReaperMachineIrX64Module *module,
+    uint32_t slot,
+    ReaperMachineIrX64ValueKind kind
+) {
+    if (module == NULL || slot >= module->instruction_count) return 0;
+    const ReaperMachineIrX64Instruction *instruction = &module->instructions[slot];
+    if (instruction->value_kind != kind) return 0;
+    if (kind == REAPER_MACHINE_IR_X64_VALUE_I64)
+        return instruction_is_i64(instruction) ||
+               (instruction->opcode == REAPER_MACHINE_IR_X64_OP_COPY_SLOT &&
+                slot_kind_matches(module, instruction->lhs_slot, kind));
+    if (kind == REAPER_MACHINE_IR_X64_VALUE_U32)
+        return instruction_is_u32(instruction) ||
+               (instruction->opcode == REAPER_MACHINE_IR_X64_OP_COPY_SLOT &&
+                slot_kind_matches(module, instruction->lhs_slot, kind));
+    return 0;
+}
 int reaper_machine_ir_x64_verify(
     const ReaperMachineIrX64Module *module,
     ReaperMachineIrX64Error *error
@@ -168,6 +203,15 @@ int reaper_machine_ir_x64_verify(
                          i, instruction->source_span_id,
                          "Machine IR opcode is not supported by x86-64 v1");
             return 0;
+        }        if ((i64 && instruction->value_kind != REAPER_MACHINE_IR_X64_VALUE_I64) ||
+            (u32 && instruction->value_kind != REAPER_MACHINE_IR_X64_VALUE_U32) ||
+            (instruction->opcode == REAPER_MACHINE_IR_X64_OP_COPY_SLOT &&
+             instruction->value_kind != REAPER_MACHINE_IR_X64_VALUE_I64 &&
+             instruction->value_kind != REAPER_MACHINE_IR_X64_VALUE_U32)) {
+            (void)reject(error, REAPER_MACHINE_IR_X64_UNSUPPORTED_TYPE,
+                         i, instruction->source_span_id,
+                         "Machine IR value kind does not match the selected opcode");
+            return 0;
         }
         if (instruction->opcode == REAPER_MACHINE_IR_X64_OP_MOV_IMM_U32 &&
             (instruction->immediate < 0 ||
@@ -181,7 +225,8 @@ int reaper_machine_ir_x64_verify(
         if (opcode_has_one_operand(instruction->opcode) ||
             opcode_has_two_operands(instruction->opcode)) {
             if (instruction->lhs_slot >= i ||
-                module->instructions[instruction->lhs_slot].type_id != instruction->type_id) {
+                module->instructions[instruction->lhs_slot].type_id != instruction->type_id ||
+                !slot_kind_matches(module, instruction->lhs_slot, instruction->value_kind)) {
                 (void)reject(error, REAPER_MACHINE_IR_X64_INVALID_OPERAND,
                              i, instruction->source_span_id,
                              "Machine IR left operand must be a prior slot of the same type");
@@ -196,7 +241,8 @@ int reaper_machine_ir_x64_verify(
 
         if (opcode_has_two_operands(instruction->opcode)) {
             if (instruction->rhs_slot >= i ||
-                module->instructions[instruction->rhs_slot].type_id != instruction->type_id) {
+                module->instructions[instruction->rhs_slot].type_id != instruction->type_id ||
+                !slot_kind_matches(module, instruction->rhs_slot, instruction->value_kind)) {
                 (void)reject(error, REAPER_MACHINE_IR_X64_INVALID_OPERAND,
                              i, instruction->source_span_id,
                              "Machine IR right operand must be a prior slot of the same type");
@@ -334,6 +380,7 @@ ReaperMachineIrX64Status reaper_machine_ir_x64_lower_typed_ir(
             (uint32_t)i,
             lhs_slot,
             rhs_slot,
+            i64 ? REAPER_MACHINE_IR_X64_VALUE_I64 : REAPER_MACHINE_IR_X64_VALUE_U32,
             value->type_id,
             value->immediate,
             value->span_id
