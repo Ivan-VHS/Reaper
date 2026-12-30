@@ -1,4 +1,5 @@
 #include "reaper/native_x86_64_backend.h"
+#include "reaper/machine_ir_x86_64.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -113,17 +114,20 @@ static int emit_store_result_pointer(NativeCode *code) {
     return emit_instruction(code, bytes, sizeof bytes);
 }
 
-static int emit_binary_opcode(NativeCode *code, ReaperTypedIrOpcode opcode) {
+static int emit_binary_opcode(
+    NativeCode *code,
+    ReaperMachineIrX64Opcode opcode
+) {
     static const uint8_t add_i64[] = {0x48u, 0x01u, 0xC8u};
     static const uint8_t sub_i64[] = {0x48u, 0x29u, 0xC8u};
     static const uint8_t mul_i64[] = {0x48u, 0x0Fu, 0xAFu, 0xC1u};
 
     switch (opcode) {
-    case REAPER_TIR_OP_ADD_I64:
+    case REAPER_MACHINE_IR_X64_OP_ADD_I64_CHECKED:
         return emit_instruction(code, add_i64, sizeof add_i64);
-    case REAPER_TIR_OP_SUB_I64:
+    case REAPER_MACHINE_IR_X64_OP_SUB_I64_CHECKED:
         return emit_instruction(code, sub_i64, sizeof sub_i64);
-    case REAPER_TIR_OP_MUL_I64:
+    case REAPER_MACHINE_IR_X64_OP_MUL_I64_CHECKED:
         return emit_instruction(code, mul_i64, sizeof mul_i64);
     default:
         return 0;
@@ -247,83 +251,72 @@ static int module_shape_supported(
     return 1;
 }
 
-static int emit_value(
+static int emit_machine_ir_instruction(
     NativeCode *code,
-    const ReaperTypedIrModule *module,
-    size_t index,
+    const ReaperMachineIrX64Instruction *instruction,
+    size_t instruction_index,
     ReaperNativeX64Error *error
 ) {
-    const ReaperTypedIrValue *value = &module->values[index];
-    size_t lhs_index = SIZE_MAX;
-    size_t rhs_index = SIZE_MAX;
-    int i64 = is_i64_type(module, value->type_id);
-    int u32 = is_u32_type(module, value->type_id);
+    if (instruction == NULL) {
+        (void)reject(error, REAPER_NATIVE_X64_INVALID_ARGUMENT,
+                     instruction_index, "Machine IR instruction is missing");
+        return -1;
+    }
 
-    switch (value->opcode) {
-    case REAPER_TIR_OP_CONST_I64:
-        if (!i64) break;
-        if (!emit_mov_rax_imm64(code, (uint64_t)value->immediate) ||
-            !emit_store_rax(code, index)) return 0;
+    switch (instruction->opcode) {
+    case REAPER_MACHINE_IR_X64_OP_MOV_IMM_I64:
+        if (!emit_mov_rax_imm64(code, (uint64_t)instruction->immediate) ||
+            !emit_store_rax(code, instruction->destination_slot)) return 0;
         return 1;
 
-    case REAPER_TIR_OP_CONST_U32:
-        if (!u32 || value->immediate < 0 ||
-            (uint64_t)value->immediate > UINT32_MAX) break;
-        if (!emit_mov_eax_imm32(code, (uint32_t)value->immediate) ||
-            !emit_store_rax(code, index)) return 0;
+    case REAPER_MACHINE_IR_X64_OP_MOV_IMM_U32:
+        if (instruction->immediate < 0 ||
+            (uint64_t)instruction->immediate > UINT32_MAX) {
+            (void)reject(error, REAPER_NATIVE_X64_UNSUPPORTED_TYPE,
+                         instruction_index, "u32 Machine IR immediate is outside its width");
+            return -1;
+        }
+        if (!emit_mov_eax_imm32(code, (uint32_t)instruction->immediate) ||
+            !emit_store_rax(code, instruction->destination_slot)) return 0;
         return 1;
 
-    case REAPER_TIR_OP_COPY:
-        lhs_index = find_value_index(module, value->lhs);
-        if (lhs_index == SIZE_MAX || lhs_index >= index ||
-            module->values[lhs_index].type_id != value->type_id ||
-            !emit_load_rax(code, lhs_index) ||
-            !emit_store_rax(code, index)) return 0;
+    case REAPER_MACHINE_IR_X64_OP_COPY_SLOT:
+        if (instruction->lhs_slot >= instruction_index ||
+            !emit_load_rax(code, instruction->lhs_slot) ||
+            !emit_store_rax(code, instruction->destination_slot)) return 0;
         return 1;
 
-    case REAPER_TIR_OP_ADD_I64:
-    case REAPER_TIR_OP_SUB_I64:
-    case REAPER_TIR_OP_MUL_I64:
-    case REAPER_TIR_OP_ADD_U32:
-    case REAPER_TIR_OP_SUB_U32:
-    case REAPER_TIR_OP_MUL_U32:
-    case REAPER_TIR_OP_DIV_U32:
-        if ((!i64 && !u32) ||
-            ((value->opcode == REAPER_TIR_OP_ADD_I64 ||
-              value->opcode == REAPER_TIR_OP_SUB_I64 ||
-              value->opcode == REAPER_TIR_OP_MUL_I64) && !i64) ||
-            ((value->opcode == REAPER_TIR_OP_ADD_U32 ||
-              value->opcode == REAPER_TIR_OP_SUB_U32 ||
-              value->opcode == REAPER_TIR_OP_MUL_U32 ||
-              value->opcode == REAPER_TIR_OP_DIV_U32) && !u32)) break;
-        lhs_index = find_value_index(module, value->lhs);
-        rhs_index = find_value_index(module, value->rhs);
-        if (lhs_index == SIZE_MAX || rhs_index == SIZE_MAX ||
-            lhs_index >= index || rhs_index >= index ||
-            module->values[lhs_index].type_id != value->type_id ||
-            module->values[rhs_index].type_id != value->type_id ||
-            !emit_load_rax(code, lhs_index) ||
-            !emit_load_rcx(code, rhs_index)) return 0;
+    case REAPER_MACHINE_IR_X64_OP_ADD_I64_CHECKED:
+    case REAPER_MACHINE_IR_X64_OP_SUB_I64_CHECKED:
+    case REAPER_MACHINE_IR_X64_OP_MUL_I64_CHECKED:
+    case REAPER_MACHINE_IR_X64_OP_ADD_U32_CHECKED:
+    case REAPER_MACHINE_IR_X64_OP_SUB_U32_CHECKED:
+    case REAPER_MACHINE_IR_X64_OP_MUL_U32_CHECKED:
+    case REAPER_MACHINE_IR_X64_OP_DIV_U32_CHECKED:
+        if (instruction->lhs_slot >= instruction_index ||
+            instruction->rhs_slot >= instruction_index ||
+            !emit_load_rax(code, instruction->lhs_slot) ||
+            !emit_load_rcx(code, instruction->rhs_slot)) return 0;
 
-        if (value->opcode == REAPER_TIR_OP_ADD_I64 ||
-            value->opcode == REAPER_TIR_OP_SUB_I64 ||
-            value->opcode == REAPER_TIR_OP_MUL_I64) {
-            if (!emit_binary_opcode(code, value->opcode) ||
+        if (instruction->opcode == REAPER_MACHINE_IR_X64_OP_ADD_I64_CHECKED ||
+            instruction->opcode == REAPER_MACHINE_IR_X64_OP_SUB_I64_CHECKED ||
+            instruction->opcode == REAPER_MACHINE_IR_X64_OP_MUL_I64_CHECKED) {
+            if (!emit_binary_opcode(code, instruction->opcode) ||
                 !emit_branch_to_failure(code, 0x80u)) return 0; /* JO */
-        } else if (value->opcode == REAPER_TIR_OP_ADD_U32) {
+        } else if (instruction->opcode == REAPER_MACHINE_IR_X64_OP_ADD_U32_CHECKED) {
             static const uint8_t add[] = {0x48u, 0x01u, 0xC8u};
             static const uint8_t cmp[] = {0x48u, 0x39u, 0xC8u};
             if (!emit_instruction(code, add, sizeof add) ||
                 !emit_mov_ecx_imm32(code, UINT32_MAX) ||
                 !emit_instruction(code, cmp, sizeof cmp) ||
                 !emit_branch_to_failure(code, 0x87u)) return 0; /* JA */
-        } else if (value->opcode == REAPER_TIR_OP_SUB_U32) {
+        } else if (instruction->opcode == REAPER_MACHINE_IR_X64_OP_SUB_U32_CHECKED) {
             static const uint8_t cmp[] = {0x48u, 0x39u, 0xC8u};
             static const uint8_t sub[] = {0x48u, 0x29u, 0xC8u};
             if (!emit_instruction(code, cmp, sizeof cmp) ||
                 !emit_branch_to_failure(code, 0x82u) || /* JB */
                 !emit_instruction(code, sub, sizeof sub)) return 0;
-        } else if (value->opcode == REAPER_TIR_OP_MUL_U32) {
+        } else if (instruction->opcode == REAPER_MACHINE_IR_X64_OP_MUL_U32_CHECKED) {
             static const uint8_t mul[] = {0x48u, 0xF7u, 0xE1u};
             static const uint8_t test_high[] = {0x48u, 0x85u, 0xD2u};
             static const uint8_t cmp[] = {0x48u, 0x39u, 0xC8u};
@@ -343,18 +336,15 @@ static int emit_value(
                 !emit_instruction(code, div_ecx, sizeof div_ecx)) return 0;
         }
 
-        if (!emit_store_rax(code, index)) return 0;
+        if (!emit_store_rax(code, instruction->destination_slot)) return 0;
         return 1;
 
     default:
-        (void)reject(error, REAPER_NATIVE_X64_UNSUPPORTED_OPCODE, index,
-                     "Typed IR opcode is not implemented by native x86-64 v1");
+        (void)reject(error, REAPER_NATIVE_X64_UNSUPPORTED_OPCODE,
+                     instruction_index,
+                     "Machine IR opcode is not implemented by native x86-64 v1");
         return -1;
     }
-
-    (void)reject(error, REAPER_NATIVE_X64_UNSUPPORTED_TYPE, index,
-                 "Typed IR operation and value type are not supported by native x86-64 v1");
-    return -1;
 }
 
 ReaperNativeX64Status reaper_backend_x86_64_sysv_elf64_emit(
@@ -368,6 +358,9 @@ ReaperNativeX64Status reaper_backend_x86_64_sysv_elf64_emit(
     ReaperElf64Symbol symbol;
     ReaperElf64Object object;
     ReaperElf64Error elf_error;
+    ReaperMachineIrX64Instruction *machine_instructions = NULL;
+    ReaperMachineIrX64Module machine_ir = {0};
+    ReaperMachineIrX64Error machine_ir_error = {0};
     size_t return_index;
     size_t stack_bytes;
 
@@ -406,25 +399,47 @@ ReaperNativeX64Status reaper_backend_x86_64_sysv_elf64_emit(
                       "Typed IR value count exceeds the native x86-64 backend budget");
     }
 
-    code.capacity = module->value_count * 48u + 128u;
+    machine_instructions = (ReaperMachineIrX64Instruction *)calloc(
+        module->value_count, sizeof *machine_instructions
+    );
+    if (machine_instructions == NULL) {
+        return reject(error, REAPER_NATIVE_X64_CAPACITY_ERROR, 0u,
+                      "unable to allocate bounded x86-64 Machine IR storage");
+    }
+    ReaperMachineIrX64Status machine_status =
+        reaper_machine_ir_x64_lower_typed_ir(
+            module, machine_instructions, module->value_count,
+            &machine_ir, &machine_ir_error
+        );
+    if (machine_status != REAPER_MACHINE_IR_X64_OK) {
+        free(machine_instructions);
+        return reject(error, REAPER_NATIVE_X64_VERIFICATION_FAILED,
+                      machine_ir_error.instruction_index,
+                      machine_ir_error.message);
+    }
+
+    code.capacity = machine_ir.instruction_count * 48u + 128u;
     if (code.capacity > NATIVE_X64_MAX_OBJECT_BYTES) {
+        free(machine_instructions);
         return reject(error, REAPER_NATIVE_X64_CAPACITY_ERROR, 0u,
                       "generated machine code exceeds the 4 MiB v1 object budget");
     }
     code.data = (uint8_t *)malloc(code.capacity);
-    code.branch_capacity = module->value_count * 2u + 1u;
+    code.branch_capacity = machine_ir.instruction_count * 2u + 1u;
     code.branch_displacements = (size_t *)calloc(
         code.branch_capacity, sizeof *code.branch_displacements
     );
     if (code.data == NULL || code.branch_displacements == NULL) {
+        free(machine_instructions);
         free(code.data);
         free(code.branch_displacements);
         return reject(error, REAPER_NATIVE_X64_CAPACITY_ERROR, 0u,
                       "unable to allocate bounded native code-generation workspace");
     }
 
-    stack_bytes = (module->value_count * 8u + 15u) & ~(size_t)15u;
+    stack_bytes = ((size_t)machine_ir.stack_slot_count * 8u + 15u) & ~(size_t)15u;
     if (stack_bytes > (size_t)INT32_MAX) {
+        free(machine_instructions);
         free(code.data);
         free(code.branch_displacements);
         return reject(error, REAPER_NATIVE_X64_CAPACITY_ERROR, 0u,
@@ -441,6 +456,7 @@ ReaperNativeX64Status reaper_backend_x86_64_sysv_elf64_emit(
         if (!emit_instruction(&code, push_rbp, sizeof push_rbp) ||
             !emit_instruction(&code, mov_rbp_rsp, sizeof mov_rbp_rsp) ||
             !emit_instruction(&code, sub_rsp, sizeof sub_rsp)) {
+            free(machine_instructions);
             free(code.data);
             free(code.branch_displacements);
             return reject(error, REAPER_NATIVE_X64_ENCODING_ERROR, 0u,
@@ -452,6 +468,7 @@ ReaperNativeX64Status reaper_backend_x86_64_sysv_elf64_emit(
         static const uint8_t test_result_pointer[] = {0x48u, 0x85u, 0xFFu};
         if (!emit_instruction(&code, test_result_pointer, sizeof test_result_pointer) ||
             !emit_branch_to_failure(&code, 0x84u)) { /* JZ: null result pointer */
+            free(machine_instructions);
             free(code.data);
             free(code.branch_displacements);
             return reject(error, REAPER_NATIVE_X64_ENCODING_ERROR, 0u,
@@ -459,24 +476,26 @@ ReaperNativeX64Status reaper_backend_x86_64_sysv_elf64_emit(
         }
     }
 
-    for (size_t i = 0u; i < module->value_count; ++i) {
-        int emitted = emit_value(&code, module, i, error);
+    for (size_t i = 0u; i < machine_ir.instruction_count; ++i) {
+        int emitted = emit_machine_ir_instruction(
+            &code, &machine_ir.instructions[i], i, error
+        );
         if (emitted <= 0) {
             ReaperNativeX64Status status = error != NULL &&
                 error->status != REAPER_NATIVE_X64_OK
                 ? error->status : REAPER_NATIVE_X64_ENCODING_ERROR;
+            free(machine_instructions);
             free(code.data);
             free(code.branch_displacements);
             if (status == REAPER_NATIVE_X64_ENCODING_ERROR)
                 (void)reject(error, status, i,
-                             "machine instruction encoding exceeded the bounded output buffer");
+                             "Machine IR instruction encoding exceeded the bounded output buffer");
             return status;
         }
     }
-
-    return_index = find_value_index(
-        module, module->blocks[0].operand_value_id
-    );
+    return_index = machine_ir.return_slot;
+    free(machine_instructions);
+    machine_instructions = NULL;
     if (return_index == SIZE_MAX ||
         !emit_load_rax(&code, return_index) ||
         !emit_store_result_pointer(&code) ||
