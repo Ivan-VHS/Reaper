@@ -56,6 +56,8 @@ typedef struct {
     double pointer_y;
     int window_focused;
     int reduced_motion;
+    int show_project_tree;
+    int show_inspector;
 } ReaperStudioSpatialFrame;
 
 typedef enum {
