@@ -122,10 +122,58 @@ static void test_verifier_rejects_bad_control_flow(void) {
     assert(reaper_dabi_program_verify(&program, NULL) == REAPER_DABI_RANGE_ERROR);
 }
 
+static void test_caller_owned_workspace_is_allocation_free(void) {
+    const ReaperDabiInstruction code[] = {
+        {REAPER_DABI_OP_CONST_I64, 0u, 0u, REAPER_DABI_PROGRAM_NO_SLOT,
+         REAPER_DABI_PROGRAM_NO_SLOT, REAPER_DABI_PROGRAM_NO_SLOT, 0u, 19, NULL, 0u},
+        {REAPER_DABI_OP_CONST_I64, 0u, 1u, REAPER_DABI_PROGRAM_NO_SLOT,
+         REAPER_DABI_PROGRAM_NO_SLOT, REAPER_DABI_PROGRAM_NO_SLOT, 0u, 23, NULL, 0u},
+        {REAPER_DABI_OP_ADD_I64, 0u, 2u, REAPER_DABI_PROGRAM_NO_SLOT,
+         0u, 1u, 0u, 0, NULL, 0u},
+        {REAPER_DABI_OP_RETURN, 0u, REAPER_DABI_PROGRAM_NO_SLOT,
+         REAPER_DABI_PROGRAM_NO_SLOT, 2u, REAPER_DABI_PROGRAM_NO_SLOT,
+         0u, 0, NULL, 0u}
+    };
+    const ReaperDabiProgram program = {code, 4u, 3u, 32u};
+    ProgramHost host_state = {0};
+    ReaperDabiHostV1 host = {
+        REAPER_DABI64_VERSION, (uint32_t)sizeof(ReaperDabiHostV1),
+        &host_state, program_write, NULL, NULL, NULL
+    };
+    ReaperDabiRuntime runtime;
+    ReaperDabiProgramError error;
+    ReaperDabiValue result = reaper_dabi_unit();
+    ReaperDabiValue workspace[3];
+
+    assert(reaper_dabi_runtime_init(&runtime, &host, NULL) == REAPER_DABI_OK);
+
+    assert(reaper_dabi_program_execute_with_workspace(
+        &runtime, &program, &result, &error, workspace, 2u
+    ) == REAPER_DABI_RANGE_ERROR);
+    assert(result.tag == REAPER_DABI_TAG_UNIT);
+    assert(runtime.live_frames == 0u);
+
+    assert(reaper_dabi_program_execute_with_workspace(
+        &runtime, &program, &result, &error, workspace, 3u
+    ) == REAPER_DABI_OK);
+    assert(result.tag == REAPER_DABI_TAG_I64 && result.payload.i64 == 42);
+    assert(runtime.allocated_bytes == 0u);
+    assert(runtime.live_objects == 0u);
+    assert(runtime.live_frames == 0u);
+    for (size_t i = 0u; i < 3u; ++i) {
+        assert(workspace[i].tag == REAPER_DABI_TAG_UNIT);
+        assert(workspace[i].payload.object == NULL);
+    }
+
+    reaper_dabi_value_drop(&runtime, &result);
+    assert(reaper_dabi_runtime_destroy(&runtime) == REAPER_DABI_OK);
+}
+
 int main(void) {
     test_runtime_program_each();
     test_verifier_rejects_bad_control_flow();
     test_canonical_ir_lowering();
+    test_caller_owned_workspace_is_allocation_free();
     puts("DABI64 runtime-call program tests passed");
     return 0;
 }
