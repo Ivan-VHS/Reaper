@@ -18,6 +18,7 @@
 - Командные сценарии и настольная среда Studio.
 - **Reaper Project Hub:** единая офлайн-панель исходников .rpr, графа импортов, диагностики, пакета и целостности lock-файла.
 - Общие контракты и интеграции в экосистеме Ivan-VHS.
+- Reaper Loom — единая HTML-карта модулей, зависимостей, диагностики и эффектов проекта.
 
 ## Быстрый старт
 
@@ -26,7 +27,7 @@
 ~~~sh
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
-python -m reaper loom path/to/reaper.project.json
+python -m reaper loom examples/flow.rpr
 ~~~
 
 Проверить файл без его выполнения:

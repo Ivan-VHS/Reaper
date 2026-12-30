@@ -224,7 +224,9 @@ def _read_manifest(manifest_path: Path) -> tuple[Path, dict[str, Any]]:
     return root, document
 
 
-def check_project(manifest_path: str | Path) -> dict[str, Any]:
+def check_project(
+    manifest_path: str | Path, *, include_modules: bool = False
+) -> dict[str, Any]:
     """Statically parse and type-check every entrypoint and its import closure.
 
     No Reaper program is executed. Imports are confined to the project root
@@ -429,33 +431,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         ).encode("utf-8")
     ).hexdigest()
 
-    def display_module_path(filename: str) -> str:
-        candidate = Path(filename).resolve()
-        if _inside(candidate, root):
-            return candidate.relative_to(root).as_posix()
-        if _inside(candidate, package_stdlib):
-            return "reaper-stdlib/" + candidate.relative_to(package_stdlib).as_posix()
-        return "external/" + candidate.name
-
-    public_modules: dict[str, dict[str, Any]] = {}
-    for filename, record in sorted(all_modules.items()):
-        logical_name = display_module_path(filename)
-        public_modules[logical_name] = {
-            "path": logical_name,
-            "source_sha256": record["source_sha256"],
-            "size_bytes": record["size_bytes"],
-            "local_effects": sorted(record["local_effects"]),
-            "imports": sorted(display_module_path(item) for item in record["imports"]),
-            "exports": all_exports.get(filename, []),
-            "ok": bool(record["ok"]),
-        }
-    public_edges = [
-        {"from": source, "to": target}
-        for source, record in sorted(public_modules.items())
-        for target in record["imports"]
-    ]
-
-    return {
+    report = {
         "schema": REPORT_SCHEMA,
         "project": document["_resolved_name"],
         "manifest": str(Path(manifest_path).expanduser().resolve()),
@@ -471,6 +447,26 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "edges": public_edges,
         "errors": errors,
     }
+    if include_modules:
+        report["modules"] = {
+            (
+                Path(filename).relative_to(root).as_posix()
+                if _inside(Path(filename), root)
+                else "reaper-stdlib/" + Path(filename).relative_to(package_stdlib).as_posix()
+            ): {
+                **record,
+                "imports": [
+                    (
+                        Path(imported).relative_to(root).as_posix()
+                        if _inside(Path(imported), root)
+                        else "reaper-stdlib/" + Path(imported).relative_to(package_stdlib).as_posix()
+                    )
+                    for imported in record["imports"]
+                ],
+            }
+            for filename, record in sorted(all_modules.items())
+        }
+    return report
 
 
 def render_project_atlas(report: dict[str, Any]) -> str:

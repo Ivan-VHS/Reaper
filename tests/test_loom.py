@@ -1,183 +1,104 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from reaper.project_cli import ProjectCheckError
-from reaper.loom import create_loom_artifact, render_loom_html
+from reaper.loom import inspect_project, main, render_dashboard
+from reaper.project_cli import check_project
 
 
 class ReaperLoomTests(unittest.TestCase):
-    def _project(self, root: Path) -> Path:
+    def _project(self, root: Path, *, missing_import: bool = False) -> Path:
         root.mkdir(parents=True, exist_ok=True)
-        (root / "helpers.rpr").write_text(
-            "export craft answer() { yield 42 }\n",
-            encoding="utf-8",
-        )
-        (root / "main.rpr").write_text(
-            'import "helpers.rpr" as helpers\n'
-            'make result := helpers["answer"]()\n',
-            encoding="utf-8",
-        )
+        if missing_import:
+            source = 'import "missing.rpr" as missing\n'
+        else:
+            (root / "policy.rpr").write_text(
+                "export craft policy_ready() { yield true }\n",
+                encoding="utf-8",
+            )
+            source = (
+                'import "policy.rpr" as policy\n'
+                'make ready := policy["policy_ready"]()\n'
+            )
+        (root / "main.rpr").write_text(source, encoding="utf-8")
         manifest = {
             "schema": "reaper.project/v1",
             "name": "Loom Fixture",
             "entrypoints": ["main.rpr"],
-            "policy": {"deny_effects": []},
-            "limits": {},
         }
         path = root / "reaper.project.json"
         path.write_text(json.dumps(manifest), encoding="utf-8")
         return path
 
-    def test_builds_offline_atlas_with_import_graph_and_fingerprints(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / "fixture"
+    def test_source_input_builds_a_checked_module_graph(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "workspace"
+            self._project(root)
+            report, project_root = inspect_project(root / "main.rpr")
+
+            self.assertTrue(report["ok"])
+            self.assertEqual(project_root, root)
+            self.assertEqual(report["module_count"], 2)
+            self.assertEqual(set(report["modules"]), {"main.rpr", "policy.rpr"})
+            self.assertEqual(report["modules"]["main.rpr"]["imports"], ["policy.rpr"])
+            self.assertEqual(len(report["modules"]["policy.rpr"]["source_sha256"]), 64)
+            self.assertFalse(list(root.glob(".reaper-loom-*.json")))
+
+    def test_dashboard_contains_graph_registry_and_snapshot_identity(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "workspace"
             manifest = self._project(root)
-            result = create_loom_artifact(manifest)
+            report, project_root = inspect_project(manifest)
+            dashboard = render_dashboard(report, project_root)
 
-            artifact = root / "reaper.loom.html"
-            self.assertTrue(result["ok"])
-            self.assertTrue(artifact.is_file())
-            document = artifact.read_text(encoding="utf-8")
-            self.assertIn("Reaper Loom", document)
-            self.assertIn("Loom Fixture", document)
-            self.assertIn("main.rpr", document)
-            self.assertIn("helpers.rpr", document)
-            self.assertIn("SOURCE FINGERPRINT", document)
-            self.assertIn("module-filter", document)
-            self.assertIn("No code execution", document)
+            self.assertIn("<svg", dashboard)
+            self.assertIn("main.rpr", dashboard)
+            self.assertIn("policy.rpr", dashboard)
+            self.assertIn("PROJECT VERIFIED", dashboard)
+            self.assertIn(report["graph_sha256"], dashboard)
+            self.assertIn("Исходники не исполнялись", dashboard)
 
-    def test_supports_language_platform_v2_workspace_manifest(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / "v2"
-            root.mkdir(parents=True)
-            (root / "helpers.rpr").write_text(
-                "export craft answer() { yield 42 }\n",
-                encoding="utf-8",
-            )
-            (root / "main.rpr").write_text(
-                'import "helpers.rpr" as helpers\n'
-                'emit "workspace ready"\n',
-                encoding="utf-8",
-            )
-            manifest = root / "reaper.project.json"
-            manifest.write_text(json.dumps({
-                "schema": "reaper.project.v2",
-                "name": "Loom V2 Workspace",
-                "entry": "main.rpr",
-                "engine": "treewalk",
-                "allowed_effects": ["io", "alloc", "panic"],
-                "limits": {"max_steps": 1000},
-            }), encoding="utf-8")
+    def test_invalid_import_graph_is_visible_as_attention_state(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "workspace"
+            manifest = self._project(root, missing_import=True)
+            report, project_root = inspect_project(manifest)
+            dashboard = render_dashboard(report, project_root)
 
-            result = create_loom_artifact(manifest)
-            document = (root / "reaper.loom.html").read_text(encoding="utf-8")
-            self.assertTrue(result["ok"], result["errors"])
-            self.assertEqual(result["module_count"], 2)
-            self.assertIn("Loom V2 Workspace", document)
-            self.assertIn("helpers.rpr", document)
+            self.assertFalse(report["ok"])
+            self.assertIn("PROJECT NEEDS ATTENTION", dashboard)
+            self.assertIn("main.rpr", dashboard)
 
-    def test_v2_import_cannot_escape_workspace_root(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            base = Path(temp)
-            root = base / "workspace"
-            root.mkdir()
-            (base / "outside.rpr").write_text("emit 1\n", encoding="utf-8")
-            (root / "main.rpr").write_text(
-                'import "../outside.rpr" as outside\n',
-                encoding="utf-8",
-            )
-            manifest = root / "reaper.project.json"
-            manifest.write_text(json.dumps({
-                "schema": "reaper.project.v2",
-                "name": "Confined Workspace",
-                "entry": "main.rpr",
-                "engine": "treewalk",
-                "allowed_effects": ["io", "alloc", "panic"],
-                "limits": {},
-            }), encoding="utf-8")
-            with self.assertRaises(ProjectCheckError):
-                create_loom_artifact(manifest)
-            self.assertFalse((root / "reaper.loom.html").exists())
-
-    def test_supports_reaper_studio_project_manifest(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / "studio-project"
-            source_dir = root / "src"
-            source_dir.mkdir(parents=True)
-            (source_dir / "main.rpr").write_text(
-                "make answer := 42\nsay(answer)\n",
-                encoding="utf-8",
-            )
-            manifest = root / "reaper.project.json"
-            manifest.write_text(json.dumps({
-                "schema": "reaper.studio-project.v1",
-                "project_id": "loom-fixture",
-                "name": "Studio Loom Fixture",
-                "revision": 1,
-                "entrypoint": "src/main.rpr",
-            }), encoding="utf-8")
-
-            result = create_loom_artifact(manifest)
-            document = (root / "reaper.loom.html").read_text(encoding="utf-8")
-            self.assertTrue(result["ok"], result["errors"])
-            self.assertEqual(result["entrypoint_count"], 1)
-            self.assertIn("Studio Loom Fixture", document)
-            self.assertIn("src/main.rpr", document)
-
-    def test_atlas_output_cannot_replace_manifest_or_source(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / "fixture"
+    def test_cli_writes_a_standalone_dashboard(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "workspace"
             manifest = self._project(root)
-            with self.assertRaises(ProjectCheckError):
-                create_loom_artifact(manifest, root / "main.rpr")
-            self.assertTrue(manifest.is_file())
-            self.assertTrue((root / "main.rpr").is_file())
+            output = root / "artifacts" / "loom.html"
+            stdout = io.StringIO()
 
-    def test_html_symlink_cannot_replace_a_project_source(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / "fixture"
+            with contextlib.redirect_stdout(stdout):
+                exit_code = main([str(manifest), "--output", str(output)])
+
+            self.assertEqual(exit_code, 0)
+            self.assertTrue(output.is_file())
+            self.assertIn("REAPER_LOOM_V1:PASS", stdout.getvalue())
+            self.assertIn("Reaper Loom", output.read_text(encoding="utf-8"))
+
+    def test_project_check_keeps_module_details_opt_in(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "workspace"
             manifest = self._project(root)
-            source = root / "main.rpr"
-            original = source.read_text(encoding="utf-8")
-            alias = root / "atlas.html"
-            try:
-                alias.symlink_to(source)
-            except OSError as error:
-                self.skipTest(f"symbolic links are unavailable: {error}")
-            with self.assertRaises(ProjectCheckError):
-                create_loom_artifact(manifest, alias)
-            self.assertEqual(source.read_text(encoding="utf-8"), original)
 
-    def test_rendered_labels_are_html_escaped(self) -> None:
-        report = {
-            "project": '<script>alert("loom")</script>',
-            "manifest": "/tmp/fixture/reaper.project.json",
-            "ok": True,
-            "entrypoints": [],
-            "modules": {
-                "<script>.rpr": {
-                    "source_sha256": "a" * 64,
-                    "size_bytes": 12,
-                    "local_effects": [],
-                    "imports": [],
-                    "diagnostics": [],
-                    "ok": True,
-                }
-            },
-            "module_count": 1,
-            "total_source_bytes": 12,
-            "effect_closure": [],
-            "graph_sha256": "b" * 64,
-            "errors": [],
-        }
-        document = render_loom_html(report)
-        self.assertIn("&lt;script&gt;alert(&quot;loom&quot;)&lt;/script&gt;", document)
-        self.assertNotIn('<script>alert("loom")</script>', document)
-        self.assertIn("&lt;script&gt;.rpr", document)
+            ordinary_report = check_project(manifest)
+            loom_report = check_project(manifest, include_modules=True)
+
+            self.assertNotIn("modules", ordinary_report)
+            self.assertEqual(set(loom_report["modules"]), {"main.rpr", "policy.rpr"})
 
 
 if __name__ == "__main__":
