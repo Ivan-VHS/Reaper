@@ -57,6 +57,26 @@ supported integer-expression IR into a runtime program and executes it
 through this C17 runtime. It is an executable scalar path, not yet a
 source-to-runtime compiler for all Reaper statements.
 
+## Caller-owned execution workspace
+
+`reaper_dabi_program_execute_with_workspace` accepts a caller-owned
+array of `ReaperDabiValue` slots. The workspace must contain at least
+`program.slot_count` entries and remain alive for the complete
+synchronous call. The executor borrows it, never reallocates or frees it, and
+drops every initialized slot before returning. The same storage can therefore
+be reused by a later invocation.
+
+For scalar programs that use only inline integer/boolean values, caller-owned
+workspace execution performs no runtime heap allocation: the VM frame itself
+does not call `malloc`, `realloc` or `free`.
+This is deliberately narrower than a blanket zero-allocation claim. Runtime
+calls that create strings, arrays or iterators still allocate owned objects
+through the current bounded heap path. Those operations retain their existing
+allocation limits and explicit failure statuses.
+
+The existing `reaper_dabi_program_execute` API remains available
+and continues to use runtime-managed frame storage.
+
 ## Build and tests
 
 The CMake target reaper_dabi64_runtime builds the runtime and program
