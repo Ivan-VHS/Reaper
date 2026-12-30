@@ -1,0 +1,102 @@
+/* Memento's native application surface follows the Mora / Reaper window system.
+   Product interactions and the local-first data model remain owned by the app. */
+:root {
+  color-scheme: dark;
+  --page: #0A0A0A;
+  --surface: #141414;
+  --surface-strong: #1F1F1F;
+  --ink: #FFFFFF;
+  --muted: #B5B5B5;
+  --line: #4A4A4A;
+  --line-strong: #5C5C5C;
+  --accent: #FFE600;
+  --accent-deep: #CCA000;
+  --accent-soft: #2E2E2E;
+  --mint: #1D3828;
+  --mint-ink: #7FAE87;
+  --butter: #3B3516;
+  --lilac: #302B1A;
+  --peach: #402621;
+  --sky: #1B3440;
+  --shadow: 0 14px 36px rgba(0, 0, 0, .24);
+  --sidebar: 248px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0A0A0A;
+  --surface: #141414;
+  --surface-strong: #1F1F1F;
+  --ink: #FFFFFF;
+  --muted: #B5B5B5;
+  --line: #4A4A4A;
+  --line-strong: #5C5C5C;
+  --accent: #FFE600;
+  --accent-deep: #CCA000;
+  --accent-soft: #2E2E2E;
+  --mint: #1D3828;
+  --mint-ink: #7FAE87;
+  --butter: #3B3516;
+  --lilac: #302B1A;
+  --peach: #402621;
+  --sky: #1B3440;
+  --shadow: 0 14px 36px rgba(0, 0, 0, .24);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #FCFBF7;
+  --surface: #FFFFFF;
+  --surface-strong: #F2F2F0;
+  --ink: #141414;
+  --muted: #737373;
+  --line: #D4D4D4;
+  --line-strong: #B5B5B5;
+  --accent: #A66A00;
+  --accent-deep: #805400;
+  --accent-soft: #FFF9B0;
+  --mint: #D9EEE1;
+  --mint-ink: #38634C;
+  --butter: #F6EDC8;
+  --lilac: #E9E2F8;
+  --peach: #F4DFD2;
+  --sky: #DCEBF2;
+  --shadow: 0 12px 30px rgba(10, 10, 10, .08);
+}
+html, body { background: var(--page); }
+.sidebar { background: var(--surface); border-right-color: var(--line); }
+.topbar { background: var(--page); border-bottom-color: var(--line); }
+.brand-mark { background: var(--accent); color: #050505; box-shadow: none; }
+.create-button, .primary-button {
+  background: var(--accent);
+  color: #050505;
+  box-shadow: none;
+}
+.create-button:hover, .primary-button:hover { background: #E09F00; }
+.nav-item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.nav-item:hover { background: var(--surface-strong); }
+.sidebar-tip, .metric-card, .focus-banner, .note-card, .rail-card,
+.privacy-card, .editor-dialog {
+  border-color: var(--line);
+  box-shadow: var(--shadow);
+}
+.sidebar-tip { background: var(--surface-strong); }
+.sidebar-tip button, .privacy-card button { color: var(--accent); }
+.search-box, .icon-button, .avatar, .quiet-button, .sort-button {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.avatar { background: var(--accent); color: #050505; }
+.metric-card, .rail-card, .privacy-card { background: var(--surface); }
+.focus-banner { background: var(--surface-strong); }
+.note-card { background: var(--surface); }
+.nav-item.is-active .nav-icon, .tip-spark, .focus-time,
+.eyebrow, .metric-kicker, .focus-kicker { color: var(--accent); }
+.status-dot { background: var(--mint-ink); box-shadow: none; }
+button:focus-visible, input:focus-visible, textarea:focus-visible,
+select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
