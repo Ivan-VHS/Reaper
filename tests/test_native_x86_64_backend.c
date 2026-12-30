@@ -1,4 +1,5 @@
 #include "reaper/native_x86_64_backend.h"
+#include "reaper/machine_ir_x86_64.h"
 
 #include <assert.h>
 #include <stdint.h>
@@ -80,6 +81,43 @@ static void assert_elf64_relocatable(const ReaperElf64Buffer *buffer) {
     assert(buffer->data[5] == 1u); /* ELFDATA2LSB */
     assert(buffer->data[16] == 1u && buffer->data[17] == 0u); /* ET_REL */
     assert(buffer->data[18] == 62u && buffer->data[19] == 0u); /* EM_X86_64 */
+}
+
+static void test_typed_ir_lowers_to_verified_machine_ir(void) {
+    ReaperTypedIrModule module = make_i64_module();
+    ReaperMachineIrX64Instruction instructions[3] = {{0}};
+    ReaperMachineIrX64Module machine_ir = {0};
+    ReaperMachineIrX64Error error = {0};
+
+    assert(reaper_machine_ir_x64_lower_typed_ir(
+        &module, instructions, 3u, &machine_ir, &error
+    ) == REAPER_MACHINE_IR_X64_OK);
+    assert(reaper_machine_ir_x64_verify(&machine_ir, &error));
+    assert(strcmp(machine_ir.target_triple, "x86_64-unknown-linux-gnu") == 0);
+    assert(strcmp(machine_ir.abi, REAPER_MACHINE_IR_X64_ABI_SYSV_AMD64) == 0);
+    assert(machine_ir.instruction_count == 3u);
+    assert(machine_ir.stack_slot_count == 3u);
+    assert(machine_ir.return_slot == 2u);
+    assert(instructions[0].opcode == REAPER_MACHINE_IR_X64_OP_MOV_IMM_I64);
+    assert(instructions[0].value_kind == REAPER_MACHINE_IR_X64_VALUE_I64);
+    assert(instructions[0].immediate == 20);
+    assert(instructions[1].opcode == REAPER_MACHINE_IR_X64_OP_MOV_IMM_I64);
+    assert(instructions[1].immediate == 22);
+    assert(instructions[2].opcode == REAPER_MACHINE_IR_X64_OP_ADD_I64_CHECKED);
+    assert(instructions[2].lhs_slot == 0u && instructions[2].rhs_slot == 1u);
+    assert(instructions[2].destination_slot == 2u);
+    assert(instructions[2].source_span_id == 3u);
+
+    instructions[2].lhs_slot = 99u;
+    assert(!reaper_machine_ir_x64_verify(&machine_ir, &error));
+    assert(error.status == REAPER_MACHINE_IR_X64_INVALID_OPERAND);
+    instructions[2].lhs_slot = 0u;
+    assert(reaper_machine_ir_x64_verify(&machine_ir, &error));
+
+    module.target_triple = "aarch64-unknown-linux-gnu";
+    assert(reaper_machine_ir_x64_lower_typed_ir(
+        &module, instructions, 3u, &machine_ir, &error
+    ) == REAPER_MACHINE_IR_X64_TARGET_MISMATCH);
 }
 
 static void test_direct_typed_ir_to_elf_object(void) {
@@ -327,6 +365,7 @@ static void test_five_domain_profiles_emit_native_objects(void) {
 }
 
 int main(void) {
+    test_typed_ir_lowers_to_verified_machine_ir();
     test_direct_typed_ir_to_elf_object();
     test_unsigned_typed_operations_emit_checked_code();
     test_unsupported_and_malformed_inputs_fail_closed();
