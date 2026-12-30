@@ -2,7 +2,7 @@
 # Run: python -m reaper ui/2027/reaper_view.rpr
 import "frameworks/ivhs_ui_2027.rpr" as ui
 
-make heading := ui["text"]("rpr.heading", "Studio heading", 24, 18, 900, 36, "REAPER STUDIO", "primary", "bold")
+make heading := ui["text"]("rpr.heading", "Studio heading", 24, 18, 900, 36, "CLO REAPER STUDIO", "primary", "bold")
 make subtitle := ui["text"]("rpr.subtitle", "Studio subtitle", 24, 58, 1100, 24, "Language IDE · .rpr source · diagnostics · Golden Runner · LSP / DAP surfaces", "secondary", "regular")
 
 make f1 := ui["menu_item"]("rpr.project.main", "main.rpr", 12, 18, 196, 40, "reaper.project.open.main", true, "")
