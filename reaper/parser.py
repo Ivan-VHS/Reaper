@@ -17,6 +17,7 @@ from .mood import build_mood_profile, is_mood_modifier
 MAX_BLOCK_DEPTH = 256
 MAX_EXPRESSION_DEPTH = 256
 MAX_PATTERN_DEPTH = 128
+MAX_TYPE_DEPTH = 128
 
 
 @dataclass(slots=True, init=False)
@@ -135,6 +136,7 @@ class Parser:
         self._expression_depth = 0
         self._block_depth = 0
         self._pattern_depth = 0
+        self._type_depth = 0
         self.loop_depth = 0
 
     def parse(self) -> Node:
@@ -514,7 +516,17 @@ class Parser:
         return Node("function", token, value=(name.value, params), children=[body], metadata=metadata)
 
     def _type_expression(self) -> str:
-        """Parse a type expression, including generic and reference types."""
+        """Parse a bounded type expression, including generic and reference types."""
+        if self._type_depth >= MAX_TYPE_DEPTH:
+            raise self._error(self._peek(), f"type nesting exceeds maximum depth ({MAX_TYPE_DEPTH})")
+        self._type_depth += 1
+        try:
+            return self._type_expression_inner()
+        finally:
+            self._type_depth -= 1
+
+    def _type_expression_inner(self) -> str:
+        """Parse one type-expression level; recursion goes through the bounded wrapper."""
         borrowed = self._match("&")
         mutable_borrow = False
         if borrowed and self._check("IDENT") and self._peek().value == "mut":
