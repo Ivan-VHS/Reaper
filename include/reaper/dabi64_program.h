@@ -78,8 +78,9 @@ ReaperDabiStatus reaper_dabi_program_execute(
     ReaperDabiProgramError *error
 );
 /*
- * Executes with caller-owned value slots. workspace_capacity must cover
- * program->slot_count. The workspace is borrowed for the duration of the call.
+ * Executes with caller-owned, ReaperDabiValue-aligned slots. The workspace
+ * must cover program->slot_count and must not overlap the result, error,
+ * runtime, program or instruction storage. It is borrowed synchronously.
  */
 ReaperDabiStatus reaper_dabi_program_execute_with_workspace(
     ReaperDabiRuntime *runtime,
