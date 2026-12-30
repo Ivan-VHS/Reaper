@@ -1,0 +1,18 @@
+# Contract smoke example. The host supplies a trusted decoder and presenter.
+import "../stdlib/video_engine.rpr" as video
+import "../stdlib/gui_builder.rpr" as gui
+
+make source_policy := video["rve_source_policy_valid"](
+    "file:///media/demo.mp4", true, 3840, 2160
+)
+make decoder_policy := video["rve_backend_policy_valid"]([
+    "video-decode", "seek", "hardware-decode"
+])
+make widget_policy := gui["rgui_component_name_valid"]("video_player")
+
+when not source_policy or not decoder_policy or not widget_policy {
+    emit "Video Engine contract rejected the request"
+}
+when source_policy and decoder_policy and widget_policy {
+    emit "Video Engine contract accepted; native host attachment is required"
+}

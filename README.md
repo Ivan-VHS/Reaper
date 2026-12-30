@@ -78,4 +78,4 @@ python -m reaper loom graph examples/flow.rpr --output flow.loom.graph.json
 python -m reaper --check path/to/program.rpr
 ~~~
 
-**Explore:** [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Compiler service unification](docs/COMPILER_SERVICE_UNIFICATION_V1.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
+**Explore:** [ImageForge](docs/IMAGEFORGE_V1.md) · [Native GUI + Video Engine](docs/REAPER_GUI_VIDEO_ENGINE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
