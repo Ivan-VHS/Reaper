@@ -45,6 +45,15 @@ jobs:
           ctest --test-dir build-native -C Release --output-on-failure -R native-studio-shell-contract
       - name: Build standalone desktop application
         run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio --add-data "reaper/ui_ux_builder;reaper/ui_ux_builder" reaper_desktop.py
+      - name: Sign Reaper Studio executable for tagged releases
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
+          WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
+          WINDOWS_SIGNING_TIMESTAMP_URL: ${{ vars.WINDOWS_SIGNING_TIMESTAMP_URL }}
+        run: ./.github/scripts/sign_windows_artifacts.ps1 -Paths 'dist/Reaper-Studio.exe'
+
       - name: Prepare distributable archive
         shell: pwsh
         run: |
@@ -63,6 +72,13 @@ jobs:
           New-Item -ItemType Directory -Force -Path $outputRoot | Out-Null
           & $iscc "/DOutputDir=$outputRoot" "/DAppVersion=$appVersion" "/DAppSourceDir=$sourceRoot" "/DMainExecutable=Reaper-Studio.exe" "packaging/windows/installer.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup installer compilation failed." }
+
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $installers = @(Get-ChildItem -LiteralPath $outputRoot -File -Filter "*.exe" | ForEach-Object { $_.FullName })
+            if ($installers.Count -eq 0) { throw "Inno Setup did not produce an installer executable." }
+            ./.github/scripts/sign_windows_artifacts.ps1 -Paths $installers
+            if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed for the Reaper Studio installer." }
+          }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Reaper-Studio-windows-x64
