@@ -1648,6 +1648,13 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-dabi64-lir-tests)
  add_test(NAME native-dabi64-lir-runtime-v1 COMMAND reaper-dabi64-lir-tests)
 
+ add_test(NAME native-dabi64-lir-cli-smoke
+  COMMAND ${CMAKE_COMMAND}
+   -DREAPER_COMPILER=$<TARGET_FILE:reaper-c>
+   -DREAPER_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/dabi64_lir_smoke.rpr
+   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_dabi64_lir_cli.cmake
+ )
+
  add_executable(reaper-command-palette-tests tests/test_command_palette.c)
  target_link_libraries(reaper-command-palette-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-command-palette-tests)
@@ -1786,6 +1793,14 @@ add_executable(reaper-ffi-tests tests/test_ffi.c)
   add_test(NAME reaper-ui-runtime-rendering-reaper-contract COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_ui_runtime_rendering)
   set_tests_properties(reaper-ui-runtime-rendering-reaper-contract PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   add_test(NAME python-package-manager-v1 COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_package_manager)
+  add_test(NAME python-dabi64-lir-differential
+   COMMAND ${CMAKE_COMMAND} -E env
+    "REAPER_NATIVE_COMPILER=$<TARGET_FILE:reaper-c>"
+    ${Python3_EXECUTABLE} -m unittest tests.test_dabi64_differential -v
+  )
+  set_tests_properties(python-dabi64-lir-differential PROPERTIES
+   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+  )
    set_tests_properties(python-package-manager-v1 PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
    add_test(NAME python-processor-fabric-typed-ir COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_processor_fabric.py)
   add_test(NAME python-token-catalog COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_token_catalog.py)
