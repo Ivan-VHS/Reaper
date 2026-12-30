@@ -74,5 +74,5 @@ craft workbench_execution_policy() {
 }
 
 craft workbench_transport() {
-    yield "MCP Streamable HTTP; expose through a separately authenticated HTTPS endpoint before connecting ChatGPT."
+    yield "MCP Streamable HTTP; expose through a separately authenticated HTTPS endpoint before connecting VHS Agent."
 }
