@@ -1095,6 +1095,7 @@ target_link_libraries(reaper_bua INTERFACE
     reaper_source_effect_registry
     reaper_core
     reaper_system
+    reaper_dabi64_runtime
     reaper_dabi64_desktop
     reaper_dabi64_process
     reaper_ffi
