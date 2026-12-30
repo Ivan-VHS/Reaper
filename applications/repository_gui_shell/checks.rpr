@@ -1,8 +1,10 @@
-# Deterministic checks for the nine-repository GUI shell contract.
+# Deterministic checks for ten repository-backed products and two Reaper-owned utilities.
 import "../../frameworks/repository_gui_shell.rpr" as shell
 
 assert(shell["gui_shell_contract_valid"](), "repository GUI shell contract must be valid")
-assert(size(shell["gui_product_profiles"]()) == 9, "all nine repositories must have a GUI profile")
+assert(size(shell["gui_product_profiles"]()) == 12, "all repository and utility GUI profiles must be registered")
+assert(shell["gui_repository_ui_sources_valid"](), "all ten repository UI sources must be mapped")
+assert(size(shell["gui_repository_ui_sources"]()) == 10, "all ten accessible repositories must have a native UI source mapping")
 assert(size(shell["gui_component_catalog"]()) == 28, "shared semantic controls must be registered")
 assert(size(shell["gui_shell_regions"]()) == 12, "all shell regions must be registered")
 assert(shell["gui_product_profile_valid"](shell["gui_product_profile"]("dak")), "DAK profile must be valid")
@@ -23,6 +25,16 @@ assert(not shell["gui_screens_allowed"]("oplague", ["driver_installer"]), "disal
 assert(shell["gui_screen_enabled"]("memento", "timeline"), "MEMENTO timeline is enabled")
 assert(not shell["gui_screen_enabled"]("oplague", "driver_installer"), "OPlague must not gain an installer page")
 
+assert(shell["gui_screens_allowed"]("kungen", ["curriculum_index", "technique_references", "training_material", "offline_handbook", "revision_context", "safety_reference"]), "Kungen handbook pages match its read-only content scope")
+assert(not shell["gui_screen_enabled"]("kungen", "certification"), "Kungen must not expose certification authority")
+assert(shell["gui_screens_allowed"]("potreby", ["fight", "fighters", "plan", "arena"]), "Potreby screens match the existing tactical fighting UI")
+assert(not shell["gui_screen_enabled"]("potreby", "combat_simulation"), "Potreby real-time simulation remains in its native game host")
+assert(shell["gui_screens_allowed"]("dind", ["overview", "edit", "animate", "generate", "composite", "deliver"]), "DIND screens match the production studio scene catalog")
+assert(not shell["gui_screen_enabled"]("dind", "completed_master"), "DIND must not present a work order as a completed render")
+assert(shell["gui_repository_ui_source"]("kungen")[2] == "integrations/mora/workbench.v1.json", "Kungen uses its canonical offline Mora surface")
+assert(shell["gui_repository_ui_source"]("potreby")[2] == "ui/2027/potreby_view.rpr", "Potreby uses its Reaper tactical UI source")
+assert(shell["gui_repository_ui_source"]("dind")[2] == "studio/screens.rpr", "DIND uses its Reaper Studio screen catalog")
+
 make nodes := shell["gui_shell_nodes"]("reaper")
 assert(size(nodes) == 13, "semantic shell tree must have thirteen stable nodes")
 assert(shell["gui_shell_nodes_valid"]("pytyliki"), "Pytyliki semantic tree must validate")
@@ -33,6 +45,10 @@ assert(shell["gui_shell_nodes_valid"]("kaskad"), "Kaskad semantic tree must vali
 assert(shell["gui_shell_nodes_valid"]("ynifed"), "Ynifed semantic tree must validate")
 assert(shell["gui_shell_nodes_valid"]("memento"), "MEMENTO semantic tree must validate")
 assert(shell["gui_shell_nodes_valid"]("sam"), "SAM semantic tree must validate")
+
+assert(shell["gui_shell_nodes_valid"]("kungen"), "Kungen semantic tree must validate")
+assert(shell["gui_shell_nodes_valid"]("potreby"), "Potreby semantic tree must validate")
+assert(shell["gui_shell_nodes_valid"]("dind"), "DIND semantic tree must validate")
 assert(not shell["gui_shell_nodes_valid"]("unknown"), "unknown tree must fail closed")
 
 assert(shell["gui_component_valid"]("button", "Save", 44, 44, true, true), "minimum interactive target is accepted")
