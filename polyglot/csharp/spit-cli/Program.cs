@@ -30,7 +30,7 @@ internal static class Program
         }
         catch (Exception error) when (
             error is IOException or UnauthorizedAccessException or
-            ArgumentException or InvalidOperationException or KeyNotFoundException)
+            ArgumentException or InvalidOperationException or KeyNotFoundException or System.Text.Json.JsonException)
         {
             Console.Error.WriteLine($"spit: {error.Message}");
             return Failed;
