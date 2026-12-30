@@ -13,16 +13,11 @@
 
 **IVAN-VHS / IMPERIAL NOIR & GLASS.** 本项目属于采用统一视觉外壳的工程作品集；Reaper 语言自身的身份、技术边界与实际成熟度仍为首要准则。[作品集品牌规范](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md)。
 
-- 为 .rpr 源文件提供词法分析器、语法分析器、语法配置和结构化运行时。
-- 通过命令行提供静态分析与诊断。
-- 显式模块导入、隔离作用域、缓存导出以及依赖循环诊断。
-- 支持 Canonical IR 和可选的 Python 字节码 VM；树遍历解释器仍作为兼容执行路径保留。
-- 提供 REPL、JSON 输出、执行限制和可选的哈希链审计日志。
-- 为编辑器、框架和本地开发工作台提供工具与集成。
-
-## 实现状态
-
-Python 参考运行时是当前主要的可执行语言实现。原生 C17 库和集成正在同步开发，但这并不代表所有语言功能都已具备完整的原生编译器一致性、自举能力或原生 AOT 编译支持。
+- 明确的语言语法和类型化程序结构。
+- 用于语言行为的诊断机制与一致性测试。
+- 命令行工作流和桌面 Studio 环境。
+- Ivan-VHS 项目体系内的共享契约与集成。
+- **Reaper Vision：**基于 C#/.NET 10 的 GUI 与媒体运行时，包含 Avalonia 播放器和连接现有 Reaper C17 ABI 的 NativeAOT 适配器；[集成指南](integrations/reaper-vision/README.md)。
 
 ## 快速开始
 

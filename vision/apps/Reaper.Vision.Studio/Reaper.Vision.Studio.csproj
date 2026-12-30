@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Reaper.Vision.Studio</AssemblyName>
+    <RootNamespace>Reaper.Vision.Studio</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Reaper.Vision.Abstractions/Reaper.Vision.Abstractions.csproj" />
+    <ProjectReference Include="../../src/Reaper.Vision.Core/Reaper.Vision.Core.csproj" />
+    <ProjectReference Include="../../src/Reaper.Vision.Media.FFmpeg/Reaper.Vision.Media.FFmpeg.csproj" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+</Project>

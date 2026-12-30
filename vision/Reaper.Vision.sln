@@ -1,0 +1,42 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reaper.Vision.Abstractions", "src\Reaper.Vision.Abstractions\Reaper.Vision.Abstractions.csproj", "{8A19BB62-6ECA-4A0D-89EE-2D9CB6D61001}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reaper.Vision.Core", "src\Reaper.Vision.Core\Reaper.Vision.Core.csproj", "{8A19BB62-6ECA-4A0D-89EE-2D9CB6D61002}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reaper.Vision.Media.FFmpeg", "src\Reaper.Vision.Media.FFmpeg\Reaper.Vision.Media.FFmpeg.csproj", "{8A19BB62-6ECA-4A0D-89EE-2D9CB6D61003}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reaper.Vision.Studio", "apps\Reaper.Vision.Studio\Reaper.Vision.Studio.csproj", "{8A19BB62-6ECA-4A0D-89EE-2D9CB6D61004}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reaper.Vision.Media.Tests", "tests\Reaper.Vision.Media.Tests\Reaper.Vision.Media.Tests.csproj", "{8A19BB62-6ECA-4A0D-89EE-2D9CB6D61005}"
+EndProject
+Global
+  GlobalSection(SolutionConfigurationPlatforms) = preSolution
+    Debug|Any CPU = Debug|Any CPU
+    Release|Any CPU = Release|Any CPU
+  EndGlobalSection
+  GlobalSection(ProjectConfigurationPlatforms) = postSolution
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61001}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61001}.Release|Any CPU.Build.0 = Release|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61002}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61002}.Release|Any CPU.Build.0 = Release|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61003}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61003}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61003}.Release|Any CPU.Build.0 = Release|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61004}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61004}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61004}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61004}.Release|Any CPU.Build.0 = Release|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61005}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61005}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61005}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {8A19BB62-6ECA-4A0D-89EE-2D9CB6D61005}.Release|Any CPU.Build.0 = Release|Any CPU
+  EndGlobalSection
+EndGlobal

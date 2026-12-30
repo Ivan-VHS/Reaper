@@ -36,17 +36,7 @@ Reaper Studio exposes the same action through **File → Project Atlas…** and 
 - Shared contracts and integrations across the Ivan-VHS project family.
 - **Reaper Loom:** a self-contained offline atlas for `.rpr` import graphs, module effects, static findings and project integrity fingerprints.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
-- **Visual Intelligence:** structured creative briefs, deterministic prompt compilation, visual QC, bounded repair planning and curated feedback events.
-
-## Project Atlas
-
-Turn an existing multi-file Reaper project into one searchable, offline project map:
-
-~~~sh
-python -m reaper project atlas path/to/reaper.project.json
-~~~
-
-The generated HTML connects the .rpr module graph, static checks, effects, exports, file formats and source hashes. See [Reaper Project Atlas v1](docs/REAPER_PROJECT_ATLAS_V1.md).
+- **Reaper Vision:** opt-in C#/.NET 10 desktop media runtime, Avalonia player and NativeAOT adapter for the existing Reaper C17 bridge; see the [integration guide](integrations/reaper-vision/README.md).
 
 ## Quick start
 

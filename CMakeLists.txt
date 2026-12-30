@@ -805,15 +805,13 @@ if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
 
-# Optional parser for the explicitly versioned Stream Processing proposal profile.
-# Semantic Core v1 and its canonical :: operator remain unchanged.
-add_library(reaper_stream_profile STATIC src/stream_profile.c)
-target_include_directories(reaper_stream_profile PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_stream_profile PUBLIC reaper_core reaper_source_extension)
-if(MSVC)
-    target_compile_options(reaper_stream_profile PRIVATE /W4)
-else()
-    target_compile_options(reaper_stream_profile PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+# Optional C# Reaper Vision NativeAOT adapter. Disabled by default: the trusted
+# host must explicitly enable the loader and supply the managed native artifact.
+option(REAPER_ENABLE_VISION_ADAPTER
+    "Build and link the opt-in Reaper Vision NativeAOT adapter host" OFF)
+if(REAPER_ENABLE_VISION_ADAPTER)
+    add_subdirectory(integrations/reaper-vision/native)
+    target_link_libraries(reaper_core PUBLIC reaper_vision_adapter_host)
 endif()
 
 # The static core is also linked into the optional shared ABI bridge.
