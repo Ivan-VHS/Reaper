@@ -1,0 +1,5 @@
+neka_manifest {
+    name: "synth_nodes"
+    api_version: "1.0"
+    exports: ["biquad_lp", "dc_blocker"]
+}

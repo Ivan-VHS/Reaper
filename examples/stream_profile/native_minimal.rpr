@@ -1,0 +1,8 @@
+stage lex_rpr(input: bytes) -> tokens { }
+stage parse_ast(input: tokens) -> ast { }
+stage verify_flow(input: ast) -> verified_ast { }
+stage emit_code(input: verified_ast) -> exit_code { }
+
+flow main(input: stream<bytes>) -> exit_code: i32 {
+    input |> lex_rpr |> parse_ast |> verify_flow |> emit_code
+}
