@@ -14,6 +14,26 @@ def test_light_and_dark_palettes_are_distinct_and_complete():
     assert light["editor_text"] and dark["editor_text"]
 
 
+def test_reaper_2027_palette_matches_the_reaper_product_identity():
+    theme = palette_for("reaper2027")
+    assert theme["mode"] == "reaper2027"
+    assert theme["page"] == "#0A0A0A"
+    assert theme["surface"] == "#141414"
+    assert theme["accent"] == "#FFE600"
+    assert theme["on_brand"] == "#0A0A0A"
+    assert palette_contrast_issues(PALETTES["reaper2027"]) == []
+
+
+def test_reaper_studio_uses_the_new_brand_theme_for_a_fresh_profile(monkeypatch, tmp_path):
+    from reaper.ui_theme import _load_theme
+
+    monkeypatch.setattr(
+        "reaper.ui_theme._settings_path",
+        lambda _app_key: tmp_path / "missing-settings.json",
+    )
+    assert _load_theme("reaper-studio") == "reaper2027"
+
+
 def test_system_mode_can_be_resolved_deterministically():
     assert palette_for("system", system_dark=True)["mode"] == "dark"
     assert palette_for("system", system_dark=False)["mode"] == "light"
