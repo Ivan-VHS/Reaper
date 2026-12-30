@@ -1,6 +1,7 @@
 # Reaper-native v2 end-to-end execution-kernel fixture.
 import "execution_kernel.rpr" as kernel
 import "compiler.rpr" as compiler
+import "runtime_core.rpr" as runtime
 
 make source := "craft add(left, right) {\n    yield left + right\n}\n\ncraft factorial(value) {\n    when value <= 1 {\n        yield 1\n    } otherwise {\n        yield value * factorial(value - 1)\n    }\n}\n\nvary total := 0\neach item in [1, 2, 3, 4] {\n    change total := total + item\n}\n\nmatch total {\n    case 9 {\n        emit add(total, 1)\n    }\n    case 10 {\n        emit add(total, 2)\n    }\n    otherwise {\n        emit 0\n    }\n}\n\nemit factorial(5)\n\nvary cleanup_value := 7\ndefer {\n    emit cleanup_value\n}\ndefer {\n    emit 1\n}\ndefer {\n    emit 2\n}\nemit 99\n"
 make compiled := compiler["compile_source"](source, "memory:execution-kernel-v2")
@@ -17,7 +18,6 @@ assert(executed[1][2][1] == [12, 120, 99, 2, 1, 7], "each/match/recursion/defer 
 assert(executed[1][2][3] > 0, "VM instruction accounting is missing")
 
 # Every execution budget is explicit and enforced by the Reaper-authored VM.
-import "runtime_core.rpr" as runtime
 make depth_limited := kernel["kernel_run_with_limits"](
     source, "memory:runtime-depth-limit",
     runtime["runtime_limits_v1"](20000, 32, 3, 4096)
