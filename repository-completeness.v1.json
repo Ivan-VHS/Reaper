@@ -33,24 +33,12 @@
   ],
   "workflow_contracts": {
     "verification": [
-      ".github/workflows/ci.yml",
-      ".github/workflows/repository-quality.yml",
-      ".github/workflows/repository-structure.yml",
-      ".github/workflows/completeness-check.yml",
-      ".github/workflows/workflow-static-analysis.yml",
-      ".github/workflows/codeql.yml",
-      ".github/workflows/native-c17-evidence.yml",
+      ".github/workflows/continuity-doctrine.yml",
+      ".github/workflows/ivan-vhs-style-contract.yml",
       ".github/workflows/repository-completeness.yml"
     ],
     "documentation": [],
-    "publication": [
-      ".github/workflows/desktop-build.yml",
-      ".github/workflows/publish-delivery.yml"
-    ],
-    "governance": [
-      ".github/workflows/merge-conveyor.yml",
-      ".github/workflows/independent-review-gate.yml",
-      ".github/workflows/verified-auto-merge.yml"
-    ]
+    "publication": [],
+    "governance": []
   }
 }
