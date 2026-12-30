@@ -85,6 +85,21 @@ class SyntaxProfileTests(unittest.TestCase):
                 with self.assertRaises(LexError):
                     tokenize(f"make {invalid_name} := 1", "invalid.rpru")
 
+    def test_unicode_profile_is_recorded_in_machine_readable_language_contract(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        contract = json.loads(
+            (root / "language" / "language-canon.v1.json").read_text(encoding="utf-8")
+        )
+        profile = next(
+            item for item in contract["profiles"]
+            if item["id"] == "reaper-unicode"
+        )
+        self.assertEqual(profile["kind"], "unicode-identifiers")
+        self.assertEqual(profile["source_extension"], ".rpru")
+        self.assertEqual(profile["grammar_id"], "reaper-core-v1")
+        self.assertFalse(profile["implementation"]["native_c17_lexer"])
+        self.assertFalse(profile["implementation"]["native_aot"])
+
     def test_explicit_profile_overrides_extension_without_content_guessing(self) -> None:
         profile = resolve_syntax_profile("most-uk", "ordinary.rpr")
         self.assertEqual(profile.profile_id, "most-uk")

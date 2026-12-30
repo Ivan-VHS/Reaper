@@ -514,7 +514,8 @@
           "kind": {
             "enum": [
               "canonical",
-              "exact-keyword-alias"
+              "exact-keyword-alias",
+              "unicode-identifiers"
             ]
           },
           "status": {
@@ -559,6 +560,50 @@
               "uk",
               "most"
             ]
+          },
+          "identifier_rule": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grammar_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "implementation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reference_lexer",
+              "reference_parser",
+              "treewalk_runtime",
+              "bytecode_vm",
+              "native_c17_lexer",
+              "native_parser",
+              "native_aot"
+            ],
+            "properties": {
+              "reference_lexer": {
+                "type": "boolean"
+              },
+              "reference_parser": {
+                "type": "boolean"
+              },
+              "treewalk_runtime": {
+                "type": "boolean"
+              },
+              "bytecode_vm": {
+                "type": "boolean"
+              },
+              "native_c17_lexer": {
+                "type": "boolean"
+              },
+              "native_parser": {
+                "type": "boolean"
+              },
+              "native_aot": {
+                "type": "boolean"
+              }
+            }
           }
         },
         "additionalProperties": false
