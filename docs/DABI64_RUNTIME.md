@@ -39,7 +39,7 @@ The runtime call table exposes:
 - array.new, array.push, array.get, array.length;
 - iterator.begin, iterator.next;
 - string.concat, string.length;
-- file.open, file.read, file.close;
+- file.open, file.read, file.write, file.close;
 - emit.
 
 emit supports unit, i64, boolean and string values. It writes through the
@@ -59,6 +59,9 @@ file value. `file.read(handle, capacity)` returns an owned byte string, with
 an empty string representing EOF. Read capacities must be non-zero; individual
 reads are capped at 64 KiB and
 host-reported byte counts larger than the requested capacity are rejected.
+`file.write(handle, bytes)` writes an owned byte string to the host descriptor,
+retries partial writes, and returns the completed byte count. A host error,
+zero-progress write or over-reported byte count fails with an I/O error.
 `file.close(handle)` only invalidates the handle after the host confirms the
 close. Path policy and flag interpretation remain host responsibilities.
 
