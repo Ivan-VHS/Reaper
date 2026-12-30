@@ -914,6 +914,15 @@ if(MSVC)
 else()
     target_compile_options(reaper_native_expression_elf64 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
+
+# User-facing driver for the qualified Reaper source -> static ELF64 AOT slice.
+add_executable(reaper-native-aot src/native_expression_elf64_cli.c)
+target_link_libraries(reaper-native-aot PRIVATE reaper_native_expression_elf64)
+if(MSVC)
+    target_compile_options(reaper-native-aot PRIVATE /W4)
+else()
+    target_compile_options(reaper-native-aot PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 add_library(reaper_facade STATIC src/facade.c)
 target_include_directories(reaper_facade PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_facade PUBLIC reaper_core reaper_compiler_pipeline)
@@ -1005,11 +1014,21 @@ if(REAPER_BUILD_TESTS)
   endif()
  endfunction()
 
+ # Exercise the public compiler driver, not just its C library API.
+ set(REAPER_NATIVE_AOT_CLI_IMAGE "${CMAKE_CURRENT_BINARY_DIR}/native-aot-cli-answer.elf")
+ add_test(NAME native-reaper-cli-source-to-elf64
+  COMMAND $<TARGET_FILE:reaper-native-aot>
+   "${CMAKE_CURRENT_SOURCE_DIR}/examples/native/aot_answer.rpr"
+   -o "${REAPER_NATIVE_AOT_CLI_IMAGE}")
+ set_tests_properties(native-reaper-cli-source-to-elf64
+  PROPERTIES FIXTURES_SETUP reaper_native_aot_cli_image)
+ 
  # Verify the complete bounded Reaper source -> x86-64 ELF64 process image.
  set(REAPER_NATIVE_EXPRESSION_FIXTURE_DIR "${CMAKE_CURRENT_BINARY_DIR}/native-expression-elf64-fixtures")
  file(MAKE_DIRECTORY "${REAPER_NATIVE_EXPRESSION_FIXTURE_DIR}")
  add_executable(reaper-native-expression-elf64-tests tests/test_native_expression_elf64.c)
  target_link_libraries(reaper-native-expression-elf64-tests PRIVATE reaper_native_expression_elf64)
+ add_dependencies(reaper-native-expression-elf64-tests reaper-native-aot)
  target_compile_definitions(reaper-native-expression-elf64-tests PRIVATE
   REAPER_NATIVE_EXPRESSION_FIXTURE_DIR=\"${REAPER_NATIVE_EXPRESSION_FIXTURE_DIR}\"
  )
@@ -1024,6 +1043,13 @@ if(REAPER_BUILD_TESTS)
     AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
   find_package(Python3 COMPONENTS Interpreter QUIET)
   if(Python3_Interpreter_FOUND)
+   add_test(NAME native-reaper-cli-executable-runs
+    COMMAND ${Python3_EXECUTABLE}
+     "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_aot_cli.py"
+     "${REAPER_NATIVE_AOT_CLI_IMAGE}")
+   set_tests_properties(native-reaper-cli-executable-runs
+    PROPERTIES FIXTURES_REQUIRED reaper_native_aot_cli_image)
+
    add_test(NAME native-reaper-source-to-elf64-execution
     COMMAND ${Python3_EXECUTABLE}
      "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_expression_elf64.py"
