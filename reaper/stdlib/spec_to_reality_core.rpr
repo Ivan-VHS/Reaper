@@ -2,6 +2,7 @@
 # Pure contract validation over host-supplied document and component records.
 # Reuses Repository Fabric; it does not scan files, generate code or mutate a workspace.
 import "stdlib/repository_fabric.rpr" as fabric
+import "stdlib/error_envelope.rpr" as error_model
 
 export make REALITY_SCHEMA := "reaper.spec-to-reality.v1"
 export make REALITY_REPORT_SCHEMA := "reaper.spec-to-reality-report.v1"
@@ -22,7 +23,8 @@ export make REALITY_IMPLEMENTATION_KINDS := [
 ]
 
 craft reality_error(code, message) {
-    yield ["err", code, message]
+    make envelope := error_model["error_make"](code, message, "spec-to-reality", "error", [])
+    yield ["err", envelope[1]]
 }
 
 craft reality_text_valid(value, maximum) {
@@ -236,6 +238,7 @@ export craft validate_specs(specifications, components) {
 
     yield ["ok", {
         "schema": REALITY_REPORT_SCHEMA,
+        "input_schema": REALITY_SCHEMA,
         "specification_count": size(specifications),
         "informational_count": informational_count,
         "specified_count": specified_count,
