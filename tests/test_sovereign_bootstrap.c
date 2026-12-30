@@ -24,7 +24,7 @@ static uint8_t pixel_channel(const uint8_t *pixels, size_t x, size_t y,
 }
 
 int main(void) {
-    uint8_t arena_storage[ARENA_CAPACITY];
+    _Alignas(16) uint8_t arena_storage[ARENA_CAPACITY];
     ReaperArena arena = {0};
     ReaperArenaStats stats;
     ReaperGraphicsRenderer renderer;
@@ -95,7 +95,7 @@ int main(void) {
          ++index) {
         assert(pixels[index] == 0u);
     }
-    assert(reaper_arena_destroy(&arena) == REAPER_MEMORY_OK);
+    assert(reaper_arena_destroy_secure(&arena) == REAPER_MEMORY_OK);
 
     puts("Reaper sovereign API bootstrap conformance passed");
     return 0;
