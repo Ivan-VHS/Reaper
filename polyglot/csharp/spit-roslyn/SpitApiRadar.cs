@@ -439,6 +439,16 @@ public static class SpitApiRadar
                                 eventDeclaration.AccessorList.Accessors.All(accessor => accessor.Body is null && accessor.ExpressionBody is null)));
                         break;
                     }
+                    case DelegateDeclarationSyntax nestedDelegate when Visible(nestedDelegate.Modifiers, isInterface):
+                    {
+                        var name = nestedDelegate.Identifier.ValueText;
+                        var arity = nestedDelegate.TypeParameterList?.Parameters.Count ?? 0;
+                        var id = "T:" + qualified + "." + name + "/" + arity;
+                        Add(members, diagnostics, ref complete, MakeMember(id, "delegate",
+                            nestedDelegate.WithoutTrivia().NormalizeWhitespace().ToFullString(),
+                            sourcePath, nestedDelegate.GetLocation(), false));
+                        break;
+                    }
                 }
             }
         }
@@ -450,7 +460,9 @@ public static class SpitApiRadar
             var namespaceName = string.Join(".", declaration.Ancestors().OfType<BaseNamespaceDeclarationSyntax>()
                 .Reverse().Select(item => item.Name.ToString()));
             var name = declaration.Identifier.ValueText;
-            var qualified = string.IsNullOrEmpty(namespaceName) ? name : namespaceName + "." + name;
+            var arity = declaration.TypeParameterList?.Parameters.Count ?? 0;
+            var identity = arity == 0 ? name : name + "/" + arity;
+            var qualified = string.IsNullOrEmpty(namespaceName) ? identity : namespaceName + "." + identity;
             Add(members, diagnostics, ref complete, MakeMember("T:" + qualified, "delegate",
                 declaration.WithoutTrivia().NormalizeWhitespace().ToFullString(), sourcePath, declaration.GetLocation(), false));
         }
@@ -487,7 +499,7 @@ public static class SpitApiRadar
 
     private static bool Visible(SyntaxTokenList modifiers, bool isInterface) =>
         isInterface
-            ? !modifiers.Any(token => token.IsKind(SyntaxKind.PrivateKeyword))
+            ? !modifiers.Any(token => token.IsKind(SyntaxKind.PrivateKeyword) || token.IsKind(SyntaxKind.InternalKeyword))
             : IsExternallyAccessible(modifiers);
 
     private static bool IsExternallyAccessible(SyntaxTokenList modifiers) =>
