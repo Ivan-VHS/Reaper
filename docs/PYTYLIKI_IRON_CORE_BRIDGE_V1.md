@@ -9,7 +9,7 @@
 
 Pytyliki owns the exact twenty marker spellings, source framing and processor/hardware AST. Reaper consumes a schema-validated block projection through a small native C17 adapter. The adapter maps stable semantic IDs to coarse semantic classes and preserves byte offsets, body ranges and line numbers.
 
-Reaper's current scalar IR is not yet a suitable representation for hardware plans, interrupt contexts, MMIO, DMA, scheduling or target-specific operations. The bridge therefore does not invent IR opcodes or imply that the scalar VM can execute these constructs.
+Reaper's native scalar compiler slice still cannot represent hardware plans, interrupt contexts, MMIO, DMA, scheduling or target-specific operations. Universum IR v1 now defines the canonical typed/SSA/CFG and hardware-domain contract, but those operations remain registered-only until a target-aware verifier and backend are qualified. This metadata bridge still does not execute hardware operations or grant device authority.
 
 ## Import contract
 

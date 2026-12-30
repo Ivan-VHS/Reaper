@@ -6,7 +6,7 @@
 
 ## Known / Inferred / Unknown
 
-- **Known:** Reaper owns compiler/front-end/IR policy. Its repository builds C17 native static libraries with CTest. VHS-IR v2 is the canonical interchange boundary. The format ABI, initial tests, policy source and registry are on this feature branch.
+- **Known:** Reaper owns compiler/front-end/IR policy. Its repository builds C17 native static libraries with CTest. Universum IR v1 (`universum.ir.v1`) is the canonical interchange boundary; VHS-IR v2 remains a frozen compatibility format. The format ABI, initial tests, policy source and registry are on this feature branch.
 - **Inferred:** JSON should lower into typed data only after validation and consumer schema checks; HTML should lower into a safe markup representation; SQL should emit relational plans; Malbolge should remain an opaque stateful VM operation until IR can faithfully express self-modifying semantics.
 - **Unknown:** full compiler/runtime compatibility of the new `.rpr` policy file; target availability on all CI platforms; future DAK kernel capability enforcement; demand for HTML5 and vendor-specific SQL parity.
 

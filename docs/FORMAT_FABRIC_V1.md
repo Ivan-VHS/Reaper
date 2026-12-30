@@ -3,7 +3,8 @@
 **Owner:** Reaper language/toolchain  
 **Native ABI:** reaper_format_fabric v1 (C17, caller-owned memory)  
 **Policy:** selfhost/format_fabric_policy.rpr  
-**Canonical interchange:** VHS-IR v2  
+**Canonical interchange:** Universum IR v1 (`universum.ir.v1`)  
+**Compatibility interchange:** VHS-IR v2 (`vhs.ir.v2`, frozen adapter format)  
 **Status:** bounded native slices; general HTML5, full SQL dialects and universal source-to-native lowering remain out of scope.
 
 ## Purpose

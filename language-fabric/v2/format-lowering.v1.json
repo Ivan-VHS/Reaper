@@ -1,9 +1,9 @@
 {
   "schema": "vhs.format-lowering.v1",
   "version": "1.0.0",
-  "canonical_ir": "vhs.ir.v2",
+  "canonical_ir": "universum.ir.v1",
   "owner": "Reaper",
-  "status": "contract-only; the current VHS-IR v2 reference executor does not yet execute format foreign calls",
+  "status": "contract-only; Universum scalar reference profile does not yet execute format foreign calls",
   "invariants": [
     "A format parser/native VM is not automatically a compiler intrinsic.",
     "A foreign call is admissible only after verifier and reference executor implement its signature, effects, capabilities and ownership.",
@@ -73,5 +73,7 @@
     "C-ABI-typed-marshalling",
     "DABI64-backend-lowering",
     "native-object-and-runtime-conformance"
-  ]
+  ],
+  "compatibility_ir": "vhs.ir.v2",
+  "ir_migration": "Format lowering contracts target Universum IR v1; VHS-IR v2 is retained for fixtures and compatibility."
 }
