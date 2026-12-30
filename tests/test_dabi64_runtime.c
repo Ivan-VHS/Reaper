@@ -339,10 +339,16 @@ static void test_file_calls_keep_host_descriptors_private(void) {
     arguments[1] = reaper_dabi_i64(0);
     assert(reaper_dabi_dispatch(&runtime, REAPER_DABI_CALL_FILE_OPEN,
         arguments, 2U, &handle, &auxiliary) == REAPER_DABI_OK);
-    assert(handle.tag == REAPER_DABI_TAG_I64);
-    assert(handle.payload.i64 == 1);
-    assert(handle.payload.i64 != INT64_C(1000));
+    assert(handle.tag == REAPER_DABI_TAG_FILE);
+    assert(handle.payload.object != NULL);
     assert(runtime.open_file_count == 1U && host.open_calls == 1U);
+    {
+        ReaperDabiValue shared_handle = reaper_dabi_unit();
+        assert(reaper_dabi_value_copy(&runtime, &handle,
+            &shared_handle) == REAPER_DABI_OK);
+        assert(shared_handle.tag == REAPER_DABI_TAG_FILE);
+        reaper_dabi_value_drop(&runtime, &shared_handle);
+    }
 
     arguments[0] = handle;
     arguments[1] = reaper_dabi_i64(3);
@@ -377,6 +383,7 @@ static void test_file_calls_keep_host_descriptors_private(void) {
     assert(runtime.open_file_count == 0U && host.close_calls == 1U);
     assert(reaper_dabi_file_close(&runtime, &handle) == REAPER_DABI_INVALID_VALUE);
 
+    reaper_dabi_value_drop(&runtime, &handle);
     reaper_dabi_value_drop(&runtime, &path);
     assert(reaper_dabi_runtime_destroy(&runtime) == REAPER_DABI_OK);
 }
@@ -396,6 +403,8 @@ static void test_file_cleanup_retries_failed_host_close(void) {
     host.fail_close = 1;
     assert(reaper_dabi_file_close(&runtime, &handle) == REAPER_DABI_IO_ERROR);
     assert(runtime.open_file_count == 1U);
+    reaper_dabi_value_drop(&runtime, &handle);
+    assert(runtime.live_objects == 0U);
     assert(reaper_dabi_runtime_destroy(&runtime) == REAPER_DABI_IO_ERROR);
     assert(runtime.initialized == 1U && runtime.open_file_count == 1U);
 
@@ -429,6 +438,7 @@ static void test_file_read_limits_and_host_contract_failures(void) {
     host.fail_read = 0;
 
     assert(reaper_dabi_file_close(&runtime, &handle) == REAPER_DABI_OK);
+    reaper_dabi_value_drop(&runtime, &handle);
     reaper_dabi_value_drop(&runtime, &path);
     assert(reaper_dabi_runtime_destroy(&runtime) == REAPER_DABI_OK);
 }
@@ -444,9 +454,11 @@ static void test_runtime_destroy_closes_unreleased_file_handles(void) {
         9U, &path) == REAPER_DABI_OK);
     assert(reaper_dabi_file_open(&runtime, &path, 0U, &handle) == REAPER_DABI_OK);
     reaper_dabi_value_drop(&runtime, &path);
+    reaper_dabi_value_drop(&runtime, &handle);
 
-    assert(reaper_dabi_runtime_destroy(&runtime) == REAPER_DABI_OK);
     assert(host.close_calls == 1U);
+    assert(runtime.open_file_count == 0U);
+    assert(reaper_dabi_runtime_destroy(&runtime) == REAPER_DABI_OK);
     assert(runtime.initialized == 0U);
 }
 
@@ -464,14 +476,17 @@ static void test_file_slot_table_is_bounded_and_tokens_do_not_alias(void) {
         handles[i] = reaper_dabi_unit();
         assert(reaper_dabi_file_open(&runtime, &path, 0U, &handles[i]) ==
             REAPER_DABI_OK);
-        assert(handles[i].payload.i64 == (int64_t)(i + 1U));
+        assert(handles[i].tag == REAPER_DABI_TAG_FILE);
+        assert(handles[i].payload.object != NULL);
     }
     assert(reaper_dabi_file_open(&runtime, &path, 0U, &overflow) ==
         REAPER_DABI_RANGE_ERROR);
     assert(runtime.open_file_count == REAPER_DABI_RUNTIME_MAX_OPEN_FILES);
 
-    for (uint64_t i = 0U; i < REAPER_DABI_RUNTIME_MAX_OPEN_FILES; ++i)
+    for (uint64_t i = 0U; i < REAPER_DABI_RUNTIME_MAX_OPEN_FILES; ++i) {
         assert(reaper_dabi_file_close(&runtime, &handles[i]) == REAPER_DABI_OK);
+        reaper_dabi_value_drop(&runtime, &handles[i]);
+    }
     reaper_dabi_value_drop(&runtime, &path);
     assert(runtime.open_file_count == 0U);
     assert(reaper_dabi_runtime_destroy(&runtime) == REAPER_DABI_OK);
