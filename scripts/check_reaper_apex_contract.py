@@ -11,9 +11,9 @@ MIN_DOCUMENT_CHARS = 50_000
 DOCUMENT = Path("docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md")
 POLICY = Path(".architecture/reaper-apex.policy.v1.json")
 REQUIRED_FILES = {
-    Path("AGENTS.md"): "REAPER APEX",
+    Path("AGENTS.md"): "Reaper APEX",
     Path("SYSTEM_CONTEXT.prompt"): "REAPER APEX",
-    Path(".github/copilot-instructions.md"): "REAPER APEX",
+    Path(".github/copilot-instructions.md"): "Reaper APEX",
     Path("README.md"): "REAPER APEX",
     Path(".github/PULL_REQUEST_TEMPLATE.md"): "Reaper contribution",
 }
