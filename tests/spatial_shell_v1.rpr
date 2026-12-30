@@ -9,7 +9,7 @@ assert(scene["SCHEMA_VERSION"] == 1, "C17 renderer consumes the versioned Reaper
 assert(scene["CAMERA_SKEW"] == 0.22, "perspective skew is authored in Reaper")
 assert(scene["BLOOM_STRENGTH"] == 0.42, "bloom intensity is authored in Reaper")
 assert(scene["PARALLAX_PIXELS"] == 2.7, "pointer parallax is authored in Reaper")
-assert(spatial["spatial_ui_material_valid"](scene["MATERIAL_GOLD"]),
+assert(spatial["spatial_ui_material_valid"](shell["spatial_shell_materials"]()[3]["pbr"]),
        "runtime manifest gold material passes the Reaper PBR contract")
 
 make profile := shell["spatial_shell_profile"]()
