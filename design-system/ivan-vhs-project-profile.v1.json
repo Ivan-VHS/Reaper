@@ -15,10 +15,10 @@
     "Native Studio and CLI"
   ],
   "visual_contract": {
-    "structure_dark": "#101113",
-    "editorial_light": "#F4F1E8",
+    "structure_dark": "#0A1017",
+    "editorial_light": "#E9EEF1",
     "signal_yellow": "#FFE600",
-    "product_accent": "#E4B84F",
+    "product_accent": "#66B9EC",
     "material": [
       "layered surfaces",
       "glass edge highlights",
@@ -50,7 +50,12 @@
         260,
         380
       ]
-    }
+    },
+    "rules": [
+      "Use the product's existing product-palette.v2.json as the canonical source for accent and surfaces.",
+      "Use signal yellow only for the shared Ivan-VHS focus/action semantic where the product system allows it.",
+      "Never repaint diagnostic, waveform, measurement or evidence data as brand chrome."
+    ]
   },
   "product_focus": [
     "Editor / compiler / runtime maturity separation",
