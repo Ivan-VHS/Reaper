@@ -116,5 +116,12 @@ class SelfHostingBootstrapTests(unittest.TestCase):
             "BOOTSTRAP_STAGE0_SMOKE_OK",
         )
 
+    def test_five_domains_share_the_verified_native_codegen_path(self) -> None:
+        self._run_selfhost_program(
+            "selfhost/five_domain_native_codegen.rpr",
+            "REAPER_FIVE_DOMAIN_NATIVE_CODEGEN_OK",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
