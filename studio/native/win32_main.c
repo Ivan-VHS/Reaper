@@ -1648,40 +1648,140 @@ static void mark_editor_changed(void) {
     }
 }
 
-static void draw_toolbar_button(const DRAWITEMSTRUCT *draw) {
-    COLORREF fill = COLOR_PANEL_ELEVATED;
-    COLORREF text = COLOR_TEXT;
-    HBRUSH brush;
-    RECT rect;
-    wchar_t label[64];
-    if (draw == NULL) return;
-    rect = draw->rcItem;
-    if (draw->itemState & ODS_DISABLED) text = COLOR_MUTED;
-    if (draw->CtlID == ID_BUTTON_RUN) {
-        fill = COLOR_ACCENT;
-        text = RGB(7, 7, 7);
-    } else if (draw->CtlID == ID_BUTTON_CHECK) {
-        fill = RGB(37, 44, 48);
-        text = RGB(203, 218, 220);
-    } else if (draw->CtlID == ID_BUTTON_STOP) {
-        fill = RGB(92, 35, 39);
-        text = COLOR_TEXT;
-    }
-    if (draw->itemState & ODS_SELECTED) {
-        InflateRect(&rect, -1, -1);
-        fill = draw->CtlID == ID_BUTTON_RUN ? RGB(255, 227, 95) : RGB(45, 45, 45);
-    }
-    brush = CreateSolidBrush(fill);
-    FillRect(draw->hDC, &rect, brush);
-    DeleteObject(brush);
-    FrameRect(draw->hDC, &rect, g_panel_brush);
-    GetWindowTextW(draw->hwndItem, label, (int)(sizeof label / sizeof label[0]));
-    SetBkMode(draw->hDC, TRANSPARENT);
-    SetTextColor(draw->hDC, text);
-    SelectObject(draw->hDC, g_ui_font);
-    DrawTextW(draw->hDC, label, -1, &rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+static COLORREF blend_color(COLORREF first, COLORREF second, unsigned int step,
+                            unsigned int steps) {
+    const unsigned int inverse = steps - step;
+    const unsigned int red = ((unsigned int)GetRValue(first) * inverse +
+                              (unsigned int)GetRValue(second) * step) / steps;
+    const unsigned int green = ((unsigned int)GetGValue(first) * inverse +
+                                (unsigned int)GetGValue(second) * step) / steps;
+    const unsigned int blue = ((unsigned int)GetBValue(first) * inverse +
+                               (unsigned int)GetBValue(second) * step) / steps;
+    return RGB(red, green, blue);
 }
 
+static void draw_toolbar_button(const DRAWITEMSTRUCT *draw) {
+    COLORREF top_color = RGB(39, 43, 47);
+    COLORREF bottom_color = RGB(13, 16, 19);
+    COLORREF border_color = RGB(74, 80, 84);
+    COLORREF text_color = COLOR_TEXT;
+    RECT rect, band, label;
+    HRGN clip;
+    HBRUSH brush;
+    HPEN pen, old_pen;
+    HGDIOBJ old_brush;
+    wchar_t caption[64];
+    unsigned int index;
+    const int disabled = (draw->itemState & ODS_DISABLED) != 0u;
+    const int pressed = (draw->itemState & ODS_SELECTED) != 0u;
+    const int hot = (draw->itemState & ODS_HOTLIGHT) != 0u;
+    const int focused = (draw->itemState & ODS_FOCUS) != 0u;
+
+    if (draw == NULL || draw->hDC == NULL) return;
+    rect = draw->rcItem;
+    if (rect.right <= rect.left || rect.bottom <= rect.top) return;
+
+    if (draw->CtlID == ID_BUTTON_RUN) {
+        top_color = RGB(255, 231, 120);
+        bottom_color = RGB(188, 131, 17);
+        border_color = RGB(255, 244, 183);
+        text_color = RGB(16, 15, 10);
+    } else if (draw->CtlID == ID_BUTTON_CHECK) {
+        top_color = RGB(75, 83, 87);
+        bottom_color = RGB(24, 30, 34);
+        border_color = RGB(151, 160, 163);
+    } else if (draw->CtlID == ID_BUTTON_STOP) {
+        top_color = RGB(119, 47, 48);
+        bottom_color = RGB(48, 18, 22);
+        border_color = RGB(181, 85, 77);
+    } else if (hot) {
+        top_color = RGB(67, 71, 72);
+        bottom_color = RGB(25, 29, 31);
+        border_color = COLOR_ACCENT;
+    }
+
+    if (disabled) {
+        top_color = blend_color(top_color, RGB(28, 31, 33), 2u, 3u);
+        bottom_color = blend_color(bottom_color, RGB(15, 17, 19), 2u, 3u);
+        border_color = RGB(49, 54, 56);
+        text_color = COLOR_MUTED;
+    }
+
+    if (pressed) {
+        OffsetRect(&rect, 0, 2);
+        top_color = blend_color(top_color, bottom_color, 1u, 3u);
+        border_color = blend_color(border_color, RGB(8, 9, 10), 1u, 2u);
+    }
+
+    /* Physical shadow and dark undercut make the control read as an extruded part. */
+    band = rect;
+    OffsetRect(&band, 0, pressed ? 1 : 4);
+    brush = CreateSolidBrush(RGB(2, 3, 4));
+    if (brush != NULL) {
+        HGDIOBJ previous = SelectObject(draw->hDC, brush);
+        RoundRect(draw->hDC, band.left, band.top, band.right, band.bottom, 12, 12);
+        SelectObject(draw->hDC, previous);
+        DeleteObject(brush);
+    }
+
+    clip = CreateRoundRectRgn(rect.left, rect.top, rect.right, rect.bottom, 12, 12);
+    if (clip != NULL) {
+        (void)SelectClipRgn(draw->hDC, clip);
+        for (index = 0u; index < 8u; ++index) {
+            const int height = rect.bottom - rect.top;
+            const int y0 = rect.top + (int)((unsigned int)height * index / 8u);
+            const int y1 = rect.top + (int)((unsigned int)height * (index + 1u) / 8u);
+            COLORREF color = blend_color(top_color, bottom_color, index, 7u);
+            band.left = rect.left;
+            band.right = rect.right;
+            band.top = y0;
+            band.bottom = y1 > y0 ? y1 : y0 + 1;
+            brush = CreateSolidBrush(color);
+            if (brush != NULL) {
+                FillRect(draw->hDC, &band, brush);
+                DeleteObject(brush);
+            }
+        }
+        (void)SelectClipRgn(draw->hDC, NULL);
+        DeleteObject(clip);
+    }
+
+    pen = CreatePen(PS_SOLID, focused ? 2 : 1, border_color);
+    old_pen = pen != NULL ? (HPEN)SelectObject(draw->hDC, pen) : NULL;
+    old_brush = SelectObject(draw->hDC, GetStockObject(NULL_BRUSH));
+    RoundRect(draw->hDC, rect.left, rect.top, rect.right, rect.bottom, 12, 12);
+    SelectObject(draw->hDC, old_brush);
+    if (old_pen != NULL) SelectObject(draw->hDC, old_pen);
+    if (pen != NULL) DeleteObject(pen);
+
+    /* Thin bevel catches the key light; focus remains independent of bloom. */
+    if (!pressed && rect.bottom - rect.top >= 8) {
+        pen = CreatePen(PS_SOLID, 1, blend_color(top_color, RGB(255, 255, 255), 1u, 3u));
+        if (pen != NULL) {
+            old_pen = (HPEN)SelectObject(draw->hDC, pen);
+            MoveToEx(draw->hDC, rect.left + 7, rect.top + 2, NULL);
+            LineTo(draw->hDC, rect.right - 8, rect.top + 2);
+            SelectObject(draw->hDC, old_pen);
+            DeleteObject(pen);
+        }
+    }
+
+    GetWindowTextW(draw->hwndItem, caption, (int)(sizeof caption / sizeof caption[0]));
+    label = rect;
+    if (!pressed) OffsetRect(&label, 0, -1);
+    SetBkMode(draw->hDC, TRANSPARENT);
+    SelectObject(draw->hDC, g_ui_font);
+    if (!disabled) {
+        RECT shadow_label = label;
+        OffsetRect(&shadow_label, 0, 1);
+        SetTextColor(draw->hDC, RGB(0, 0, 0));
+        DrawTextW(draw->hDC, caption, -1, &shadow_label,
+                  DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    }
+    SetTextColor(draw->hDC, text_color);
+    DrawTextW(draw->hDC, caption, -1, &label,
+              DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+}
 static void layout_children(HWND window) {
     RECT client;
     unsigned int width;
