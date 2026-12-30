@@ -60,3 +60,38 @@ Run `python growth/search_visibility_audit.py` from the repository root; use `--
 5. Review onboarding and support friction monthly before increasing promotional spend.
 
 **Primary conversion:** A developer follows the quick start, checks a .rpr file, runs a small program and consults diagnostics or a reproducible issue.
+
+
+## 2027 market positioning, enterprise offer and competitive plan
+
+### Market position
+Position Reaper as a **flow-first programming language and inspectable developer toolchain for explicit program intent, diagnostics and contract-led composition**. The first audience is language/tooling enthusiasts, developer-tool builders and teams experimenting with constrained domain-specific workflows—not organizations seeking an immediate drop-in replacement for Python, Rust or C#.
+
+The public message must separate the working Python reference implementation, the current CLI/Studio/editor experience and the evolving native C17 path. Never imply native parity, production-grade AOT performance or self-hosting before the conformance suite proves it.
+
+### Competitive frame
+The comparison set is Python for ecosystem and approachability, Rust for systems-oriented reliability and performance, Zig for explicit low-level control, and established IDE/toolchain ecosystems. In the 2026 Stack Overflow survey, Python, TypeScript and Rust remain prominent desired/admired languages; GitHub's 2026 Octoverse also reports substantial TypeScript/Python contributor growth and strong Rust growth. That means Reaper must win through a precise use case, excellent onboarding and verifiable tooling—not vague claims that it is a better general-purpose language. Sources: [Stack Overflow Developer Survey 2026](https://survey.stackoverflow.co/2026/technology/data), [GitHub Octoverse 2026](https://github.blog/news-insights/octoverse/octoverse-commits-pushes-reach-new-highs-in-2026-as-developers-build-with-agents/).
+
+### Enterprise packaging
+- **Open Developer:** language guide, runtime, CLI, examples, diagnostics and community support.
+- **Team Toolchain (future):** pinned toolchain releases, private package/module registry, shared lint/conformance presets, editor/CI integration support and migration assistance.
+- **Enterprise (gated):** versioned language governance, long-term-support releases, internal module hosting, reproducible build attestations, security advisories, support SLA and private deployment options.
+
+Do not market language governance, an internal registry, a stable ABI or compiler support as shipped until the relevant implementation and release artifacts exist.
+
+### SaaS fit and revenue model
+Keep language execution and the core toolchain local and open to inspection. SaaS is optional, not the product thesis. A future hosted developer portal may provide team documentation, private module discovery, conformance dashboards and release channels; private source code should not leave the customer's environment by default. Initial commercial validation should focus on paid integration, training, support and carefully scoped team pilots.
+
+### SEO and conversion architecture
+Create a topic cluster around Reaper programming language, flow-first programming language, Reaper .rpr examples, Reaper CLI, RPR diagnostics, Reaper Studio editor, Python reference runtime and native C17 backend status. Publish pages for the first program, parser/type diagnostics, module boundaries, safe .rpr editing, conformance tests and backend maturity. Every code example must run against a named commit/release and show expected output. Conversion action: install → check an .rpr program → run a small example → open a diagnostic/editor workflow → report an issue or join a pilot.
+
+### Market activity: first 90 days
+1. **Days 1–30:** publish a 5-minute first-program demo, language design rationale, current backend maturity table and three runnable examples.
+2. **Days 31–60:** publish technical comparisons by use case (not winner claims), an editor workflow walkthrough and a contributor challenge focused on examples/diagnostics.
+3. **Days 61–90:** host a language-design discussion, invite a small tooling pilot and publish a release note tied to conformance evidence.
+
+### Growth scorecard
+Measure first successful checks, first successful runs, time-to-first-program, weekly repeat contributors, documentation task completion, issue reproduction/resolution time, package/module use and qualified team pilots. Stars and clones are awareness signals, not proof of language adoption.
+
+### Proof gates
+Every claim about syntax stability, type safety, native compilation, ABI compatibility, speed or production suitability must reference the relevant conformance suite, benchmark protocol, release and supported platform.
