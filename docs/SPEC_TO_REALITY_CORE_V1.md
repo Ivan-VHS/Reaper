@@ -68,7 +68,7 @@ The SHA accepts a 40- or 64-character hexadecimal Git commit ID. A positive inte
 
 ## API and limits
 
-Import stdlib/spec_to_reality_core.rpr and call validate_specs(specifications, components). The return shape is ["ok", report] or ["err", code, message].
+Import stdlib/spec_to_reality_core.rpr and call validate_specs(specifications, components). The success return shape is ["ok", report]. Errors use the canonical Reaper error envelope: ["err", error_envelope], with schema reaper.error.v1 and stable RPR-REALITY codes.
 
 The report uses schema reaper.spec-to-reality-report.v1 and exposes separate counts for informational, specified, partial, implemented and verified records, along with implementation/test reference totals. It explicitly reports execution as analysis_only and CI evidence authentication as not_performed.
 
