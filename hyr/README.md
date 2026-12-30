@@ -1,6 +1,6 @@
 # HYR — HopeYouRise Engine v3
 
-HYR is a standalone, embeddable C17 game-runtime library. It can be hosted by Reaper, DAK or another application without granting the engine operating-system privileges.
+HYR is a standalone, embeddable C17 game-runtime and software-rendering library. It is built independently from the Reaper language toolchain and can be hosted by Reaper, Duck or another application without granting the engine operating-system privileges.
 
 - generation-qualified world entities and texture handles;
 - Q16.16 fixed-step simulation with an all-or-nothing catch-up frame;
@@ -18,6 +18,7 @@ HYR is a standalone, embeddable C17 game-runtime library. It can be hosted by Re
 - Q16.16 fixed-step movement with a bounded accumulator and per-frame step budget.
 - Layer-masked AABB collision-pair reporting with explicit output-capacity reporting.
 - Deterministic ARGB8888 software rectangle renderer with camera transform, zoom, clipping, stable layer order and source-over alpha blending.
+- Native 2D/3D rendering extension with 12 2D and 13 3D algorithms. See [Render Plus v1](docs/RENDER_PLUS_V1.md) for the API, numeric contracts and limitations.
 - Canonical field-by-field FNV-1a state hash. The hash does not read struct padding and serializes integers in a fixed byte order, so identical logical states produce identical replay evidence on supported C implementations.
 - Bounded Carmack-era technique pack in `hyr/techniques.h`: dirty-tile invalidation, fixed-point 2.5D grid ray casting, front-to-back BSP traversal, visplane span merging, PVS bitsets, generation-aware LRU surface/page cache, triangle scan conversion, cubic Bezier tessellation, validated material-pass descriptors, Q16.16 square-root/reciprocal-square-root and trigonometric LUT, 2D software light accumulation, asset-descriptor admission and frame-budget evidence.
 - Offline execution policy: network prediction/transport/server discovery and VR timewarp/stereo are not built into the runtime. Self-modifying code is explicitly disabled. GPU stencil shadow volumes remain a future qualified backend capability.
@@ -32,13 +33,11 @@ cmake --build build/hyr --parallel
 ctest --test-dir build/hyr --output-on-failure
 ~~~
 
-The same library is available as a subdirectory of the Reaper build. Public APIs live in the hyr/include/hyr directory.
+The same library is available as a subdirectory of the Reaper build. The public APIs are in `hyr/include/hyr/hyr.h` and `hyr/include/hyr/hyr_render_plus.h`.
 
 ## Ownership
 
-- **HYR owns:** bounded world/entity runtime, fixed ticks, collision queries, software fallback rendering and the real-time game-audio mixer/DSP core.
-- **Reaper owns:** gameplay policy, combat decisions, animation policy, audio event routing and validated device/stream request contracts.
-- **DAK owns:** host process/session lifecycle, device enumeration, callback scheduling, PCM transport, input, windows/surfaces, presentation, resource capabilities and recovery. DAK consumes HYR as an unprivileged user-space library; the kernel does not load game code or run game DSP.
+**HYR owns:** world state, entity lifecycle, fixed ticks, engine-level collision queries and CPU software rendering primitives.
 
 ## Audio runtime
 
@@ -46,4 +45,15 @@ The C17 audio module provides 64 fixed voice slots, 8 buses, fractional sample-r
 
 ## Current scope
 
-The runtime is a bounded engine foundation, not a complete commercial game engine. Graphics device backends, texture/audio asset decoding, scene serialization, an editor, exact console hardware models and platform audio-device providers remain separate implementation and qualification work. Collision and combat ownership boundaries remain explicit.
+HYR is a bounded foundation, not a complete commercial engine. The new 3D path is a native CPU renderer and does not provide a Vulkan/Direct3D/Metal/WebGPU backend, window or swapchain presentation, texture decoding, asset streaming, a scene editor or a complete game pipeline. Collision detection reports candidate pairs; it does not move bodies or adjudicate combat. Reaper's combat policy and trusted physics/contact provider remain separate.
+
+## Determinism contract
+
+- Simulation time advances only through fixed ticks.
+- Integer Q16.16 values are authoritative; rendering cadence does not alter simulation time.
+- Entity handles include world ID, slot and generation.
+- Collision pair order is stable by entity slot.
+- State hashing is canonical and excludes memory padding.
+- Host input must be normalized, ordered and supplied for an identified simulation tick.
+
+A hash is a divergence detector, not an authentication signature or anti-cheat proof.
