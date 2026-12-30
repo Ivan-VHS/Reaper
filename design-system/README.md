@@ -6,6 +6,7 @@ This directory contains the versioned, project-local snapshot of the Ivan-VHS de
 
 ## Canonical contracts
 
+- [Sovereign Maximalism Constitution](SOVEREIGN_MAXIMALISM_CONSTITUTION_V1.md): art direction and visual asset fidelity across the product family. It raises the standard for material definition, depth, anatomy, composition and editorial finish without overriding semantic tokens, accessibility, runtime truth or product identity.
 - [IVHS Triad 22 — shared color system](IVHS_COLOR_SYSTEM_V1.md) and [machine-readable palette](ivhs-color-system-v1.json): black, white and signal yellow form the common visual foundation. Use semantic roles rather than one-off hex values.
 - [Native application tokens](native-application-2026.tokens.json): spacing, surfaces, radii, motion, typography fallbacks, icon geometry, accessibility and rendering guidance.
 - [Unified typography — UTS-30](TYPOGRAPHY_SYSTEM_V1.md), [font register](typography-v1.json), [CSS](typography-v1.css) and [Qt stylesheet](typography-v1.qss): one controlled type vocabulary for interface, editorial and code surfaces.
@@ -31,7 +32,7 @@ The shared system is a foundation, not a brand replacement:
 - **Reaper:** language tooling, compiler surfaces and Reaper Studio.
 - **OPlague:** device inventory, driver evidence and controlled lifecycle operations; retain its scoped product identity.
 - **VentuSample:** audio workstation and deterministic sample generation; preserve audio-domain colors and its product theme.
-- **Duck:** operating-system foundation with the Mora desktop shell; keep host-side and kernel capabilities clearly distinguished. The DAK repository name and legacy machine identifiers are separate from the product name.
+- **DAK:** operating-system foundation with the Mora desktop shell; keep host-side and kernel capabilities clearly distinguished.
 - **Kaskad:** mathematical research, proof records and the K3 positional system.
 - **SAM:** merge orchestration and audit queues; keep terminal and log surfaces text-first.
 - **Kungen:** Shotokan learning and editorial training records; preserve the KUNGEN visual identity.
