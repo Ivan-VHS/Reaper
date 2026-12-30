@@ -1,0 +1,52 @@
+import "../migration/pure_algorithms/arithmetic_extended_core.rpr" as arithmetic
+
+assert(arithmetic.reaper_arithmetic_multiply(6, 7) == 42,
+    "RPR-ARITH-T001: scalar multiplication")
+assert(arithmetic.reaper_arithmetic_product([2, 3, 4]) == 24,
+    "RPR-ARITH-T002: product")
+assert(arithmetic.reaper_arithmetic_product([]) == 1,
+    "RPR-ARITH-T003: empty product identity")
+assert(arithmetic.reaper_arithmetic_compute(7, 5, "add") == 12 and
+    arithmetic.reaper_arithmetic_compute(7, 5, "subtract") == 2 and
+    arithmetic.reaper_arithmetic_compute(7, 5, "divide") == 1.4,
+    "RPR-ARITH-T004: operation dispatch")
+assert(arithmetic.reaper_arithmetic_scale([1, 2, 3], 2) == [2, 4, 6],
+    "RPR-ARITH-T005: vector scale")
+assert(arithmetic.reaper_arithmetic_compound([1, 2], [3, 4]) == [3, 8],
+    "RPR-ARITH-T006: elementwise product")
+assert(arithmetic.reaper_arithmetic_expand([1, 2], 2) == [1, 2, 1, 2],
+    "RPR-ARITH-T007: sequence expansion")
+assert(arithmetic.reaper_arithmetic_accumulate([1, 2, 3, 4]) == [1, 3, 6, 10],
+    "RPR-ARITH-T008: prefix accumulation")
+assert(arithmetic.reaper_arithmetic_cross_multiply([1, 2], [3, 4]) ==
+    [[3, 4], [6, 8]], "RPR-ARITH-T009: outer product")
+assert(arithmetic.reaper_arithmetic_factor(360) == [2, 2, 2, 3, 3, 5],
+    "RPR-ARITH-T010: prime factorization")
+assert(arithmetic.reaper_arithmetic_combine([1, 2], [3, 4]) == [4, 6],
+    "RPR-ARITH-T011: vector addition")
+assert(arithmetic.reaper_arithmetic_fuse([1, 2], [3]) == [1, 2, 3],
+    "RPR-ARITH-T012: sequence fusion")
+make summary := arithmetic.reaper_arithmetic_aggregate([1, 2, 3])
+assert(summary["count"] == 3 and summary["sum"] == 6 and
+    summary["product"] == 6 and summary["mean"] == 2 and
+    summary["minimum"] == 1 and summary["maximum"] == 3,
+    "RPR-ARITH-T013: aggregate record")
+assert(arithmetic.reaper_arithmetic_pair("x", 2) == ["x", 2],
+    "RPR-ARITH-T014: pair")
+assert(arithmetic.reaper_arithmetic_couple(["a", "b"], [1, 2]) ==
+    [["a", 1], ["b", 2]], "RPR-ARITH-T015: zipped pair sequence")
+assert(arithmetic.reaper_arithmetic_convolve([1, 2, 3], [1, 1]) ==
+    [1, 3, 5, 3], "RPR-ARITH-T016: full discrete convolution")
+assert(arithmetic.reaper_arithmetic_cartesianize(["a", "b"], [1, 2]) ==
+    [["a", 1], ["a", 2], ["b", 1], ["b", 2]],
+    "RPR-ARITH-T017: Cartesian product")
+assert(is_err(try_call(arithmetic.reaper_arithmetic_compute, 1, 0, "divide")),
+    "RPR-ARITH-T018: division by zero")
+assert(is_err(try_call(arithmetic.reaper_arithmetic_combine, [1], [1, 2])),
+    "RPR-ARITH-T019: mismatched vectors")
+assert(is_err(try_call(arithmetic.reaper_arithmetic_factor, 0)),
+    "RPR-ARITH-T020: invalid factorization input")
+assert(is_err(try_call(arithmetic.reaper_arithmetic_convolve, [], [1])),
+    "RPR-ARITH-T021: empty convolution input")
+
+emit "REAPER_ARITHMETIC_EXTENDED_CORE:PASS"
