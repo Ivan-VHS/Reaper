@@ -1,42 +1,26 @@
-from __future__ import annotations
-
-import json
-import os
-from pathlib import Path
-import re
-import sys
-
-ROOT = Path(__file__).resolve().parents[2]
-MARKERS = ("Open" + "AI", "Chat" + "GPT")
-OWNER_HANDLE = "Ivan" + "-VHS"
-MARKER_PATTERNS = tuple(re.compile(re.escape(value), re.IGNORECASE) for value in MARKERS)
-HANDLE_PATTERN = re.compile(re.escape(OWNER_HANDLE), re.IGNORECASE)
-TECHNICAL_REFERENCE = re.compile(
-    r"compatib|chat[ -]completions|wire[ -]format|protocol|endpoint|"
-    r"interoperab|provider[ -]api|api[ -](?:shape|contract|schema)|"
-    r"\bsdk\b|dependenc|package import|\bimport\b|\brequire\b|"
-    r"\b(?:integration|workflow|command|connector|adapter|bridge|"
-    r"secret|token|credential|environment variable|request|response|"
-    r"model|agent|runtime|cli|service|tool)\b",
-    re.IGNORECASE,
-)
-LEGAL_NOTICE = re.compile(r"copyright|all rights reserved|SPDX-License-Identifier|licensed under|license agreement|redistribution and use|third.party notices", re.IGNORECASE)
-VISIBLE_BRAND_CONTEXT = re.compile(
-    r"powered by|built with|logo|wordmark|sponsor|endorse|"
-    r"brand identity|brand lockup|assistant identity",
-    re.IGNORECASE,
-)
-VISIBLE_BRAND_PATH = re.compile(r"logo|wordmark|brand|lockup|sponsor|identity", re.IGNORECASE)
-TECHNICAL_INTEGRATION_PATH = re.compile(
-    r"^(?:CodeMentor_v2\\.rpr|"
-    r"\\.github/workflows/chatgpt-[^/]+\\.ya?ml|"
-    r"tests/(?:openai_plugin_fabric_smoke|chatgpt_github_fabric|test_kontexa)\\.(?:rpr|py)|"
-    r"integrations/(?:chatgpt(?:/|_)|openai_plugin_fabric\\.rpr$|openai-tools/)|"
-    r"applications/chatgpt_code_helper(?:/|$)|"
-    r"schemas/chatgpt-github-profile\\.v1\\.schema\\.json$|"
-    r"docs/(?:CHATGPT_GITHUB_FABRIC_V1|OPENAI_PLUGIN_CAPABILITY_FABRIC_V1|IVAN_VHS_README_CATALOG)\\.md$|"
-    r"scripts/verify_ivhs_brand\\.py$)",
-    re.IGNORECASE,
+from __future__ import annotaTECHNICAL_INTEGRATION_FILES = frozenset({
+    "CodeMentor_v2.rpr",
+    ".github/workflows/chatgpt-github-fabric.yml",
+    ".github/workflows/chatgpt-github-fabric-events.yml",
+    ".github/workflows/chatgpt-github-assistant.yml",
+    ".github/workflows/chatgpt-command-gateway.yml",
+    ".github/workflows/chatgpt-code-helper.yml",
+    "tests/openai_plugin_fabric_smoke.rpr",
+    "tests/chatgpt_github_fabric.rpr",
+    "tests/test_kontexa.py",
+    "scripts/verify_ivhs_brand.py",
+    "integrations/openai_plugin_fabric.rpr",
+    "integrations/chatgpt_github_fabric.rpr",
+    "integrations/openai-tools/server.rpr",
+    "docs/CHATGPT_GITHUB_FABRIC_V1.md",
+    "docs/OPENAI_PLUGIN_CAPABILITY_FABRIC_V1.md",
+    "docs/IVAN_VHS_README_CATALOG.md",
+    "schemas/chatgpt-github-profile.v1.schema.json",
+})
+TECHNICAL_INTEGRATION_PREFIXES = (
+    "integrations/chatgpt/",
+    "integrations/openai-tools/",
+    "applications/chatgpt_code_helper/",
 )
 
 
@@ -116,7 +100,8 @@ def scan_file(
             is_technical_reference = bool(
                 TECHNICAL_REFERENCE.search(line)
                 or is_identifier
-                or TECHNICAL_INTEGRATION_PATH.search(relative)
+                or relative in TECHNICAL_INTEGRATION_FILES
+                or relative.startswith(TECHNICAL_INTEGRATION_PREFIXES)
             )
             record = {
                 "path": relative,
