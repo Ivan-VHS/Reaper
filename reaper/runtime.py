@@ -2562,27 +2562,41 @@ class Interpreter:
         ), 1, 1)
         register("reciprocal_altitude", metric_space.reciprocal_altitude, 2, 2)
 
-        # Bounded arithmetic and sequence-composition primitives.
-        register("multiply", arithmetic.multiply, 2, 2)
-        register("product", lambda values: arithmetic.product(sequence(values)), 1, 1)
-        register("compute", arithmetic.compute, 2, 3)
-        register("calculate", arithmetic.compute, 2, 3)
-        register("scale_values", lambda values, factor: arithmetic.scale(sequence(values), factor), 2, 2)
-        register("amplify", arithmetic.amplify, 2, 2)
-        register("compound", lambda left, right: arithmetic.compound(sequence(left), sequence(right)), 2, 2)
-        register("expand", lambda values, count: arithmetic.expand(sequence(values), count), 2, 2)
-        register("accumulate", lambda values: arithmetic.accumulate(sequence(values)), 1, 1)
+        # Arithmetic policy is owned by the packaged Reaper module. This
+        # callback is a narrow compatibility bridge until the native runtime
+        # invokes the same exports without the Python host.
+        arithmetic_exports = self.module_loader.load("stdlib/arithmetic.rpr", "<memory>")
+
+        def call_reaper_arithmetic(name: str, *arguments: Any) -> Any:
+            function = arithmetic_exports.get(name)
+            if function is None:
+                raise ReaperRuntimeError(f"stdlib/arithmetic.rpr does not export '{name}'")
+            return self._call(
+                function,
+                list(arguments),
+                Token("BUILTIN", name, 1, 1),
+            )
+
+        register("multiply", lambda left, right: call_reaper_arithmetic("multiply", left, right), 2, 2)
+        register("product", lambda values: call_reaper_arithmetic("product", sequence(values)), 1, 1)
+        register("compute", lambda left, right, operation="multiply": call_reaper_arithmetic("compute", left, right, operation), 2, 3)
+        register("calculate", lambda left, right, operation="multiply": call_reaper_arithmetic("compute", left, right, operation), 2, 3)
+        register("scale_values", lambda values, factor: call_reaper_arithmetic("scale", sequence(values), factor), 2, 2)
+        register("amplify", lambda value, factor: call_reaper_arithmetic("amplify", value, factor), 2, 2)
+        register("compound", lambda left, right: call_reaper_arithmetic("compound", sequence(left), sequence(right)), 2, 2)
+        register("expand", lambda values, count: call_reaper_arithmetic("expand", sequence(values), count), 2, 2)
+        register("accumulate", lambda values: call_reaper_arithmetic("accumulate", sequence(values)), 1, 1)
         register("iterate", iterate, 3, 3)
-        register("cross_multiply", lambda left, right: arithmetic.cross_multiply(sequence(left), sequence(right)), 2, 2)
-        register("exponentiate", arithmetic.exponentiate, 2, 2)
-        register("factorize", arithmetic.factor, 1, 1)
-        register("combine", lambda left, right: arithmetic.combine(sequence(left), sequence(right)), 2, 2)
-        register("fuse", lambda left, right: arithmetic.fuse(sequence(left), sequence(right)), 2, 2)
-        register("aggregate", lambda values: arithmetic.aggregate(sequence(values)), 1, 1)
-        register("pair", arithmetic.pair, 2, 2)
-        register("couple", lambda left, right: arithmetic.couple(sequence(left), sequence(right)), 2, 2)
-        register("convolve", lambda signal, kernel: arithmetic.convolve(sequence(signal), sequence(kernel)), 2, 2)
-        register("cartesianize", lambda left, right: arithmetic.cartesianize(sequence(left), sequence(right)), 2, 2)
+        register("cross_multiply", lambda left, right: call_reaper_arithmetic("cross_multiply", sequence(left), sequence(right)), 2, 2)
+        register("exponentiate", lambda base, exponent: call_reaper_arithmetic("exponentiate", base, exponent), 2, 2)
+        register("factorize", lambda value: call_reaper_arithmetic("factor", value), 1, 1)
+        register("combine", lambda left, right: call_reaper_arithmetic("combine", sequence(left), sequence(right)), 2, 2)
+        register("fuse", lambda left, right: call_reaper_arithmetic("fuse", sequence(left), sequence(right)), 2, 2)
+        register("aggregate", lambda values: call_reaper_arithmetic("aggregate", sequence(values)), 1, 1)
+        register("pair", lambda left, right: call_reaper_arithmetic("pair", left, right), 2, 2)
+        register("couple", lambda left, right: call_reaper_arithmetic("couple", sequence(left), sequence(right)), 2, 2)
+        register("convolve", lambda signal, kernel: call_reaper_arithmetic("convolve", sequence(signal), sequence(kernel)), 2, 2)
+        register("cartesianize", lambda left, right: call_reaper_arithmetic("cartesianize", sequence(left), sequence(right)), 2, 2)
         register("map_contract", lambda action, value, *options: duck_profile.contract(action, value, *options, item_limit=self.max_collection_items, text_limit=self.max_text_length), 2, 4)
         from .federation import read_json, write_json, oplage_metrics, compare_oplage_snapshots
         from .gpu_telemetry import normalize_oplage_gpu_snapshot, load_oplage_gpu_snapshot

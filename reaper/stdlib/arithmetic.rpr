@@ -1,0 +1,316 @@
+# Reaper Standard Library: canonical numeric and sequence operations.
+# This module is the semantic owner for the public arithmetic API.
+# Host adapters may normalize tuple/range inputs to lists, but policy and
+# computation live here. All operations are deterministic and side-effect free.
+
+export make MAX_FACTOR_INPUT := 1000000000000
+export make MAX_EXPAND_ITEMS := 1000000
+
+craft checked_number(value, label) {
+    assert(kind(value) == "number",
+        "RPR-ARITH-TYPE: " ++ label ++ " must be a real number")
+    assert(is_finite(value),
+        "RPR-ARITH-VALUE: " ++ label ++ " must be finite")
+    yield value
+}
+
+craft checked_sequence(values, label) {
+    assert(kind(values) == "list",
+        "RPR-ARITH-TYPE: " ++ label ++ " must be a list")
+    yield values
+}
+
+craft checked_result(value, label) {
+    yield checked_number(value, label)
+}
+
+export craft multiply(left, right) {
+    make a := checked_number(left, "left")
+    make b := checked_number(right, "right")
+    yield checked_result(a * b, "result")
+}
+
+export craft product(values) {
+    make items := checked_sequence(values, "values")
+    vary result := 1
+    each index in range(0, size(items)) {
+        make value := checked_number(items[index],
+            "values[" ++ text(index) ++ "]")
+        change result := checked_result(result * value, "result")
+    }
+    yield result
+}
+
+export craft compute(left, right, operation) {
+    make a := checked_number(left, "left")
+    make b := checked_number(right, "right")
+    assert(kind(operation) == "text",
+        "RPR-ARITH-TYPE: operation must be text")
+    assert(contains(["add", "subtract", "multiply", "divide", "power"], operation),
+        "RPR-ARITH-VALUE: operation must be add, subtract, multiply, divide, or power")
+
+    when operation == "add" {
+        yield checked_result(a + b, "result")
+    }
+    when operation == "subtract" {
+        yield checked_result(a - b, "result")
+    }
+    when operation == "multiply" {
+        yield checked_result(a * b, "result")
+    }
+    when operation == "divide" {
+        assert(b != 0, "RPR-ARITH-VALUE: division by zero")
+        yield checked_result(a / b, "result")
+    }
+    yield checked_result(a ** b, "result")
+}
+
+export craft scale(values, factor) {
+    make items := checked_sequence(values, "values")
+    make multiplier := checked_number(factor, "factor")
+    vary result := []
+    each index in range(0, size(items)) {
+        make value := checked_number(items[index],
+            "values[" ++ text(index) ++ "]")
+        change result := push(result,
+            checked_result(value * multiplier, "result"))
+    }
+    yield result
+}
+
+export craft amplify(value, factor) {
+    yield multiply(value, factor)
+}
+
+export craft compound(left, right) {
+    make a := checked_sequence(left, "left")
+    make b := checked_sequence(right, "right")
+    assert(size(a) == size(b),
+        "RPR-ARITH-VALUE: compound vectors must have equal lengths")
+    vary result := []
+    each index in range(0, size(a)) {
+        make x := checked_number(a[index], "left[" ++ text(index) ++ "]")
+        make y := checked_number(b[index], "right[" ++ text(index) ++ "]")
+        change result := push(result, checked_result(x * y, "result"))
+    }
+    yield result
+}
+
+export craft expand(values, repetitions) {
+    make items := checked_sequence(values, "values")
+    assert(kind(repetitions) == "number",
+        "RPR-ARITH-TYPE: repetitions must be a whole number")
+    assert(is_finite(repetitions) and repetitions % 1 == 0 and repetitions >= 0,
+        "RPR-ARITH-VALUE: repetitions must be a non-negative whole number")
+    when size(items) == 0 or repetitions == 0 {
+        yield []
+    }
+    assert(repetitions <= quotient(MAX_EXPAND_ITEMS, size(items)),
+        "RPR-ARITH-VALUE: expanded sequence exceeds the Reaper resource limit")
+    vary result := []
+    vary repetition := 0
+    loop while repetition < repetitions {
+        each item in items {
+            change result := push(result, item)
+        }
+        change repetition := repetition + 1
+    }
+    yield result
+}
+
+export craft accumulate(values) {
+    make items := checked_sequence(values, "values")
+    vary total := 0
+    vary result := []
+    each index in range(0, size(items)) {
+        make value := checked_number(items[index],
+            "values[" ++ text(index) ++ "]")
+        change total := checked_result(total + value, "result")
+        change result := push(result, total)
+    }
+    yield result
+}
+
+export craft cross_multiply(left, right) {
+    make a := checked_sequence(left, "left")
+    make b := checked_sequence(right, "right")
+    vary right_values := []
+    each index in range(0, size(b)) {
+        change right_values := push(right_values,
+            checked_number(b[index], "right[" ++ text(index) ++ "]"))
+    }
+    vary result := []
+    each left_index in range(0, size(a)) {
+        make x := checked_number(a[left_index],
+            "left[" ++ text(left_index) ++ "]")
+        vary row := []
+        each right_value in right_values {
+            change row := push(row, checked_result(x * right_value, "result"))
+        }
+        change result := push(result, row)
+    }
+    yield result
+}
+
+export craft exponentiate(base, exponent) {
+    make a := checked_number(base, "base")
+    make b := checked_number(exponent, "exponent")
+    yield checked_result(a ** b, "result")
+}
+
+export craft factor(value) {
+    make number := checked_number(value, "value")
+    assert(number % 1 == 0,
+        "RPR-ARITH-VALUE: factor expects a whole number")
+    assert(number >= 1 and number <= MAX_FACTOR_INPUT,
+        "RPR-ARITH-VALUE: value must be between 1 and 1000000000000")
+    vary remaining := to_int(number)
+    vary divisor := 2
+    vary result := []
+    loop while divisor <= quotient(remaining, divisor) {
+        loop while remainder(remaining, divisor) == 0 {
+            change result := push(result, divisor)
+            change remaining := quotient(remaining, divisor)
+        }
+        when divisor == 2 {
+            change divisor := 3
+        } otherwise {
+            change divisor := divisor + 2
+        }
+    }
+    when remaining > 1 {
+        change result := push(result, remaining)
+    }
+    yield result
+}
+
+export craft combine(left, right) {
+    make a := checked_sequence(left, "left")
+    make b := checked_sequence(right, "right")
+    assert(size(a) == size(b),
+        "RPR-ARITH-VALUE: combine vectors must have equal lengths")
+    vary result := []
+    each index in range(0, size(a)) {
+        make x := checked_number(a[index], "left[" ++ text(index) ++ "]")
+        make y := checked_number(b[index], "right[" ++ text(index) ++ "]")
+        change result := push(result, checked_result(x + y, "result"))
+    }
+    yield result
+}
+
+export craft fuse(left, right) {
+    make a := checked_sequence(left, "left")
+    make b := checked_sequence(right, "right")
+    yield concat(a, b)
+}
+
+export craft aggregate(values) {
+    make items := checked_sequence(values, "values")
+    assert(size(items) > 0,
+        "RPR-ARITH-VALUE: aggregate expects at least one value")
+    make first_value := checked_number(items[0], "values[0]")
+    vary total := first_value
+    vary multiplied := first_value
+    vary minimum := first_value
+    vary maximum := first_value
+    vary index := 1
+    loop while index < size(items) {
+        make value := checked_number(items[index],
+            "values[" ++ text(index) ++ "]")
+        change total := checked_result(total + value, "sum")
+        change multiplied := checked_result(multiplied * value, "product")
+        when value < minimum { change minimum := value }
+        when value > maximum { change maximum := value }
+        change index := index + 1
+    }
+    yield {
+        "count": size(items),
+        "sum": total,
+        "product": multiplied,
+        "mean": checked_result(total / size(items), "mean"),
+        "minimum": minimum,
+        "maximum": maximum
+    }
+}
+
+export craft pair(left, right) {
+    yield [left, right]
+}
+
+export craft couple(left, right) {
+    make a := checked_sequence(left, "left")
+    make b := checked_sequence(right, "right")
+    assert(size(a) == size(b),
+        "RPR-ARITH-VALUE: couple expects sequences of equal length")
+    vary result := []
+    each index in range(0, size(a)) {
+        change result := push(result, [a[index], b[index]])
+    }
+    yield result
+}
+
+export craft convolve(signal, kernel) {
+    make values := checked_sequence(signal, "signal")
+    make weights := checked_sequence(kernel, "kernel")
+    assert(size(values) > 0 and size(weights) > 0,
+        "RPR-ARITH-VALUE: convolve expects two non-empty sequences")
+    assert(size(values) + size(weights) - 1 <= MAX_EXPAND_ITEMS,
+        "RPR-ARITH-VALUE: convolution result exceeds the Reaper resource limit")
+
+    vary checked_values := []
+    each index in range(0, size(values)) {
+        change checked_values := push(checked_values,
+            checked_number(values[index], "signal[" ++ text(index) ++ "]"))
+    }
+    vary checked_weights := []
+    each index in range(0, size(weights)) {
+        change checked_weights := push(checked_weights,
+            checked_number(weights[index], "kernel[" ++ text(index) ++ "]"))
+    }
+
+    make output_size := size(checked_values) + size(checked_weights) - 1
+    vary result := []
+    vary output_index := 0
+    loop while output_index < output_size {
+        vary lower := output_index - size(checked_weights) + 1
+        when lower < 0 { change lower := 0 }
+        vary upper := output_index
+        when upper > size(checked_values) - 1 {
+            change upper := size(checked_values) - 1
+        }
+        vary total := 0
+        vary correction := 0
+        vary input_index := lower
+        loop while input_index <= upper {
+            make weight_index := output_index - input_index
+            make term := checked_result(
+                checked_values[input_index] * checked_weights[weight_index],
+                "convolution term")
+            make next_total := total + term
+            when (total < 0 and 0 - total >= (term < 0 ? 0 - term : term)) or
+                 (total >= 0 and total >= (term < 0 ? 0 - term : term)) {
+                change correction := correction + ((total - next_total) + term)
+            } otherwise {
+                change correction := correction + ((term - next_total) + total)
+            }
+            change total := next_total
+            change input_index := input_index + 1
+        }
+        change result := push(result,
+            checked_result(total + correction, "convolution result"))
+        change output_index := output_index + 1
+    }
+    yield result
+}
+
+export craft cartesianize(left, right) {
+    make a := checked_sequence(left, "left")
+    make b := checked_sequence(right, "right")
+    vary result := []
+    each x in a {
+        each y in b {
+            change result := push(result, [x, y])
+        }
+    }
+    yield result
+}

@@ -71,6 +71,31 @@
       "effects": []
     },
     {
+      "name": "arithmetic",
+      "source": "arithmetic.rpr",
+      "exports": [
+        "multiply",
+        "product",
+        "compute",
+        "scale",
+        "amplify",
+        "compound",
+        "expand",
+        "accumulate",
+        "cross_multiply",
+        "exponentiate",
+        "factor",
+        "combine",
+        "fuse",
+        "aggregate",
+        "pair",
+        "couple",
+        "convolve",
+        "cartesianize"
+      ],
+      "effects": []
+    },
+    {
       "name": "collections",
       "source": "collections.rpr",
       "exports": [
