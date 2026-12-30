@@ -23,6 +23,16 @@
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
 - **Visual Intelligence:** structured creative briefs, deterministic prompt compilation, visual QC, bounded repair planning and curated feedback events.
 
+## Project Atlas
+
+Turn an existing multi-file Reaper project into one searchable, offline project map:
+
+~~~sh
+python -m reaper project atlas path/to/reaper.project.json
+~~~
+
+The generated HTML connects the .rpr module graph, static checks, effects, exports, file formats and source hashes. See [Reaper Project Atlas v1](docs/REAPER_PROJECT_ATLAS_V1.md).
+
 ## Quick start
 
 Use Python 3.10 or newer from the repository root:
