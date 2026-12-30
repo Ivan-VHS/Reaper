@@ -30,7 +30,7 @@ make clean_decision := quality["export_quality_decision"](clean_export, -9.5, -1
 assert(clean_decision[0] == "READY", "clean export within targets should pass")
 
 make out_of_profile_export := [-0.3, -0.7, -7.7, -0.5, 0.002, 0.0]
-make out_of_profile_decision := quality["export_quality_decision"](review_export, -9.5, -1.0)
+make out_of_profile_decision := quality["export_quality_decision"](out_of_profile_export, -9.5, -1.0)
 assert(out_of_profile_decision[0] == "REJECT", "true peak, loudness, phase and DC risks are blocked automatically")
 assert(out_of_profile_decision[2] and out_of_profile_decision[3] and out_of_profile_decision[4] and out_of_profile_decision[5],
        "all measured export risks should remain visible")
