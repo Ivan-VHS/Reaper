@@ -103,6 +103,7 @@ make specifications := [
 make report := reality["validate_specs"](specifications, components)
 assert(report[0] == "ok", "valid specifications and component references must pass")
 assert(report[1]["schema"] == "reaper.spec-to-reality-report.v1", "report schema must be versioned")
+assert(report[1]["input_schema"] == "reaper.spec-to-reality.v1", "input contract schema must be reported")
 assert(report[1]["specification_count"] == 6, "all supplied specification records must be counted")
 assert(report[1]["informational_count"] == 2, "informational documentation must remain valid without code")
 assert(report[1]["specified_count"] == 1, "specified work must remain distinct from implementation")
@@ -124,6 +125,8 @@ make missing_implementation := reality["validate_specs"]([{
     "evidence": {}
 }], components)
 assert(missing_implementation[0] == "err", "unknown implementation references must fail")
+assert(missing_implementation[1][0] == "reaper.error.v1", "errors must use the canonical Reaper envelope")
+assert(missing_implementation[1][1] == "RPR-REALITY-0011", "stable error code must identify invalid implementation references")
 
 make missing_tests := reality["validate_specs"]([{
     "id": "bad.missing-tests",
