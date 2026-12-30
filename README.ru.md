@@ -1,44 +1,63 @@
-# Reaper
+# Reaper: потоково-ориентированный язык программирования
 
-<p align="center"><strong>Язык системного программирования общего назначения и инструментарий разработчика.</strong></p>
-<p align="center">[English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Українська](README.uk.md)</p>
+> Reaper — язык программирования с ориентацией на поток выполнения, Python reference runtime, явной системой модулей, инструментами разработчика и развиваемой нативной реализацией на C17.
 
-<p align="center"><img src="assets/screenshots/reaper-studio.png" alt="Превью настольной среды Reaper Studio" width="100%"></p>
+[English](README.md) · [Українська](README.uk.md) · **Русский** · [简体中文](README.zh-CN.md)
 
-## О проекте
+## Язык и среда выполнения
 
-Reaper — язык и набор инструментов для читаемого системного и прикладного кода. Репозиторий объединяет фронтенд языка, reference runtime, разработку компилятора и toolchain, диагностику, тесты и Reaper Studio.
+- Лексер, парсер, профили синтаксиса и структурированная среда выполнения для файлов .rpr.
+- Статический анализ и диагностика через командную строку.
+- Явные импорты модулей, изолированные области видимости, кэшируемые экспорты и диагностика циклов зависимостей.
+- Canonical IR с выбираемой Python bytecode VM; tree-walk interpreter сохраняется как путь совместимости.
+- REPL, JSON-вывод, лимиты исполнения и необязательные hash-chained журналы аудита.
+- Инструменты и интеграции для редакторов, фреймворков и локальных рабочих сред.
 
-## Возможности
+## Статус реализации
 
-- Явный синтаксис языка и типизированные структуры программ.
-- Диагностика и conformance-тесты поведения языка.
-- Командные сценарии и настольная среда Studio.
-- Общие контракты и интеграции в экосистеме Ivan-VHS.
+Python reference runtime — основная исполняемая реализация языка. Нативные библиотеки и интеграции на C17 развиваются параллельно, но это пока не означает полной совместимости нативного компилятора, self-hosting или native AOT для всех возможностей языка.
 
 ## Быстрый старт
 
-Установи пакет из исходников и проверь пример:
+Требуется Python 3.10 или новее. Выполняйте команды из корня репозитория:
 
-~~~sh
-python -m pip install -e .
-python -m reaper --check examples/flow.rpr
+~~~bash
+python -m reaper --version
+python -m reaper --repl
 ~~~
 
-## Статус
+Проверить файл без его выполнения:
 
-Зрелость компилятора, runtime, самохостинга и настольных пакетов учитывается раздельно. Перед использованием возможностей и загрузкой бинарных сборок проверь документацию по функциям и раздел Releases.
-
-**Подробнее:** [Обзор языка](LANGUAGE.md) · [Архитектура](ARCHITECTURE.md) · [Начало работы](GETTING_STARTED.md) · [Релизы](https://github.com/Ivan-VHS/Reaper/releases) · [Лицензия](LICENSE)
-
-## Единая карта рабочего пространства
-
-**Reaper Loom** объединяет объявленные проекты, `.rpr`-модули, точки входа и связи импортов в один Reaper-native граф. Он формирует JSON-паспорт рабочего пространства, который открывается в автономной HTML-панели:
-
-~~~sh
-reaper examples/reaper_loom_build.rpr
+~~~bash
+python -m reaper --check path/to/program.rpr
 ~~~
 
-Затем открой `tools/reaper-loom-dashboard.html` и загрузи `reaper-loom-report.json`. В v1 состав модулей задаётся явно в `examples/reaper_loom_workspace.json`: автоматическое сканирование, проверка существования файлов и компиляция исходников пока не заявляются.
+Запустить программу Reaper:
 
-**Подробнее:** [Контракт Reaper Loom](docs/REAPER_LOOM_V1.md) · [Офлайн-панель](tools/reaper-loom-dashboard.html) · [Обзор языка](LANGUAGE.md) · [Архитектура](ARCHITECTURE.md) · [Начало работы](GETTING_STARTED.md) · [Релизы](https://github.com/Ivan-VHS/Reaper/releases) · [Лицензия](LICENSE)
+~~~bash
+python -m reaper path/to/program.rpr
+~~~
+
+## Нативные компоненты
+
+В репозитории также есть компоненты на C17 и конфигурация CMake. Нативные цели можно собрать компилятором с поддержкой C17:
+
+~~~bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+~~~
+
+## Платформы
+
+Reference runtime ориентирован на Windows, Linux и macOS. Графическая рабочая среда сейчас сосредоточена на Windows.
+
+## Документация
+
+- [Руководство по языку](LANGUAGE.md)
+- [Начало работы](GETTING_STARTED.md)
+- [Контракт проекта](docs/UNIFIED_PROJECT_CONTRACT.md)
+- [Примеры](examples/README.md)
+
+## Участие и лицензия
+
+См. [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) и [LICENSE](LICENSE).
