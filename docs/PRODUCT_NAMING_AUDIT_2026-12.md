@@ -30,7 +30,8 @@ The A/B/C review below follows the repository's Infernal Style naming procedure.
 | Existing forms | A — Minimalist | B — Infernal | C — Domain | Selected |
 |---|---|---|---|---|
 | `DAK`, `Dak`, `Duck`, `Dac` for the OS | **DAK** | DAK Sovereign | Operating System | **DAK** |
-| `Reaper`, `RIPER`, `REAPER` for the language | **Reaper** | Reaper Forge | Systems Programming Language | **Reaper** |\n| `Reaper Ω` platform label | Reaper | Reaper Omega | **Clo Reaper** | **Clo Reaper** |
+| `Reaper`, `RIPER`, `REAPER` for the language | **Reaper** | Reaper Forge | Systems Programming Language | **Reaper** |
+| Previous integrated-platform label | Reaper | Reaper Omega | **Clo Reaper** | **Clo Reaper** |
 | `MEMENTO` / `Memento` | **MEMENTO** | MEMENTO Vault | Local-First Workspace | **MEMENTO** |
 | `KUNGEN` / `Kungen` | **KUNGEN** | KUNGEN Dojo | Karate Learning Archive | **KUNGEN** |
 
@@ -63,7 +64,7 @@ The remaining portfolio brands — Pytyliki, Clo Reaper, OPlague, VentuSample, K
 
 ## 5. Clo Reaper platform identity
 
-**Clo Reaper** is the canonical display name for the integrated language platform previously referred to in working material as “Reaper Ω”.
+**Clo Reaper** is the canonical display name for the integrated language platform previously referred to by an earlier working label.
 
 - Product-facing platform titles, README headings, edition labels and Studio UI copy use **Clo Reaper**.
 - **Reaper** remains the programming language name; language grammar, diagnostics, source syntax, compiler internals and language documentation continue to use Reaper where that is the technical subject.
@@ -84,7 +85,8 @@ Do not run a global text replacement over the word “duck”. It would corrupt 
 
 ## 7. First-pass cleanup applied on this branch
 
-1. Added the canonical product registry and naming rules in `docs/PRODUCT_NAMING_STANDARD.md`.\n2. Adopted **Clo Reaper** as the integrated platform brand while retaining **Reaper** as the programming-language name; updated English, Ukrainian, Russian and Chinese README entry points.
+1. Added the canonical product registry and naming rules in `docs/PRODUCT_NAMING_STANDARD.md`.
+2. Adopted **Clo Reaper** as the integrated platform brand while retaining **Reaper** as the programming-language name; updated English, Ukrainian, Russian and Chinese README entry points.
 2. Added the standard link to all 10 accessible repository README entry points.
 3. Replaced the conflicting OS naming canon with a DAK-only canon.
 4. Corrected Reaper architecture and continuity wording that called the OS “Duck”.
