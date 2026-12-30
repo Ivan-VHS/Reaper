@@ -53,7 +53,7 @@ typedef struct {
  *
  * Pipeline:
  *   Reaper lexer/parser -> verified HIR -> verified MIR -> verified LIR
- *   -> Canonical Typed IR v1 -> direct x86-64 machine code -> ELF64 ET_REL
+ *   -> Canonical Typed IR v1 -> verified x86-64 Machine IR v1
  *   -> Reaper static linker -> ELF64 ET_EXEC.
  *
  * Accepted source is the existing native expression grammar restricted to
