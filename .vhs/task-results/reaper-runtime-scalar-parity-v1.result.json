@@ -1,0 +1,45 @@
+{
+  "schema": "reaper.task-result.v1",
+  "outcome": "partial",
+  "revision": "5b03745c730a3a1b16965c254e07d2b70ec8845c",
+  "checks": [
+    {
+      "id": "standalone-native-c17-runtime-tests",
+      "status": "passed",
+      "command": "Strict standalone C17 compile/run with -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror; output: Reaper compiler runtime tests passed."
+    },
+    {
+      "id": "reaper-runtime-core-reference-tests",
+      "status": "unknown",
+      "command": "Reaper-authored runtime and bytecode VM conformance fixtures were added and registered; they were not executed locally because a complete repository checkout is unavailable in this session."
+    },
+    {
+      "id": "native-cmake-ctest",
+      "status": "unknown",
+      "command": "Full CMake configure/build/CTest was not run locally because a complete repository checkout is unavailable."
+    },
+    {
+      "id": "github-native-c-workflow",
+      "status": "unknown",
+      "command": "GitHub Actions returned no workflow run or commit status for the inspected PR head."
+    },
+    {
+      "id": "github-typed-compiler-pipeline",
+      "status": "unknown",
+      "command": "GitHub Actions returned no workflow run or commit status for the inspected PR head."
+    },
+    {
+      "id": "task-evolution-cli-roundtrip",
+      "status": "skipped",
+      "command": "The task-evolution CLI could not be executed without a local checkout. The existing language-society journal also contains a pre-existing forked sequence with duplicate sequence-7 events, so it was not modified or extended."
+    }
+  ],
+  "observations": [
+    "The Reaper-authored bytecode VM delegates u64 addition, subtraction, multiplication, division and modulo to the shared runtime_core.rpr contract; bounded exponentiation remains local to bytecode v1.",
+    "The Reaper runtime now validates exact i64/u64 integer values and rejects fractional or non-numeric inputs.",
+    "The native C17 compiler-runtime exposes matching checked u64 operations and decimal formatting with unchanged outputs on failure.",
+    "The strict standalone C17 test executable passed. Reaper source fixtures, complete CMake/CTest and GitHub Actions remain unverified.",
+    "This is a bounded scalar-runtime improvement; full native AOT parity, complete self-host bootstrap and all-backend adoption are not claimed.",
+    "The canonical language-society journal already contains a forked hash chain and duplicate sequence-7 events; it was left untouched."
+  ]
+}
