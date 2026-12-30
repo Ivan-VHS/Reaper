@@ -1,8 +1,8 @@
-# Reaper Studio IDE — 2027 semantic view.
+# Clo Reaper Studio IDE — 2027 semantic view.
 # Run: python -m reaper ui/2027/reaper_view.rpr
 import "frameworks/ivhs_ui_2027.rpr" as ui
 
-make heading := ui["text"]("rpr.heading", "Studio heading", 24, 18, 900, 36, "CLO REAPER STUDIO", "primary", "bold")
+make heading := ui["text"]("rpr.heading", "Studio heading", 24, 18, 900, 36, "CLO CLO REAPER STUDIO", "primary", "bold")
 make subtitle := ui["text"]("rpr.subtitle", "Studio subtitle", 24, 58, 1100, 24, "Language IDE · .rpr source · diagnostics · Golden Runner · LSP / DAP surfaces", "secondary", "regular")
 
 make f1 := ui["menu_item"]("rpr.project.main", "main.rpr", 12, 18, 196, 40, "reaper.project.open.main", true, "")
@@ -33,7 +33,7 @@ make r2 := ui["text"]("rpr.runner.boundary", "Golden boundary", 18, 102, 360, 56
 make runner := ui["panel"]("rpr.runner", "Golden runner summary", 1154, 370, 422, 410, "elevated", [runner_title[1], r1[1], r2[1]])
 
 make build := ui["button"]("rpr.build", "Build source", 1320, 48, 220, 40, "reaper.build.preview", "primary")
-make packet := ui["shell"]("reaper", "Reaper Studio", "icon.reaper", "theme:reaper.studio.2027", [heading[1], subtitle[1], project[1], editor[1], diagnostics[1], runner[1], build[1]])
+make packet := ui["shell"]("reaper", "Clo Reaper Studio", "icon.reaper", "theme:reaper.studio.2027", [heading[1], subtitle[1], project[1], editor[1], diagnostics[1], runner[1], build[1]])
 assert(packet[0] == "OK", "Reaper scene packet must validate")
 assert(packet[1][3] == "not_rendered", "Reaper must not claim native rendering")
 assert(packet[1][2][5][2] * 9 == packet[1][2][5][3] * 16, "Reaper scene must be 16:9")
