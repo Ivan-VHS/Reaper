@@ -1,0 +1,213 @@
+# Evidence contract for original WAV assets whose generator metadata is absent.
+# Reaper validates measured channel maps and emits a reversible plan only.
+# The source samples remain VentuSample-owned; this module never performs DSP.
+
+make SOURCE_SCHEMA := "ventu.source-audio-evidence.v1"
+make PLAN_SCHEMA := "reaper.ventu-source-repair-plan.v1"
+make MAX_SOURCE_FRAMES := 20000000
+make MONO_SIDE_ENERGY_MAX := 1.0
+make MONO_CORRELATION_MIN := 0.98
+make SILENCE_RMS_MAX := 0.000001
+
+export craft source_number_valid(value, minimum, maximum, integer_only) {
+    when kind(value) != "number" or value != value { yield false }
+    when value < minimum or value > maximum { yield false }
+    when integer_only and value % 1 != 0 { yield false }
+    yield true
+}
+
+export craft source_metadata_field_valid(field, expected_kind, minimum, maximum) {
+    when kind(field) != "list" or size(field) != 2 { yield false }
+    when kind(field[0]) != "text" { yield false }
+    when field[0] != "present" and field[0] != "not_present" and field[0] != "unknown" {
+        yield false
+    }
+    when field[0] != "present" {
+        yield field[1] == nothing
+    }
+    when field[1] == nothing { yield false }
+    when expected_kind == "number" {
+        yield source_number_valid(field[1], minimum, maximum, true)
+    }
+    when expected_kind == "text" {
+        yield kind(field[1]) == "text" and size(field[1]) > 0 and size(field[1]) <= maximum
+    }
+    when expected_kind == "list" {
+        yield kind(field[1]) == "list"
+    }
+    yield false
+}
+
+export craft source_transient_map_valid(field, total_frames) {
+    when not source_metadata_field_valid(field, "list", 0, 0) { yield false }
+    when field[0] != "present" { yield true }
+    vary previous_frame := -1
+    each event in field[1] {
+        when kind(event) != "list" or size(event) != 3 { yield false }
+        when not source_number_valid(event[0], 0, total_frames - 1, true) { yield false }
+        when not source_number_valid(event[1], 0, 1, false) { yield false }
+        when not source_number_valid(event[2], 0, 1, false) { yield false }
+        when event[0] < previous_frame { yield false }
+        change previous_frame := event[0]
+    }
+    yield true
+}
+
+export craft source_origin_valid(origin, total_frames) {
+    when kind(origin) != "list" or size(origin) != 5 { yield false }
+    when not source_metadata_field_valid(origin[0], "number", 0, 4294967295) { yield false }
+    when not source_metadata_field_valid(origin[1], "number", 20, 400) { yield false }
+    when not source_metadata_field_valid(origin[2], "text", 1, 64) { yield false }
+    when not source_metadata_field_valid(origin[3], "text", 1, 128) { yield false }
+    when not source_transient_map_valid(origin[4], total_frames) { yield false }
+    yield true
+}
+
+export craft source_channel_window_valid(window, channels, total_frames) {
+    when kind(window) != "list" or size(window) != 7 { yield false }
+    when not source_number_valid(window[0], 0, total_frames, true) { yield false }
+    when not source_number_valid(window[1], 1, total_frames, true) { yield false }
+    when window[0] + window[1] > total_frames { yield false }
+    when kind(window[2]) != "text" or kind(window[5]) != "boolean" { yield false }
+    when not source_number_valid(window[3], 0, 100, false) { yield false }
+    when not source_number_valid(window[4], -1, 1, false) { yield false }
+    when not source_number_valid(window[6], 0, 1000000, false) { yield false }
+
+    when channels == 1 {
+        when window[2] != "mono-source" and window[2] != "silent" { yield false }
+        when window[3] != 0 or window[5] != false or window[4] != 1 { yield false }
+        yield true
+    }
+
+    when window[2] == "mono-dominant" {
+        yield window[6] > SILENCE_RMS_MAX and
+              window[3] <= MONO_SIDE_ENERGY_MAX and
+              window[5] == true and window[4] >= MONO_CORRELATION_MIN
+    }
+    when window[2] == "silent" {
+        yield window[6] <= SILENCE_RMS_MAX
+    }
+    when window[2] == "ambiguous" {
+        yield window[6] > SILENCE_RMS_MAX and
+              window[3] <= MONO_SIDE_ENERGY_MAX and window[5] == false
+    }
+    when window[2] == "stereo" {
+        yield window[6] > SILENCE_RMS_MAX and
+              (window[3] > MONO_SIDE_ENERGY_MAX or
+               (window[5] == true and window[4] < MONO_CORRELATION_MIN))
+    }
+    yield false
+}
+
+export craft source_channel_map_valid(windows, channels, total_frames) {
+    when kind(windows) != "list" or size(windows) == 0 or size(windows) > 200000 {
+        yield false
+    }
+    vary cursor := 0
+    each window in windows {
+        when not source_channel_window_valid(window, channels, total_frames) { yield false }
+        when window[0] != cursor { yield false }
+        change cursor := cursor + window[1]
+    }
+    yield cursor == total_frames
+}
+
+# Evidence tuple:
+# [schema, version, sample_rate_hz, channels, total_frames,
+#  source_sha256, sample_format, origin_fields, channel_windows]
+# origin_fields = [seed, bpm, key, generator_version, transient_map].
+# Each origin field = [present|not_present|unknown, value-or-nothing].
+# Each channel window = [start_frame, frame_count, topology,
+#   side_energy_percent, correlation, correlation_valid, level_rms].
+export craft source_audio_evidence_valid(evidence) {
+    when kind(evidence) != "list" or size(evidence) != 9 { yield false }
+    when evidence[0] != SOURCE_SCHEMA or evidence[1] != 1 { yield false }
+    when not source_number_valid(evidence[1], 1, 1, true) { yield false }
+    when not source_number_valid(evidence[2], 8000, 192000, true) { yield false }
+    when evidence[3] != 1 and evidence[3] != 2 { yield false }
+    when not source_number_valid(evidence[4], 1, MAX_SOURCE_FRAMES, true) { yield false }
+    when kind(evidence[5]) != "text" or size(evidence[5]) != 64 { yield false }
+    when not contains(["pcm8", "pcm16", "pcm24", "pcm32", "float32", "float64"], evidence[6]) {
+        yield false
+    }
+    when not source_origin_valid(evidence[7], evidence[4]) { yield false }
+    when not source_channel_map_valid(evidence[8], evidence[3], evidence[4]) { yield false }
+    yield true
+}
+
+# Returns [found, frame, seconds]. Window granularity is explicit in the input map;
+# no BPM, bar, beat, subdivision, or tempo-grid inference occurs here.
+export craft first_stereo_to_mono_transition(evidence) {
+    when not source_audio_evidence_valid(evidence) { yield [false, nothing, nothing] }
+    vary saw_stereo := false
+    each window in evidence[8] {
+        when window[2] == "stereo" { change saw_stereo := true }
+        when saw_stereo and window[2] == "mono-dominant" {
+            yield [true, window[0], window[0] / evidence[2]]
+        }
+    }
+    yield [false, nothing, nothing]
+}
+
+export craft source_metadata_status(evidence) {
+    when not source_audio_evidence_valid(evidence) { yield [] }
+    yield [
+        ["seed", evidence[7][0][0]],
+        ["bpm", evidence[7][1][0]],
+        ["key", evidence[7][2][0]],
+        ["generator_version", evidence[7][3][0]],
+        ["transient_map", evidence[7][4][0]]
+    ]
+}
+
+# A plan is an auditable instruction record, not an audio transform.
+# Any audible correction remains a separate, explicit, reversible user action.
+export craft build_source_repair_plan(evidence) {
+    when not source_audio_evidence_valid(evidence) { yield [] }
+    make transition := first_stereo_to_mono_transition(evidence)
+    vary operations := ["write-source-evidence-sidecar", "preserve-original-audio"]
+    when transition[0] {
+        change operations := push(operations, "flag-mono-dominant-boundary-for-listening-review")
+    }
+    yield [
+        PLAN_SCHEMA,
+        1,
+        "read-only-analysis",
+        evidence[5],
+        transition,
+        operations,
+        [
+            "no-destructive-chops",
+            "no-stereo-widening",
+            "no-time-stretch",
+            "no-beat-grid-or-quantization",
+            "no-seed-invention",
+            "no-bpm-invention",
+            "no-key-invention",
+            "no-generator-version-invention",
+            "no-transient-map-invention"
+        ],
+        source_metadata_status(evidence)
+    ]
+}
+
+export craft source_repair_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != 8 { yield false }
+    when plan[0] != PLAN_SCHEMA or plan[1] != 1 { yield false }
+    when plan[2] != "read-only-analysis" { yield false }
+    when kind(plan[3]) != "text" or size(plan[3]) != 64 { yield false }
+    when kind(plan[4]) != "list" or size(plan[4]) != 3 { yield false }
+    when kind(plan[5]) != "list" or kind(plan[6]) != "list" or kind(plan[7]) != "list" {
+        yield false
+    }
+    when not contains(plan[6], "no-destructive-chops") or
+         not contains(plan[6], "no-stereo-widening") or
+         not contains(plan[6], "no-beat-grid-or-quantization") or
+         not contains(plan[6], "no-seed-invention") or
+         not contains(plan[6], "no-transient-map-invention") {
+        yield false
+    }
+    yield true
+}
+
+emit "REAPER_VENTUSAMPLE_SOURCE_AUDIO_EVIDENCE_V1:READY"
