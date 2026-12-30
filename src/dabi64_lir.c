@@ -142,11 +142,6 @@ static uint32_t function_by_symbol(
     return UINT32_MAX;
 }
 
-static uint32_t block_owner(const ReaperLirModule *module, uint32_t block_id) {
-    if (block_id >= module->block_count) return UINT32_MAX;
-    return module->blocks[block_id].function_id;
-}
-
 static const ReaperLirInstruction *find_value_producer(
     const ReaperLirModule *module,
     uint32_t function_id,
@@ -320,6 +315,7 @@ ReaperDabiStatus reaper_dabi_lower_lir(
 ) {
     uint64_t *block_pc = NULL;
     uint64_t total_instructions = 0U;
+    uint64_t total_text_bytes = 0U;
     uint64_t output_pc = 0U;
     ReaperLirError lir_error = {0U, {0}};
     if (program_out != NULL) memset(program_out, 0, sizeof *program_out);
@@ -336,6 +332,26 @@ ReaperDabiStatus reaper_dabi_lower_lir(
     if (!reaper_lir_verify(module, &lir_error))
         return lir_fail(error, (uint64_t)lir_error.node_index, 0U,
             REAPER_DABI_INVALID_ARGUMENT, lir_error.message);
+    for (size_t i = 0U; i < module->instruction_count; ++i) {
+        const char *text = module->instructions[i].text;
+        if (text != NULL) {
+            size_t length = strlen(text);
+            if ((uint64_t)length > REAPER_DABI_LIR_MAX_TEXT_BYTES -
+                    total_text_bytes)
+                return lir_fail(error, i, 0U, REAPER_DABI_RANGE_ERROR,
+                    "LIR text constants exceed the DABI64 module text limit");
+            total_text_bytes += (uint64_t)length;
+        }
+    }
+    for (size_t i = 0U; i < module->function_count; ++i) {
+        const char *name = module->functions[i].name;
+        size_t length = name != NULL ? strlen(name) : 0U;
+        if ((uint64_t)length > REAPER_DABI_LIR_MAX_TEXT_BYTES -
+                total_text_bytes)
+            return lir_fail(error, i, (uint32_t)i, REAPER_DABI_RANGE_ERROR,
+                "LIR function names exceed the DABI64 module text limit");
+        total_text_bytes += (uint64_t)length;
+    }
     if (module->function_count == 0U ||
         module->function_count > REAPER_DABI_LIR_MAX_FUNCTIONS ||
         module->block_count > REAPER_DABI_LIR_MAX_INSTRUCTIONS ||
@@ -1621,10 +1637,14 @@ ReaperDabiStatus reaper_dabi_lir_program_verify(
     uint64_t expected_first = 0U;
     for (uint64_t f = 0U; f < program->function_count; ++f) {
         const ReaperDabiLirFunction *function = &program->functions[f];
-        if (function->name == NULL || function->first_pc != expected_first ||
-            function->entry_pc < function->first_pc ||
-            function->entry_pc >= function->first_pc + function->instruction_count ||
+        if (function->name == NULL ||
+            function->first_pc != expected_first ||
             function->instruction_count == 0U ||
+            function->first_pc > program->instruction_count ||
+            function->instruction_count >
+                program->instruction_count - function->first_pc ||
+            function->entry_pc < function->first_pc ||
+            function->entry_pc - function->first_pc >= function->instruction_count ||
             function->vreg_count > REAPER_DABI_PROGRAM_MAX_SLOTS ||
             function->local_count > REAPER_DABI_PROGRAM_MAX_SLOTS ||
             function->vreg_count > UINT64_MAX - function->local_count ||
@@ -1633,10 +1653,7 @@ ReaperDabiStatus reaper_dabi_lir_program_verify(
             (function->parameter_count != 0U &&
              (function->parameter_offset > program->parameter_count ||
               function->parameter_count >
-                program->parameter_count - function->parameter_offset)) ||
-            function->first_pc > program->instruction_count ||
-            function->instruction_count >
-                program->instruction_count - function->first_pc)
+                program->parameter_count - function->parameter_offset)))
             return lir_fail(error, function->first_pc, (uint32_t)f,
                 REAPER_DABI_RANGE_ERROR, "DABI64 function metadata or frame layout is invalid");
         for (uint64_t p = 0U; p < function->parameter_count; ++p) {
