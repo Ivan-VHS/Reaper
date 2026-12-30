@@ -480,7 +480,8 @@
         "src/native_expression_elf64_cli.c",
         "examples/native/aot_answer.rpr",
         "tests/run_native_aot_cli.py",
-        "tests/run_native_aot_cli_reject.py"
+        "tests/run_native_aot_cli_reject.py",
+        "examples/native/aot_unsupported.rpr"
       ]
     }
   ],
