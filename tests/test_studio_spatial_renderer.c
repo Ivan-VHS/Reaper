@@ -45,6 +45,10 @@ static int test_manifest_parser_is_bounded_and_failure_atomic(const char *path,
     assert(manifest->schema_version == 1u);
     assert(manifest->camera_skew == 0.22f);
     assert(manifest->bloom_strength == 0.42f);
+    assert(manifest->hover_emission == 0.12f);
+    assert(manifest->hover_spring_mass == 1.0f);
+    assert(manifest->hover_spring_stiffness == 260.0f);
+    assert(manifest->hover_spring_damping == 28.0f);
     assert(manifest->materials[REAPER_STUDIO_SPATIAL_MATERIAL_GOLD].metallic == 0.88f);
     assert(!reaper_studio_spatial_manifest_parse(duplicate, sizeof duplicate - 1u, &preserved));
     assert(reaper_studio_spatial_manifest_validate(&preserved));
@@ -120,6 +124,32 @@ static void test_reduced_motion_removes_ambient_motion(void) {
     reaper_studio_spatial_renderer_destroy(renderer);
 }
 
+static void test_hover_depth_uses_reaper_spring_dynamics(
+    const ReaperStudioSpatialManifest *manifest) {
+    ReaperStudioSpatialRenderer *renderer = NULL;
+    ReaperStudioSpatialFrame frame = {1.0, 0.10, 0.10, 1, 0};
+    uint32_t first[240u * 140u];
+    const size_t bytes = sizeof first;
+    assert(reaper_studio_spatial_renderer_create(240u, 140u, &renderer) ==
+           REAPER_STUDIO_SPATIAL_RENDER_OK);
+    assert(reaper_studio_spatial_renderer_set_manifest(renderer, manifest) ==
+           REAPER_STUDIO_SPATIAL_RENDER_OK);
+    assert(reaper_studio_spatial_renderer_render(renderer, &frame) ==
+           REAPER_STUDIO_SPATIAL_RENDER_OK);
+    memcpy(first, reaper_studio_spatial_renderer_pixels(renderer), bytes);
+    frame.time_seconds = 1.05;
+    assert(reaper_studio_spatial_renderer_render(renderer, &frame) ==
+           REAPER_STUDIO_SPATIAL_RENDER_OK);
+    assert(memcmp(first, reaper_studio_spatial_renderer_pixels(renderer), bytes) != 0);
+    memcpy(first, reaper_studio_spatial_renderer_pixels(renderer), bytes);
+    frame.time_seconds = 1.10;
+    frame.reduced_motion = 1;
+    assert(reaper_studio_spatial_renderer_render(renderer, &frame) ==
+           REAPER_STUDIO_SPATIAL_RENDER_OK);
+    assert(memcmp(first, reaper_studio_spatial_renderer_pixels(renderer), bytes) != 0);
+    reaper_studio_spatial_renderer_destroy(renderer);
+}
+
 static void test_resize_and_fail_closed_inputs(void) {
     ReaperStudioSpatialRenderer *renderer = NULL;
     ReaperStudioSpatialFrame frame = {0.0, 0.5, 0.5, 1, 0};
@@ -147,6 +177,7 @@ int main(int argc, char **argv) {
     assert(argc == 2);
     assert(test_manifest_parser_is_bounded_and_failure_atomic(argv[1], &manifest));
     test_renderer_emits_a_spatial_frame(&manifest);
+    test_hover_depth_uses_reaper_spring_dynamics(&manifest);
     test_pointer_parallax_changes_the_frame();
     test_reduced_motion_removes_ambient_motion();
     test_resize_and_fail_closed_inputs();
