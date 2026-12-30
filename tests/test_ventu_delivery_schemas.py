@@ -125,6 +125,13 @@ class VentuDeliverySchemasTests(unittest.TestCase):
         receipt["signature_status"] = "signed"
         self.assertFalse(Draft202012Validator(self.receipt_schema).is_valid(receipt))
 
+    def test_native_generated_receipt_fixture_when_present(self):
+        fixture = ROOT / "build" / "ventusample-quality-receipt.fixture.json"
+        if not fixture.exists():
+            self.skipTest("native CTest has not emitted the receipt fixture yet")
+        receipt = json.loads(fixture.read_text(encoding="utf-8"))
+        Draft202012Validator(self.receipt_schema).validate(receipt)
+
     def test_hold_receipt_can_record_missing_meter_attestation(self):
         self.assertEqual(
             self.receipt_schema["properties"]["result"]["enum"],
