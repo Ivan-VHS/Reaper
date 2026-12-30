@@ -10,7 +10,7 @@ def package_smoke_test() -> int:
     from reaper.language_service import LanguageService
     from reaper.chat_assistant import ReaperChatAssistant
 
-    if APP_TITLE != "Clo Reaper Studio · Ivan-VHS":
+    if APP_TITLE != "Clo Reaper Studio 2027 · Ivan-VHS":
         print("REAPER_DESKTOP_PACKAGE_SMOKE: application identity mismatch", file=sys.stderr)
         return 1
     if bounded_editor_font_size(11, 1) != 12:
