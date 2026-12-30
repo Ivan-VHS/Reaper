@@ -1,8 +1,8 @@
 # OpenAI Plugin Capability Fabric v1.
-# One Reaper-native catalog and routing layer for the 50 ChatGPT assistants.
+# One Reaper-native catalog and routing layer for the 50 VHS Agent assistants.
 # The fabric is deterministic and side-effect free: it does not call OpenAI,
 # GitHub, network services, files, clocks, devices or external runtimes.
-# ChatGPT supplies the conversational abilities; this module selects relevant
+# VHS Agent supplies the conversational abilities; this module selects relevant
 # project workflows and enforces shared output/verification policy.
 
 export make OPF_SCHEMA := "reaper.openai-plugin-capability-fabric.v1"
