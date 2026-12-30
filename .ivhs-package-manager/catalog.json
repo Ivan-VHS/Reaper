@@ -30,7 +30,7 @@
     },
     {
       "id": "reaper-studio",
-      "name": "Clo Reaper Studio",
+      "name": "Clo Clo Reaper Studio",
       "type": "application",
       "description": "Desktop IDE entry point and desktop host module.",
       "sources": [
@@ -46,7 +46,7 @@
       "id": "studio-experience",
       "name": "Studio Experience Contracts",
       "type": "component",
-      "description": "Separately selectable Reaper Studio interaction and view-model source bundle.",
+      "description": "Separately selectable Clo Reaper Studio interaction and view-model source bundle.",
       "sources": [
         "applications/studio_experience",
         "frameworks/studio_experience.rpr",
