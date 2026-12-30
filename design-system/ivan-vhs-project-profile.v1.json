@@ -1,0 +1,75 @@
+{
+  "schema": "ivan-vhs.product-profile.v1",
+  "version": 1,
+  "identity": {
+    "brand": "Ivan-VHS",
+    "product_id": "reaper",
+    "product_name": "Reaper Language and Studio",
+    "domain": "programming-language-and-ide"
+  },
+  "purpose": "Flow-first programming language, compiler toolchain, runtime and Studio workbench. Source intent, diagnostics, execution and debugger are one versioned contract graph.",
+  "runtime_stack": [
+    "Reaper language and .rpr contracts",
+    "C/C++ native toolchain and libraries",
+    "Python supporting runtime and developer tools",
+    "Native Studio and CLI"
+  ],
+  "visual_contract": {
+    "structure_dark": "#101113",
+    "editorial_light": "#F4F1E8",
+    "signal_yellow": "#FFE600",
+    "product_accent": "#E4B84F",
+    "material": [
+      "layered surfaces",
+      "glass edge highlights",
+      "controlled translucency",
+      "tactile controls where physically meaningful"
+    ],
+    "layout": [
+      "4px/8px spacing rhythm",
+      "clear information hierarchy",
+      "high-density work areas",
+      "visible focus and keyboard navigation"
+    ],
+    "accessibility": {
+      "body_text_contrast_minimum": "4.5:1",
+      "focus_visible": true,
+      "color_never_only_signal": true,
+      "reduced_motion": true
+    },
+    "motion_ms": {
+      "micro": [
+        80,
+        140
+      ],
+      "panel": [
+        160,
+        240
+      ],
+      "context": [
+        260,
+        380
+      ]
+    }
+  },
+  "product_focus": [
+    "Editor / compiler / runtime maturity separation",
+    "Stable RPR-E#### diagnostics",
+    "LSP/DAP and command palette integration",
+    "Native Studio controls and inspectable execution trace",
+    "Reproducible compiler and package workflows"
+  ],
+  "non_negotiable_boundaries": [
+    "Language name is exactly Reaper",
+    "Editing and saving never execute source implicitly",
+    "Preserve stable diagnostic codes",
+    "Do not claim a self-hosting compiler or native backend without evidence",
+    "Keep data, logs, AST and source views opaque and readable"
+  ],
+  "implementation": {
+    "architecture": "Integrate existing subsystems and contracts before adding components. Preserve module boundaries and use adapters only where toolkits differ.",
+    "application_ui": "Native framework owned by the repository. HTML/CSS/JavaScript are not application-runtime UI; browser page content may be rendered by the selected browser engine.",
+    "tests": "Add regression tests at the owning module boundary; distinguish unit, integration, host and hardware evidence.",
+    "portability": "Keep optional platform and vendor accelerators optional; disclose unavailable providers."
+  }
+}
