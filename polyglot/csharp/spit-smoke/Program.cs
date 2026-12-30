@@ -81,7 +81,7 @@ internal static class Program
 
         var diff = SpitSnapshotDiff.Compare(before, after);
 
-        Require(diff.Added.SequenceEqual(["service"], StringComparer.Ordinal),
+        Require(diff.Added.SequenceEqual(new[] { "service" }, StringComparer.Ordinal),
             "Snapshot diff must report the new service node.");
         Require(diff.AddedEdges.SequenceEqual([new SpitEdge("project", "service")]),
             "Snapshot diff must report added dependency edges.");
