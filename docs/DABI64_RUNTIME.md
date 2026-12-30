@@ -56,7 +56,8 @@ failed cleanup leaves the runtime initialized so the caller can retry.
 
 `file.open(path, flags)` requires an owned string path and returns an opaque
 file value. `file.read(handle, capacity)` returns an owned byte string, with
-an empty string representing EOF. Individual reads are capped at 64 KiB and
+an empty string representing EOF. Read capacities must be non-zero; individual
+reads are capped at 64 KiB and
 host-reported byte counts larger than the requested capacity are rejected.
 `file.close(handle)` only invalidates the handle after the host confirms the
 close. Path policy and flag interpretation remain host responsibilities.
