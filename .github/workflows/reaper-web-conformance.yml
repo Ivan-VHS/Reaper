@@ -30,6 +30,7 @@ on:
       - "tests/test_web_frontend.py"
       - "tests/test_web_package.py"
       - "tests/test_web_plan.c"
+      - "tests/test_web_actions.c"
       - "tests/web/browser/**"
       - ".github/workflows/reaper-web-conformance.yml"
   push:
@@ -52,6 +53,7 @@ on:
       - "tests/test_web_frontend.py"
       - "tests/test_web_package.py"
       - "tests/test_web_plan.c"
+      - "tests/test_web_actions.c"
       - "tests/web/browser/**"
       - ".github/workflows/reaper-web-conformance.yml"
 
@@ -100,10 +102,10 @@ jobs:
         run: cmake -S . -B build/cmake-web -DREAPER_BUILD_TESTS=ON -DREAPER_BUILD_WEB_PACKAGE=ON -DREAPER_BUILD_WEB_WASM=ON
 
       - name: Build the Reaper browser package and WebAssembly backend
-        run: cmake --build build/cmake-web --target reaper-web-frontend-tests reaper-web-render-plan-tests reaper-web-wasm reaper-web-studio reaper-web-studio-wasm
+        run: cmake --build build/cmake-web --target reaper-web-frontend-tests reaper-web-render-plan-tests reaper-web-actions-tests reaper-web-wasm
 
       - name: Run registered CMake web tests
-        run: ctest --test-dir build/cmake-web -R "native-web-frontend-event-queue|native-web-render-plan" --output-on-failure
+        run: ctest --test-dir build/cmake-web -R "native-web-frontend-event-queue|native-web-render-plan|native-web-action-dispatch" --output-on-failure
 
       - name: Run Reaper source and generated package tests
         run: python3 -m unittest tests.test_web_frontend tests.test_web_package -v
