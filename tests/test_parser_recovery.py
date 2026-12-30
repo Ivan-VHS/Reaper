@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from reaper.errors import ParseError
+from reaper.errors import LexError, ParseError
 from reaper.parser import parse, parse_recovering
 
 
@@ -89,9 +89,8 @@ class ParserRecoveryTests(unittest.TestCase):
             parse("make broken :=\nmake later := 2\n", "strict.rpr")
 
     def test_lexical_errors_are_not_hidden_by_parser_recovery(self) -> None:
-        with self.assertRaises(Exception) as caught:
+        with self.assertRaises(LexError):
             parse_recovering('make value := "unterminated\n', "lexical.rpr")
-        self.assertEqual(type(caught.exception).__name__, "LexError")
 
 
 class TrailingCommaTests(unittest.TestCase):
