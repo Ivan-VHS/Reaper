@@ -162,38 +162,14 @@ class ReaperStudio(tk.Tk):
         style.configure("StudioWorkspace.TNotebook.Tab", padding=(16, 9), font=("Segoe UI Semibold", 9))
 
     def _build_brand_strip(self) -> None:
-        """Build the persistent Reaper Studio identity and global actions."""
-        palette = self._studio_palette
-        bar = ttk.Frame(self, style="Studio.Header.TFrame", padding=(16, 8))
-        bar.pack(fill="x")
-        mark = tk.Canvas(
-            bar, width=40, height=40, background=palette["surface"],
-            borderwidth=0, highlightthickness=0,
-        )
-        mark.pack(side="left", padx=(0, 11))
-        mark.create_oval(5, 16, 30, 32, fill=palette["brand"], outline=palette["brand"])
-        mark.create_oval(21, 7, 34, 23, fill=palette["brand"], outline=palette["brand"])
-        mark.create_polygon(31, 13, 39, 15, 32, 19, fill="#E9AC32", outline="#E9AC32")
-        mark.create_oval(28, 10, 30, 12, fill=palette["on_brand"], outline=palette["on_brand"])
-        identity = ttk.Frame(bar, style="Studio.Header.TFrame")
-        identity.pack(side="left", anchor="center")
-        ttk.Label(identity, text="Reaper Studio", style="Studio.Brand.TLabel").pack(anchor="w")
-        ttk.Label(identity, text="ONE APPLICATION · ONE LANGUAGE · ONE WORKSPACE",
-                  style="Studio.Subtitle.TLabel").pack(anchor="w")
-        nav = ttk.Frame(bar, style="Studio.Header.TFrame")
-        nav.pack(side="left", padx=(32, 0), fill="y")
-        for label, command in (
-            ("CODE", self.show_ide),
-            ("STUDIO", self.show_native_workbench),
-            ("DESIGN", self.show_uiux_builder),
-            ("TOOLS", self.show_studio_adapters),
-        ):
-            ttk.Button(nav, text=label, command=command, style="Studio.Nav.TButton").pack(side="left", padx=2)
-        ttk.Button(
-            bar, text="⌕  Commands", command=self.show_command_palette,
-            style="Studio.Toolbar.TButton",
-        ).pack(side="right", padx=(8, 0))
-        ttk.Label(bar, text="RPR", style="Studio.Badge.TLabel").pack(side="right", padx=8)
+        """Paint the shared white-blue-red identity without changing editor layout."""
+        strip = tk.Frame(self, height=5, bd=0, highlightthickness=0)
+        strip.pack(fill="x")
+        strip.pack_propagate(False)
+        for color in ("#080808", "#FFFFFF", "#FFD700"):
+            tk.Frame(strip, background=color, bd=0, highlightthickness=0).pack(
+                side="left", fill="both", expand=True
+            )
 
     def _build_menu(self) -> None:
         menu = tk.Menu(self)
