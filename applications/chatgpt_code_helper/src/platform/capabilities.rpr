@@ -1,4 +1,4 @@
-# Reaper-native host-effect contract for ChatGPT Code Helper.
+# Reaper-native host-effect contract for VHS Agent Code Helper.
 # These are required runtime capabilities, not claim that a current backend ships them.
 
 export craft required_capabilities() {
@@ -54,7 +54,7 @@ export craft all_capabilities_granted(granted) {
 
 export craft capability_policy() {
     yield {
-        "schema": "reaper.chatgpt-code-helper.host-capabilities.v1",
+        "schema": "reaper.vhs-agent-code-helper.host-capabilities.v1",
         "default": "deny",
         "network_destination": "https://api.openai.com/v1/responses",
         "workspace_access": "explicit-root-only",
