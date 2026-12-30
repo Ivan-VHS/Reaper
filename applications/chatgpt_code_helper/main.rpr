@@ -1,4 +1,4 @@
-# Reaper-native ChatGPT Code Helper.
+# Reaper-native VHS Agent Code Helper.
 # This application logic is Reaper source. The current launch command still uses
 # the Python-hosted reference runtime and the temporary native HTTPS adapter.
 
@@ -109,12 +109,12 @@ craft run_apply(state, host, action) {
 }
 
 craft main() {
-    emit "Reaper ChatGPT Code Helper — Responses API"
+    emit "Reaper VHS Agent Code Helper — Responses API"
     emit "Логика приложения — Reaper (.rpr)."
     emit "ВНИМАНИЕ: Python reference runtime и C17 HTTPS bridge пока являются временными bootstrap-компонентами."
     show_native_runtime_status()
 
-    make library_path := trim(ask("Путь к libreaper_chatgpt_host (DLL/SO): "))
+    make library_path := trim(ask("Путь к libreaper_vhs_agent_host (DLL/SO): "))
     make opened := provider_bridge.open_bridge(library_path)
     when opened[0] != "ok" {
         emit opened[1]
@@ -134,7 +134,7 @@ craft main() {
     vary model := "gpt-6.3-astra"
     when size(model_input) > 0 { change model := model_input }
     vary state := session.create(model, "ask", workspace_root)
-    make cache_path := path_join(workspace_root, ".chatgpt-code-helper-cache.json")
+    make cache_path := path_join(workspace_root, ".vhs-agent-code-helper-cache.json")
     emit "Готово. OPENAI_API_KEY должен быть задан в окружении процесса. /help — список команд."
 
     vary running := true
