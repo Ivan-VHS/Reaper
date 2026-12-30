@@ -49,7 +49,8 @@ Each consumer branch adds `reaper-ecosystem.integration.v1.json` and `.github/wo
 2. installs its current Python reference package without resolving unpinned optional dependencies;
 3. checks the canonical Reaper example;
 4. checks and executes the Repository Fabric v1 conformance program;
-5. for DIND, additionally checks `DIND.rpr` and `dind_studio.rpr`, runs `tests/test_dind_studio.rpr` and `tests/test_dind_imageforge.rpr`, and validates the prompt-to-video plan.
+5. for DIND, additionally checks `DIND.rpr` and `dind_studio.rpr`, runs `tests/test_dind_studio.rpr` and `tests/test_dind_imageforge.rpr`, and validates the prompt-to-video plan;
+6. for Builder-UPT, checks `reaper-ops/build_graph.rpr` and `reaper-ops/china_build_profile_v1.rpr`, then executes `reaper-ops/test_build_graph.rpr` and `reaper-ops/test_china_build_profile_v1.rpr`.
 
 The workflow intentionally labels the installed package as the **reference toolchain**. Reaper's current Python runtime is the compatibility implementation; the C17 native backend and full self-hosted toolchain remain partial. This integration does not claim a clean-host, no-Python or native compiler bootstrap.
 
