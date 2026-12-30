@@ -51,7 +51,7 @@ class Node:
                 if isinstance(child, Node)
             )
         spans.append(getattr(self.end_token, "span", None))
-        self.span = _cover_spans(*spans)
+        self.span = SourceSpan.cover(*spans)
 
     @property
     def span(self) -> SourceSpan | None:
@@ -83,10 +83,6 @@ def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
         source_id=first.source_id,
     )
 
-
-# Bound recursive descent before Python's own recursion limit is reached.
-MAX_EXPRESSION_DEPTH = 256
-MAX_BLOCK_DEPTH = 256
 
 _PRECEDENCE = {
     "::": 1,

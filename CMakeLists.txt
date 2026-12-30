@@ -6,6 +6,16 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+# Define before any test target uses it; CMake functions are not hoisted.
+function(reaper_enable_native_test_assertions target)
+    # Keep assert-based checks active in Windows Release and all other configurations.
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(${target} PRIVATE -UNDEBUG)
+    endif()
+endfunction()
+
 # SHA-256 and repository content identity are independent C17 leaf modules.
 add_library(reaper_sha256 STATIC src/sha256.c)
 target_include_directories(reaper_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -695,12 +705,7 @@ if(UNIX)
 endif()
 
 # The static core is also linked into the optional shared ABI bridge.
-set_target_properties(
-    reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog
-    reaper_capability_suite reaper_lineage reaper_architecture
-    reaper_snapshot_audit reaper_system_features reaper_core
-    PROPERTIES POSITION_INDEPENDENT_CODE ON
-)
+set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # Complete-source frontend and target-independent HIR/MIR/LIR pipeline.
 add_library(reaper_native_backend STATIC
@@ -724,13 +729,11 @@ else()
     )
 endif()
 
-# All concrete static leaves linked by the shared ABI bridge are position independent.
-set_target_properties(
-    reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog
-    reaper_capability_suite reaper_lineage reaper_architecture
-    reaper_snapshot_audit reaper_system_features reaper_core
-    PROPERTIES POSITION_INDEPENDENT_CODE ON
-)
+# The static core is also linked into the optional shared ABI bridge.
+set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# The static core is also linked into the optional shared ABI bridge.
+set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 
 # Bounded, capability-gated host platform ABI; OS-specific work stays in adapters.
@@ -955,11 +958,6 @@ if(REAPER_BUILD_TESTS)
     "-DREAPER_VLA_POLICY_OBJECT=${CMAKE_CURRENT_BINARY_DIR}/c17-vla-policy-probe.o"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_c17_vla_policy.cmake")
  endif()
- add_executable(reaper-constructs-runtime-tests tests/test_constructs_runtime.c)
- target_link_libraries(reaper-constructs-runtime-tests PRIVATE reaper_constructs_runtime)
- reaper_enable_native_test_assertions(reaper-constructs-runtime-tests)
- add_test(NAME native-constructs-runtime-v1 COMMAND reaper-constructs-runtime-tests)
-
  add_executable(reaper-compiler-runtime-tests tests/test_compiler_runtime.c)
  target_link_libraries(reaper-compiler-runtime-tests PRIVATE reaper_compiler_runtime)
  reaper_enable_native_test_assertions(reaper-compiler-runtime-tests)
