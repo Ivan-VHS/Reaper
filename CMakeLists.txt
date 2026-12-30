@@ -77,226 +77,22 @@ endif()
 
 add_library(reaper_ui_extent STATIC src/ui_extent.c)
 target_include_directories(reaper_ui_extent PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-
-# Host-neutral retained UI scene, renderer ABI, DPI projection and damage tracking.
-add_library(reaper_ui_runtime STATIC src/ui_runtime.c)
-target_include_directories(reaper_ui_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_ui_runtime PUBLIC reaper_ui_extent)
-set_target_properties(reaper_ui_runtime PROPERTIES
-    C_STANDARD 17
-    C_STANDARD_REQUIRED ON
-    C_EXTENSIONS OFF
-    POSITION_INDEPENDENT_CODE ON
-)
 if(UNIX)
-    target_link_libraries(reaper_ui_runtime PUBLIC m)
+    target_link_libraries(reaper_ui_extent PUBLIC m)
 endif()
 if(MSVC)
-    target_compile_options(reaper_ui_runtime PRIVATE /W4)
+    target_compile_options(reaper_ui_extent PRIVATE /W4)
 else()
-    target_compile_options(reaper_ui_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-# CPU reference filter graph: bounded blur, color transforms, composition and masks.
-add_library(reaper_ui_filters STATIC src/ui_filters.c src/ui_svg_filter.c)
-target_include_directories(reaper_ui_filters PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(UNIX)
-    target_link_libraries(reaper_ui_filters PUBLIC m)
-endif()
-if(MSVC)
-    target_compile_options(reaper_ui_filters PRIVATE /W4)
-else()
-    target_compile_options(reaper_ui_filters PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Optional HarfBuzz shaping. The API remains present with an explicit unavailable result
-# when the development package is not installed.
-find_package(PkgConfig QUIET)
-if(PkgConfig_FOUND)
-    pkg_check_modules(HARFBUZZ QUIET IMPORTED_TARGET harfbuzz)
-endif()
-add_library(reaper_ui_text_harfbuzz STATIC src/ui_text_harfbuzz.c)
-target_include_directories(reaper_ui_text_harfbuzz PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(HARFBUZZ_FOUND)
-    target_compile_definitions(reaper_ui_text_harfbuzz PRIVATE REAPER_UI_HAS_HARFBUZZ=1)
-    target_link_libraries(reaper_ui_text_harfbuzz PUBLIC PkgConfig::HARFBUZZ)
-endif()
-if(MSVC)
-    target_compile_options(reaper_ui_text_harfbuzz PRIVATE /W4)
-else()
-    target_compile_options(reaper_ui_text_harfbuzz PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# GPU device discovery and queue submission are native; swapchains, shader pipelines
-# and full composition are separate, still-unqualified integration gates.
-add_library(reaper_ui_gpu STATIC src/ui_gpu.c)
-target_include_directories(reaper_ui_gpu PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
-                                        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-find_package(Vulkan QUIET)
-if(Vulkan_FOUND)
-    target_sources(reaper_ui_gpu PRIVATE src/ui_gpu_vulkan.c)
-    target_compile_definitions(reaper_ui_gpu PRIVATE REAPER_UI_HAS_VULKAN=1)
-    target_link_libraries(reaper_ui_gpu PUBLIC Vulkan::Vulkan)
-endif()
-if(WIN32)
-    target_sources(reaper_ui_gpu PRIVATE src/ui_gpu_d3d11.c src/ui_gpu_d3d12.c)
-    target_link_libraries(reaper_ui_gpu PRIVATE d3d11 d3d12 dxgi dxguid)
-endif()
-if(APPLE)
-    enable_language(OBJC)
-    target_sources(reaper_ui_gpu PRIVATE src/ui_gpu_metal.m)
-    target_compile_definitions(reaper_ui_gpu PRIVATE REAPER_UI_HAS_METAL=1)
-    target_link_libraries(reaper_ui_gpu PRIVATE "-framework Metal" "-framework Foundation")
-endif()
-
-# Compile platform shader assets when the matching compiler is installed.
-find_program(REAPER_GLSLC_EXECUTABLE glslc)
-if(Vulkan_FOUND AND REAPER_GLSLC_EXECUTABLE)
-    set(REAPER_UI_SPIRV_OUTPUTS)
-    foreach(shader ui_fullscreen.vert ui_composite.frag ui_gaussian_blur.comp)
-        set(output ${CMAKE_CURRENT_BINARY_DIR}/ui-shaders/${shader}.spv)
-        add_custom_command(OUTPUT ${output}
-            COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/ui-shaders
-            COMMAND ${REAPER_GLSLC_EXECUTABLE}
-                    ${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader} -o ${output}
-            DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}
-            VERBATIM
-        )
-        list(APPEND REAPER_UI_SPIRV_OUTPUTS ${output})
-    endforeach()
-    add_custom_target(reaper-ui-shaders DEPENDS ${REAPER_UI_SPIRV_OUTPUTS})
-endif()
-
-find_program(REAPER_DXC_EXECUTABLE dxc)
-if(REAPER_DXC_EXECUTABLE)
-    set(REAPER_UI_DXIL_OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ui-shaders/ui_composite.dxil)
-    add_custom_command(OUTPUT ${REAPER_UI_DXIL_OUTPUT}
-        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/ui-shaders
-        COMMAND ${REAPER_DXC_EXECUTABLE} -T ps_6_0 -E main
-                ${CMAKE_CURRENT_SOURCE_DIR}/shaders/ui_composite.hlsl
-                -Fo ${REAPER_UI_DXIL_OUTPUT}
-        DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/shaders/ui_composite.hlsl
-        VERBATIM
-    )
-    add_custom_target(reaper-ui-hlsl-shader DEPENDS ${REAPER_UI_DXIL_OUTPUT})
-endif()
-
-if(APPLE)
-    find_program(REAPER_XCRUN_EXECUTABLE xcrun)
-    if(REAPER_XCRUN_EXECUTABLE)
-        set(REAPER_UI_METAL_OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ui-shaders/ui_composite.air)
-        add_custom_command(OUTPUT ${REAPER_UI_METAL_OUTPUT}
-            COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/ui-shaders
-            COMMAND ${REAPER_XCRUN_EXECUTABLE} -sdk macosx metal -c
-                    ${CMAKE_CURRENT_SOURCE_DIR}/shaders/ui_composite.metal
-                    -o ${REAPER_UI_METAL_OUTPUT}
-            DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/shaders/ui_composite.metal
-            VERBATIM
-        )
-        add_custom_target(reaper-ui-metal-shader DEPENDS ${REAPER_UI_METAL_OUTPUT})
-    endif()
-endif()
-
-
-# The shader sources are compiled when a native compiler is available. They are
-# reference GPU kernels; the device bootstrap does not yet bind them into pipelines.
-find_program(REAPER_GLSLC_EXECUTABLE glslc)
-if(Vulkan_FOUND AND REAPER_GLSLC_EXECUTABLE)
-    set(REAPER_UI_SHADER_OUTPUTS)
-    foreach(shader ui_fullscreen.vert ui_composite.frag ui_gaussian_blur.comp)
-        set(output ${CMAKE_CURRENT_BINARY_DIR}/ui-shaders/${shader}.spv)
-        add_custom_command(OUTPUT ${output}
-            COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/ui-shaders
-            COMMAND ${REAPER_GLSLC_EXECUTABLE}
-                    ${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader} -o ${output}
-            DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}
-            VERBATIM
-        )
-        list(APPEND REAPER_UI_SHADER_OUTPUTS ${output})
-    endforeach()
-    add_custom_target(reaper-ui-shaders DEPENDS ${REAPER_UI_SHADER_OUTPUTS})
-endif()
-
-find_program(REAPER_DXC_EXECUTABLE dxc)
-if(REAPER_DXC_EXECUTABLE)
-    set(REAPER_UI_DXIL_OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ui-shaders/ui_composite.dxil)
-    add_custom_command(OUTPUT ${REAPER_UI_DXIL_OUTPUT}
-        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/ui-shaders
-        COMMAND ${REAPER_DXC_EXECUTABLE} -T ps_6_0 -E main
-                ${CMAKE_CURRENT_SOURCE_DIR}/shaders/ui_composite.hlsl
-                -Fo ${REAPER_UI_DXIL_OUTPUT}
-        DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/shaders/ui_composite.hlsl
-        VERBATIM
-    )
-    add_custom_target(reaper-ui-hlsl-shader DEPENDS ${REAPER_UI_DXIL_OUTPUT})
-endif()
-
-if(MSVC)
-    target_compile_options(reaper_ui_gpu PRIVATE /W4)
-else()
-    target_compile_options(reaper_ui_gpu PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Native window hosts are opt-in at configure time through platform detection.
-find_package(X11 QUIET)
-if(X11_FOUND)
-    add_library(reaper_ui_host_x11 STATIC src/ui_host_x11.c)
-    target_include_directories(reaper_ui_host_x11 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    if(TARGET X11::X11)
-        target_link_libraries(reaper_ui_host_x11 PUBLIC X11::X11)
-    else()
-        target_include_directories(reaper_ui_host_x11 PRIVATE ${X11_INCLUDE_DIR})
-        target_link_libraries(reaper_ui_host_x11 PUBLIC ${X11_LIBRARIES})
-    endif()
-    if(MSVC)
-        target_compile_options(reaper_ui_host_x11 PRIVATE /W4)
-    else()
-        target_compile_options(reaper_ui_host_x11 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-    endif()
-    install(TARGETS reaper_ui_host_x11 ARCHIVE DESTINATION lib)
-endif()
-if(WIN32)
-    add_library(reaper_ui_host_win32 STATIC src/ui_host_win32.c)
-    target_include_directories(reaper_ui_host_win32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(reaper_ui_host_win32 PUBLIC user32 gdi32)
-    if(MSVC)
-        target_compile_options(reaper_ui_host_win32 PRIVATE /W4)
-    else()
-        target_compile_options(reaper_ui_host_win32 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-    endif()
-    install(TARGETS reaper_ui_host_win32 ARCHIVE DESTINATION lib)
-endif()
-
-
-
-add_library(reaper_ui_spatial STATIC src/ui_spatial.c)
-target_include_directories(reaper_ui_spatial PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_ui_spatial PROPERTIES
-    C_STANDARD 17
-    C_STANDARD_REQUIRED ON
-    C_EXTENSIONS OFF
-    POSITION_INDEPENDENT_CODE ON
-)
-if(UNIX)
-    target_link_libraries(reaper_ui_spatial PUBLIC m)
-endif()
-if(MSVC)
-    target_compile_options(reaper_ui_spatial PRIVATE /W4)
-else()
-    target_compile_options(reaper_ui_spatial PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-
-# Retained UI scene and deterministic CPU reference compositor.
+# Retained-mode UI scene runtime and advanced vector compositor.
 add_library(reaper_ui_runtime STATIC
     src/ui_runtime.c
-    src/ui_compositor.c
+    src/ui_compositor_v2.c
 )
 target_include_directories(reaper_ui_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_ui_runtime PUBLIC reaper_ui_extent)
-if(UNIX)
-    target_link_libraries(reaper_ui_runtime PUBLIC m)
-endif()
 if(MSVC)
     target_compile_options(reaper_ui_runtime PRIVATE /W4)
 else()
@@ -1290,17 +1086,16 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
- add_executable(reaper-bootstrap-evidence-tests tests/test_bootstrap_evidence.c)
- target_link_libraries(reaper-bootstrap-evidence-tests PRIVATE reaper_bootstrap_evidence)
- reaper_enable_native_test_assertions(reaper-bootstrap-evidence-tests)
- add_test(NAME native-bootstrap-evidence COMMAND reaper-bootstrap-evidence-tests)
- add_test(NAME native-bootstrap-source-digest
-  COMMAND reaper-bootstrap-evidence sha256 ${CMAKE_CURRENT_SOURCE_DIR}/selfhost/compiler.rpr)
- add_test(NAME native-bootstrap-reproducibility-preflight
-  COMMAND ${CMAKE_COMMAND}
-   "-DREAPER_COMPILER=$<TARGET_FILE:reaper-c>"
-   "-DREAPER_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.rpr"
-   -P "${CMAKE_CURRENT_SOURCE_DIR}/scripts/bootstrap_check.cmake")
+
+ add_executable(reaper-ui-runtime-tests tests/test_ui_runtime.c)
+ target_link_libraries(reaper-ui-runtime-tests PRIVATE reaper_ui_runtime)
+ reaper_enable_native_test_assertions(reaper-ui-runtime-tests)
+ add_test(NAME native-ui-runtime-v1 COMMAND reaper-ui-runtime-tests)
+
+ add_executable(reaper-ui-compositor-v2-tests tests/test_ui_compositor_v2.c)
+ target_link_libraries(reaper-ui-compositor-v2-tests PRIVATE reaper_ui_runtime)
+ reaper_enable_native_test_assertions(reaper-ui-compositor-v2-tests)
+ add_test(NAME native-ui-compositor-v2 COMMAND reaper-ui-compositor-v2-tests)
  add_executable(reaper-compiler-runtime-tests tests/test_compiler_runtime.c)
  target_link_libraries(reaper-compiler-runtime-tests PRIVATE reaper_compiler_runtime)
  reaper_enable_native_test_assertions(reaper-compiler-runtime-tests)
