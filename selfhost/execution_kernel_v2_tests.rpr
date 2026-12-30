@@ -24,6 +24,12 @@ make depth_limited := kernel["kernel_run_with_limits"](
 )
 assert(depth_limited[0] == "ERR" and depth_limited[1] == "RPR-VM-DEPTH", "configured call-depth limit was not enforced")
 
+make step_limited := kernel["kernel_run_with_limits"](
+    source, "memory:runtime-step-limit",
+    runtime["runtime_limits_v1"](1, 32, 64, 4096)
+)
+assert(step_limited[0] == "ERR" and step_limited[1] == "RPR-VM-STEP-LIMIT", "configured instruction budget was not enforced")
+
 make output_limited := kernel["kernel_run_with_limits"](
     source, "memory:runtime-output-limit",
     runtime["runtime_limits_v1"](20000, 1, 64, 4096)
@@ -38,7 +44,7 @@ assert(collection_limited[0] == "ERR" and collection_limited[1] == "RPR-VM-COLLE
 
 make invalid_limits := kernel["kernel_run_with_limits"](
     source, "memory:runtime-invalid-limits",
-    runtime["runtime_limits_v1"](20000, 32, 0, 4096)
+    runtime["runtime_limits_v1"](20000, 32, -1, 4096)
 )
 assert(invalid_limits[0] == "ERR" and invalid_limits[1] == "RPR-VM-LIMIT", "invalid runtime limits were accepted")
 
