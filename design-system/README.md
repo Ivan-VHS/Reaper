@@ -43,3 +43,11 @@ Run the canonical palette and contrast check before changing shared colors:
     python3 design-system/validate_palette.py
 
 The design-review workflow runs this check for pull requests. Update the palette JSON, its validator and the documented semantic contract together; do not silently fork shared tokens.
+
+## Ivan-VHS portfolio binding
+
+This repository's product-specific authoring and interface profile is recorded in [ivan-vhs-project-profile.v1.json](ivan-vhs-project-profile.v1.json). It binds the shared Ivan-VHS visual and engineering grammar to this product's own runtime stack, domain vocabulary, accessibility rules and maturity boundaries.
+
+The registered product palette remains authoritative. When present, [product-palette.v2.json](product-palette.v2.json) is the source of product surface and accent values. Shared signal yellow is a semantic cue, not a replacement accent. Do not recolor diagnostics, proofs, telemetry, waveforms or source media.
+
+This file is an integration contract, not evidence that every legacy screen has been migrated. Production adoption requires a native adapter, owning-module tests and host verification.
