@@ -6,3 +6,8 @@ craft vhs_agent_agent_branch_sources() {
 craft vhs_agent_agent_branch_guards() {
     yield ["never_default_branch", "never_base_branch", "check_expected_head_sha", "block_workflow_security_and_secret_paths", "open_or_update_one_draft_pr"]
 }
+
+
+craft vhs_agent_legacy_branch_aliases() {
+    yield ["chatgpt/agent/*", "feat/chatgpt-github-bridge-v1"]
+}
