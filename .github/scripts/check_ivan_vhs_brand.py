@@ -10,7 +10,7 @@ from __future__ import annotaTECHNICAL_INTEGRATION_FILES = frozenset({
     "tests/test_kontexa.py",
     "scripts/verify_ivhs_brand.py",
     "integrations/openai_plugin_fabric.rpr",
-    "integrations/vhs-agent_github_fabric.rpr",
+    "integrations/vhs_agent_github_fabric.rpr",
     "integrations/openai-tools/server.rpr",
     "docs/VHS_AGENT_GITHUB_FABRIC_V1.md",
     "docs/OPENAI_PLUGIN_CAPABILITY_FABRIC_V1.md",
@@ -51,7 +51,7 @@ TECHNICAL_INTEGRATION_FILES = frozenset({
     ".github/workflows/vhs-agent-command-gateway.yml", ".github/workflows/vhs-agent-code-helper.yml",
     "tests/openai_plugin_fabric_smoke.rpr", "tests/vhs_agent_github_fabric.rpr", "tests/test_kontexa.py",
     "scripts/verify_ivhs_brand.py", "integrations/openai_plugin_fabric.rpr",
-    "integrations/vhs-agent_github_fabric.rpr", "integrations/openai-tools/server.rpr",
+    "integrations/vhs_agent_github_fabric.rpr", "integrations/openai-tools/server.rpr",
     "docs/VHS_AGENT_GITHUB_FABRIC_V1.md", "docs/OPENAI_PLUGIN_CAPABILITY_FABRIC_V1.md",
     "docs/IVAN_VHS_README_CATALOG.md", "schemas/vhs-agent-github-profile.v1.schema.json",
 })
