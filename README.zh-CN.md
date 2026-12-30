@@ -1,11 +1,11 @@
-# Reaper：面向流程的编程语言
+# Clo Reaper：Reaper 编程语言平台
 
-<p align="center"><strong>语言核心 / 工具链 / STUDIO</strong></p>
+<p align="center"><strong>CLO REAPER / 语言核心 / 工具链 / STUDIO</strong></p>
 <p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
-<p align="center"><sub>SOVEREIGN EDITION 2027 · REAPER</sub></p>
+<p align="center"><sub>SOVEREIGN EDITION 2027 · CLO REAPER</sub></p>
 
 
-Reaper 是语言基础设施，将人工编写的源代码转换为结构化、可检查的程序意图；编辑器、编译器、运行时和集成是同一契约驱动工具链中的独立阶段。
+Clo Reaper 是围绕 Reaper 编程语言构建的集成平台：编辑器、编译器、运行时和集成共同组成一套契约驱动的工具链。
 
 ## 2. ⚔️ 主权宣言
 
