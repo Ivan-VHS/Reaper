@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/ventusample.quality-receipt.v1.schema.json",
+  "title": "VentuSample Quality Receipt v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "version", "standard_year", "result", "standard",
+    "true_peak_standard", "profile", "pack", "toolchain",
+    "human_review", "summary", "issues", "assets",
+    "receipt_signature", "signature_status"
+  ],
+  "properties": {
+    "schema": { "const": "ventusample.quality-receipt.v1" },
+    "version": { "const": 1 },
+    "standard_year": { "const": 2026 },
+    "result": { "enum": ["PASS", "HOLD", "FAIL"] },
+    "standard": { "const": "ventusample.industry-delivery-standard.v1" },
+    "true_peak_standard": { "const": "ITU-R BS.1770-6 Annex 2" },
+    "profile": {
+      "type": "object",
+      "required": ["id", "asset_kind", "destination", "sample_rate_hz", "channels", "bit_depth", "encoding", "maximum_true_peak_dbtp", "maximum_absolute_dc_offset"],
+      "properties": {
+        "id": { "type": "string" },
+        "asset_kind": { "enum": [1, 2, 3] },
+        "destination": { "enum": ["universal", "splice_sounds"] },
+        "sample_rate_hz": { "type": "integer", "minimum": 8000, "maximum": 192000 },
+        "channels": { "type": "integer", "minimum": 1, "maximum": 2 },
+        "bit_depth": { "const": 24 },
+        "encoding": { "const": 1 },
+        "maximum_true_peak_dbtp": { "type": "number" },
+        "maximum_absolute_dc_offset": { "type": "number" }
+      },
+      "additionalProperties": true
+    },
+    "pack": {
+      "type": "object",
+      "required": ["pack_id", "title", "creator", "version", "render_id", "project_seed", "manifest_sha256", "asset_count"],
+      "properties": {
+        "pack_id": { "type": "string" },
+        "title": { "type": "string" },
+        "creator": { "type": "string" },
+        "version": { "type": "string" },
+        "render_id": { "type": "string" },
+        "project_seed": { "type": "integer", "minimum": 0 },
+        "manifest_sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+        "asset_count": { "type": "integer", "minimum": 1, "maximum": 4096 }
+      },
+      "additionalProperties": true
+    },
+    "toolchain": {
+      "type": "object",
+      "required": ["application_version", "renderer_version", "resampler_version", "policy_version", "receipt_id"],
+      "properties": {
+        "application_version": { "type": ["string", "null"] },
+        "renderer_version": { "type": ["string", "null"] },
+        "resampler_version": { "type": ["string", "null"] },
+        "policy_version": { "type": "string" },
+        "receipt_id": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "human_review": {
+      "type": "object",
+      "required": ["approved", "reviewer_id", "timestamp_utc"],
+      "properties": {
+        "approved": { "type": "boolean" },
+        "reviewer_id": { "type": ["string", "null"] },
+        "timestamp_utc": { "type": ["string", "null"], "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "summary": {
+      "type": "object",
+      "required": ["assets_checked", "assets_passed", "errors", "holds"],
+      "properties": {
+        "assets_checked": { "type": "integer", "minimum": 0 },
+        "assets_passed": { "type": "integer", "minimum": 0 },
+        "errors": { "type": "integer", "minimum": 0 },
+        "holds": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "asset_index"],
+        "properties": {
+          "code": { "type": "string" },
+          "asset_index": { "type": ["integer", "null"], "minimum": 0 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "required": [
+          "asset_id", "path", "sha256", "file_size_bytes", "frames", "duration_seconds",
+          "sample_rate_hz", "channels", "bit_depth", "sample_peak_dbfs", "rms_dbfs",
+          "true_peak_dbtp", "true_peak_standard", "true_peak_meter_build_id",
+          "true_peak_oversampling", "true_peak_oversampled_rate_hz",
+          "true_peak_test_cases_passed", "true_peak_test_cases_total",
+          "true_peak_minimum_error_db", "true_peak_maximum_error_db", "true_peak_four_phase_fir",
+          "dc_offset", "clipped_sample_count", "integrated_lufs", "rights", "provenance",
+          "tempo_milli_bpm", "time_signature_numerator", "time_signature_denominator",
+          "bar_count", "start_frame", "relative_stem_balance_preserved"
+        ],
+        "properties": {
+          "asset_id": { "type": "string" },
+          "path": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+          "file_size_bytes": { "type": "integer", "minimum": 1 },
+          "frames": { "type": "integer", "minimum": 1 },
+          "duration_seconds": { "type": "number", "exclusiveMinimum": 0 },
+          "sample_rate_hz": { "type": "integer", "minimum": 8000, "maximum": 192000 },
+          "channels": { "type": "integer", "minimum": 1, "maximum": 2 },
+          "bit_depth": { "type": "integer", "enum": [16, 24, 32] },
+          "sample_peak_dbfs": { "type": "number", "maximum": 0 },
+          "rms_dbfs": { "type": "number", "minimum": -160, "maximum": 0 },
+          "true_peak_dbtp": { "type": "number" },
+          "true_peak_standard": { "type": "string" },
+          "true_peak_meter_build_id": { "type": "string" },
+          "true_peak_oversampling": { "type": "integer", "minimum": 4 },
+          "true_peak_oversampled_rate_hz": { "type": "integer", "minimum": 192000 },
+          "true_peak_test_cases_passed": { "const": 9 },
+          "true_peak_test_cases_total": { "const": 9 },
+          "true_peak_minimum_error_db": { "type": "number", "minimum": -0.4 },
+          "true_peak_maximum_error_db": { "type": "number", "maximum": 0.2 },
+          "true_peak_four_phase_fir": { "const": true },
+          "dc_offset": { "type": "number", "minimum": 0, "maximum": 0.01 },
+          "clipped_sample_count": { "type": "integer", "minimum": 0 },
+          "integrated_lufs": { "type": ["number", "null"], "minimum": -120, "maximum": 24 },
+          "rights": { "enum": ["original", "licensed", "public_domain", "unknown", "restricted", "invalid"] },
+          "provenance": { "enum": ["human_recorded", "procedural", "licensed_sample", "ai_generated", "unknown", "invalid"] },
+          "tempo_milli_bpm": { "type": "integer", "minimum": 0 },
+          "time_signature_numerator": { "type": "integer", "minimum": 0 },
+          "time_signature_denominator": { "type": "integer", "minimum": 0 },
+          "bar_count": { "type": "integer", "minimum": 0 },
+          "start_frame": { "type": "integer", "minimum": 0 },
+          "relative_stem_balance_preserved": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "receipt_signature": { "type": "null" },
+    "signature_status": { "const": "unsigned_not_implemented" }
+  }
+}
