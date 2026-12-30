@@ -69,14 +69,15 @@ cmake --build build --target reaper-native-expression-elf64-tests --parallel
 ctest --test-dir build -R '^native-reaper-source-to-elf64-image$' --output-on-failure
 ~~~
 
-The public command-line driver uses the same compiler path:
+Build the public command-line driver and compile a source file:
 
 ~~~sh
+cmake --build build --target reaper-native-aot --parallel
 ./build/reaper-native-aot examples/native/aot_answer.rpr -o build/answer.elf
 ./build/answer.elf
 ~~~
 
-The sample exits with status 42. The CLI rejects unsupported expressions without leaving a partial executable.
+The sample exits with status 42. The CLI rejects unsupported expressions without leaving a partial executable and refuses an identical source/output path.
 
 On native Linux x86-64:
 
