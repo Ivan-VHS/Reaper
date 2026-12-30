@@ -31,7 +31,7 @@ The Reaper policy is deliberately exact for this profile: supported sample rates
 - RPR-VS-1106 — asset count does not match.
 - RPR-VS-1107 — an asset, rights record, digest or signal measurement is invalid.
 
-A successful Reaper admission is not an external certification and does not prove artistic quality. It confirms that VentuSample's completed native audit receipt conforms to the named, versioned technical profile.
+A successful Reaper admission is not an external certification and does not prove artistic quality. It confirms that VentuSample's completed native audit receipt conforms to the named, versioned technical profile. Reaper validates the receipt contract; it does not reopen the WAV files or cryptographically sign the receipt. The native audit must therefore be rerun immediately before publication if any asset may have changed, and the distributed bytes must match the receipt's per-asset SHA-256 values.
 
 ## Verification
 
