@@ -14,6 +14,6 @@ assert(op34["op34_admit_action"]("unknown-action")[0] == "DENY", "unknown host a
 assert(op34["op34_admit_action"](nothing)[0] == "ERR", "non-text action is rejected")
 make quick := op34["op34_plugin_contract"]("utka-quick-answer")
 assert(quick["schema"] == "reaper.openai-plugin-registry.v1", "registry contract is versioned")
-assert(quick["execution_plane"] == "ChatGPT skill runtime", "execution boundary is explicit")
+assert(quick["execution_plane"] == "VHS Agent skill runtime", "execution boundary is explicit")
 assert(quick["provider_adapter"] == false, "no provider adapter is falsely claimed")
 emit "UTKA_OPENAI_34_REGISTRY_V1:PASS"
