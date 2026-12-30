@@ -13,7 +13,7 @@ Use these exact display names and spellings in titles, prose, UI, release notes 
 | Canonical name | Product area | Repository / compatibility note |
 |---|---|---|
 | **Duck** | Operating system, kernel, platform services and desktop environment | Existing repository slug `DAK` is retained as a repository locator and compatibility namespace |
-| **Reaper** | Programming language, compiler and developer toolchain | `Ivan-VHS/Reaper` |
+| **Clo Reaper** | Integrated language platform, compiler/runtime/toolchain product identity | `Ivan-VHS/Reaper` (repository slug retained) |\n| **Reaper** | Programming language and canonical source-language identity within Clo Reaper | `Ivan-VHS/Reaper` (language and technical namespace) |
 | **Pytyliki** | Native processor diagnostics and repeatable measurement toolkit | `Ivan-VHS/Pytyliki` |
 | **OPlague** | Hardware inventory, driver intelligence and controlled lifecycle workbench | `Ivan-VHS/OPlague`; `OPL` remains a distinct technical language/format identifier |
 | **VentuSample** | Audio and sample-generation workstation | `Ivan-VHS/VentuSample` |
@@ -43,7 +43,7 @@ Use each name exactly as written. Do not split, respell, translate or change the
 
 - The operating system's sole user-facing product name is **Duck**. Use `Duck` in titles, prose, UI, release notes and portfolio references.
 - Keep `DAK` as the existing GitHub repository slug and preserve established `dak` technical namespaces and compatibility identifiers. Do not use `DAK`, `Dak` or `Dac` as alternate user-facing product names.
-- **Reaper** is the programming language and toolchain. Never spell the language name `RIPER`, `Riper` or `REAPER` in user-facing product copy.
+- **Clo Reaper** is the canonical user-facing name of the integrated language platform.\n- **Reaper** remains the exact name of the programming language within Clo Reaper. Never spell the language name `RIPER`, `Riper` or `REAPER` in user-facing product copy.
 - The hardware product is **OPlague**. Do not normalize it to `Oplague` or `OPLAGUE`. The separate identifier `OPL` is not a spelling of the product name.
 - **MEMENTO** and **KUNGEN** retain their uppercase display identities. Their existing repository slugs remain locators.
 - **SAM** remains uppercase because it is an acronym and established product identity.
@@ -53,7 +53,7 @@ Use each name exactly as written. Do not split, respell, translate or change the
 
 Keep the brand separate from its category or application surface. Use clear descriptions such as:
 
-- Reaper programming language; Reaper Studio.
+- Clo Reaper platform; Reaper programming language; Clo Reaper Studio.
 - Pytyliki Workbench.
 - OPlague Workbench.
 - VentuSample workstation.
@@ -63,7 +63,7 @@ Keep the brand separate from its category or application surface. Use clear desc
 
 Use **Studio** for an editing or creative production surface, **Workbench** for a technical inspection/configuration surface, and **Control Center** for a product's central navigation or status surface. These suffixes describe an application surface; they do not silently rename the underlying product.
 
-Do not prepend Duck to independent product names. Reaper, Pytyliki, OPlague, VentuSample, Kaskad, Ynifed, MEMENTO, SAM and KUNGEN remain independent identities.
+Do not prepend Duck to independent product names. Clo Reaper, Pytyliki, OPlague, VentuSample, Kaskad, Ynifed, MEMENTO, SAM and KUNGEN remain independent identities. Within Clo Reaper, the programming language itself is named Reaper.
 
 ## 4. Identifier conventions
 
@@ -116,7 +116,7 @@ Every repository retains its domain vocabulary and visual identity. A shared nam
 
 - [ ] Product names match the canonical registry exactly.
 - [ ] Duck is the only user-facing name for the operating system.
-- [ ] Reaper, OPlague, MEMENTO and KUNGEN use their canonical casing.
+- [ ] Clo Reaper is used for the integrated platform; Reaper is used for the programming language.\n- [ ] OPlague, MEMENTO and KUNGEN use their canonical casing.
 - [ ] Repository slugs and technical compatibility identifiers are not mistaken for product names.
 - [ ] Independent products are not prefixed with Duck.
 - [ ] New identifiers follow their implementation language's idioms.
