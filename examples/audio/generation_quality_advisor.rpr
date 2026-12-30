@@ -132,8 +132,8 @@ export craft audio_operation_context_admission(operation, context) {
     yield "DENY_UNKNOWN_EXECUTION_CONTEXT"
 }
 
-# Feedback: [schema, profile, seed, variation, rating_0_to_5, accepted,
-#            user_confirmed, offline_worker, source_fingerprint].
+# Optional local preference data: [schema, profile, seed, variation, rating_0_to_5,
+#                                   accepted, offline_worker, source_fingerprint].
 # The host may persist this receipt locally; this policy does not train weights.
 export craft feedback_record_valid(record) {
     when kind(record) != "list" or size(record) != 8 { yield false }
