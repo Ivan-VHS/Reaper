@@ -1,0 +1,15 @@
+# Deterministic Reaper-native checks for the 16:9 / 8K layout contract.
+import "../frameworks/ui_layout_16x9_8k_v1.rpr" as layout
+
+assert(layout["ui_layout_8k_canvas_valid"](7680, 4320), "canonical 8K canvas must be 16:9")
+assert(layout["ui_layout_exact_ratio"](1600, 900), "desktop reference must be 16:9")
+assert(not layout["ui_layout_exact_ratio"](1600, 960), "5:3 windows must not pass as 16:9")
+assert(layout["ui_layout_workspace_bounds_valid"](1600, 900, 1920, 1080), "reference workspace must fit its work area")
+assert(not layout["ui_layout_workspace_bounds_valid"](2800, 1575, 3840, 2160), "logical workspace must respect 2560x1440 cap")
+assert(layout["ui_layout_dialog_bounds_valid"](960, 720, 1920, 1080), "dialog must fit safe work area")
+assert(layout["ui_layout_must_reflow"](768, 1024), "tablet viewport must reflow")
+assert(not layout["ui_layout_must_reflow"](1600, 900), "desktop reference must stay in desktop mode")
+assert(layout["ui_layout_hit_target_valid"](44), "44 logical px hit target is valid")
+assert(not layout["ui_layout_hit_target_valid"](32), "sub-44 px interactive target is invalid")
+assert(layout["ui_layout_profile_valid"](), "complete 16:9 / 8K policy must be valid")
+emit "REAPER_UI_LAYOUT_16X9_8K_OK"

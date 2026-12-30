@@ -1,0 +1,72 @@
+# Reaper 16:9 / 8K UI Layout Contract v1
+# Geometry policy for native, web and hybrid application surfaces.
+# The host owns DPI APIs, window pixels and rendering; Reaper validates the contract.
+
+export make UI_LAYOUT_SCHEMA := "reaper.ui-layout.16x9-8k.v1"
+export make UI_LAYOUT_CANVAS_WIDTH := 7680
+export make UI_LAYOUT_CANVAS_HEIGHT := 4320
+export make UI_LAYOUT_REFERENCE_WIDTH := 1600
+export make UI_LAYOUT_REFERENCE_HEIGHT := 900
+export make UI_LAYOUT_MAX_LOGICAL_WIDTH := 2560
+export make UI_LAYOUT_MAX_LOGICAL_HEIGHT := 1440
+export make UI_LAYOUT_MIN_HIT_TARGET := 44
+
+export craft ui_layout_exact_ratio(width, height) {
+    when kind(width) != "number" or kind(height) != "number" { yield false }
+    when width <= 0 or height <= 0 { yield false }
+    yield width * 9 == height * 16
+}
+
+export craft ui_layout_8k_canvas_valid(width, height) {
+    yield width == UI_LAYOUT_CANVAS_WIDTH and
+        height == UI_LAYOUT_CANVAS_HEIGHT and
+        ui_layout_exact_ratio(width, height)
+}
+
+export craft ui_layout_workspace_bounds_valid(width, height, work_width, work_height) {
+    when kind(width) != "number" or kind(height) != "number" or
+        kind(work_width) != "number" or kind(work_height) != "number" {
+        yield false
+    }
+    when not ui_layout_exact_ratio(width, height) { yield false }
+    when width > UI_LAYOUT_MAX_LOGICAL_WIDTH or height > UI_LAYOUT_MAX_LOGICAL_HEIGHT {
+        yield false
+    }
+    when width <= 0 or height <= 0 or work_width <= 0 or work_height <= 0 {
+        yield false
+    }
+    when width > work_width or height > work_height { yield false }
+    yield true
+}
+
+export craft ui_layout_dialog_bounds_valid(width, height, work_width, work_height) {
+    when width <= 0 or height <= 0 or work_width <= 0 or work_height <= 0 {
+        yield false
+    }
+    yield width <= work_width * 0.96 and height <= work_height * 0.96
+}
+
+export craft ui_layout_must_reflow(width, height) {
+    when width < 1024 or height < 700 { yield true }
+    yield false
+}
+
+export craft ui_layout_hit_target_valid(size_px) {
+    yield kind(size_px) == "number" and size_px >= UI_LAYOUT_MIN_HIT_TARGET
+}
+
+export craft ui_layout_scale_supported(scale) {
+    yield contains([1, 1.5, 2, 3], scale)
+}
+
+export craft ui_layout_profile_valid() {
+    yield ui_layout_8k_canvas_valid(7680, 4320) and
+        ui_layout_exact_ratio(1600, 900) and
+        ui_layout_workspace_bounds_valid(1600, 900, 1920, 1080) and
+        ui_layout_dialog_bounds_valid(960, 720, 1920, 1080) and
+        ui_layout_must_reflow(768, 1024) and
+        not ui_layout_must_reflow(1600, 900) and
+        ui_layout_hit_target_valid(44) and
+        not ui_layout_hit_target_valid(32) and
+        ui_layout_scale_supported(3)
+}
