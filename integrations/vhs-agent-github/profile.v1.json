@@ -1,5 +1,5 @@
 {
-  "schema": "vhs.vhs-agent-github-profile.v1",
+  "schema": "vhs.agent-github-profile.v1",
   "repository": "Ivan-VHS/Reaper",
   "domain": "programming_language_compiler_and_repository_orchestration",
   "language": "Reaper",
