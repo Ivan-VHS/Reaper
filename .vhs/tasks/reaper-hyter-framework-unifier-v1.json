@@ -1,0 +1,14 @@
+{
+  "primary_language": "reaper",
+  "primary_workstream": "language-engineering",
+  "rationale": "Implement Hyter framework composition, bounded pruning, reproducible lock generation and verified rollback in Reaper.",
+  "repository": "Ivan-VHS/Reaper",
+  "schema": "vhs.task-language-plan.v1",
+  "selected_languages": [
+    "c",
+    "python",
+    "reaper"
+  ],
+  "task_id": "reaper-hyter-framework-unifier-v1",
+  "task_kind": "code"
+}
