@@ -10,6 +10,10 @@ export make PARALLAX_PIXELS := 2.7
 export make PULSE_RATE := 0.65
 export make BLOOM_STRENGTH := 0.42
 export make HOVER_LIFT := 1.8
+export make HOVER_EMISSION := 0.12
+export make HOVER_SPRING_MASS := 1.0
+export make HOVER_SPRING_STIFFNESS := 260.0
+export make HOVER_SPRING_DAMPING := 28.0
 export make HOVER_SHADOW := 1.0
 export make IDLE_SHADOW := 0.48
 
