@@ -142,7 +142,7 @@ REAPER_KEYWORD_ALIASES = {
     "отложенное_действие": "defer",
 }
 
-# Backward-compatible public name used by the Russian MOST lexer.
+# Russian MOST syntax is the Russian-first compatibility vocabulary.
 MOST_RU_KEYWORD_ALIASES = REAPER_KEYWORD_ALIASES
 
 CLASSIC_KEYWORD_ALIASES = {
