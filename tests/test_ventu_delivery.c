@@ -77,6 +77,10 @@ static ReaperVentuAssetEvidence base_asset(void)
         .wav_file_reopened = true,
         .decoded_metadata_matches_manifest = true,
         .sample_peak_dbfs = -2.0,
+        .rms_dbfs = -12.0,
+        .duration_seconds = 1.0,
+        .integrated_lufs_available = false,
+        .integrated_lufs = 0.0,
         .true_peak_dbtp = -1.2,
         .absolute_dc_offset = 0.0001,
         .clipped_sample_count = 0u,
@@ -315,6 +319,7 @@ static void test_loop_grid_profile(void)
 
     asset.manifest_frames = 384001u;
     asset.reopened_file_frames = 384001u;
+    asset.duration_seconds = 384001.0 / 48000.0;
     asset.tempo_milli_bpm = 120000u;
     asset.time_signature_numerator = 4u;
     asset.time_signature_denominator = 4u;
@@ -326,6 +331,7 @@ static void test_loop_grid_profile(void)
 
     asset.manifest_frames = 384002u;
     asset.reopened_file_frames = 384002u;
+    asset.duration_seconds = 384002.0 / 48000.0;
     pack = base_pack(&asset, 1u);
     assert(reaper_ventu_validate_pack(&profile, &pack, &report));
     assert(report.result == REAPER_VENTU_RESULT_FAIL);
@@ -345,12 +351,14 @@ static void test_stem_bundle_alignment(void)
     stems[0].reopened_file_byte_size = 480044u;
     stems[0].manifest_frames = 120000u;
     stems[0].reopened_file_frames = 120000u;
+    stems[0].duration_seconds = 2.5;
     stems[1].asset_id = "bass";
     stems[1].relative_path = "stems/bass.wav";
     stems[1].manifest_byte_size = 480044u;
     stems[1].reopened_file_byte_size = 480044u;
     stems[1].manifest_frames = 120000u;
     stems[1].reopened_file_frames = 120000u;
+    stems[1].duration_seconds = 2.5;
     pack = base_pack(stems, 2u);
     assert(reaper_ventu_validate_pack(&profile, &pack, &report));
     assert(report.result == REAPER_VENTU_RESULT_PASS);
