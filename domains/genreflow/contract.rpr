@@ -157,6 +157,10 @@ export craft style_atlas_entry_valid(entry) {
          kind(entry[7]) != "text" or kind(entry[8]) != "text" {
         yield false
     }
+    when entry[1] == "" or entry[2] == "" or entry[3] == "" or
+         entry[4] == "" or entry[5] == "" or entry[6] == "" or entry[8] == "" {
+        yield false
+    }
     when entry[5] != "musicbrainz" and entry[5] != "ventusample-native" {
         yield false
     }
