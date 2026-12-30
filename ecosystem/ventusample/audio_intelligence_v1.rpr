@@ -236,7 +236,7 @@ export craft candidate_promotion(baseline, candidate) {
     yield "AUTO_PROMOTE_LOCAL_PROFILE"
 }
 
-# Creative genre guidance. Values are advisory and never silently write a preset.
+# Creative genre guidance. Values are bounded deterministic defaults consumed by the offline generation plan.
 # Order: bpm, swing, density, grit, saturation, stereo, warmth, punch, width, de-harsh.
 export craft generation_style_assist(genre) {
     when genre == "harlem_dip_trap" { yield [93, 58, 72, 28, 34, 58, 56, 38, 44, 32] }
