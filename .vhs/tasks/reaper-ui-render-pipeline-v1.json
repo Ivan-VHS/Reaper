@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-ui-render-pipeline-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "c",
+  "selected_languages": ["c", "reaper", "markdown"],
+  "rationale": "Extend the existing retained Reaper UI runtime with a bounded C17 CPU reference compositor and portable .rpr render/theme/backend contracts. Studio and effect UI consumers use the shared renderer ABI; native windowing, GPU devices, drivers and audio runtime ownership remain outside this repository's renderer leaf."
+}

@@ -1,4 +1,5 @@
 #include "reaper/ui_runtime.h"
+#include "reaper/ui_compositor.h"
 #include "reaper/ui_extent.h"
 
 #include <math.h>
@@ -36,6 +37,7 @@ typedef struct {
     int enabled;
     int focusable;
     int interactive;
+    int dirty;
     char name[REAPER_UI_RUNTIME_ID_BYTES];
     char text[REAPER_UI_RUNTIME_TEXT_BYTES];
     char accessible_name[REAPER_UI_RUNTIME_LABEL_BYTES];
@@ -53,7 +55,43 @@ struct ReaperUiScene {
     int damage_full;
     ReaperUiRect damage[REAPER_UI_RUNTIME_MAX_DAMAGE_RECTS];
     ReaperUiNode *nodes;
+    ReaperUiDamageList damage;
 };
+
+static uint32_t scene_damage_extent(double value) {
+    double extent = ceil(value);
+    return extent < 1.0 ? 1u : (uint32_t)extent;
+}
+
+static void scene_mark_full_dirty(ReaperUiScene *scene) {
+    size_t index;
+    if (scene == NULL) return;
+    if (reaper_ui_damage_init(
+            &scene->damage, scene_damage_extent(scene->width),
+            scene_damage_extent(scene->height)) != REAPER_UI_OK) {
+        scene->damage.count = 0u;
+        scene->damage.full_damage = 1;
+    } else {
+        scene->damage.full_damage = 1;
+    }
+    for (index = 0u; index < scene->count; ++index)
+        scene->nodes[index].dirty = 1;
+}
+
+static void scene_mark_node_dirty(ReaperUiScene *scene, size_t index) {
+    size_t node_index;
+    if (scene == NULL || index >= scene->count) return;
+    if (scene->nodes[index].dirty) return;
+    scene->nodes[index].dirty = 1;
+    if (reaper_ui_damage_add(&scene->damage, &scene->nodes[index].bounds) != REAPER_UI_OK) {
+        scene_mark_full_dirty(scene);
+        return;
+    }
+    if (scene->damage.full_damage) {
+        for (node_index = 0u; node_index < scene->count; ++node_index)
+            scene->nodes[node_index].dirty = 1;
+    }
+}
 
 static int finite_between(double value, double minimum, double maximum) {
     return isfinite(value) && value >= minimum && value <= maximum;
@@ -317,7 +355,7 @@ ReaperUiResult reaper_ui_scene_create(double width, double height, size_t node_c
     scene->nodes[0].enabled = 1;
     (void)copy_bounded(scene->nodes[0].name, sizeof scene->nodes[0].name, "root");
     (void)copy_bounded(scene->nodes[0].accessible_name, sizeof scene->nodes[0].accessible_name, "Application window");
-    damage_set_full(scene);
+    scene_mark_full_dirty(scene);
     *out_scene = scene;
     return REAPER_UI_OK;
 }
@@ -334,6 +372,34 @@ uint32_t reaper_ui_scene_root_id(const ReaperUiScene *scene) {
 
 size_t reaper_ui_scene_node_count(const ReaperUiScene *scene) {
     return scene == NULL ? 0u : scene->count;
+}
+
+ReaperUiResult reaper_ui_scene_get_damage(
+    const ReaperUiScene *scene, ReaperUiDamageList *out_damage) {
+    if (scene == NULL || out_damage == NULL) return REAPER_UI_INVALID_ARGUMENT;
+    *out_damage = scene->damage;
+    return REAPER_UI_OK;
+}
+
+ReaperUiResult reaper_ui_scene_clear_damage(ReaperUiScene *scene) {
+    size_t index;
+    ReaperUiResult result;
+    if (scene == NULL) return REAPER_UI_INVALID_ARGUMENT;
+    result = reaper_ui_damage_clear(&scene->damage);
+    if (result != REAPER_UI_OK) return result;
+    for (index = 0u; index < scene->count; ++index)
+        scene->nodes[index].dirty = 0;
+    return REAPER_UI_OK;
+}
+
+ReaperUiResult reaper_ui_scene_node_is_dirty(
+    const ReaperUiScene *scene, uint32_t node_id, int *out_dirty) {
+    size_t index;
+    if (scene == NULL || out_dirty == NULL) return REAPER_UI_INVALID_ARGUMENT;
+    index = index_for_id(scene, node_id);
+    if (index == SIZE_MAX) return REAPER_UI_NODE_NOT_FOUND;
+    *out_dirty = scene->nodes[index].dirty;
+    return REAPER_UI_OK;
 }
 
 ReaperUiResult reaper_ui_scene_add_node(ReaperUiScene *scene, const ReaperUiNodeDesc *description,
@@ -397,7 +463,7 @@ ReaperUiResult reaper_ui_scene_add_node(ReaperUiScene *scene, const ReaperUiNode
     scene->nodes[parent_index].last_child = scene->count;
     *out_id = node->id;
     ++scene->count;
-    damage_set_full(scene);
+    scene_mark_full_dirty(scene);
     return REAPER_UI_OK;
 }
 
@@ -418,10 +484,7 @@ ReaperUiResult reaper_ui_scene_set_text(ReaperUiScene *scene, uint32_t node_id, 
     if (index == SIZE_MAX) return REAPER_UI_NODE_NOT_FOUND;
     if (strcmp(scene->nodes[index].text, text) == 0) return REAPER_UI_OK;
     if (!copy_bounded(scene->nodes[index].text, sizeof scene->nodes[index].text, text)) return REAPER_UI_CAPACITY_EXCEEDED;
-    if (scene->nodes[index].bounds.width <= 0.0 || scene->nodes[index].bounds.height <= 0.0)
-        damage_set_full(scene);
-    else
-        damage_add_rect(scene, &scene->nodes[index].bounds);
+    scene_mark_node_dirty(scene, index);
     return REAPER_UI_OK;
 }
 
@@ -438,12 +501,7 @@ ReaperUiResult reaper_ui_scene_set_visible(ReaperUiScene *scene, uint32_t node_i
             damage_set_full(scene);
     }
     scene->nodes[index].visible = visible;
-    {
-        size_t before = scene->damage_count;
-        damage_add_subtree(scene, index, 0u);
-        if (!scene->damage_full && before == 0u && scene->damage_count == 0u)
-            damage_set_full(scene);
-    }
+    scene_mark_node_dirty(scene, index);
     return REAPER_UI_OK;
 }
 
@@ -458,6 +516,7 @@ ReaperUiResult reaper_ui_scene_set_enabled(ReaperUiScene *scene, uint32_t node_i
     else
         damage_add_rect(scene, &scene->nodes[index].bounds);
     scene->nodes[index].enabled = enabled;
+    scene_mark_node_dirty(scene, index);
     return REAPER_UI_OK;
 }
 
@@ -591,91 +650,7 @@ ReaperUiResult reaper_ui_scene_layout(ReaperUiScene *scene, double width, double
             }
         }
     }
-    damage_set_full(scene);
-    return REAPER_UI_OK;
-}
-
-ReaperUiResult reaper_ui_scene_set_device_scale(ReaperUiScene *scene, double scale_x, double scale_y) {
-    if (scene == NULL ||
-        !finite_between(scale_x, REAPER_UI_RUNTIME_MIN_DEVICE_SCALE, REAPER_UI_RUNTIME_MAX_DEVICE_SCALE) ||
-        !finite_between(scale_y, REAPER_UI_RUNTIME_MIN_DEVICE_SCALE, REAPER_UI_RUNTIME_MAX_DEVICE_SCALE))
-        return REAPER_UI_INVALID_ARGUMENT;
-    if (scene->scale_x != scale_x || scene->scale_y != scale_y) {
-        scene->scale_x = scale_x;
-        scene->scale_y = scale_y;
-        damage_set_full(scene);
-    }
-    return REAPER_UI_OK;
-}
-
-ReaperUiResult reaper_ui_scene_get_device_scale(const ReaperUiScene *scene,
-                                                 double *scale_x, double *scale_y) {
-    if (scene == NULL || scale_x == NULL || scale_y == NULL) return REAPER_UI_INVALID_ARGUMENT;
-    *scale_x = scene->scale_x;
-    *scale_y = scene->scale_y;
-    return REAPER_UI_OK;
-}
-
-ReaperUiResult reaper_ui_scene_logical_to_device(const ReaperUiScene *scene,
-                                                  const ReaperUiRect *logical_rect,
-                                                  ReaperUiDeviceRect *out_device) {
-    double left;
-    double top;
-    double right;
-    double bottom;
-    double width;
-    double height;
-    if (scene == NULL || logical_rect == NULL || out_device == NULL ||
-        !finite_between(logical_rect->x, -REAPER_UI_RUNTIME_GEOMETRY_MAX, REAPER_UI_RUNTIME_GEOMETRY_MAX) ||
-        !finite_between(logical_rect->y, -REAPER_UI_RUNTIME_GEOMETRY_MAX, REAPER_UI_RUNTIME_GEOMETRY_MAX) ||
-        !finite_between(logical_rect->width, 0.0, REAPER_UI_RUNTIME_GEOMETRY_MAX) ||
-        !finite_between(logical_rect->height, 0.0, REAPER_UI_RUNTIME_GEOMETRY_MAX))
-        return REAPER_UI_INVALID_ARGUMENT;
-
-    left = floor(logical_rect->x * scene->scale_x);
-    top = floor(logical_rect->y * scene->scale_y);
-    right = ceil((logical_rect->x + logical_rect->width) * scene->scale_x);
-    bottom = ceil((logical_rect->y + logical_rect->height) * scene->scale_y);
-    width = right - left;
-    height = bottom - top;
-    if (!isfinite(left) || !isfinite(top) || !isfinite(right) || !isfinite(bottom) ||
-        left < (double)INT32_MIN || left > (double)INT32_MAX ||
-        top < (double)INT32_MIN || top > (double)INT32_MAX ||
-        width < 0.0 || width > (double)INT32_MAX ||
-        height < 0.0 || height > (double)INT32_MAX ||
-        right > (double)INT32_MAX || bottom > (double)INT32_MAX ||
-        right < (double)INT32_MIN || bottom < (double)INT32_MIN)
-        return REAPER_UI_INVALID_ARGUMENT;
-
-    out_device->x = (int32_t)left;
-    out_device->y = (int32_t)top;
-    out_device->width = (int32_t)width;
-    out_device->height = (int32_t)height;
-    return REAPER_UI_OK;
-}
-
-size_t reaper_ui_scene_damage_count(const ReaperUiScene *scene) {
-    return scene == NULL ? 0u : scene->damage_count;
-}
-
-ReaperUiResult reaper_ui_scene_damage_at(const ReaperUiScene *scene, size_t index,
-                                          ReaperUiRect *out_rect) {
-    if (scene == NULL || out_rect == NULL || index >= scene->damage_count)
-        return REAPER_UI_INVALID_ARGUMENT;
-    *out_rect = scene->damage[index];
-    return REAPER_UI_OK;
-}
-
-ReaperUiResult reaper_ui_scene_damage_is_full(const ReaperUiScene *scene, int *out_full) {
-    if (scene == NULL || out_full == NULL) return REAPER_UI_INVALID_ARGUMENT;
-    *out_full = scene->damage_full;
-    return REAPER_UI_OK;
-}
-
-ReaperUiResult reaper_ui_scene_damage_clear(ReaperUiScene *scene) {
-    if (scene == NULL) return REAPER_UI_INVALID_ARGUMENT;
-    scene->damage_count = 0u;
-    scene->damage_full = 0;
+    scene_mark_full_dirty(scene);
     return REAPER_UI_OK;
 }
 
