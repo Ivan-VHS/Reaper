@@ -106,7 +106,7 @@ export craft delivery_release_decision(profile, evidence) {
     when evidence[11] > profile[7] {
         yield "FAIL_DC_OFFSET"
     }
-    when evidence[10] != "itu-bs1770-5-4x" {
+    when evidence[10] != "itu-bs1770-6-annex2-4x" {
         yield "HOLD_TRUE_PEAK_METHOD_UNQUALIFIED"
     }
     when evidence[13] != true or evidence[14] != true {
