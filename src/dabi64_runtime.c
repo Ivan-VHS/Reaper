@@ -755,46 +755,18 @@ const char *reaper_dabi_status_name(ReaperDabiStatus status) {
     }
 }
 
-static ReaperDabiStatus frame_init_internal(
+ReaperDabiStatus reaper_dabi_frame_init(
     ReaperDabiFrame *frame,
-    ReaperDabiRuntime *runtime,
-    ReaperDabiValue *storage,
-    uint64_t storage_capacity,
-    uint32_t owns_values
+    ReaperDabiRuntime *runtime
 ) {
-    if (frame == NULL || !runtime_valid(runtime) || owns_values > 1U)
-        return REAPER_DABI_INVALID_ARGUMENT;
-    if ((storage == NULL) != (storage_capacity == 0U) ||
-        storage_capacity > SIZE_MAX / sizeof *storage)
+    if (frame == NULL || !runtime_valid(runtime))
         return REAPER_DABI_INVALID_ARGUMENT;
     if (runtime->live_frames == UINT64_MAX)
         return REAPER_DABI_RANGE_ERROR;
     memset(frame, 0, sizeof *frame);
     frame->runtime = runtime;
-    frame->values = storage;
-    frame->capacity = storage_capacity;
-    frame->owns_values = owns_values;
     runtime->live_frames++;
     return REAPER_DABI_OK;
-}
-
-ReaperDabiStatus reaper_dabi_frame_init(
-    ReaperDabiFrame *frame,
-    ReaperDabiRuntime *runtime
-) {
-    return frame_init_internal(frame, runtime, NULL, 0U, 1U);
-}
-
-ReaperDabiStatus reaper_dabi_frame_init_with_storage(
-    ReaperDabiFrame *frame,
-    ReaperDabiRuntime *runtime,
-    ReaperDabiValue *storage,
-    uint64_t storage_capacity
-) {
-    if (storage == NULL || storage_capacity == 0U ||
-        (uintptr_t)storage % (uintptr_t)_Alignof(ReaperDabiValue) != 0U)
-        return REAPER_DABI_INVALID_ARGUMENT;
-    return frame_init_internal(frame, runtime, storage, storage_capacity, 0U);
 }
 
 ReaperDabiStatus reaper_dabi_frame_hold(
@@ -810,9 +782,7 @@ ReaperDabiStatus reaper_dabi_frame_hold(
     runtime = frame->runtime;
     if (frame->count >= runtime->max_frame_slots) return REAPER_DABI_RANGE_ERROR;
     if (frame->count == frame->capacity) {
-        uint64_t next_capacity;
-        if (frame->owns_values == 0U) return REAPER_DABI_RANGE_ERROR;
-        next_capacity = frame->capacity == 0U
+        uint64_t next_capacity = frame->capacity == 0U
             ? 8U : frame->capacity * 2U;
         uint64_t old_bytes = frame->capacity * sizeof *frame->values;
         uint64_t new_bytes;
@@ -868,13 +838,13 @@ void reaper_dabi_frame_destroy(ReaperDabiFrame *frame) {
     if (runtime_valid(runtime)) {
         for (uint64_t i = 0U; i < frame->count; ++i)
             reaper_dabi_value_drop(runtime, &frame->values[i]);
-        if (frame->owns_values != 0U) {
+        {
             uint64_t bytes = frame->capacity * sizeof *frame->values;
             runtime->allocated_bytes = bytes <= runtime->allocated_bytes
                 ? runtime->allocated_bytes - bytes : 0U;
         }
         if (runtime->live_frames != 0U) runtime->live_frames--;
     }
-    if (frame->owns_values != 0U) free(frame->values);
+    free(frame->values);
     memset(frame, 0, sizeof *frame);
 }
