@@ -25,6 +25,6 @@
   <ItemGroup>
     <ProjectReference Include="../spit/Reaper.SPIT.csproj" />
     <ProjectReference Include="../spit-roslyn/Reaper.SPIT.Roslyn.csproj" />
-    <None Include="../../docs/SPIT_NUGET_README.md" Pack="true" PackagePath="README.md" />
+    <None Include="../../../docs/SPIT_NUGET_README.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
 </Project>
