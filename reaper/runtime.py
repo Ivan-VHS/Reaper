@@ -22,6 +22,18 @@ from .functionalitet import FunctionalitetRegistry
 from .neuro456 import Neuro456
 from .mood import result_contract_expectation
 from .neuro456 import Neuro456
+from .kora.runtime import filter_entries
+from .file_formats import (
+    file_format,
+    file_kind,
+    file_backend,
+    file_is_text,
+    file_is_generated,
+    file_is_artifact,
+    file_is_secret,
+    file_is_test,
+    file_format_registry,
+)
 
 
 class FixedInteger(int):
@@ -2322,15 +2334,15 @@ class Interpreter:
                 raise TypeError("file format operations expect a text path")
             return path
 
-        register("file_format", lambda path: describe_file_format(file_path_metadata(path)), 1, 1)
-        register("file_kind", lambda path: describe_file_kind(file_path_metadata(path)), 1, 1)
-        register("file_backend", lambda path: describe_file_backend(file_path_metadata(path)), 1, 1)
-        register("file_is_text", lambda path: describe_file_text(file_path_metadata(path)), 1, 1)
-        register("file_is_generated", lambda path: describe_file_generated(file_path_metadata(path)), 1, 1)
-        register("file_is_artifact", lambda path: describe_file_artifact(file_path_metadata(path)), 1, 1)
-        register("file_is_secret", lambda path: describe_file_secret(file_path_metadata(path)), 1, 1)
-        register("file_is_test", lambda path: describe_file_test(file_path_metadata(path)), 1, 1)
-        register("file_format_registry", list_file_formats, 0, 0)
+        register("file_format", lambda path: file_format(file_path_metadata(path)), 1, 1)
+        register("file_kind", lambda path: file_kind(file_path_metadata(path)), 1, 1)
+        register("file_backend", lambda path: file_backend(file_path_metadata(path)), 1, 1)
+        register("file_is_text", lambda path: file_is_text(file_path_metadata(path)), 1, 1)
+        register("file_is_generated", lambda path: file_is_generated(file_path_metadata(path)), 1, 1)
+        register("file_is_artifact", lambda path: file_is_artifact(file_path_metadata(path)), 1, 1)
+        register("file_is_secret", lambda path: file_is_secret(file_path_metadata(path)), 1, 1)
+        register("file_is_test", lambda path: file_is_test(file_path_metadata(path)), 1, 1)
+        register("file_format_registry", file_format_registry, 0, 0)
         register("file_open", open_file, 1, 2)
         register("file_read", self.resources.read, 1, 1)
         register("file_write", self.resources.write, 2, 2)
