@@ -7,7 +7,7 @@
 import "native_aot_x86_64.rpr" as x64
 
 make DABI64_SCHEMA := "reaper.dabi64.native-artifact.v1"
-make DABI64_MAGIC := 1229084996
+make DABI64_MAGIC := 1229078852
 make DABI64_MAJOR := 1
 make DABI64_MINOR := 0
 make DABI64_FRAME_SIZE := 48
