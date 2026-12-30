@@ -1,46 +1,86 @@
 # Reaper Loom v1
 
-**Artifact:** `reaper.loom-artifact/v1`  
-**Input:** `reaper.project/v1`, `reaper.project.v2` or `reaper.studio-project.v1` manifest  
-**Output:** one self-contained HTML workspace atlas  
-**Status:** implemented as a local, read-only project view
+**Status:** implemented project-inspection layer  
+**CLI:** `reaper loom`  
+**Project contract:** existing `reaper.project/v1`  
+**Output:** deterministic, self-contained HTML project passport
 
-## Why Loom exists
+## Purpose
 
-A Reaper workspace is more than a folder of `.rpr` files. Entry points, transitive imports, type diagnostics, effect requirements and source identity are related parts of one program. Loom makes those relations visible in one portable artifact while reusing the existing project checker and module loader.
+Reaper Loom turns a multi-file Reaper project into one inspectable artifact. It does not replace the project manifest, module loader, parser, type checker, or compiler. It composes their existing evidence into a single project view.
 
-Loom does not introduce a second parser, a new source grammar, or a second permission model. The project checker remains authoritative for manifest validation, import confinement, static analysis and effect policy.
+The first increment provides three connected pieces:
 
-## Build an atlas
+1. **Project graph** — normalized module nodes and import edges extracted from the existing non-executing project scan.
+2. **Integrity passport** — static analysis outcome, entrypoints, inferred effect closure, per-module source digests, and the graph fingerprint.
+3. **Offline dashboard** — one HTML file with module cards, dependency flow, filter, effect summary, errors, and project status.
 
-```sh
-python -m reaper loom path/to/reaper.project.json
-```
+The dashboard is generated locally and has no CDN, fonts, server, external JavaScript, or source execution.
 
-The default output is `reaper.loom.html` beside the manifest. Loom detects the manifest schema and supports the static project-check contract (`reaper.project/v1`), the Language Platform v2 workspace contract (`reaper.project.v2`) and Reaper Studio project manifests (`reaper.studio-project.v1`). No manifest migration is needed. Choose another HTML destination with `--output`:
+## Existing authority and data flow
 
-```sh
-python -m reaper loom path/to/reaper.project.json --output build/workspace.html
-python -m reaper loom path/to/reaper.project.json --json
-```
+`
+reaper.project.json
+    -> reaper.project/v1 manifest validation
+    -> bounded ModuleLoader.scan_contracts()
+    -> parser + type checker for each .rpr module
+    -> project import graph + effect closure
+    -> deterministic graph fingerprint
+    -> Reaper Loom report
+    -> offline HTML passport
+`
 
-The generated page works offline. It contains project status, entry points, import closures, per-module source fingerprints, local effect summaries and any static-check issues. The module list can be filtered in the browser and each module expands to show its imports and details.
+The project manifest remains the canonical project descriptor. Loom deliberately does not introduce a competing `.loom` manifest or a second module resolver.
 
-## Data and safety contract
+The report extends the existing `reaper.project-check-report/v1` shape with:
 
-For `reaper.project/v1`, the project-check report exposes its already-computed module records, including import paths, source hashes, byte sizes, local effects, diagnostics and analysis status. For Language Platform v2 and Studio projects, Loom uses the versioned workspace configuration and the same root-confined import scanner, then checks each discovered source through the v2 compiler/type/effect pipeline. Project-wide effects are reconciled against the workspace grants. The graph digest is deterministic for the analyzed source snapshot.
+- `modules`: normalized, project-relative module records;
+- `edges`: directed import relationships with `from` and `to` paths.
 
-Loom is a presentation layer over that report. It does not execute `.rpr` code, invoke a compiler, install dependencies, access the network, or grant runtime capabilities. HTML output is written through a temporary sibling file and an atomic replace. The output must use an `.html` or `.htm` extension and cannot overwrite the manifest or an indexed project source file. User-controlled labels and diagnostics are HTML-escaped; the page has no external assets or network requests.
+Each module record includes its source SHA-256, byte size, imports, exports, inferred local effects, and analysis status. Standard-library modules are labeled under `reaper-stdlib/`.
 
-A `REVIEW` atlas is still generated when static checking finds project errors, so the developer can inspect the partial graph and attention points. The CLI exits non-zero when static checking fails.
+## Commands
 
-## Verification
+Validate a project directory:
 
-```sh
-python -m unittest tests.test_loom tests.test_project_cli -v
-python -m compileall -q reaper/loom.py reaper/project_cli.py tests/test_loom.py
-```
+`sh
+python -m reaper loom check examples/loom-starter
+`
 
-## Deliberate limits
+Emit the complete machine-readable report:
 
-Loom is a source-workspace atlas, not a build orchestrator, debugger, package registry, or replacement for Reaper Studio. It displays the static import graph and analysis results available from the current checker; it does not claim compiler or runtime readiness based on a successful static project check.
+`sh
+python -m reaper loom check examples/loom-starter --json
+`
+
+Generate the visible project passport:
+
+`sh
+python -m reaper loom passport examples/loom-starter --output build/reaper-loom.html
+`
+
+The passport command writes an HTML report even when validation finds errors, so the artifact can explain why a project is not ready. Its exit code remains non-zero when the project fails validation. Loom refuses to overwrite the selected project manifest or an existing `.rpr` file.
+
+## Security and determinism
+
+- Project scanning is static; Reaper source is never executed.
+- Import confinement and source/resource limits remain enforced by `check_project`.
+- The dashboard is self-contained and uses DOM text nodes for project-controlled values.
+- Embedded JSON escapes HTML-significant characters to prevent project names and paths from becoming executable markup.
+- The dashboard has no generation timestamp, remote assets, or random identifiers. Identical report data produces identical passport bytes.
+- The graph fingerprint is the existing project checker fingerprint. Loom does not claim that it is a signed build attestation.
+
+## Deliberate boundaries
+
+Loom v1 does not claim to compile or link the full project as one executable, resolve remote packages, manage binary assets, create a lockfile, sign releases, or certify native backend parity. Those capabilities require their own explicit contracts and evidence.
+
+The current project checker validates the source entrypoints and their confined import closure. Asset catalogs, resource bundling, compiler-wide multi-module linking, and release signing remain future stages.
+
+## Acceptance criteria
+
+- A valid project produces a report with a stable set of normalized module nodes and directed import edges.
+- A valid project passport includes project identity, module/edge counts, source footprint, per-module hashes, entrypoints, effects, and graph fingerprint.
+- Invalid projects still produce an explanatory passport and a failing exit code.
+- A project-controlled string cannot inject executable HTML into the dashboard.
+- Generating a passport does not execute any `.rpr` source.
+- Existing `reaper project check` behavior and schema remain backward compatible.

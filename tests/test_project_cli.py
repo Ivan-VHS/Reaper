@@ -41,6 +41,9 @@ class ReaperProjectCheckTests(unittest.TestCase):
             self.assertTrue(report["ok"])
             self.assertEqual(report["project"], "Offline Fixture")
             self.assertEqual(report["module_count"], 2)
+            self.assertEqual(set(report["modules"]), {"main.rpr", "policy.rpr"})
+            self.assertEqual(report["modules"]["main.rpr"]["imports"], ["policy.rpr"])
+            self.assertEqual(report["edges"], [{"from": "main.rpr", "to": "policy.rpr"}])
             self.assertEqual(report["effect_closure"], [])
             self.assertEqual(len(report["graph_sha256"]), 64)
 

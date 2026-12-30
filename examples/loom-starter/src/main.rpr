@@ -1,0 +1,3 @@
+import "shared.rpr" as shared
+
+make message := shared["loom_message"]()

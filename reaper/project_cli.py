@@ -238,6 +238,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
 
     entry_reports: list[dict[str, Any]] = []
     all_modules: dict[str, dict[str, Any]] = {}
+    all_exports: dict[str, list[dict[str, Any]]] = {}
     errors: list[str] = []
     project_budget: dict[str, Any] = {
         "paths": set(),
@@ -295,6 +296,7 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
                 "diagnostics": module["diagnostics"],
                 "ok": module["ok"],
             }
+            all_exports[str(path)] = module["exports"]
             for diagnostic in module["diagnostics"]:
                 if diagnostic.get("severity") == "error":
                     entry_errors.append(
@@ -428,29 +430,30 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
     ).hexdigest()
 
     def display_module_path(filename: str) -> str:
-        path = Path(filename).resolve()
-        if _inside(path, root):
-            return path.relative_to(root).as_posix()
-        if _inside(path, package_stdlib):
-            return "reaper-stdlib/" + path.relative_to(package_stdlib).as_posix()
-        raise ProjectCheckError(f"module is outside project and packaged standard library: {filename}")
+        candidate = Path(filename).resolve()
+        if _inside(candidate, root):
+            return candidate.relative_to(root).as_posix()
+        if _inside(candidate, package_stdlib):
+            return "reaper-stdlib/" + candidate.relative_to(package_stdlib).as_posix()
+        return "external/" + candidate.name
 
-    entrypoint_names = {
-        Path(filename).resolve().relative_to(root).as_posix()
-        for filename in document["_resolved_entrypoints"]
-    }
-    module_inventory: list[dict[str, Any]] = []
+    public_modules: dict[str, dict[str, Any]] = {}
     for filename, record in sorted(all_modules.items()):
-        module_path = display_module_path(filename)
-        module_inventory.append({
-            "path": module_path,
-            "imports": sorted(display_module_path(item) for item in record["imports"]),
+        logical_name = display_module_path(filename)
+        public_modules[logical_name] = {
+            "path": logical_name,
             "source_sha256": record["source_sha256"],
             "size_bytes": record["size_bytes"],
             "local_effects": sorted(record["local_effects"]),
-            "ok": record["ok"] is True,
-            "entrypoint": module_path in entrypoint_names,
-        })
+            "imports": sorted(display_module_path(item) for item in record["imports"]),
+            "exports": all_exports.get(filename, []),
+            "ok": bool(record["ok"]),
+        }
+    public_edges = [
+        {"from": source, "to": target}
+        for source, record in sorted(public_modules.items())
+        for target in record["imports"]
+    ]
 
     return {
         "schema": REPORT_SCHEMA,
@@ -464,7 +467,8 @@ def check_project(manifest_path: str | Path) -> dict[str, Any]:
         "effect_closure": effect_closure,
         "denied_effects": sorted(denied_effects),
         "graph_sha256": graph_sha256,
-        "loom_sha256": loom_sha256,
+        "modules": public_modules,
+        "edges": public_edges,
         "errors": errors,
     }
 

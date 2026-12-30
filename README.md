@@ -44,7 +44,8 @@ Install the source package, check an example, or build an offline project map:
 ~~~sh
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
-python -m reaper loom path/to/reaper.project.json
+python -m reaper loom check examples/loom-starter
+python -m reaper loom passport examples/loom-starter --output build/reaper-loom.html
 ~~~
 
 Open `build/reaper-nexus/index.html` to inspect the generated offline dashboard. Nexus performs static inspection only; it never executes project source. See [Reaper Nexus v1](docs/REAPER_NEXUS_V1.md).

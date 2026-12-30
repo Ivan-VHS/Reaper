@@ -112,9 +112,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
-    if arguments and arguments[0] == "workspace":
-        from .workspace_atlas import main as workspace_main
-        return workspace_main(arguments[1:])
+    if arguments and arguments[0] == "loom":
+        from .loom_cli import main as loom_main
+        return loom_main(arguments[1:])
     if arguments and arguments[0] == "project":
         if len(arguments) > 1 and arguments[1] == "atlas":
             from .project_atlas import main as project_atlas_main
