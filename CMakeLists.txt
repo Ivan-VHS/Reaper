@@ -1644,6 +1644,11 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-dabi64-runtime-tests)
  add_test(NAME native-dabi64-runtime COMMAND reaper-dabi64-runtime-tests)
 
+ add_executable(reaper-dabi64-program-tests tests/test_dabi64_program.c)
+ target_link_libraries(reaper-dabi64-program-tests PRIVATE reaper_dabi64_runtime)
+ reaper_enable_native_test_assertions(reaper-dabi64-program-tests)
+ add_test(NAME native-dabi64-program COMMAND reaper-dabi64-program-tests)
+
  add_executable(reaper-dabi64-process-tests tests/test_dabi64_process.c)
  target_link_libraries(reaper-dabi64-process-tests PRIVATE reaper_dabi64_process)
  add_test(NAME native-dabi64-process-abi COMMAND reaper-dabi64-process-tests)
