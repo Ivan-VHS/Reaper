@@ -1,0 +1,67 @@
+# Reaper media-rendering contract conformance.
+import "../stdlib/media_rendering.rpr" as media
+
+make hdr := {
+    "schema": "reaper.media-hdr-metadata/v1",
+    "transfer": "pq",
+    "color_space": "bt2020",
+    "mastering_max_nits": 1000,
+    "max_cll_nits": 900,
+    "max_fall_nits": 450,
+    "reference_white_nits": 100
+}
+make output := {
+    "schema": "reaper.media-output-profile/v1",
+    "width": 3840,
+    "height": 2160,
+    "pixel_format": "rgb10a2",
+    "color_space": "bt2020",
+    "transfer": "pq",
+    "max_luminance_nits": 1000,
+    "reference_white_nits": 100
+}
+assert(media["media_hdr_metadata_valid"](hdr), "valid PQ metadata must pass")
+assert(media["media_output_profile_valid"](output), "valid BT.2020 HDR output must pass")
+assert(media["media_hdr_output_supported"](hdr, output, [
+    "desktop.output.enumerate", "desktop.surface.commit",
+    "gpu.command.submit", "gpu.fence.wait"
+]), "matching output and host capabilities must admit HDR")
+assert(not media["media_hdr_output_supported"](hdr, output, ["gpu.command.submit"]), "missing display and present capabilities must deny HDR")
+assert(not media["media_output_profile_valid"]({
+    "schema": "reaper.media-output-profile/v1",
+    "width": 3840, "height": 2160, "pixel_format": "rgba8",
+    "color_space": "bt2020", "transfer": "pq",
+    "max_luminance_nits": 1000, "reference_white_nits": 100
+}), "8-bit RGBA must not be admitted as the HDR output profile")
+
+make post := {
+    "schema": "reaper.media-post-process/v1",
+    "grain_intensity": 0.08,
+    "chromatic_aberration_px": 1.5,
+    "vignette_strength": 0.2,
+    "exposure_ev": 0.5,
+    "contrast": 1.0
+}
+assert(media["media_post_process_valid"](post), "bounded post-process settings must pass")
+assert(not media["media_post_process_valid"]({
+    "schema": "reaper.media-post-process/v1",
+    "grain_intensity": 0.8,
+    "chromatic_aberration_px": 1.5,
+    "vignette_strength": 0.2,
+    "exposure_ev": 0.5,
+    "contrast": 1.0
+}), "excessive film grain must be rejected")
+
+make unknown_gpu_timing := {
+    "schema": "reaper.media-frame-telemetry/v1",
+    "frame_id": 1, "cpu_ms": 3.5,
+    "gpu_ms": nothing, "gpu_valid": false,
+    "present_ms": nothing, "present_valid": false
+}
+assert(media["media_frame_telemetry_valid"](unknown_gpu_timing), "unknown GPU and present timings must remain explicitly unavailable")
+assert(media["media_quality_decision"]("ultra", nothing, 60, 120)[0] == "HOLD", "missing GPU timing must never be inferred from CPU timing")
+assert(media["media_quality_decision"]("ultra", 18.0, 60, 0)[0] == "DOWNGRADE", "over-budget GPU p95 must lower quality")
+assert(media["media_quality_decision"]("high", 10.0, 60, 120)[0] == "UPGRADE", "stable GPU headroom must permit one-tier upgrade")
+assert(media["media_quality_decision"]("ultra", 10.0, 60, 120)[0] == "HOLD", "quality cannot upgrade above ultra")
+
+emit "REAPER_MEDIA_RENDERING_LAYERS_OK"
