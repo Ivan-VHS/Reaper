@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-semantic-security-pipeline-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "python",
+    "reaper"
+  ],
+  "rationale": "Connect Reaper type solving, effect rows, proof evidence and affine capability authorization through one semantic pipeline and a bounded C17 admission gate."
+}

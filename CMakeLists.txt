@@ -752,8 +752,14 @@ else()
     target_compile_options(reaper_global_builder_neuro PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+add_library(reaper_varint STATIC src/varint.c)
+target_include_directories(reaper_varint PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_library(reaper_semantic_gate STATIC src/semantic_gate.c)
+target_include_directories(reaper_semantic_gate PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
 set(_reaper_static_leaf_targets
-    reaper_locale_tag reaper_capability_suite reaper_chatgpt_github_fabric reaper_hardware
+    reaper_varint reaper_semantic_gate reaper_locale_tag reaper_capability_suite reaper_chatgpt_github_fabric reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
     reaper_architecture reaper_snapshot_audit reaper_repo_rule_host_contract
 )
@@ -800,7 +806,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_kaskad_cascade reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot)
+target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot reaper_varint reaper_semantic_gate)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -931,6 +937,16 @@ if(REAPER_BUILD_TESTS)
     target_link_libraries(reaper2-catalog-tests PRIVATE reaper2_catalog)
     reaper_enable_native_test_assertions(reaper2-catalog-tests)
     add_test(NAME native-reaper2-catalog-selection COMMAND reaper2-catalog-tests)
+
+    add_executable(reaper-varint-tests tests/test_varint.c)
+    target_link_libraries(reaper-varint-tests PRIVATE reaper_varint)
+    reaper_enable_native_test_assertions(reaper-varint-tests)
+    add_test(NAME native-reaper-varint-canonical-codec COMMAND reaper-varint-tests)
+
+    add_executable(reaper-semantic-gate-tests tests/test_semantic_gate.c)
+    target_link_libraries(reaper-semantic-gate-tests PRIVATE reaper_semantic_gate)
+    reaper_enable_native_test_assertions(reaper-semantic-gate-tests)
+    add_test(NAME native-reaper-semantic-security-gate COMMAND reaper-semantic-gate-tests)
 endif()
 
 add_library(reaper_system STATIC

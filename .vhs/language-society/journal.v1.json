@@ -257,140 +257,203 @@
     {
       "checks": [
         {
-          "command": "Reviewed the branch C17 source, public API, CMake wiring, Reaper contract and regression fixtures through the repository API.",
-          "id": "repository-source-review",
+          "command": "Inspected the uploaded archive: 55 .rpr files with a repeated illustrative scaffold; all 55 proposals are represented in the adoption register.",
+          "id": "trend-archive-shape",
           "status": "passed"
         },
         {
-          "command": "Not run locally: no usable checkout/compiler was available in this session; verify in GitHub Actions.",
-          "id": "native-ui-runtime-build",
+          "command": "cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I include src/varint.c tests/test_varint.c -o test_varint && ./test_varint (8 groups passed).",
+          "id": "uleb128-c17-focused-tests",
+          "status": "passed"
+        },
+        {
+          "command": "Validated 55 ordered unique IDs, four maturity states, and resolved every declared source anchor against the branch tree.",
+          "id": "trend-register-integrity",
+          "status": "passed"
+        },
+        {
+          "command": "Reviewed the CMake library target and native-reaper-varint-canonical-codec CTest registration in the changed build file.",
+          "id": "cmake-native-test-registration",
+          "status": "passed"
+        },
+        {
+          "command": "make verify-all was not run; this session has no complete local repository checkout.",
+          "id": "repository-verify-all",
           "status": "skipped"
         },
         {
-          "command": "Not run locally; native-ui-runtime-v1 was registered with CTest.",
-          "id": "native-ui-runtime-ctest",
-          "status": "skipped"
+          "command": "GitHub Actions results had not been queried when this result was prepared.",
+          "id": "github-native-ci",
+          "status": "unknown"
         },
         {
-          "command": "Interpreter-backed unittest was added but not run locally.",
-          "id": "reaper-rendering-contract",
+          "command": "The reaper-task-evolve CLI could not run without a complete local checkout; the journal event is assembled and hash-checked against its v1 canonical hash-chain rules.",
+          "id": "task-evolution-cli-roundtrip",
           "status": "skipped"
         }
       ],
-      "event_hash": "e2343cc001795dcc80a5fe102993d409151089cedbb6184e3a90de37ec8890aa",
+      "event_hash": "db023e1a29b276e03f5264d39c2040b83244662696c311dd1d4c061188f46007",
       "insights": [
         "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
       ],
-      "manifest_sha256": "9d3b2d6deb5c60d2241389dae9d363411da9276730dd77485891c93e553ca842",
+      "manifest_sha256": "c9a56324f2c90c55cfade34730f3864dbc62e5d01331f2dce8a79bf20e887a34",
       "observations": [
-        "Implemented additive C17 APIs for per-scene fractional X/Y device scale (0.5x..4.0x) and conservative floor-origin/ceil-far-edge conversion.",
-        "Added bounded logical-pixel damage tracking: viewport clipping, transitive overlap/touch coalescing, full-scene invalidation and safe full-viewport fallback after 64 regions.",
-        "Added a Reaper-language policy module and interpreter-backed conformance fixture; integrated native and Reaper tests into the root CMake build.",
-        "GPU submission, platform display discovery, native partial-frame painting and platform renderer adapters remain explicitly outside this implementation slice."
+        "Implemented codec-var as a bounded, allocation-free C17 ULEB128 uint64 API with canonicality, truncation, output-capacity and overflow checks.",
+        "Recorded all 55 archive proposals with owner, status and source anchors; 21 are foundation-only, 7 are delegated, 26 remain planned and 1 native slice is implemented.",
+        "Related foundations are not promoted to complete features; delegated native mechanisms remain Pytyliki-owned.",
+        "The codec is a native library API and is not yet exposed as a Reaper source-level standard-library builtin.",
+        "The repository-wide verification suite and target-specific CI remain outstanding, so the overall task status is partial."
       ],
       "outcome": "partial",
       "previous_hash": "87a465aa6855b932e240240f96dca59c14a2e7eb53d4a170c796c3d4a36f7751",
       "primary_language": "reaper",
-      "primary_workstream": "domain-integration-engineering",
-      "recorded_at": "2026-12-25T05:51:33+00:00",
+      "primary_workstream": "language-engineering",
+      "recorded_at": "2026-12-28T15:57:20+00:00",
       "repository": "Ivan-VHS/Reaper",
-      "result_sha256": "f801f6e866cc328f675812a45b5e347d5bbfa0470a8264db0179ca078a6b6e68",
-      "revision": "61e3e382cf8a9ecf11bfd7a3bb66df1b92e060b4",
+      "result_sha256": "32004a86b1764d64977dc058775f5c52d43ff3be187eda42bc9e8090b434cc17",
+      "revision": "cca05a58415faf3246b33145d4be8231f9b17bc9",
       "schema": "reaper.language-society-event.v1",
       "selected_languages": [
-        "reaper",
         "c",
-        "python"
+        "reaper"
       ],
       "sequence": 6,
-      "task_id": "reaper-ui-runtime-dpi-damage-v1",
+      "task_id": "reaper-trends-2026-first-wave",
       "task_kind": "code"
     },
     {
       "checks": [
         {
-          "command": "Reviewed C17 filter, SVG, partial-render, GPU, X11/Win32, HarfBuzz APIs, CMake platform gates and Reaper policy.",
-          "id": "source-and-abi-review",
+          "command": "Reviewed CMake: reaper_varint is defined before the core, included in the PIC/warning-managed static leaf list, and linked PUBLIC into reaper_core.",
+          "id": "core-static-linkage",
           "status": "passed"
         },
         {
-          "command": "Not run locally against the exact branch sources; CTest target native-ui-filters-v1 added.",
-          "id": "native-ui-filters-build",
+          "command": "The unchanged src/varint.c and tests/test_varint.c previously passed the focused C17 compile/run (8 groups).",
+          "id": "native-regression-coverage",
+          "status": "passed"
+        },
+        {
+          "command": "make verify-all was not run; no complete local repository checkout is available in this session.",
+          "id": "repository-verify-all",
           "status": "skipped"
         },
         {
-          "command": "Not run locally against the exact branch sources; CTest target native-ui-svg-filter-v1 added.",
-          "id": "native-ui-svg-filter-build",
-          "status": "skipped"
+          "command": "The latest PR-head workflow runs have not completed.",
+          "id": "github-native-ci",
+          "status": "unknown"
         },
         {
-          "command": "Not run locally; optional Vulkan/Direct3D/Metal compilation and device discovery are gated by SDK/platform.",
-          "id": "native-ui-gpu-device-bootstrap",
-          "status": "skipped"
-        },
-        {
-          "command": "Not run locally; optional HarfBuzz package detection and fallback API added.",
-          "id": "native-ui-harfbuzz-shaping",
-          "status": "skipped"
-        },
-        {
-          "command": "Not run locally against the exact branch source; X11 host build and no-display CTest target added.",
-          "id": "native-ui-host-x11",
-          "status": "skipped"
-        },
-        {
-          "command": "Not run locally; Win32 HWND/message-pump backend is compiled only on Windows.",
-          "id": "native-ui-host-win32",
-          "status": "skipped"
-        },
-        {
-          "command": "Not run locally; glslc, dxc and xcrun compilation targets are created only when toolchains are available.",
-          "id": "ui-shader-compilation",
-          "status": "skipped"
-        },
-        {
-          "command": "Interpreter-backed unittest and CTest registration added; not run locally.",
-          "id": "reaper-ui-render-pipeline-v2-contract",
+          "command": "The reaper-task-evolve CLI could not run without a complete local checkout; the journal event is assembled and hash-checked against its v1 canonical hash-chain rules.",
+          "id": "task-evolution-cli-roundtrip",
           "status": "skipped"
         }
       ],
-      "event_hash": "be841cd303cb5b12942aa466ba79c4e5c3e4f0de6754fc91ec233209bc863937",
+      "event_hash": "396e334f97b9b41732a403728aa9864456a84dfd6bdd809b3ad1b53f7002f13c",
       "insights": [
-        "No repeated pattern is established yet; retain the partial implementation and gather CI evidence before promoting backend maturity."
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
       ],
-      "manifest_sha256": "dd49ef79536ad9f4bbf20e58ec48ec5eefcf4d81c276fd8760405e2fb2dc85d2",
+      "manifest_sha256": "021101b960118a30a7c4e2fa483845b0fd6f245f7d783f1a32d74651d5468167",
       "observations": [
-        "The partial renderer uses a separate ABI, clears and clips dirty regions, redraws only intersecting retained-scene nodes, and clears damage only after a successful frame.",
-        "Added a bounded CPU RGBA8 filter graph with Gaussian blur, color matrix, offset, flood, Porter-Duff composition, blend modes, alpha/luminance masks and SourceAlpha; intermediate memory is capped at 64 MiB.",
-        "Added a strict SVG filter subset parser for Gaussian blur, matrix-only color matrix, offset, flood, composite and blend. DTDs, entities, scripts and external URLs are rejected; this is not a complete SVG 2.0 renderer.",
-        "Added X11 and Win32 native window/event/presentation adapters. Wayland and Cocoa are not implemented.",
-        "Added optional Vulkan, D3D11, D3D12 and Metal device/queue bootstrap code plus GLSL/HLSL/Metal shader assets. Runtime swapchains, rendering/compute pipelines and shader dispatch are not implemented; this is not yet a GPU compositor.",
-        "Added optional HarfBuzz shaping with explicit backend-unavailable behavior when the dependency is absent; font rasterization and native IME integration remain separate."
+        "Moved reaper_varint ahead of the core target declaration and added it to the repository's common static-leaf policy.",
+        "Linked reaper_varint PUBLIC into reaper_core so downstream native consumers of the Reaper core inherit the codec dependency.",
+        "Kept the codec allocation-free and native-only; no Reaper source-level builtin or backend-wide support is claimed.",
+        "Repository-wide build and CI qualification remain outstanding, so the task status is partial."
       ],
       "outcome": "partial",
-      "previous_hash": "e2343cc001795dcc80a5fe102993d409151089cedbb6184e3a90de37ec8890aa",
+      "previous_hash": "db023e1a29b276e03f5264d39c2040b83244662696c311dd1d4c061188f46007",
       "primary_language": "reaper",
-      "primary_workstream": "domain-integration-engineering",
-      "recorded_at": "2026-12-25T06:19:19+00:00",
+      "primary_workstream": "language-engineering",
+      "recorded_at": "2026-12-28T16:00:21+00:00",
       "repository": "Ivan-VHS/Reaper",
-      "result_sha256": "ef542eaba54cc3661da1d13430aea94d926bb651a4f78b757abfc226127ff1f0",
-      "revision": "b334f7fc94fcb1b58ec3d3e1c97c002455064d08",
+      "result_sha256": "f95b930921d7ec61505c180b477aad6834c1462a561ca7db2e48fa6bef767777",
+      "revision": "6cc44c04fc85d9eed9e280306ffa01a40a6ad4aa",
       "schema": "reaper.language-society-event.v1",
       "selected_languages": [
-        "reaper",
         "c",
-        "objective-c",
-        "glsl",
-        "hlsl",
-        "metal",
-        "python"
+        "reaper"
       ],
       "sequence": 7,
-      "task_id": "reaper-ui-render-pipeline-v2",
+      "task_id": "reaper-trend-codec-core-link-v1",
+      "task_kind": "code"
+    },
+    {
+      "checks": [
+        {
+          "command": "cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I /tmp/reaper-semantic-check/include /tmp/reaper-semantic-check/src/semantic_gate.c /tmp/reaper-semantic-check/tests/test_semantic_gate.c -o /tmp/reaper-semantic-check/test_semantic_gate && /tmp/reaper-semantic-check/test_semantic_gate (5 groups passed; equivalent zero-initialized gate harness).",
+          "id": "semantic-gate-c17-harness",
+          "status": "passed"
+        },
+        {
+          "command": "Reviewed semantic_security.py integration with existing TypeChecker, ownership diagnostics, TypeSystem TypeRef, CapabilityAuthority and the effect vocabulary from reaper.typecheck.",
+          "id": "semantic-pipeline-source-review",
+          "status": "passed"
+        },
+        {
+          "command": "Verified reaper_semantic_gate target, common static-leaf warning/PIC policy, PUBLIC linkage into reaper_core and native-reaper-semantic-security-gate CTest registration.",
+          "id": "native-core-and-ctest-wiring",
+          "status": "passed"
+        },
+        {
+          "command": "Validated 55 ordered unique trend IDs; effect-row, cap-affine, proof-ir and type-solve are integrated-slice; all declared anchor paths exist and schema permits the new status.",
+          "id": "trends-registry-and-schema",
+          "status": "passed"
+        },
+        {
+          "command": "Not run locally: no complete repository checkout was available in this session; tests/test_semantic_security.py is registered for Reaper CI.",
+          "id": "python-semantic-security-tests",
+          "status": "skipped"
+        },
+        {
+          "command": "make verify-all not run locally because the full repository checkout/toolchain is unavailable in this session.",
+          "id": "repository-verify-all",
+          "status": "skipped"
+        },
+        {
+          "command": "Reaper Native C, Reaper CI, Native C17 compiler evidence and C + GitHub Language Gate runs for the latest PR head were queued or pending at inspection time.",
+          "id": "github-reaper-ci",
+          "status": "unknown"
+        },
+        {
+          "command": "The reaper-task-evolve CLI could not be executed without the full checkout; this journal append is manually assembled and hash-chain verified.",
+          "id": "task-evolution-cli-roundtrip",
+          "status": "skipped"
+        }
+      ],
+      "event_hash": "f999ec196970de022f6bdee52690505952b36d09eecf1b0a229426172d96029e",
+      "insights": [
+        "No repeated pattern is established yet; preserve the observation and collect more verified task evidence."
+      ],
+      "manifest_sha256": "336c3c81b6f9e10a0a29715608ff176f16be825b7d447f30ecdb93cfddca377e",
+      "observations": [
+        "One analysis API now composes the existing Reaper source type/effect/ownership checks, explicit TypeRef unification, effect-row inclusion, capability authorization and a versioned ProofIR.",
+        "TypeConstraintSolver applies a strict occurs check and rejects undeclared type variables and incompatible reference qualifiers.",
+        "EffectRowSolver supports bounded open declared tails and rejects unrelated unresolved row variables.",
+        "AffineCapabilityLedger consumes a token only after the existing HMAC authority has authorized principal, resource, action, expiry and revocation state; the authority lock is held through the protected operation.",
+        "The C17 semantic gate validates source effect masks, host-granted capability masks, verified proof-kind masks and one-use affine capability bits; it does not verify HMAC signatures or prove compiler facts itself.",
+        "The four trend entries are marked integrated-slice, not complete source syntax or backend support.",
+        "The focused native C17 harness passed five groups; Python semantic-security tests and repository-wide CI remain outstanding."
+      ],
+      "outcome": "partial",
+      "previous_hash": "396e334f97b9b41732a403728aa9864456a84dfd6bdd809b3ad1b53f7002f13c",
+      "primary_language": "reaper",
+      "primary_workstream": "language-engineering",
+      "recorded_at": "2026-12-28T16:15:37+00:00",
+      "repository": "Ivan-VHS/Reaper",
+      "result_sha256": "365fbcb140015b3c6fab19df6bb142163feeb3e5b3caf97e32e21ce46dc9b74d",
+      "revision": "5f67fa1d0c539f17e98b7c6a64cb3835458af949",
+      "schema": "reaper.language-society-event.v1",
+      "selected_languages": [
+        "c",
+        "python",
+        "reaper"
+      ],
+      "sequence": 8,
+      "task_id": "reaper-semantic-security-pipeline-v1",
       "task_kind": "code"
     }
   ],
-  "head_hash": "be841cd303cb5b12942aa466ba79c4e5c3e4f0de6754fc91ec233209bc863937",
+  "head_hash": "f999ec196970de022f6bdee52690505952b36d09eecf1b0a229426172d96029e",
   "schema": "reaper.language-society-journal.v1",
   "version": 1
 }
