@@ -47,6 +47,7 @@ Every input is verified by reaper_typed_ir_verify before lowering. A target mism
 Canonical Typed IR v1
   -> Typed IR verifier
   -> target/ABI/shape gate
+  -> verified x86-64 Machine IR v1
   -> x86-64 SysV instruction encoder
   -> bounded stack-slot layout
   -> checked arithmetic failure edges
@@ -57,7 +58,7 @@ Canonical Typed IR v1
 The native backend is connected in root CMakeLists.txt as:
 
 - reaper_elf64_writer — existing ELF64 writer, now a reusable static target;
-- reaper_native_x86_64_backend — Typed IR to x86-64 machine-code emitter;
+- reaper_native_x86_64_backend — verified Typed IR to x86-64 Machine IR v1 to machine-code emitter;
 - reaper-native-x86-64-backend-tests — focused positive/negative object tests.
 
 ## Explicit exclusions
