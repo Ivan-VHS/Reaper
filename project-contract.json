@@ -464,10 +464,12 @@
     {
       "id": "compiler.native-expression-to-elf64-executable.v1",
       "status": "partial",
-      "summary": "A bounded native path connects the C17 Reaper expression frontend through verified HIR/MIR/LIR, an explicit Canonical Typed IR v1 adapter, direct x86-64 instruction emission, ELF64 ET_REL serialization and the in-tree static linker to a runnable Linux x86-64 ELF64 ET_EXEC. Only signed-i64 expressions with literals, unary +/- and +,-,* are qualified; complete .rpr program AOT, target-neutral Machine IR, PE/COFF and other targets remain incomplete.",
+      "summary": "A bounded native path connects the C17 Reaper expression frontend through verified HIR/MIR/LIR, an explicit Canonical Typed IR v1 adapter, verified target-specific x86-64 Machine IR v1 and direct instruction emission, ELF64 ET_REL serialization and the in-tree static linker to a runnable Linux x86-64 ELF64 ET_EXEC. Only signed-i64 expressions with literals, unary +/- and +,-,* are qualified; complete .rpr program AOT, target-neutral Machine IR, PE/COFF and other targets remain incomplete.",
       "evidence": [
         "include/reaper/native_expression_elf64.h",
         "src/native_expression_elf64.c",
+        "src/machine_ir_x86_64.c",
+        "include/reaper/machine_ir_x86_64.h",
         "include/reaper/native_x86_64_backend.h",
         "src/native_x86_64_backend.c",
         "src/elf64.c",
