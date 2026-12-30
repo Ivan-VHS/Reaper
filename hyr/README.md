@@ -10,9 +10,9 @@ The current capability map and explicit non-goals are in ../docs/HYR_ENGINE_V3.m
 - Layer-masked AABB collision-pair reporting with explicit output-capacity reporting.
 - Deterministic ARGB8888 software rectangle renderer with camera transform, zoom, clipping, stable layer order and source-over alpha blending.
 - Canonical field-by-field FNV-1a state hash. The hash does not read struct padding and serializes integers in a fixed byte order, so identical logical states produce identical replay evidence on supported C implementations.
-- Separate \`hyr_audio\` runtime for game music, effects and platform-character profiles. It is not called from the simulation tick and does not own the physical audio device.
+- Real-time F32 stereo game-audio mixer: 32 voices, four buses, bounded SPSC command queue, clip resampling, per-voice filtering/saturation/bit-depth effects and retro/modern output profiles. The callback has no heap allocation or locking.
 
-The engine library is native C17. Reaper's \`.rpr\` modules define application/game policy. DAK is a user-space host and platform provider; the engine is not a kernel module.
+The engine library itself is native C17. Reaper's `.rpr` modules define application/game policy and validation. DAK is a host and platform provider; the engine is not a kernel module.
 
 - generation-qualified world entities and texture handles;
 - Q16.16 fixed-step simulation with an all-or-nothing catch-up frame;
@@ -31,19 +31,21 @@ cmake --build build/hyr --parallel
 ctest --test-dir build/hyr --output-on-failure
 \`\`\`
 
-The same targets are available as a subdirectory of the Reaper build. Public headers are in \`hyr/include/hyr/\`.
+The same library is available as a subdirectory of the Reaper build. Its public APIs are in `hyr/include/hyr/hyr.h` and `hyr/include/hyr/audio.h`.
+
+For the audio ABI, thread ownership rules, platform profiles, host boundary and qualification checklist, see [AUDIO_RUNTIME_V1.md](docs/AUDIO_RUNTIME_V1.md).
 
 Two backends execute the same list:
 
-**HYR owns:** world state, entity lifecycle, fixed ticks, engine-level collision queries, software fallback rendering and game audio mixing/effects.
+**HYR owns:** world state, entity lifecycle, fixed ticks, engine-level collision queries, software fallback rendering, decoded-PCM game playback and real-time mixing/DSP.
 
 **Reaper owns:** game rules, combat/move profiles, AI decision policy, application composition, audio cue policy and script-level contracts.
 
-**VentuSample owns:** offline music/SFX generation, DSP authoring, pack manifests, loudness analysis and content exports. HYR consumes decoded PCM views/streams; it does not embed the VentuSample authoring application or codecs.
+**DAK owns:** host process/session lifecycle, input and audio-device acquisition, window/surface ownership, presentation, resource capabilities, packaging and recovery. DAK consumes HYR as an unprivileged user-space library; the kernel does not load game code or run game DSP.
 
 **DAK / platform host owns:** process/session lifecycle, input-device acquisition, window/surface ownership, audio device and callback scheduling, output conversion, resource capabilities, packaging and recovery. The host feeds decoded music into caller-owned HYR stream rings and forwards rendered float32 frames to the approved device provider.
 
-Use hyr_rigidbody_set to mark an entity static, dynamic or kinematic. hyr_physics_solve applies bounded AABB contact impulses, restitution, friction and positional correction. hyr_physics_advance runs it after each fixed simulation tick.
+The current runtime is a bounded foundation, not a complete commercial engine. It does not yet include a general rigid-body solver, broad-phase spatial index, GPU renderer, texture decoder, audio codec/asset decoder, device backend, plugin host, scene serializer, editor, network transport or rollback implementation. Audio device latency, xrun behavior and target-specific timing still require host qualification. Collision detection reports candidate pairs; it does not move bodies or adjudicate combat. Reaper's combat policy and a trusted physics/contact provider remain separate.
 
 The current runtime is a bounded foundation, not a complete commercial engine. The audio module is a callback-safe mixer and profile processor, not a hardware emulator, plugin host, codec suite, speaker renderer or device driver. It does not provide cycle-accurate proprietary console DAC models, HRTF/3D spatialization, convolution reverb, native WASAPI/ALSA/CoreAudio/DAK device backends, or codec decoding. The host/asset pipeline owns decoding and device lifecycle. GPU rendering, texture decoding, scene serialization, editor integration, network transport and rollback remain separate work.
 

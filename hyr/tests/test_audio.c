@@ -1,231 +1,117 @@
 #include "hyr/audio.h"
+
 #include <assert.h>
+#include <math.h>
+#include <stdint.h>
 #include <stdio.h>
-#include <string.h>
 
-static void test_presets(void) {
-    HyrAudioProfile profile;
-    assert(hyr_audio_profile_preset(HYR_AUDIO_PROFILE_HANDHELD_8BIT, 48000u, &profile) == HYR_AUDIO_OK);
-    assert(profile.virtual_rate_hz == 11025u && profile.bit_depth == 8u && profile.channels == 1u);
-    assert(hyr_audio_profile_preset(HYR_AUDIO_PROFILE_NEXTGEN, 48000u, &profile) == HYR_AUDIO_OK);
-    assert(profile.virtual_rate_hz == 96000u && profile.lowpass_hz < 24000u);
-    assert(hyr_audio_profile_preset((HyrAudioProfileId)99, 48000u, &profile) == HYR_AUDIO_INVALID);
+static HyrAudioPlayConfig mono_play(const float *samples, uint64_t frames) {
+    HyrAudioPlayConfig play = {0};
+    play.samples = samples;
+    play.frame_count = frames;
+    play.sample_rate_hz = 48000U;
+    play.channels = 1U;
+    play.bus = (uint8_t)HYR_AUDIO_BUS_SFX;
+    play.gain = 1.0F;
+    play.pitch = 1.0F;
+    return play;
 }
 
-static void test_playback_and_commands(void) {
-    HyrAudio audio;
-    HyrAudioConfig config = {48000u, 512u};
-    HyrAudioPlayDesc desc;
-    HyrAudioStats stats;
-    float pcm[128];
-    float output[512u * 2u];
-    uint64_t request_id = 0u;
-    for (size_t i = 0u; i < 128u; ++i) pcm[i] = 0.25f;
-    assert(hyr_audio_init(&audio, config) == HYR_AUDIO_OK);
-    memset(&desc, 0, sizeof(desc));
-    desc.clip = (HyrAudioClip){pcm, 128u, 48000u, 1u, HYR_AUDIO_PCM_F32, 0u};
-    desc.pitch_q16 = HYR_AUDIO_PITCH_ONE_Q16;
-    desc.gain = 1.0f;
-    desc.pan = 0.0f;
-    desc.bus = HYR_AUDIO_BUS_SFX;
-    desc.priority = 10u;
-    assert(hyr_audio_play(&audio, desc, &request_id) == HYR_AUDIO_OK && request_id != 0u);
-    assert(hyr_audio_render_f32(&audio, output, 128u) == HYR_AUDIO_OK);
-    assert(output[0] > 0.15f && output[0] < 0.30f);
-    hyr_audio_stats_read(&audio, &stats);
-    assert(stats.rendered_frames == 128u && stats.active_voices == 0u);
-    assert(hyr_audio_stop(&audio, request_id) == HYR_AUDIO_OK);
-    assert(hyr_audio_pause(&audio, request_id, 0u) == HYR_AUDIO_OK);
-    assert(hyr_audio_stop_all(&audio) == HYR_AUDIO_OK);
-    assert(hyr_audio_render_f32(&audio, output, 64u) == HYR_AUDIO_OK);
-    assert(hyr_audio_set_bus(&audio, HYR_AUDIO_BUS_MUSIC, 0.5f, 1u) == HYR_AUDIO_OK);
-    assert(hyr_audio_render_f32(&audio, output, 64u) == HYR_AUDIO_OK);
-    assert(hyr_audio_set_bus(&audio, HYR_AUDIO_BUS_MUSIC, 1.0f, 0u) == HYR_AUDIO_OK);
-}
-
-static void test_loop_pause_stop_and_profile(void) {
-    HyrAudio audio;
-    HyrAudioProfile profile;
-    HyrAudioPlayDesc desc;
-    float pcm[16];
-    float output[32u * 2u];
-    uint64_t id;
-    for (size_t i = 0u; i < 16u; ++i) pcm[i] = 0.4f;
-    assert(hyr_audio_init(&audio, (HyrAudioConfig){48000u, 32u}) == HYR_AUDIO_OK);
-    assert(hyr_audio_profile_preset(HYR_AUDIO_PROFILE_HANDHELD_8BIT, 48000u, &profile) == HYR_AUDIO_OK);
-    assert(hyr_audio_set_profile(&audio, profile) == HYR_AUDIO_OK);
-    memset(&desc, 0, sizeof(desc));
-    desc.clip = (HyrAudioClip){pcm, 16u, 48000u, 1u, HYR_AUDIO_PCM_F32, 0u};
-    desc.pitch_q16 = HYR_AUDIO_PITCH_ONE_Q16;
-    desc.gain = 1.0f;
-    desc.pan = 0.0f;
-    desc.bus = HYR_AUDIO_BUS_MUSIC;
-    desc.priority = 1u;
-    desc.loop = 1u;
-    assert(hyr_audio_play(&audio, desc, &id) == HYR_AUDIO_OK);
-    assert(hyr_audio_render_f32(&audio, output, 32u) == HYR_AUDIO_OK);
-    assert(atomic_load(&audio.active_voice_count) == 1u);
-    assert(hyr_audio_pause(&audio, id, 1u) == HYR_AUDIO_OK);
-    assert(hyr_audio_render_f32(&audio, output, 32u) == HYR_AUDIO_OK);
-    assert(hyr_audio_stop(&audio, id) == HYR_AUDIO_OK);
-    assert(hyr_audio_render_f32(&audio, output, 32u) == HYR_AUDIO_OK);
-    assert(atomic_load(&audio.active_voice_count) == 0u);
-}
-
-static void test_streaming(void) {
-    HyrAudio audio;
-    HyrAudioStream stream;
-    float storage[16u * 2u];
-    float input[8u * 2u];
-    float output[16u * 2u];
-    uint32_t written = 0u;
-    uint64_t id;
-    for (size_t i = 0u; i < 16u; ++i) input[i] = 0.2f;
-    assert(hyr_audio_init(&audio, (HyrAudioConfig){48000u, 16u}) == HYR_AUDIO_OK);
-    assert(hyr_audio_stream_init(&stream, storage, 16u, 2u) == HYR_AUDIO_OK);
-    assert(hyr_audio_stream_push(&stream, input, 8u, &written) == HYR_AUDIO_OK && written == 8u);
-    assert(hyr_audio_play_stream(&audio, &stream, HYR_AUDIO_BUS_MUSIC, 20u, 1.0f, 0.0f, &id) == HYR_AUDIO_OK);
-    assert(hyr_audio_render_f32(&audio, output, 8u) == HYR_AUDIO_OK);
-    assert(output[0] > 0.15f && output[1] > 0.15f);
-    assert(hyr_audio_stream_finish(&stream) == HYR_AUDIO_OK);
-    assert(hyr_audio_render_f32(&audio, output, 8u) == HYR_AUDIO_OK);
-    assert(atomic_load(&audio.active_voice_count) == 0u);
-    assert(hyr_audio_play_stream(&audio, &stream, HYR_AUDIO_BUS_MUSIC, 20u, 1.0f, 0.0f, &id) == HYR_AUDIO_INVALID);
-}
-
-static void test_capacity_and_validation(void) {
-    HyrAudio audio;
-    HyrAudioPlayDesc desc;
-    float pcm[8] = {0};
-    float output[64u * 2u];
-    uint64_t id;
-    assert(hyr_audio_init(&audio, (HyrAudioConfig){48000u, 64u}) == HYR_AUDIO_OK);
-    memset(&desc, 0, sizeof(desc));
-    desc.clip = (HyrAudioClip){pcm, 8u, 48000u, 1u, HYR_AUDIO_PCM_F32, 0u};
-    desc.pitch_q16 = HYR_AUDIO_PITCH_ONE_Q16;
-    desc.gain = 1.0f;
-    desc.bus = HYR_AUDIO_BUS_SFX;
-    for (uint32_t i = 0u; i < HYR_AUDIO_MAX_COMMANDS; ++i) assert(hyr_audio_play(&audio, desc, &id) == HYR_AUDIO_OK);
-    assert(hyr_audio_play(&audio, desc, &id) == HYR_AUDIO_CAPACITY);
-    assert(hyr_audio_render_f32(&audio, output, 64u) == HYR_AUDIO_OK);
-    assert(hyr_audio_play(&audio, desc, &id) == HYR_AUDIO_OK);
-    desc.pan = 2.0f;
-    assert(hyr_audio_play(&audio, desc, &id) == HYR_AUDIO_INVALID);
-    assert(hyr_audio_render_f32(&audio, output, 65u) == HYR_AUDIO_INVALID);
-}
-
-static void test_voice_gain_ramp_and_fade_out(void) {
-    HyrAudio audio;
-    HyrAudioPlayDesc desc;
-    float pcm[512];
-    float output[32u * 2u];
-    uint64_t id;
-    for (size_t i = 0u; i < 512u; ++i) pcm[i] = 0.5f;
-    assert(hyr_audio_init(&audio, (HyrAudioConfig){48000u, 32u}) == HYR_AUDIO_OK);
-    memset(&desc, 0, sizeof(desc));
-    desc.clip = (HyrAudioClip){pcm, 512u, 48000u, 1u, HYR_AUDIO_PCM_F32, 0u};
-    desc.pitch_q16 = HYR_AUDIO_PITCH_ONE_Q16;
-    desc.gain = 1.0f;
-    desc.bus = HYR_AUDIO_BUS_MUSIC;
-    desc.loop = 1u;
-    assert(hyr_audio_play(&audio, desc, &id) == HYR_AUDIO_OK);
-    assert(hyr_audio_render_f32(&audio, output, 8u) == HYR_AUDIO_OK);
-    assert(output[0] > 0.45f);
-    assert(hyr_audio_set_voice_gain(&audio, id, 0.25f, 8u) == HYR_AUDIO_OK);
-    assert(hyr_audio_render_f32(&audio, output, 8u) == HYR_AUDIO_OK);
-    assert(output[0] > output[14]);
-    assert(output[14] > 0.12f && output[14] < 0.25f);
-    assert(hyr_audio_fade_out(&audio, id, 16u) == HYR_AUDIO_OK);
-    assert(hyr_audio_render_f32(&audio, output, 16u) == HYR_AUDIO_OK);
-    assert(output[0] > output[30]);
-    assert(output[30] > -0.00001f && output[30] < 0.00001f);
-    assert(atomic_load(&audio.active_voice_count) == 0u);
-}
-
-
-static void test_master_peak_limiter(void) {
-    HyrAudio audio;
-    HyrAudioPlayDesc desc;
-    HyrAudioStats stats;
-    float pcm[64];
-    float output[64u * 2u];
-    uint64_t id;
-    for (size_t i = 0u; i < 64u; ++i) pcm[i] = 4.0f;
-    assert(hyr_audio_init(&audio, (HyrAudioConfig){48000u, 64u}) == HYR_AUDIO_OK);
-    memset(&desc, 0, sizeof(desc));
-    desc.clip = (HyrAudioClip){pcm, 64u, 48000u, 1u, HYR_AUDIO_PCM_F32, 0u};
-    desc.pitch_q16 = HYR_AUDIO_PITCH_ONE_Q16;
-    desc.gain = 1.0f;
-    desc.bus = HYR_AUDIO_BUS_SFX;
-    assert(hyr_audio_play(&audio, desc, &id) == HYR_AUDIO_OK);
-    assert(hyr_audio_render_f32(&audio, output, 64u) == HYR_AUDIO_OK);
-    for (size_t i = 0u; i < 128u; ++i) {
-        assert(output[i] <= 0.951f && output[i] >= -0.951f);
+static void test_play_stop_and_resample(void) {
+    const float clip[] = {0.0F, 0.25F, 0.5F, 0.75F};
+    float output[16];
+    HyrAudioConfig engine_config = {48000U, 8U};
+    HyrAudioPlayConfig play = mono_play(clip, 4U);
+    HyrAudioStatus status;
+    HyrAudioEngine *engine = hyr_audio_engine_create(&engine_config, &status);
+    assert(engine != NULL && status == HYR_AUDIO_OK);
+    assert(hyr_audio_output_sample_rate(engine) == 48000U);
+    assert(hyr_audio_play(engine, 3U, &play) == HYR_AUDIO_OK);
+    assert(hyr_audio_voice_active(engine, 3U) == 1);
+    assert(hyr_audio_render(engine, output, 4U) == HYR_AUDIO_OK);
+    assert(output[0] == 0.0F && output[1] == 0.0F);
+    assert(output[2] > 0.0F && output[2] == output[3]);
+    assert(hyr_audio_voice_active(engine, 3U) == 0);
+    assert(hyr_audio_stop(engine, 3U) == HYR_AUDIO_VOICE_IDLE);
+    {
+        HyrAudioDiagnostics diagnostics = {0};
+        hyr_audio_get_diagnostics(engine, &diagnostics);
+        assert(diagnostics.rendered_blocks == 1U);
+        assert(diagnostics.rendered_frames == 4U);
+        assert(diagnostics.active_voices == 0U);
     }
-    hyr_audio_stats_read(&audio, &stats);
-    assert(stats.clipped_samples == 0u);
+    hyr_audio_engine_destroy(engine);
 }
 
-
-static void test_s16_pcm_and_priority_stealing(void) {
-    HyrAudio audio;
-    HyrAudioPlayDesc desc;
-    HyrAudioStats stats;
-    int16_t pcm[1024];
-    float output[16u * 2u];
-    uint64_t id;
-    for (size_t i = 0u; i < 1024u; ++i) pcm[i] = 12000;
-    assert(hyr_audio_init(&audio, (HyrAudioConfig){48000u, 16u}) == HYR_AUDIO_OK);
-    memset(&desc, 0, sizeof(desc));
-    desc.clip = (HyrAudioClip){pcm, 1024u, 48000u, 1u, HYR_AUDIO_PCM_S16, 0u};
-    desc.pitch_q16 = HYR_AUDIO_PITCH_ONE_Q16;
-    desc.gain = 0.01f;
-    desc.bus = HYR_AUDIO_BUS_SFX;
-    desc.priority = 100u;
-    desc.loop = 1u;
-    for (uint32_t i = 0u; i < HYR_AUDIO_MAX_VOICES; ++i) {
-        assert(hyr_audio_play(&audio, desc, &id) == HYR_AUDIO_OK);
+static void test_stereo_bus_gain_and_profile(void) {
+    const float clip[] = {0.5F, -0.5F, 0.5F, -0.5F, 0.5F, -0.5F, 0.5F, -0.5F};
+    float output[16];
+    HyrAudioConfig engine_config = {48000U, 8U};
+    HyrAudioPlayConfig play = {0};
+    HyrAudioStatus status;
+    HyrAudioEngine *engine = hyr_audio_engine_create(&engine_config, &status);
+    assert(engine != NULL && status == HYR_AUDIO_OK);
+    play.samples = clip;
+    play.frame_count = 4U;
+    play.sample_rate_hz = 48000U;
+    play.channels = 2U;
+    play.loop = 1U;
+    play.bus = (uint8_t)HYR_AUDIO_BUS_MUSIC;
+    play.gain = 1.0F;
+    play.pan = 0.0F;
+    play.pitch = 1.0F;
+    play.lowpass_cutoff_hz = 6000.0F;
+    play.drive = 0.2F;
+    play.quantize_bits = 12U;
+    assert(hyr_audio_set_bus_gain(engine, HYR_AUDIO_BUS_MUSIC, 0.5F) == HYR_AUDIO_OK);
+    assert(hyr_audio_set_profile(engine, HYR_AUDIO_PROFILE_ARCADE_8_BIT) == HYR_AUDIO_OK);
+    assert(hyr_audio_play(engine, 0U, &play) == HYR_AUDIO_OK);
+    assert(hyr_audio_render(engine, output, 8U) == HYR_AUDIO_OK);
+    for (size_t i = 0U; i < 16U; ++i) {
+        assert(isfinite(output[i]));
+        assert(output[i] >= -1.0F && output[i] <= 1.0F);
     }
-    desc.priority = 1u;
-    assert(hyr_audio_play(&audio, desc, &id) == HYR_AUDIO_OK);
-    desc.priority = 100u;
-    assert(hyr_audio_play(&audio, desc, &id) == HYR_AUDIO_OK);
-    assert(hyr_audio_render_f32(&audio, output, 16u) == HYR_AUDIO_OK);
-    hyr_audio_stats_read(&audio, &stats);
-    assert(stats.active_voices == HYR_AUDIO_MAX_VOICES);
-    assert(stats.voices_rejected == 1u);
-    assert(stats.voices_stolen == 1u);
-    assert(output[0] > 0.20f && output[0] < 0.30f);
+    assert(hyr_audio_voice_active(engine, 0U) == 1);
+    assert(hyr_audio_stop(engine, 0U) == HYR_AUDIO_OK);
+    assert(hyr_audio_render(engine, output, 4U) == HYR_AUDIO_OK);
+    assert(hyr_audio_voice_active(engine, 0U) == 0);
+    hyr_audio_engine_destroy(engine);
 }
 
-static void test_stream_underrun_accounting(void) {
-    HyrAudio audio;
-    HyrAudioStream stream;
-    HyrAudioStats stats;
-    float storage[16u * 2u];
-    float output[8u * 2u];
-    uint64_t id;
-    assert(hyr_audio_init(&audio, (HyrAudioConfig){48000u, 8u}) == HYR_AUDIO_OK);
-    assert(hyr_audio_stream_init(&stream, storage, 16u, 2u) == HYR_AUDIO_OK);
-    assert(hyr_audio_play_stream(&audio, &stream, HYR_AUDIO_BUS_MUSIC, 20u, 1.0f, 0.0f, &id) == HYR_AUDIO_OK);
-    assert(hyr_audio_render_f32(&audio, output, 8u) == HYR_AUDIO_OK);
-    hyr_audio_stats_read(&audio, &stats);
-    assert(stats.stream_underruns == 8u);
-    assert(hyr_audio_stream_finish(&stream) == HYR_AUDIO_OK);
-    assert(hyr_audio_render_f32(&audio, output, 8u) == HYR_AUDIO_OK);
-    assert(atomic_load(&audio.active_voice_count) == 0u);
+static void test_validation_and_bounded_queue(void) {
+    const float clip[] = {0.1F, 0.2F};
+    float output[8];
+    HyrAudioConfig engine_config = {48000U, 4U};
+    HyrAudioPlayConfig play = mono_play(clip, 2U);
+    HyrAudioStatus status;
+    HyrAudioEngine *engine = hyr_audio_engine_create(&engine_config, &status);
+    assert(engine != NULL && status == HYR_AUDIO_OK);
+    assert(hyr_audio_render(engine, output, 5U) == HYR_AUDIO_INVALID_ARGUMENT);
+    assert(hyr_audio_play(engine, HYR_AUDIO_MAX_VOICES, &play) == HYR_AUDIO_INVALID_ARGUMENT);
+    play.channels = 0U;
+    assert(hyr_audio_play(engine, 0U, &play) == HYR_AUDIO_INVALID_ARGUMENT);
+    play.channels = 1U;
+    play.pitch = 9.0F;
+    assert(hyr_audio_play(engine, 0U, &play) == HYR_AUDIO_INVALID_ARGUMENT);
+    play.pitch = 1.0F;
+    for (uint32_t i = 0U; i < HYR_AUDIO_COMMAND_CAPACITY; ++i) {
+        const float gain = (i & 1U) != 0U ? 0.9F : 1.0F;
+        assert(hyr_audio_set_bus_gain(engine, HYR_AUDIO_BUS_SFX, gain) == HYR_AUDIO_OK);
+    }
+    assert(hyr_audio_set_bus_gain(engine, HYR_AUDIO_BUS_SFX, 1.0F) == HYR_AUDIO_QUEUE_FULL);
+    assert(hyr_audio_render(engine, output, 4U) == HYR_AUDIO_OK);
+    {
+        HyrAudioDiagnostics diagnostics = {0};
+        hyr_audio_get_diagnostics(engine, &diagnostics);
+        assert(diagnostics.dropped_commands == 1U);
+    }
+    hyr_audio_engine_destroy(engine);
 }
 
 int main(void) {
-    test_presets();
-    test_playback_and_commands();
-    test_loop_pause_stop_and_profile();
-    test_streaming();
-    test_capacity_and_validation();
-    test_voice_gain_ramp_and_fade_out();
-    test_master_peak_limiter();
-    test_s16_pcm_and_priority_stealing();
-    test_stream_underrun_accounting();
-    puts("HYR audio tests: PASS");
+    test_play_stop_and_resample();
+    test_stereo_bus_gain_and_profile();
+    test_validation_and_bounded_queue();
+    puts("HYR realtime audio tests passed");
     return 0;
 }

@@ -2,7 +2,7 @@
   "schema": "reaper.application.foundation.v1",
   "id": "reaper.hope_you_rise",
   "name": "HopeYouRise",
-  "purpose": "Deterministic local combat simulation with bounded sprite presentation and capability-gated game-audio policy.",
+  "purpose": "Deterministic real-time combat simulation with bounded CPU sprite and frame-animation presentation. The HYR runtime also provides bounded real-time game-audio mixing and platform-style DSP profiles.",
   "source_language": "Reaper",
   "source_format": ".rpr",
   "source_files": [
@@ -21,9 +21,8 @@
     "deterministic combat event stream",
     "bounded ARGB8888 sprite-atlas rendering with nearest-neighbour sampling",
     "deterministic tick-driven animation clips and atomic frame-event delivery",
-    "versioned music, sound-effect, voice, ambience and UI audio cue intent",
-    "platform audio emulation profile and bus/DSP parameter validation",
-    "monotonic bounded audio command admission through a trusted host capability"
+    "32-slot F32 stereo game-audio mixer with four buses and bounded real-time command admission",
+    "decoded PCM resampling, per-voice low-pass/saturation/bit-depth effects and platform output profiles"
   ],
   "native_implementation": {
     "language": "C17",
@@ -45,9 +44,7 @@
     "asset decoding, package streaming and resource residency",
     "persistent combat replay and versioned snapshots",
     "native Reaper source conformance and cross-target numeric qualification",
-    "qualified native audio stream provider and device drivers",
-    "WAV/FLAC/OGG/MP3 decoding, asset cache and large-file streaming",
-    "per-target callback latency, underrun and long-duration soak qualification"
+    "platform-qualified DAK PCM provider, loopback, xrun/underrun and latency qualification"
   ],
   "presentation_implementation": {
     "language": "C17",
@@ -59,5 +56,13 @@
     ],
     "sampling": "nearest-neighbour",
     "ownership": "caller-owned atlas, animation and destination buffers"
+  },
+  "native_audio_implementation": {
+    "language": "C17",
+    "header": "../../hyr/include/hyr/audio.h",
+    "source": "../../hyr/src/audio.c",
+    "test": "../../hyr/tests/test_audio.c",
+    "output_format": "interleaved-f32-stereo",
+    "real_time_contract": "single-producer-single-consumer; no callback allocation or locks"
   }
 }

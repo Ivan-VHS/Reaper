@@ -3,202 +3,109 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <stdatomic.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define HYR_AUDIO_ABI_VERSION 1u
-#define HYR_AUDIO_MAX_VOICES 64u
-#define HYR_AUDIO_MAX_COMMANDS 256u
-#define HYR_AUDIO_BUS_COUNT 8u
-#define HYR_AUDIO_MAX_BLOCK_FRAMES 8192u
-#define HYR_AUDIO_PITCH_ONE_Q16 65536u
+#define HYR_AUDIO_ABI_MAJOR 1U
+#define HYR_AUDIO_ABI_MINOR 0U
+#define HYR_AUDIO_MAX_VOICES 32U
+#define HYR_AUDIO_COMMAND_CAPACITY 128U
+#define HYR_AUDIO_MAX_BLOCK_FRAMES 1024U
+#define HYR_AUDIO_MAX_SAMPLE_RATE 192000U
+
+typedef struct HyrAudioEngine HyrAudioEngine;
 
 typedef enum HyrAudioStatus {
     HYR_AUDIO_OK = 0,
-    HYR_AUDIO_INVALID,
-    HYR_AUDIO_CAPACITY,
-    HYR_AUDIO_BUSY,
-    HYR_AUDIO_UNSUPPORTED
+    HYR_AUDIO_INVALID_ARGUMENT,
+    HYR_AUDIO_OUT_OF_MEMORY,
+    HYR_AUDIO_QUEUE_FULL,
+    HYR_AUDIO_VOICE_BUSY,
+    HYR_AUDIO_VOICE_IDLE,
+    HYR_AUDIO_UNSUPPORTED_ATOMICS
 } HyrAudioStatus;
 
-typedef enum HyrAudioFormat {
-    HYR_AUDIO_PCM_S16 = 1,
-    HYR_AUDIO_PCM_F32 = 2
-} HyrAudioFormat;
-
 typedef enum HyrAudioBus {
-    HYR_AUDIO_BUS_MASTER = 0,
-    HYR_AUDIO_BUS_MUSIC = 1,
-    HYR_AUDIO_BUS_SFX = 2,
-    HYR_AUDIO_BUS_VOICE = 3,
-    HYR_AUDIO_BUS_AMBIENCE = 4,
-    HYR_AUDIO_BUS_UI = 5,
-    HYR_AUDIO_BUS_CINEMATIC = 6,
-    HYR_AUDIO_BUS_AUX = 7
+    HYR_AUDIO_BUS_MUSIC = 0,
+    HYR_AUDIO_BUS_SFX = 1,
+    HYR_AUDIO_BUS_VOICE = 2,
+    HYR_AUDIO_BUS_UI = 3,
+    HYR_AUDIO_BUS_COUNT = 4
 } HyrAudioBus;
 
-typedef enum HyrAudioProfileId {
+typedef enum HyrAudioProfile {
     HYR_AUDIO_PROFILE_NATIVE = 0,
-    HYR_AUDIO_PROFILE_HANDHELD_8BIT,
-    HYR_AUDIO_PROFILE_HOME_16BIT,
-    HYR_AUDIO_PROFILE_OPTICAL_32BIT,
-    HYR_AUDIO_PROFILE_EARLY_3D,
-    HYR_AUDIO_PROFILE_MODERN,
-    HYR_AUDIO_PROFILE_NEXTGEN
-} HyrAudioProfileId;
-
-typedef enum HyrAudioInterpolation {
-    HYR_AUDIO_INTERPOLATE_NEAREST = 0,
-    HYR_AUDIO_INTERPOLATE_LINEAR = 1
-} HyrAudioInterpolation;
+    HYR_AUDIO_PROFILE_NEXT_GEN,
+    HYR_AUDIO_PROFILE_ARCADE_8_BIT,
+    HYR_AUDIO_PROFILE_CONSOLE_16_BIT,
+    HYR_AUDIO_PROFILE_HANDHELD_12_BIT,
+    HYR_AUDIO_PROFILE_COUNT
+} HyrAudioProfile;
 
 typedef struct HyrAudioConfig {
-    uint32_t sample_rate_hz;
+    uint32_t output_sample_rate_hz;
     uint32_t max_block_frames;
 } HyrAudioConfig;
 
-typedef struct HyrAudioProfile {
-    uint32_t virtual_rate_hz;
-    uint32_t lowpass_hz;
-    uint16_t bit_depth;
-    uint8_t channels;
-    uint8_t interpolation;
-    float drive;
-    float stereo_width;
-} HyrAudioProfile;
-
-typedef struct HyrAudioClip {
-    const void *samples;
-    uint64_t frames;
+/* Immutable, interleaved float PCM. The caller owns samples and keeps them
+ * alive until hyr_audio_voice_active() returns zero after stop/end. */
+typedef struct HyrAudioPlayConfig {
+    const float *samples;
+    uint64_t frame_count;
     uint32_t sample_rate_hz;
     uint8_t channels;
-    uint8_t format;
-    uint16_t reserved;
-} HyrAudioClip;
-
-typedef struct HyrAudioPlayDesc {
-    HyrAudioClip clip;
-    uint32_t pitch_q16;
+    uint8_t loop;
+    uint8_t bus;
+    uint8_t quantize_bits; /* 0 = full float; otherwise 8, 12, 16 or 24. */
     float gain;
     float pan;
-    uint8_t bus;
-    uint8_t priority;
-    uint8_t loop;
-    uint8_t reserved;
-} HyrAudioPlayDesc;
+    float pitch;
+    float lowpass_cutoff_hz; /* 0 = bypass. */
+    float drive;             /* 0 = bypass; bounded soft saturation. */
+} HyrAudioPlayConfig;
 
-/* Caller-owned SPSC PCM ring. Input samples are interleaved float32 at the
- * engine output rate. The producer fills it off the audio thread; the engine
- * consumes it from exactly one active stream voice. */
-typedef struct HyrAudioStream {
-    float *samples;
-    uint32_t capacity_frames;
-    uint32_t channels;
-    _Atomic uint32_t write_frame;
-    _Atomic uint32_t read_frame;
-    _Atomic uint32_t finished;
-    _Atomic uint32_t claimed;
-} HyrAudioStream;
-
-typedef struct HyrAudioVoice {
-    HyrAudioClip clip;
-    HyrAudioStream *stream;
-    uint64_t request_id;
-    uint64_t cursor_q32;
-    uint64_t step_q32;
-    float gain;
-    float gain_target;
-    float gain_step;
-    float pan;
-    uint32_t gain_ramp_remaining;
-    uint8_t release_when_silent;
-    uint8_t active;
-    uint8_t paused;
-    uint8_t loop;
-    uint8_t priority;
-    uint8_t bus;
-    uint8_t is_stream;
-    uint16_t reserved;
-} HyrAudioVoice;
-
-typedef struct HyrAudioCommand {
-    uint32_t type;
-    uint32_t flags;
-    uint64_t request_id;
-    union {
-        HyrAudioPlayDesc play;
-        struct { HyrAudioStream *stream; float gain; float pan; uint8_t bus; uint8_t priority; } stream;
-        struct { uint8_t bus; uint8_t muted; float gain; } bus;
-        struct { float gain; uint32_t ramp_frames; uint8_t release_when_silent; } voice_gain;
-        HyrAudioProfile profile;
-    } data;
-} HyrAudioCommand;
-
-typedef struct HyrAudioStats {
-    uint64_t rendered_frames;
-    uint64_t stream_underruns;
-    uint64_t voices_stolen;
-    uint64_t voices_rejected;
-    uint64_t clipped_samples;
+typedef struct HyrAudioDiagnostics {
+    uint32_t rendered_blocks;
+    uint32_t rendered_frames;
+    uint32_t dropped_commands;
+    uint32_t bad_samples;
+    uint32_t clipped_samples;
     uint32_t active_voices;
-    uint32_t queued_commands;
-} HyrAudioStats;
+} HyrAudioDiagnostics;
 
-typedef struct HyrAudio {
-    uint32_t abi_version;
-    uint32_t sample_rate_hz;
-    uint32_t max_block_frames;
-    HyrAudioVoice voices[HYR_AUDIO_MAX_VOICES];
-    HyrAudioCommand commands[HYR_AUDIO_MAX_COMMANDS];
-    _Atomic uint32_t command_write;
-    _Atomic uint32_t command_read;
-    _Atomic uint32_t rendered_frames;
-    _Atomic uint32_t stream_underruns;
-    _Atomic uint32_t voices_stolen;
-    _Atomic uint32_t voices_rejected;
-    _Atomic uint32_t clipped_samples;
-    _Atomic uint32_t active_voice_count;
-    uint64_t next_request_id;
-    float bus_gain[HYR_AUDIO_BUS_COUNT];
-    float bus_smooth_gain[HYR_AUDIO_BUS_COUNT];
-    uint8_t bus_muted[HYR_AUDIO_BUS_COUNT];
-    HyrAudioProfile profile;
-    float filter_left;
-    float filter_right;
-    float limiter_gain;
-    float held_left;
-    float held_right;
-    uint32_t rate_phase;
-    uint32_t dither_state;
-} HyrAudio;
+/* The host/device callback calls render with interleaved F32 stereo output.
+ * It performs no allocation, locks, filesystem access, device access or I/O. */
+HyrAudioEngine *hyr_audio_engine_create(const HyrAudioConfig *config,
+                                        HyrAudioStatus *status_out);
+/* Stop and join the host audio callback before destroying the engine. */
+void hyr_audio_engine_destroy(HyrAudioEngine *engine);
 
-HyrAudioStatus hyr_audio_init(HyrAudio *audio, HyrAudioConfig config);
-HyrAudioStatus hyr_audio_profile_preset(HyrAudioProfileId id, uint32_t output_rate_hz, HyrAudioProfile *out);
-HyrAudioStatus hyr_audio_set_profile(HyrAudio *audio, HyrAudioProfile profile);
-HyrAudioStatus hyr_audio_play(HyrAudio *audio, HyrAudioPlayDesc desc, uint64_t *out_request_id);
-HyrAudioStatus hyr_audio_play_stream(HyrAudio *audio, HyrAudioStream *stream, uint8_t bus,
-                                    uint8_t priority, float gain, float pan,
-                                    uint64_t *out_request_id);
-HyrAudioStatus hyr_audio_stop(HyrAudio *audio, uint64_t request_id);
-HyrAudioStatus hyr_audio_set_voice_gain(HyrAudio *audio, uint64_t request_id, float gain, uint32_t ramp_frames);
-HyrAudioStatus hyr_audio_fade_out(HyrAudio *audio, uint64_t request_id, uint32_t release_frames);
-HyrAudioStatus hyr_audio_pause(HyrAudio *audio, uint64_t request_id, uint8_t paused);
-HyrAudioStatus hyr_audio_stop_all(HyrAudio *audio);
-HyrAudioStatus hyr_audio_set_bus(HyrAudio *audio, uint8_t bus, float gain, uint8_t muted);
-HyrAudioStatus hyr_audio_stream_init(HyrAudioStream *stream, float *storage,
-                                     uint32_t capacity_frames, uint32_t channels);
-HyrAudioStatus hyr_audio_stream_push(HyrAudioStream *stream, const float *interleaved,
-                                     uint32_t frames, uint32_t *written_frames);
-HyrAudioStatus hyr_audio_stream_finish(HyrAudioStream *stream);
-/* Device callback entry point. Writes interleaved stereo float32. No allocation,
- * file/device I/O, mutexes, waits or callbacks are performed here. */
-HyrAudioStatus hyr_audio_render_f32(HyrAudio *audio, float *stereo_output, uint32_t frames);
-void hyr_audio_stats_read(const HyrAudio *audio, HyrAudioStats *out);
+/* Single-producer / single-consumer contract: game/update thread is the only
+ * command producer; one audio callback thread is the only render consumer. */
+HyrAudioStatus hyr_audio_play(HyrAudioEngine *engine, uint32_t voice_slot,
+                              const HyrAudioPlayConfig *config);
+HyrAudioStatus hyr_audio_stop(HyrAudioEngine *engine, uint32_t voice_slot);
+HyrAudioStatus hyr_audio_set_bus_gain(HyrAudioEngine *engine, HyrAudioBus bus,
+                                      float gain);
+HyrAudioStatus hyr_audio_set_profile(HyrAudioEngine *engine,
+                                     HyrAudioProfile profile);
+int hyr_audio_voice_active(const HyrAudioEngine *engine, uint32_t voice_slot);
+void hyr_audio_get_diagnostics(const HyrAudioEngine *engine,
+                               HyrAudioDiagnostics *diagnostics_out);
+
+/* Returns exactly frame_count stereo frames, or rejects the whole block.
+ * frame_count must not exceed config.max_block_frames. */
+HyrAudioStatus hyr_audio_render(HyrAudioEngine *engine, float *output_stereo,
+                                uint32_t frame_count);
+
+uint32_t hyr_audio_output_sample_rate(const HyrAudioEngine *engine);
+uint32_t hyr_audio_max_block_frames(const HyrAudioEngine *engine);
+const char *hyr_audio_status_name(HyrAudioStatus status);
 
 #ifdef __cplusplus
 }
 #endif
+
 #endif

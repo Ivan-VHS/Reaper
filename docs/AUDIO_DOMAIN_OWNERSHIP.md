@@ -15,3 +15,4 @@ The C17 audio callback consumes bounded commands from one SPSC queue and PCM fro
 
 The historic Reaper audio frontends and duplicate VentuSample tooling remain removed. The game-only mixer is not a replacement for VentuSample and does not duplicate its offline DSP graph, sample authoring or pack tooling. A content pack produced by VentuSample can be resolved by the game host and played through HYR Audio after decoding.
 
+The general-purpose Reaper runtime remains free of a global audio callback, sample renderer, plugin host, or audio device subsystem. The standalone HopeYouRise/HYR game runtime is the explicit bounded exception: it owns game-specific PCM mixing and DSP in user space. DAK owns the PCM endpoint; VentuSample continues to own offline generation, mastering and asset preparation.

@@ -33,9 +33,9 @@
       "path": "presentation_policy.rpr"
     },
     {
-      "id": "audio-policy",
-      "owner": "reaper",
-      "path": "audio_policy.rpr"
+      "id": "audio-runtime",
+      "owner": "hyr",
+      "path": "../../hyr"
     }
   ],
   "capabilities_required": [
@@ -43,8 +43,7 @@
     "game.simulation.advance",
     "graphics.surface.acquire",
     "graphics.surface.present",
-    "audio.asset.read",
-    "audio.stream.submit"
+    "audio.output.f32_stereo"
   ],
   "kernel_loading": false,
   "automatic_execution": false

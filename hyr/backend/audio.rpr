@@ -1,0 +1,44 @@
+# HopeYouRise real-time audio policy v1.
+# Reaper validates game audio profiles; native C17 HYR owns sample rendering.
+
+export make HYR_AUDIO_SCHEMA := "hope-you-rise.audio-runtime/v1"
+export make HYR_AUDIO_MAX_VOICES := 32
+export make HYR_AUDIO_COMMAND_CAPACITY := 128
+export make HYR_AUDIO_MAX_BLOCK_FRAMES := 1024
+export make HYR_AUDIO_BUS_NAMES := ["music", "sfx", "voice", "ui"]
+export make HYR_AUDIO_PROFILE_NAMES := [
+    "native-24bit", "next-gen-f32", "arcade-8bit",
+    "console-16bit", "handheld-12bit"
+]
+
+export craft hyr_audio_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft hyr_audio_profile_valid(sample_rate_hz, bit_depth, channels, block_frames) {
+    yield hyr_audio_integer_between(sample_rate_hz, 8000, 192000) and
+        (bit_depth == 8 or bit_depth == 12 or bit_depth == 16 or
+         bit_depth == 24 or bit_depth == 32) and
+        (channels == 1 or channels == 2) and
+        hyr_audio_integer_between(block_frames, 1, HYR_AUDIO_MAX_BLOCK_FRAMES)
+}
+
+export craft hyr_audio_voice_valid(sample_rate_hz, channels, bus, gain_milli, pitch_milli) {
+    yield hyr_audio_integer_between(sample_rate_hz, 8000, 192000) and
+        (channels == 1 or channels == 2) and
+        hyr_audio_integer_between(bus, 0, 3) and
+        hyr_audio_integer_between(gain_milli, 0, 4000) and
+        hyr_audio_integer_between(pitch_milli, 250, 4000)
+}
+
+export craft hyr_audio_contract_valid() {
+    yield HYR_AUDIO_SCHEMA == "hope-you-rise.audio-runtime/v1" and
+        HYR_AUDIO_MAX_VOICES == 32 and
+        HYR_AUDIO_COMMAND_CAPACITY == 128 and
+        HYR_AUDIO_MAX_BLOCK_FRAMES == 1024 and
+        size(HYR_AUDIO_BUS_NAMES) == 4 and
+        size(HYR_AUDIO_PROFILE_NAMES) == 5
+}

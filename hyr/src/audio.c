@@ -1,745 +1,595 @@
 #include "hyr/audio.h"
 
-#include <limits.h>
+#include <math.h>
+#include <stdatomic.h>
+#include <stdlib.h>
 #include <string.h>
 
-#define CMD_PLAY 1u
-#define CMD_PLAY_STREAM 2u
-#define CMD_STOP 3u
-#define CMD_PAUSE 4u
-#define CMD_STOP_ALL 5u
-#define CMD_BUS 6u
-#define CMD_PROFILE 7u
-#define CMD_VOICE_GAIN 8u
-#define Q32_ONE UINT64_C(4294967296)
-#define Q16_MIN UINT32_C(8192)
-#define Q16_MAX UINT32_C(524288)
-#define AUDIO_MAX_GAIN 4.0f
-#define AUDIO_MAX_DRIVE 8.0f
-#define AUDIO_MAX_WIDTH 2.0f
+#define HYR_AUDIO_PI 3.14159265358979323846
+#define HYR_AUDIO_MIN_SAMPLE_RATE 8000U
+#define HYR_AUDIO_MAX_GAIN 4.0F
+#define HYR_AUDIO_MIN_PITCH 0.25F
+#define HYR_AUDIO_MAX_PITCH 4.0F
+#define HYR_AUDIO_BUS_RAMP_FRAMES 128U
 
-static int float_in_range(float value, float minimum, float maximum) {
-    return value == value && value >= minimum && value <= maximum;
+_Static_assert((HYR_AUDIO_COMMAND_CAPACITY &
+                (HYR_AUDIO_COMMAND_CAPACITY - 1U)) == 0U,
+               "audio command capacity must be a power of two");
+
+typedef enum HyrAudioCommandType {
+    HYR_AUDIO_COMMAND_PLAY = 1,
+    HYR_AUDIO_COMMAND_STOP,
+    HYR_AUDIO_COMMAND_BUS_GAIN,
+    HYR_AUDIO_COMMAND_PROFILE
+} HyrAudioCommandType;
+
+typedef struct HyrAudioCommand {
+    uint32_t type;
+    uint32_t slot;
+    HyrAudioPlayConfig play;
+    float scalar;
+    uint32_t profile;
+} HyrAudioCommand;
+
+typedef struct HyrAudioVoice {
+    const float *samples;
+    uint64_t frame_count;
+    double cursor;
+    double step;
+    float gain;
+    float left_gain;
+    float right_gain;
+    uint8_t channels;
+    uint8_t loop;
+    uint8_t bus;
+    uint8_t active;
+    uint8_t quantize_bits;
+    float lowpass_alpha;
+    float lowpass_left;
+    float lowpass_right;
+    float drive;
+} HyrAudioVoice;
+
+struct HyrAudioEngine {
+    HyrAudioConfig config;
+    _Atomic uint32_t command_write;
+    _Atomic uint32_t command_read;
+    _Atomic uint8_t voice_state[HYR_AUDIO_MAX_VOICES];
+    _Atomic uint32_t dropped_commands;
+    _Atomic uint32_t bad_samples;
+    _Atomic uint32_t clipped_samples;
+    _Atomic uint32_t rendered_blocks;
+    _Atomic uint32_t rendered_frames;
+    HyrAudioCommand commands[HYR_AUDIO_COMMAND_CAPACITY];
+    HyrAudioVoice voices[HYR_AUDIO_MAX_VOICES];
+    float bus_gain[HYR_AUDIO_BUS_COUNT];
+    float bus_target[HYR_AUDIO_BUS_COUNT];
+    float bus_step[HYR_AUDIO_BUS_COUNT];
+    uint32_t bus_ramp_remaining[HYR_AUDIO_BUS_COUNT];
+    uint32_t profile_rate_hz;
+    uint32_t profile_phase;
+    uint8_t profile_bits;
+    uint8_t profile_channels;
+    float profile_cutoff_hz;
+    float profile_drive;
+    float lowpass_alpha;
+    float lowpass_left;
+    float lowpass_right;
+    float held_left;
+    float held_right;
+};
+
+static int finite_between(float value, float minimum, float maximum) {
+    return isfinite(value) && value >= minimum && value <= maximum;
 }
 
-static int is_power_of_two(uint32_t value) {
-    return value >= 2u && (value & (value - 1u)) == 0u;
-}
-
-static int profile_valid(HyrAudioProfile profile) {
-    const int depth_ok = profile.bit_depth == 8u || profile.bit_depth == 12u ||
-                         profile.bit_depth == 16u || profile.bit_depth == 24u;
-    return profile.virtual_rate_hz >= 8000u && profile.virtual_rate_hz <= 192000u &&
-           profile.lowpass_hz <= 96000u && depth_ok &&
-           (profile.channels == 1u || profile.channels == 2u) &&
-           profile.interpolation <= HYR_AUDIO_INTERPOLATE_LINEAR &&
-           float_in_range(profile.drive, 0.0f, AUDIO_MAX_DRIVE) &&
-           float_in_range(profile.stereo_width, 0.0f, AUDIO_MAX_WIDTH);
-}
-
-static uint32_t clamp_lowpass(uint32_t requested, uint32_t output_rate) {
-    uint32_t limit = output_rate / 2u;
-    if (limit > 1u) --limit;
-    if (requested > limit) requested = limit;
-    return requested;
-}
-
-HyrAudioStatus hyr_audio_profile_preset(HyrAudioProfileId id, uint32_t output_rate_hz,
-                                        HyrAudioProfile *out) {
-    HyrAudioProfile profile;
-    if (out == NULL || output_rate_hz < 8000u || output_rate_hz > 192000u) {
-        return HYR_AUDIO_INVALID;
-    }
-    profile = (HyrAudioProfile){output_rate_hz, 0u, 24u, 2u,
-                                HYR_AUDIO_INTERPOLATE_LINEAR, 0.0f, 1.0f};
-    switch (id) {
-        case HYR_AUDIO_PROFILE_NATIVE:
-            break;
-        case HYR_AUDIO_PROFILE_HANDHELD_8BIT:
-            profile.virtual_rate_hz = 11025u;
-            profile.lowpass_hz = 4200u;
-            profile.bit_depth = 8u;
-            profile.channels = 1u;
-            profile.interpolation = HYR_AUDIO_INTERPOLATE_NEAREST;
-            profile.drive = 0.35f;
-            profile.stereo_width = 0.0f;
-            break;
-        case HYR_AUDIO_PROFILE_HOME_16BIT:
-            profile.virtual_rate_hz = 22050u;
-            profile.lowpass_hz = 10500u;
-            profile.bit_depth = 12u;
-            profile.channels = 2u;
-            profile.interpolation = HYR_AUDIO_INTERPOLATE_LINEAR;
-            profile.drive = 0.18f;
-            profile.stereo_width = 0.72f;
-            break;
-        case HYR_AUDIO_PROFILE_OPTICAL_32BIT:
-            profile.virtual_rate_hz = 32000u;
-            profile.lowpass_hz = 16000u;
-            profile.bit_depth = 16u;
-            profile.channels = 2u;
-            profile.drive = 0.12f;
-            profile.stereo_width = 0.9f;
-            break;
-        case HYR_AUDIO_PROFILE_EARLY_3D:
-            profile.virtual_rate_hz = 44100u;
-            profile.lowpass_hz = 18000u;
-            profile.bit_depth = 16u;
-            profile.channels = 2u;
-            profile.drive = 0.08f;
-            profile.stereo_width = 1.0f;
-            break;
-        case HYR_AUDIO_PROFILE_MODERN:
-            profile.virtual_rate_hz = 48000u;
-            profile.lowpass_hz = 20000u;
-            profile.bit_depth = 24u;
-            profile.channels = 2u;
-            profile.drive = 0.025f;
-            profile.stereo_width = 1.0f;
-            break;
-        case HYR_AUDIO_PROFILE_NEXTGEN:
-            profile.virtual_rate_hz = 96000u;
-            profile.lowpass_hz = 40000u;
-            profile.bit_depth = 24u;
-            profile.channels = 2u;
-            profile.drive = 0.0f;
-            profile.stereo_width = 1.05f;
-            break;
-        default:
-            return HYR_AUDIO_INVALID;
-    }
-    profile.lowpass_hz = clamp_lowpass(profile.lowpass_hz, output_rate_hz);
-    *out = profile;
-    return HYR_AUDIO_OK;
-}
-
-static HyrAudioStatus enqueue(HyrAudio *audio, HyrAudioCommand command) {
+static HyrAudioStatus queue_push(HyrAudioEngine *engine,
+                                 const HyrAudioCommand *command) {
     uint32_t write_index;
     uint32_t read_index;
-    if (audio == NULL || audio->abi_version != HYR_AUDIO_ABI_VERSION) return HYR_AUDIO_INVALID;
-    write_index = atomic_load_explicit(&audio->command_write, memory_order_relaxed);
-    read_index = atomic_load_explicit(&audio->command_read, memory_order_acquire);
-    if ((uint32_t)(write_index - read_index) >= HYR_AUDIO_MAX_COMMANDS) return HYR_AUDIO_CAPACITY;
-    audio->commands[write_index & (HYR_AUDIO_MAX_COMMANDS - 1u)] = command;
-    atomic_store_explicit(&audio->command_write, write_index + 1u, memory_order_release);
+    if (engine == NULL || command == NULL) return HYR_AUDIO_INVALID_ARGUMENT;
+    write_index = atomic_load_explicit(&engine->command_write, memory_order_relaxed);
+    read_index = atomic_load_explicit(&engine->command_read, memory_order_acquire);
+    if ((uint32_t)(write_index - read_index) >= HYR_AUDIO_COMMAND_CAPACITY) {
+        (void)atomic_fetch_add_explicit(&engine->dropped_commands, 1U,
+                                        memory_order_relaxed);
+        return HYR_AUDIO_QUEUE_FULL;
+    }
+    engine->commands[write_index & (HYR_AUDIO_COMMAND_CAPACITY - 1U)] = *command;
+    atomic_store_explicit(&engine->command_write, write_index + 1U,
+                          memory_order_release);
     return HYR_AUDIO_OK;
 }
 
-HyrAudioStatus hyr_audio_init(HyrAudio *audio, HyrAudioConfig config) {
-    HyrAudioProfile profile;
-    if (audio == NULL || config.sample_rate_hz < 8000u || config.sample_rate_hz > 192000u ||
-        config.max_block_frames == 0u || config.max_block_frames > HYR_AUDIO_MAX_BLOCK_FRAMES) {
-        return HYR_AUDIO_INVALID;
-    }
-    memset(audio, 0, sizeof(*audio));
-    audio->abi_version = HYR_AUDIO_ABI_VERSION;
-    audio->sample_rate_hz = config.sample_rate_hz;
-    audio->max_block_frames = config.max_block_frames;
-    audio->next_request_id = 1u;
-    audio->dither_state = UINT32_C(0x6d2b79f5);
-    audio->limiter_gain = 1.0f;
-    for (size_t i = 0u; i < HYR_AUDIO_BUS_COUNT; ++i) {
-        audio->bus_gain[i] = 1.0f;
-        audio->bus_smooth_gain[i] = 1.0f;
-    }
-    atomic_init(&audio->command_write, 0u);
-    atomic_init(&audio->command_read, 0u);
-    atomic_init(&audio->rendered_frames, 0u);
-    atomic_init(&audio->stream_underruns, 0u);
-    atomic_init(&audio->voices_stolen, 0u);
-    atomic_init(&audio->voices_rejected, 0u);
-    atomic_init(&audio->clipped_samples, 0u);
-    atomic_init(&audio->active_voice_count, 0u);
-    if (hyr_audio_profile_preset(HYR_AUDIO_PROFILE_NATIVE, config.sample_rate_hz, &profile) != HYR_AUDIO_OK) {
-        return HYR_AUDIO_INVALID;
-    }
-    audio->profile = profile;
-    audio->rate_phase = config.sample_rate_hz;
-    if (!atomic_is_lock_free(&audio->command_write) ||
-        !atomic_is_lock_free(&audio->command_read) ||
-        !atomic_is_lock_free(&audio->rendered_frames) ||
-        !atomic_is_lock_free(&audio->stream_underruns) ||
-        !atomic_is_lock_free(&audio->voices_stolen) ||
-        !atomic_is_lock_free(&audio->voices_rejected) ||
-        !atomic_is_lock_free(&audio->clipped_samples) ||
-        !atomic_is_lock_free(&audio->active_voice_count)) return HYR_AUDIO_UNSUPPORTED;
-    return HYR_AUDIO_OK;
-}
-
-static int clip_valid(const HyrAudioClip *clip) {
-    return clip != NULL && clip->samples != NULL && clip->frames > 0u && clip->frames <= UINT32_MAX &&
-           clip->sample_rate_hz >= 8000u && clip->sample_rate_hz <= 192000u &&
-           (clip->channels == 1u || clip->channels == 2u) &&
-           (clip->format == HYR_AUDIO_PCM_S16 || clip->format == HYR_AUDIO_PCM_F32);
-}
-
-HyrAudioStatus hyr_audio_play(HyrAudio *audio, HyrAudioPlayDesc desc, uint64_t *out_request_id) {
-    HyrAudioCommand command;
-    uint64_t request_id;
-    if (audio == NULL || audio->abi_version != HYR_AUDIO_ABI_VERSION ||
-        out_request_id == NULL || !clip_valid(&desc.clip) ||
-        desc.bus >= HYR_AUDIO_BUS_COUNT || desc.pitch_q16 < Q16_MIN || desc.pitch_q16 > Q16_MAX ||
-        !float_in_range(desc.gain, 0.0f, AUDIO_MAX_GAIN) ||
-        !float_in_range(desc.pan, -1.0f, 1.0f) || desc.loop > 1u) {
-        return HYR_AUDIO_INVALID;
-    }
-    if (audio->next_request_id == 0u || audio->next_request_id == UINT64_MAX) return HYR_AUDIO_CAPACITY;
-    request_id = audio->next_request_id++;
-    memset(&command, 0, sizeof(command));
-    command.type = CMD_PLAY;
-    command.request_id = request_id;
-    command.data.play = desc;
-    HyrAudioStatus status = enqueue(audio, command);
-    if (status == HYR_AUDIO_OK) *out_request_id = request_id;
-    return status;
-}
-
-HyrAudioStatus hyr_audio_stream_init(HyrAudioStream *stream, float *storage,
-                                     uint32_t capacity_frames, uint32_t channels) {
-    if (stream == NULL || storage == NULL || !is_power_of_two(capacity_frames) ||
-        capacity_frames > (UINT32_MAX / 2u) || (channels != 1u && channels != 2u)) {
-        return HYR_AUDIO_INVALID;
-    }
-    memset(stream, 0, sizeof(*stream));
-    stream->samples = storage;
-    stream->capacity_frames = capacity_frames;
-    stream->channels = channels;
-    atomic_init(&stream->write_frame, 0u);
-    atomic_init(&stream->read_frame, 0u);
-    atomic_init(&stream->finished, 0u);
-    atomic_init(&stream->claimed, 0u);
-    if (!atomic_is_lock_free(&stream->write_frame) || !atomic_is_lock_free(&stream->read_frame) ||
-        !atomic_is_lock_free(&stream->finished) || !atomic_is_lock_free(&stream->claimed)) {
-        return HYR_AUDIO_UNSUPPORTED;
-    }
-    return HYR_AUDIO_OK;
-}
-
-HyrAudioStatus hyr_audio_stream_push(HyrAudioStream *stream, const float *interleaved,
-                                     uint32_t frames, uint32_t *written_frames) {
-    uint32_t write_frame;
-    uint32_t read_frame;
-    uint32_t available;
-    uint32_t count;
-    if (stream == NULL || interleaved == NULL || written_frames == NULL ||
-        stream->samples == NULL || frames == 0u) return HYR_AUDIO_INVALID;
-    if (atomic_load_explicit(&stream->finished, memory_order_acquire) != 0u) return HYR_AUDIO_BUSY;
-    write_frame = atomic_load_explicit(&stream->write_frame, memory_order_relaxed);
-    read_frame = atomic_load_explicit(&stream->read_frame, memory_order_acquire);
-    if ((uint32_t)(write_frame - read_frame) > stream->capacity_frames) return HYR_AUDIO_INVALID;
-    available = stream->capacity_frames - (uint32_t)(write_frame - read_frame);
-    count = frames < available ? frames : available;
-    for (uint32_t i = 0u; i < count; ++i) {
-        uint32_t slot = (uint32_t)((write_frame + i) & (stream->capacity_frames - 1u));
-        for (uint32_t channel = 0u; channel < stream->channels; ++channel) {
-            stream->samples[(size_t)slot * stream->channels + channel] =
-                interleaved[(size_t)i * stream->channels + channel];
-        }
-    }
-    atomic_store_explicit(&stream->write_frame, write_frame + count, memory_order_release);
-    *written_frames = count;
-    return count == frames ? HYR_AUDIO_OK : HYR_AUDIO_CAPACITY;
-}
-
-HyrAudioStatus hyr_audio_stream_finish(HyrAudioStream *stream) {
-    if (stream == NULL || stream->samples == NULL) return HYR_AUDIO_INVALID;
-    atomic_store_explicit(&stream->finished, 1u, memory_order_release);
-    return HYR_AUDIO_OK;
-}
-
-HyrAudioStatus hyr_audio_play_stream(HyrAudio *audio, HyrAudioStream *stream, uint8_t bus,
-                                    uint8_t priority, float gain, float pan,
-                                    uint64_t *out_request_id) {
-    HyrAudioCommand command;
-    uint32_t expected = 0u;
-    uint64_t request_id;
-    if (audio == NULL || audio->abi_version != HYR_AUDIO_ABI_VERSION ||
-        stream == NULL || out_request_id == NULL || stream->samples == NULL ||
-        bus >= HYR_AUDIO_BUS_COUNT || !float_in_range(gain, 0.0f, AUDIO_MAX_GAIN) ||
-        !float_in_range(pan, -1.0f, 1.0f) ||
-        atomic_load_explicit(&stream->finished, memory_order_acquire) != 0u) {
-        return HYR_AUDIO_INVALID;
-    }
-    if (!atomic_compare_exchange_strong_explicit(&stream->claimed, &expected, 1u,
-                                                  memory_order_acq_rel, memory_order_acquire)) {
-        return HYR_AUDIO_BUSY;
-    }
-    if (audio->next_request_id == 0u || audio->next_request_id == UINT64_MAX) {
-        atomic_store_explicit(&stream->claimed, 0u, memory_order_release);
-        return HYR_AUDIO_CAPACITY;
-    }
-    request_id = audio->next_request_id++;
-    memset(&command, 0, sizeof(command));
-    command.type = CMD_PLAY_STREAM;
-    command.request_id = request_id;
-    command.data.stream.stream = stream;
-    command.data.stream.gain = gain;
-    command.data.stream.pan = pan;
-    command.data.stream.bus = bus;
-    command.data.stream.priority = priority;
-    HyrAudioStatus status = enqueue(audio, command);
-    if (status == HYR_AUDIO_OK) *out_request_id = request_id;
-    else atomic_store_explicit(&stream->claimed, 0u, memory_order_release);
-    return status;
-}
-
-HyrAudioStatus hyr_audio_stop(HyrAudio *audio, uint64_t request_id) {
-    HyrAudioCommand command;
-    if (request_id == 0u) return HYR_AUDIO_INVALID;
-    memset(&command, 0, sizeof(command));
-    command.type = CMD_STOP;
-    command.request_id = request_id;
-    return enqueue(audio, command);
-}
-
-HyrAudioStatus hyr_audio_set_voice_gain(HyrAudio *audio, uint64_t request_id, float gain,
-                                            uint32_t ramp_frames) {
-    HyrAudioCommand command;
-    if (audio == NULL || audio->abi_version != HYR_AUDIO_ABI_VERSION || request_id == 0u ||
-        !float_in_range(gain, 0.0f, AUDIO_MAX_GAIN) ||
-        ramp_frames > audio->sample_rate_hz * 60u) return HYR_AUDIO_INVALID;
-    memset(&command, 0, sizeof(command));
-    command.type = CMD_VOICE_GAIN;
-    command.request_id = request_id;
-    command.data.voice_gain.gain = gain;
-    command.data.voice_gain.ramp_frames = ramp_frames;
-    command.data.voice_gain.release_when_silent = 0u;
-    return enqueue(audio, command);
-}
-
-HyrAudioStatus hyr_audio_fade_out(HyrAudio *audio, uint64_t request_id, uint32_t release_frames) {
-    HyrAudioCommand command;
-    if (audio == NULL || audio->abi_version != HYR_AUDIO_ABI_VERSION || request_id == 0u ||
-        release_frames > audio->sample_rate_hz * 60u) return HYR_AUDIO_INVALID;
-    memset(&command, 0, sizeof(command));
-    command.type = CMD_VOICE_GAIN;
-    command.request_id = request_id;
-    command.data.voice_gain.gain = 0.0f;
-    command.data.voice_gain.ramp_frames = release_frames;
-    command.data.voice_gain.release_when_silent = 1u;
-    return enqueue(audio, command);
-}
-
-HyrAudioStatus hyr_audio_pause(HyrAudio *audio, uint64_t request_id, uint8_t paused) {
-    HyrAudioCommand command;
-    if (request_id == 0u || paused > 1u) return HYR_AUDIO_INVALID;
-    memset(&command, 0, sizeof(command));
-    command.type = CMD_PAUSE;
-    command.request_id = request_id;
-    command.flags = paused;
-    return enqueue(audio, command);
-}
-
-HyrAudioStatus hyr_audio_stop_all(HyrAudio *audio) {
-    HyrAudioCommand command;
-    memset(&command, 0, sizeof(command));
-    command.type = CMD_STOP_ALL;
-    return enqueue(audio, command);
-}
-
-HyrAudioStatus hyr_audio_set_bus(HyrAudio *audio, uint8_t bus, float gain, uint8_t muted) {
-    HyrAudioCommand command;
-    if (bus >= HYR_AUDIO_BUS_COUNT || muted > 1u || !float_in_range(gain, 0.0f, AUDIO_MAX_GAIN)) {
-        return HYR_AUDIO_INVALID;
-    }
-    memset(&command, 0, sizeof(command));
-    command.type = CMD_BUS;
-    command.data.bus.bus = bus;
-    command.data.bus.gain = gain;
-    command.data.bus.muted = muted;
-    return enqueue(audio, command);
-}
-
-HyrAudioStatus hyr_audio_set_profile(HyrAudio *audio, HyrAudioProfile profile) {
-    HyrAudioCommand command;
-    if (!profile_valid(profile)) return HYR_AUDIO_INVALID;
-    memset(&command, 0, sizeof(command));
-    command.type = CMD_PROFILE;
-    command.data.profile = profile;
-    return enqueue(audio, command);
-}
-
-static void voice_release(HyrAudioVoice *voice) {
-    if (voice->is_stream && voice->stream != NULL) {
-        atomic_store_explicit(&voice->stream->claimed, 0u, memory_order_release);
-    }
-    memset(voice, 0, sizeof(*voice));
-}
-
-static HyrAudioVoice *voice_allocate(HyrAudio *audio, uint8_t priority) {
-    HyrAudioVoice *victim = NULL;
-    for (size_t i = 0u; i < HYR_AUDIO_MAX_VOICES; ++i) {
-        HyrAudioVoice *voice = &audio->voices[i];
-        if (voice->active == 0u) return voice;
-        if (voice->priority <= priority &&
-            (victim == NULL || voice->priority < victim->priority ||
-             (voice->priority == victim->priority && voice->request_id < victim->request_id))) {
-            victim = voice;
-        }
-    }
-    if (victim != NULL) {
-        voice_release(victim);
-        atomic_fetch_add_explicit(&audio->voices_stolen, 1u, memory_order_relaxed);
-    }
-    return victim;
-}
-
-static void command_apply(HyrAudio *audio, const HyrAudioCommand *command) {
-    if (command->type == CMD_PLAY || command->type == CMD_PLAY_STREAM) {
-        uint8_t priority = command->type == CMD_PLAY ? command->data.play.priority : command->data.stream.priority;
-        HyrAudioVoice *voice = voice_allocate(audio, priority);
-        if (voice == NULL) {
-            if (command->type == CMD_PLAY_STREAM && command->data.stream.stream != NULL) {
-                atomic_store_explicit(&command->data.stream.stream->claimed, 0u, memory_order_release);
-            }
-            atomic_fetch_add_explicit(&audio->voices_rejected, 1u, memory_order_relaxed);
-            return;
-        }
-        memset(voice, 0, sizeof(*voice));
-        voice->active = 1u;
-        voice->request_id = command->request_id;
-        if (command->type == CMD_PLAY) {
-            voice->clip = command->data.play.clip;
-            voice->step_q32 = ((uint64_t)voice->clip.sample_rate_hz *
-                               command->data.play.pitch_q16 * UINT64_C(65536)) /
-                              audio->sample_rate_hz;
-            voice->gain = command->data.play.gain;
-            voice->gain_target = voice->gain;
-            voice->pan = command->data.play.pan;
-            voice->loop = command->data.play.loop;
-            voice->priority = command->data.play.priority;
-            voice->bus = command->data.play.bus;
-        } else {
-            voice->stream = command->data.stream.stream;
-            voice->is_stream = 1u;
-            voice->step_q32 = Q32_ONE;
-            voice->gain = command->data.stream.gain;
-            voice->gain_target = voice->gain;
-            voice->pan = command->data.stream.pan;
-            voice->priority = command->data.stream.priority;
-            voice->bus = command->data.stream.bus;
-        }
-    } else if (command->type == CMD_STOP || command->type == CMD_PAUSE) {
-        for (size_t i = 0u; i < HYR_AUDIO_MAX_VOICES; ++i) {
-            HyrAudioVoice *voice = &audio->voices[i];
-            if (voice->active != 0u && voice->request_id == command->request_id) {
-                if (command->type == CMD_STOP) voice_release(voice);
-                else voice->paused = (uint8_t)command->flags;
-                break;
-            }
-        }
-    } else if (command->type == CMD_VOICE_GAIN) {
-        for (size_t i = 0u; i < HYR_AUDIO_MAX_VOICES; ++i) {
-            HyrAudioVoice *voice = &audio->voices[i];
-            if (voice->active != 0u && voice->request_id == command->request_id) {
-                voice->gain_target = command->data.voice_gain.gain;
-                voice->gain_ramp_remaining = command->data.voice_gain.ramp_frames;
-                voice->release_when_silent = command->data.voice_gain.release_when_silent;
-                if (voice->gain_ramp_remaining == 0u) {
-                    voice->gain = voice->gain_target;
-                    if (voice->release_when_silent != 0u && voice->gain_target == 0.0f) {
-                        voice_release(voice);
-                    }
-                } else {
-                    voice->gain_step = (voice->gain_target - voice->gain) /
-                                       (float)voice->gain_ramp_remaining;
-                }
-                break;
-            }
-        }
-    } else if (command->type == CMD_STOP_ALL) {
-        for (size_t i = 0u; i < HYR_AUDIO_MAX_VOICES; ++i) {
-            if (audio->voices[i].active != 0u) voice_release(&audio->voices[i]);
-        }
-    } else if (command->type == CMD_BUS) {
-        audio->bus_gain[command->data.bus.bus] = command->data.bus.gain;
-        audio->bus_muted[command->data.bus.bus] = command->data.bus.muted;
-    } else if (command->type == CMD_PROFILE) {
-        audio->profile = command->data.profile;
-    }
-}
-
-static void consume_commands(HyrAudio *audio) {
-    uint32_t read_index = atomic_load_explicit(&audio->command_read, memory_order_relaxed);
-    uint32_t write_index = atomic_load_explicit(&audio->command_write, memory_order_acquire);
-    while (read_index != write_index) {
-        const HyrAudioCommand command = audio->commands[read_index & (HYR_AUDIO_MAX_COMMANDS - 1u)];
-        command_apply(audio, &command);
-        ++read_index;
-    }
-    atomic_store_explicit(&audio->command_read, read_index, memory_order_release);
-}
-
-static float clean_sample(float value) {
-    if (!(value >= -16.0f && value <= 16.0f)) return 0.0f;
-    return value;
-}
-
-static float clip_sample(const HyrAudioClip *clip, uint64_t frame, uint8_t channel) {
-    uint64_t index = frame * clip->channels + channel;
-    if (clip->format == HYR_AUDIO_PCM_S16) {
-        const int16_t *samples = (const int16_t *)clip->samples;
-        return (float)samples[index] * (1.0f / 32768.0f);
-    }
-    return clean_sample(((const float *)clip->samples)[index]);
-}
-
-static void clip_voice_sample(HyrAudio *audio, HyrAudioVoice *voice, float *left, float *right) {
-    const uint64_t end_q32 = voice->clip.frames << 32u;
-    uint64_t frame;
-    uint64_t next;
-    float fraction = 0.0f;
-    float l;
-    float r;
-    if (voice->cursor_q32 >= end_q32) {
-        if (voice->loop != 0u) voice->cursor_q32 %= end_q32;
-        else { voice_release(voice); return; }
-    }
-    frame = voice->cursor_q32 >> 32u;
-    next = frame + 1u;
-    if (next >= voice->clip.frames) next = voice->loop != 0u ? 0u : frame;
-    if (audio->profile.interpolation == HYR_AUDIO_INTERPOLATE_LINEAR) {
-        fraction = (float)(uint32_t)voice->cursor_q32 * (1.0f / 4294967296.0f);
-    }
-    l = clip_sample(&voice->clip, frame, 0u);
-    if (voice->clip.channels == 2u) r = clip_sample(&voice->clip, frame, 1u);
-    else r = l;
-    if (fraction > 0.0f) {
-        float next_l = clip_sample(&voice->clip, next, 0u);
-        float next_r = voice->clip.channels == 2u ? clip_sample(&voice->clip, next, 1u) : next_l;
-        l += (next_l - l) * fraction;
-        r += (next_r - r) * fraction;
-    }
-    *left = l;
-    *right = r;
-    if (UINT64_MAX - voice->cursor_q32 < voice->step_q32) {
-        voice_release(voice);
-    } else {
-        voice->cursor_q32 += voice->step_q32;
-        if (voice->loop == 0u && voice->cursor_q32 >= end_q32) voice_release(voice);
-    }
-}
-
-static int stream_voice_sample(HyrAudio *audio, HyrAudioVoice *voice, float *left, float *right) {
-    HyrAudioStream *stream = voice->stream;
-    uint32_t read_frame;
-    uint32_t write_frame;
-    uint32_t slot;
-    float l;
-    float r;
-    if (stream == NULL) { voice_release(voice); return 0; }
-    read_frame = atomic_load_explicit(&stream->read_frame, memory_order_relaxed);
-    write_frame = atomic_load_explicit(&stream->write_frame, memory_order_acquire);
-    if (read_frame == write_frame) {
-        if (atomic_load_explicit(&stream->finished, memory_order_acquire) != 0u) {
-            voice_release(voice);
-            return 0;
-        }
-        atomic_fetch_add_explicit(&audio->stream_underruns, 1u, memory_order_relaxed);
-        *left = 0.0f;
-        *right = 0.0f;
-        return 1;
-    }
-    slot = (uint32_t)(read_frame & (stream->capacity_frames - 1u));
-    l = clean_sample(stream->samples[(size_t)slot * stream->channels]);
-    if (stream->channels == 2u) r = clean_sample(stream->samples[(size_t)slot * 2u + 1u]);
-    else r = l;
-    atomic_store_explicit(&stream->read_frame, read_frame + 1u, memory_order_release);
-    *left = l;
-    *right = r;
+static int queue_pop(HyrAudioEngine *engine, HyrAudioCommand *command) {
+    uint32_t read_index = atomic_load_explicit(&engine->command_read,
+                                               memory_order_relaxed);
+    uint32_t write_index = atomic_load_explicit(&engine->command_write,
+                                                memory_order_acquire);
+    if (read_index == write_index) return 0;
+    *command = engine->commands[read_index & (HYR_AUDIO_COMMAND_CAPACITY - 1U)];
+    atomic_store_explicit(&engine->command_read, read_index + 1U,
+                          memory_order_release);
     return 1;
 }
 
-static void mix_voices(HyrAudio *audio, float *left, float *right) {
-    float mix_l = 0.0f;
-    float mix_r = 0.0f;
-    for (size_t i = 0u; i < HYR_AUDIO_MAX_VOICES; ++i) {
-        HyrAudioVoice *voice = &audio->voices[i];
-        float voice_l = 0.0f;
-        float voice_r = 0.0f;
+static void profile_values(HyrAudioEngine *engine, HyrAudioProfile profile) {
+    uint32_t target_rate = engine->config.output_sample_rate_hz;
+    uint8_t bits = 32U;
+    uint8_t channels = 2U;
+    float cutoff = (float)engine->config.output_sample_rate_hz * 0.45F;
+    float drive = 0.0F;
+
+    switch (profile) {
+    case HYR_AUDIO_PROFILE_NATIVE:
+        bits = 24U;
+        break;
+    case HYR_AUDIO_PROFILE_NEXT_GEN:
+        bits = 32U; /* Keep the internal F32 render path unquantized. */
+        break;
+    case HYR_AUDIO_PROFILE_ARCADE_8_BIT:
+        target_rate = 11025U;
+        bits = 8U;
+        channels = 1U;
+        cutoff = 4800.0F;
+        drive = 0.20F;
+        break;
+    case HYR_AUDIO_PROFILE_CONSOLE_16_BIT:
+        target_rate = 32000U;
+        bits = 16U;
+        channels = 2U;
+        cutoff = 15000.0F;
+        break;
+    case HYR_AUDIO_PROFILE_HANDHELD_12_BIT:
+        target_rate = 22050U;
+        bits = 12U;
+        channels = 1U;
+        cutoff = 10000.0F;
+        drive = 0.08F;
+        break;
+    case HYR_AUDIO_PROFILE_COUNT:
+    default:
+        return;
+    }
+
+    if (target_rate > engine->config.output_sample_rate_hz) {
+        target_rate = engine->config.output_sample_rate_hz;
+    }
+    if (cutoff > (float)engine->config.output_sample_rate_hz * 0.45F) {
+        cutoff = (float)engine->config.output_sample_rate_hz * 0.45F;
+    }
+    engine->profile_rate_hz = target_rate;
+    engine->profile_bits = bits;
+    engine->profile_channels = channels;
+    engine->profile_cutoff_hz = cutoff;
+    engine->profile_drive = drive;
+    engine->lowpass_alpha = 1.0F - expf(
+        (float)(-2.0 * HYR_AUDIO_PI) * cutoff /
+        (float)engine->config.output_sample_rate_hz);
+    engine->profile_phase = 0U;
+    engine->held_left = 0.0F;
+    engine->held_right = 0.0F;
+}
+
+static void apply_command(HyrAudioEngine *engine, const HyrAudioCommand *command) {
+    if (command->type == HYR_AUDIO_COMMAND_PLAY &&
+        command->slot < HYR_AUDIO_MAX_VOICES) {
+        HyrAudioVoice *voice = &engine->voices[command->slot];
+        const HyrAudioPlayConfig *play = &command->play;
         float left_gain;
         float right_gain;
-        if (voice->active == 0u || voice->paused != 0u) continue;
-        if (voice->gain_ramp_remaining > 0u) {
-            voice->gain += voice->gain_step;
-            --voice->gain_ramp_remaining;
-            if (voice->gain_ramp_remaining == 0u) {
-                voice->gain = voice->gain_target;
-                if (voice->release_when_silent != 0u && voice->gain_target == 0.0f) {
-                    voice_release(voice);
+        if (play->channels == 1U) {
+            const float angle = (play->pan + 1.0F) * 0.7853981633974483F;
+            left_gain = cosf(angle);
+            right_gain = sinf(angle);
+        } else {
+            left_gain = play->pan > 0.0F ? 1.0F - play->pan : 1.0F;
+            right_gain = play->pan < 0.0F ? 1.0F + play->pan : 1.0F;
+        }
+        voice->samples = play->samples;
+        voice->frame_count = play->frame_count;
+        voice->cursor = 0.0;
+        voice->step = ((double)play->sample_rate_hz /
+                       (double)engine->config.output_sample_rate_hz) *
+                      (double)play->pitch;
+        voice->gain = play->gain;
+        voice->lowpass_left = 0.0F;
+        voice->lowpass_right = 0.0F;
+        voice->drive = play->drive;
+        voice->quantize_bits = play->quantize_bits;
+        if (play->lowpass_cutoff_hz > 0.0F) {
+            voice->lowpass_alpha = 1.0F - expf(
+                (float)(-2.0 * HYR_AUDIO_PI) * play->lowpass_cutoff_hz /
+                (float)engine->config.output_sample_rate_hz);
+        } else {
+            voice->lowpass_alpha = 1.0F;
+        }
+        voice->left_gain = left_gain;
+        voice->right_gain = right_gain;
+        voice->channels = play->channels;
+        voice->loop = play->loop;
+        voice->bus = play->bus;
+        voice->active = 1U;
+    } else if (command->type == HYR_AUDIO_COMMAND_STOP &&
+               command->slot < HYR_AUDIO_MAX_VOICES) {
+        HyrAudioVoice *voice = &engine->voices[command->slot];
+        voice->active = 0U;
+        voice->samples = NULL;
+        voice->frame_count = 0U;
+        atomic_store_explicit(&engine->voice_state[command->slot], 0U,
+                              memory_order_release);
+    } else if (command->type == HYR_AUDIO_COMMAND_BUS_GAIN &&
+               command->slot < HYR_AUDIO_BUS_COUNT) {
+        engine->bus_target[command->slot] = command->scalar;
+        engine->bus_ramp_remaining[command->slot] = HYR_AUDIO_BUS_RAMP_FRAMES;
+        engine->bus_step[command->slot] =
+            (engine->bus_target[command->slot] - engine->bus_gain[command->slot]) /
+            (float)HYR_AUDIO_BUS_RAMP_FRAMES;
+    } else if (command->type == HYR_AUDIO_COMMAND_PROFILE &&
+               command->profile < (uint32_t)HYR_AUDIO_PROFILE_COUNT) {
+        profile_values(engine, (HyrAudioProfile)command->profile);
+    }
+}
+
+static float clip_sample(float sample, HyrAudioEngine *engine) {
+    if (!isfinite(sample)) {
+        (void)atomic_fetch_add_explicit(&engine->bad_samples, 1U, memory_order_relaxed);
+        return 0.0F;
+    }
+    return sample;
+}
+
+static float quantize_sample(float sample, uint8_t bits) {
+    float levels;
+    if (bits == 0U || bits >= 32U) return sample;
+    levels = (float)((UINT32_C(1) << (bits - 1U)) - 1U);
+    return roundf(sample * levels) / levels;
+}
+
+static float saturate_sample(float sample, float drive) {
+    if (drive <= 0.0F) return sample;
+    {
+        const float amount = 1.0F + drive;
+        return tanhf(sample * amount) / tanhf(amount);
+    }
+}
+
+HyrAudioEngine *hyr_audio_engine_create(const HyrAudioConfig *config,
+                                        HyrAudioStatus *status_out) {
+    HyrAudioEngine *engine;
+    HyrAudioStatus status = HYR_AUDIO_INVALID_ARGUMENT;
+    if (config == NULL || config->output_sample_rate_hz < HYR_AUDIO_MIN_SAMPLE_RATE ||
+        config->output_sample_rate_hz > HYR_AUDIO_MAX_SAMPLE_RATE ||
+        config->max_block_frames == 0U ||
+        config->max_block_frames > HYR_AUDIO_MAX_BLOCK_FRAMES) {
+        if (status_out != NULL) *status_out = status;
+        return NULL;
+    }
+    engine = (HyrAudioEngine *)calloc(1U, sizeof(*engine));
+    if (engine == NULL) {
+        if (status_out != NULL) *status_out = HYR_AUDIO_OUT_OF_MEMORY;
+        return NULL;
+    }
+    engine->config = *config;
+    atomic_init(&engine->command_write, 0U);
+    atomic_init(&engine->command_read, 0U);
+    atomic_init(&engine->dropped_commands, 0U);
+    atomic_init(&engine->bad_samples, 0U);
+    atomic_init(&engine->clipped_samples, 0U);
+    atomic_init(&engine->rendered_blocks, 0U);
+    atomic_init(&engine->rendered_frames, 0U);
+    for (uint32_t slot = 0U; slot < HYR_AUDIO_MAX_VOICES; ++slot) {
+        atomic_init(&engine->voice_state[slot], 0U);
+    }
+    for (uint32_t bus = 0U; bus < HYR_AUDIO_BUS_COUNT; ++bus) {
+        engine->bus_gain[bus] = 1.0F;
+        engine->bus_target[bus] = 1.0F;
+    }
+    if (!atomic_is_lock_free(&engine->command_write) ||
+        !atomic_is_lock_free(&engine->voice_state[0]) ||
+        !atomic_is_lock_free(&engine->dropped_commands) ||
+        !atomic_is_lock_free(&engine->bad_samples) ||
+        !atomic_is_lock_free(&engine->clipped_samples) ||
+        !atomic_is_lock_free(&engine->rendered_blocks) ||
+        !atomic_is_lock_free(&engine->rendered_frames)) {
+        free(engine);
+        if (status_out != NULL) *status_out = HYR_AUDIO_UNSUPPORTED_ATOMICS;
+        return NULL;
+    }
+    profile_values(engine, HYR_AUDIO_PROFILE_NATIVE);
+    if (status_out != NULL) *status_out = HYR_AUDIO_OK;
+    return engine;
+}
+
+void hyr_audio_engine_destroy(HyrAudioEngine *engine) {
+    free(engine);
+}
+
+HyrAudioStatus hyr_audio_play(HyrAudioEngine *engine, uint32_t voice_slot,
+                              const HyrAudioPlayConfig *config) {
+    HyrAudioCommand command;
+    HyrAudioStatus status;
+    if (engine == NULL || config == NULL || voice_slot >= HYR_AUDIO_MAX_VOICES ||
+        config->samples == NULL || config->frame_count == 0U ||
+        config->sample_rate_hz < HYR_AUDIO_MIN_SAMPLE_RATE ||
+        config->sample_rate_hz > HYR_AUDIO_MAX_SAMPLE_RATE ||
+        (config->channels != 1U && config->channels != 2U) ||
+        config->frame_count > (uint64_t)(SIZE_MAX / (size_t)config->channels) ||
+        config->loop > 1U || config->bus >= HYR_AUDIO_BUS_COUNT ||
+        (config->quantize_bits != 0U && config->quantize_bits != 8U &&
+         config->quantize_bits != 12U && config->quantize_bits != 16U &&
+         config->quantize_bits != 24U) ||
+        !finite_between(config->gain, 0.0F, HYR_AUDIO_MAX_GAIN) ||
+        !finite_between(config->pan, -1.0F, 1.0F) ||
+        !finite_between(config->pitch, HYR_AUDIO_MIN_PITCH, HYR_AUDIO_MAX_PITCH) ||
+        !finite_between(config->lowpass_cutoff_hz, 0.0F,
+                        (float)engine->config.output_sample_rate_hz * 0.45F) ||
+        !finite_between(config->drive, 0.0F, 4.0F)) {
+        return HYR_AUDIO_INVALID_ARGUMENT;
+    }
+    if (atomic_load_explicit(&engine->voice_state[voice_slot],
+                             memory_order_acquire) != 0U) {
+        return HYR_AUDIO_VOICE_BUSY;
+    }
+    memset(&command, 0, sizeof(command));
+    command.type = HYR_AUDIO_COMMAND_PLAY;
+    command.slot = voice_slot;
+    command.play = *config;
+    atomic_store_explicit(&engine->voice_state[voice_slot], 1U,
+                          memory_order_release);
+    status = queue_push(engine, &command);
+    if (status != HYR_AUDIO_OK) {
+        atomic_store_explicit(&engine->voice_state[voice_slot], 0U,
+                              memory_order_release);
+    }
+    return status;
+}
+
+HyrAudioStatus hyr_audio_stop(HyrAudioEngine *engine, uint32_t voice_slot) {
+    HyrAudioCommand command;
+    if (engine == NULL || voice_slot >= HYR_AUDIO_MAX_VOICES) {
+        return HYR_AUDIO_INVALID_ARGUMENT;
+    }
+    if (atomic_load_explicit(&engine->voice_state[voice_slot],
+                             memory_order_acquire) == 0U) {
+        return HYR_AUDIO_VOICE_IDLE;
+    }
+    memset(&command, 0, sizeof(command));
+    command.type = HYR_AUDIO_COMMAND_STOP;
+    command.slot = voice_slot;
+    return queue_push(engine, &command);
+}
+
+HyrAudioStatus hyr_audio_set_bus_gain(HyrAudioEngine *engine, HyrAudioBus bus,
+                                      float gain) {
+    HyrAudioCommand command;
+    if (engine == NULL || (unsigned int)bus >= (unsigned int)HYR_AUDIO_BUS_COUNT ||
+        !finite_between(gain, 0.0F, HYR_AUDIO_MAX_GAIN)) {
+        return HYR_AUDIO_INVALID_ARGUMENT;
+    }
+    memset(&command, 0, sizeof(command));
+    command.type = HYR_AUDIO_COMMAND_BUS_GAIN;
+    command.slot = (uint32_t)bus;
+    command.scalar = gain;
+    return queue_push(engine, &command);
+}
+
+HyrAudioStatus hyr_audio_set_profile(HyrAudioEngine *engine,
+                                     HyrAudioProfile profile) {
+    HyrAudioCommand command;
+    if (engine == NULL || (unsigned int)profile >= (unsigned int)HYR_AUDIO_PROFILE_COUNT) {
+        return HYR_AUDIO_INVALID_ARGUMENT;
+    }
+    memset(&command, 0, sizeof(command));
+    command.type = HYR_AUDIO_COMMAND_PROFILE;
+    command.profile = (uint32_t)profile;
+    return queue_push(engine, &command);
+}
+
+int hyr_audio_voice_active(const HyrAudioEngine *engine, uint32_t voice_slot) {
+    if (engine == NULL || voice_slot >= HYR_AUDIO_MAX_VOICES) return 0;
+    return atomic_load_explicit(&engine->voice_state[voice_slot],
+                                memory_order_acquire) != 0U;
+}
+
+HyrAudioStatus hyr_audio_render(HyrAudioEngine *engine, float *output_stereo,
+                                uint32_t frame_count) {
+    HyrAudioCommand command;
+    uint32_t frame;
+    if (engine == NULL || output_stereo == NULL || frame_count == 0U ||
+        frame_count > engine->config.max_block_frames) {
+        return HYR_AUDIO_INVALID_ARGUMENT;
+    }
+
+    memset(output_stereo, 0, (size_t)frame_count * 2U * sizeof(float));
+    while (queue_pop(engine, &command)) apply_command(engine, &command);
+
+    for (frame = 0U; frame < frame_count; ++frame) {
+        float mixed_left = 0.0F;
+        float mixed_right = 0.0F;
+        for (uint32_t slot = 0U; slot < HYR_AUDIO_MAX_VOICES; ++slot) {
+            HyrAudioVoice *voice = &engine->voices[slot];
+            uint64_t source_frame;
+            uint64_t next_frame;
+            float fraction;
+            float sample_left;
+            float sample_right;
+            float bus_gain;
+            if (voice->active == 0U) continue;
+            if (voice->cursor >= (double)voice->frame_count) {
+                if (voice->loop != 0U) {
+                    voice->cursor -= floor(voice->cursor / (double)voice->frame_count) *
+                                     (double)voice->frame_count;
+                } else {
+                    voice->active = 0U;
+                    voice->samples = NULL;
+                    atomic_store_explicit(&engine->voice_state[slot], 0U,
+                                          memory_order_release);
                     continue;
                 }
             }
+            source_frame = (uint64_t)voice->cursor;
+            next_frame = source_frame + 1U;
+            if (next_frame >= voice->frame_count) {
+                next_frame = voice->loop != 0U ? 0U : source_frame;
+            }
+            fraction = (float)(voice->cursor - (double)source_frame);
+            if (voice->channels == 1U) {
+                const float first = clip_sample(voice->samples[source_frame],
+                                                engine);
+                const float second = clip_sample(voice->samples[next_frame],
+                                                 engine);
+                sample_left = first + (second - first) * fraction;
+                sample_right = sample_left;
+            } else {
+                const size_t first_index = (size_t)source_frame * 2U;
+                const size_t next_index = (size_t)next_frame * 2U;
+                const float left_first = clip_sample(voice->samples[first_index],
+                                                     engine);
+                const float left_second = clip_sample(voice->samples[next_index],
+                                                      engine);
+                const float right_first = clip_sample(voice->samples[first_index + 1U],
+                                                      engine);
+                const float right_second = clip_sample(voice->samples[next_index + 1U],
+                                                       engine);
+                sample_left = left_first + (left_second - left_first) * fraction;
+                sample_right = right_first + (right_second - right_first) * fraction;
+            }
+            if (voice->lowpass_alpha < 1.0F) {
+                voice->lowpass_left += voice->lowpass_alpha *
+                    (sample_left - voice->lowpass_left);
+                voice->lowpass_right += voice->lowpass_alpha *
+                    (sample_right - voice->lowpass_right);
+                sample_left = voice->lowpass_left;
+                sample_right = voice->lowpass_right;
+            }
+            sample_left = quantize_sample(
+                saturate_sample(sample_left, voice->drive), voice->quantize_bits);
+            sample_right = quantize_sample(
+                saturate_sample(sample_right, voice->drive), voice->quantize_bits);
+            bus_gain = engine->bus_gain[voice->bus];
+            mixed_left += sample_left * voice->gain * bus_gain * voice->left_gain;
+            mixed_right += sample_right * voice->gain * bus_gain * voice->right_gain;
+            voice->cursor += voice->step;
+            if (voice->loop == 0U && voice->cursor >= (double)voice->frame_count) {
+                voice->active = 0U;
+                voice->samples = NULL;
+                voice->frame_count = 0U;
+                atomic_store_explicit(&engine->voice_state[slot], 0U,
+                                      memory_order_release);
+            }
         }
-        if (voice->is_stream != 0u) {
-            if (!stream_voice_sample(audio, voice, &voice_l, &voice_r)) continue;
-        } else {
-            clip_voice_sample(audio, voice, &voice_l, &voice_r);
-            if (voice->active == 0u) continue;
+
+        for (uint32_t bus = 0U; bus < HYR_AUDIO_BUS_COUNT; ++bus) {
+            if (engine->bus_ramp_remaining[bus] != 0U) {
+                engine->bus_gain[bus] += engine->bus_step[bus];
+                --engine->bus_ramp_remaining[bus];
+                if (engine->bus_ramp_remaining[bus] == 0U) {
+                    engine->bus_gain[bus] = engine->bus_target[bus];
+                }
+            }
         }
-        left_gain = voice->gain * (voice->bus == HYR_AUDIO_BUS_MASTER ? 1.0f :
-                                    audio->bus_smooth_gain[voice->bus]);
-        right_gain = left_gain;
-        if (voice->pan < 0.0f) right_gain *= 1.0f + voice->pan;
-        else if (voice->pan > 0.0f) left_gain *= 1.0f - voice->pan;
-        mix_l += voice_l * left_gain;
-        mix_r += voice_r * right_gain;
-    }
-    *left = mix_l * audio->bus_smooth_gain[HYR_AUDIO_BUS_MASTER];
-    *right = mix_r * audio->bus_smooth_gain[HYR_AUDIO_BUS_MASTER];
-}
-
-static uint32_t random_next(HyrAudio *audio) {
-    uint32_t value = audio->dither_state;
-    value ^= value << 13u;
-    value ^= value >> 17u;
-    value ^= value << 5u;
-    audio->dither_state = value == 0u ? UINT32_C(0x6d2b79f5) : value;
-    return audio->dither_state;
-}
-
-static float random_unit(HyrAudio *audio) {
-    return (float)(random_next(audio) & UINT32_C(0x00ffffff)) * (1.0f / 16777216.0f);
-}
-
-static float saturate(float value, float drive) {
-    float magnitude = value < 0.0f ? -value : value;
-    if (drive <= 0.0f) return value;
-    return value * (1.0f + drive) / (1.0f + drive * magnitude);
-}
-
-static float quantize(HyrAudio *audio, float value, uint16_t bit_depth) {
-    int32_t levels = (INT32_C(1) << (bit_depth - 1u)) - 1;
-    float scale = (float)levels;
-    float dither = (random_unit(audio) - random_unit(audio)) / scale;
-    float scaled;
-    int32_t quantized;
-    value = clean_sample(value);
-    if (value > 1.0f) value = 1.0f;
-    if (value < -1.0f) value = -1.0f;
-    scaled = (value + dither) * scale;
-    quantized = (int32_t)(scaled >= 0.0f ? scaled + 0.5f : scaled - 0.5f);
-    if (quantized > levels) quantized = levels;
-    if (quantized < -levels) quantized = -levels;
-    return (float)quantized / scale;
-}
-
-static void process_profile(HyrAudio *audio, float left, float right, float *out_l, float *out_r) {
-    float mid;
-    float side;
-    float alpha;
-    float maximum;
-    float peak;
-    float target_gain;
-    float previous_l = audio->filter_left;
-    float previous_r = audio->filter_right;
-    left = saturate(left, audio->profile.drive);
-    right = saturate(right, audio->profile.drive);
-    mid = (left + right) * 0.5f;
-    side = (left - right) * 0.5f;
-    if (audio->profile.channels == 1u) {
-        left = mid;
-        right = mid;
-    } else {
-        left = mid + side * audio->profile.stereo_width;
-        right = mid - side * audio->profile.stereo_width;
-    }
-    if (audio->profile.lowpass_hz == 0u) {
-        alpha = 1.0f;
-    } else {
-        float cutoff = (float)clamp_lowpass(audio->profile.lowpass_hz, audio->sample_rate_hz);
-        alpha = (6.283185307f * cutoff) /
-                (6.283185307f * cutoff + (float)audio->sample_rate_hz);
-    }
-    audio->filter_left = previous_l + alpha * (left - previous_l);
-    audio->filter_right = previous_r + alpha * (right - previous_r);
-    peak = audio->filter_left < 0.0f ? -audio->filter_left : audio->filter_left;
-    {
-        float right_peak = audio->filter_right < 0.0f ? -audio->filter_right : audio->filter_right;
-        if (right_peak > peak) peak = right_peak;
-    }
-    target_gain = peak > 0.95f ? 0.95f / peak : 1.0f;
-    if (target_gain < audio->limiter_gain) {
-        audio->limiter_gain = target_gain;
-    } else {
-        uint32_t process_rate = audio->profile.virtual_rate_hz;
-        float release_step;
-        if (process_rate > audio->sample_rate_hz) process_rate = audio->sample_rate_hz;
-        release_step = 20.0f / (float)process_rate;
-        if (release_step > 1.0f) release_step = 1.0f;
-        audio->limiter_gain += (target_gain - audio->limiter_gain) * release_step;
-        if (audio->limiter_gain > target_gain) audio->limiter_gain = target_gain;
-    }
-    left = quantize(audio, audio->filter_left * audio->limiter_gain, audio->profile.bit_depth);
-    right = quantize(audio, audio->filter_right * audio->limiter_gain, audio->profile.bit_depth);
-    maximum = 0.98f;
-    if (left > maximum || left < -maximum) atomic_fetch_add_explicit(&audio->clipped_samples, 1u, memory_order_relaxed);
-    if (right > maximum || right < -maximum) atomic_fetch_add_explicit(&audio->clipped_samples, 1u, memory_order_relaxed);
-    if (left > maximum) left = maximum;
-    if (left < -maximum) left = -maximum;
-    if (right > maximum) right = maximum;
-    if (right < -maximum) right = -maximum;
-    *out_l = left;
-    *out_r = right;
-}
-
-static void update_bus_gains(HyrAudio *audio) {
-    float step = 200.0f / (float)audio->sample_rate_hz;
-    if (step > 1.0f) step = 1.0f;
-    for (size_t i = 0u; i < HYR_AUDIO_BUS_COUNT; ++i) {
-        float target = audio->bus_muted[i] != 0u ? 0.0f : audio->bus_gain[i];
-        float current = audio->bus_smooth_gain[i];
-        if (current < target) {
-            current += step;
-            if (current > target) current = target;
-        } else if (current > target) {
-            current -= step;
-            if (current < target) current = target;
+        engine->profile_phase += engine->profile_rate_hz;
+        if (engine->profile_phase >= engine->config.output_sample_rate_hz) {
+            engine->profile_phase -= engine->config.output_sample_rate_hz;
+            engine->held_left = mixed_left;
+            engine->held_right = mixed_right;
         }
-        audio->bus_smooth_gain[i] = current;
-    }
-}
+        mixed_left = engine->held_left;
+        mixed_right = engine->held_right;
 
-HyrAudioStatus hyr_audio_render_f32(HyrAudio *audio, float *stereo_output, uint32_t frames) {
-    uint32_t active = 0u;
-    uint32_t effective_rate;
-    if (audio == NULL || stereo_output == NULL || audio->abi_version != HYR_AUDIO_ABI_VERSION ||
-        frames == 0u || frames > audio->max_block_frames) return HYR_AUDIO_INVALID;
-    consume_commands(audio);
-    effective_rate = audio->profile.virtual_rate_hz;
-    if (effective_rate > audio->sample_rate_hz) effective_rate = audio->sample_rate_hz;
-    for (uint32_t frame = 0u; frame < frames; ++frame) {
-        float mixed_l;
-        float mixed_r;
-        update_bus_gains(audio);
-        mix_voices(audio, &mixed_l, &mixed_r);
-        audio->rate_phase += effective_rate;
-        if (audio->rate_phase >= audio->sample_rate_hz) {
-            audio->rate_phase -= audio->sample_rate_hz;
-            process_profile(audio, mixed_l, mixed_r, &audio->held_left, &audio->held_right);
+        engine->lowpass_left += engine->lowpass_alpha *
+                                (mixed_left - engine->lowpass_left);
+        engine->lowpass_right += engine->lowpass_alpha *
+                                 (mixed_right - engine->lowpass_right);
+        mixed_left = engine->lowpass_left;
+        mixed_right = engine->lowpass_right;
+
+        if (engine->profile_channels == 1U) {
+            const float mono = 0.5F * (mixed_left + mixed_right);
+            mixed_left = mono;
+            mixed_right = mono;
         }
-        stereo_output[(size_t)frame * 2u] = audio->held_left;
-        stereo_output[(size_t)frame * 2u + 1u] = audio->held_right;
+        if (engine->profile_drive > 0.0F) {
+            const float drive = 1.0F + engine->profile_drive;
+            const float normalizer = tanhf(drive);
+            mixed_left = tanhf(mixed_left * drive) / normalizer;
+            mixed_right = tanhf(mixed_right * drive) / normalizer;
+        }
+        mixed_left = quantize_sample(mixed_left, engine->profile_bits);
+        mixed_right = quantize_sample(mixed_right, engine->profile_bits);
+        if (!isfinite(mixed_left)) mixed_left = 0.0F;
+        if (!isfinite(mixed_right)) mixed_right = 0.0F;
+        if (mixed_left > 1.0F) {
+            mixed_left = 1.0F;
+            (void)atomic_fetch_add_explicit(&engine->clipped_samples, 1U,
+                                            memory_order_relaxed);
+        }
+        if (mixed_left < -1.0F) {
+            mixed_left = -1.0F;
+            (void)atomic_fetch_add_explicit(&engine->clipped_samples, 1U,
+                                            memory_order_relaxed);
+        }
+        if (mixed_right > 1.0F) {
+            mixed_right = 1.0F;
+            (void)atomic_fetch_add_explicit(&engine->clipped_samples, 1U,
+                                            memory_order_relaxed);
+        }
+        if (mixed_right < -1.0F) {
+            mixed_right = -1.0F;
+            (void)atomic_fetch_add_explicit(&engine->clipped_samples, 1U,
+                                            memory_order_relaxed);
+        }
+        output_stereo[(size_t)frame * 2U] = mixed_left;
+        output_stereo[(size_t)frame * 2U + 1U] = mixed_right;
     }
-    for (size_t i = 0u; i < HYR_AUDIO_MAX_VOICES; ++i) {
-        if (audio->voices[i].active != 0u) ++active;
-    }
-    atomic_store_explicit(&audio->active_voice_count, active, memory_order_release);
-    atomic_fetch_add_explicit(&audio->rendered_frames, frames, memory_order_relaxed);
+    (void)atomic_fetch_add_explicit(&engine->rendered_blocks, 1U,
+                                    memory_order_relaxed);
+    (void)atomic_fetch_add_explicit(&engine->rendered_frames, frame_count,
+                                    memory_order_relaxed);
     return HYR_AUDIO_OK;
 }
 
-void hyr_audio_stats_read(const HyrAudio *audio, HyrAudioStats *out) {
-    uint32_t write_index;
-    uint32_t read_index;
-    if (audio == NULL || out == NULL || audio->abi_version != HYR_AUDIO_ABI_VERSION) return;
-    write_index = atomic_load_explicit(&audio->command_write, memory_order_acquire);
-    read_index = atomic_load_explicit(&audio->command_read, memory_order_acquire);
-    out->rendered_frames = (uint64_t)atomic_load_explicit(&audio->rendered_frames, memory_order_relaxed);
-    out->stream_underruns = (uint64_t)atomic_load_explicit(&audio->stream_underruns, memory_order_relaxed);
-    out->voices_stolen = (uint64_t)atomic_load_explicit(&audio->voices_stolen, memory_order_relaxed);
-    out->voices_rejected = (uint64_t)atomic_load_explicit(&audio->voices_rejected, memory_order_relaxed);
-    out->clipped_samples = (uint64_t)atomic_load_explicit(&audio->clipped_samples, memory_order_relaxed);
-    out->active_voices = atomic_load_explicit(&audio->active_voice_count, memory_order_acquire);
-    out->queued_commands = (uint32_t)(write_index - read_index);
+void hyr_audio_get_diagnostics(const HyrAudioEngine *engine,
+                               HyrAudioDiagnostics *diagnostics_out) {
+    uint32_t active = 0U;
+    if (engine == NULL || diagnostics_out == NULL) return;
+    for (uint32_t slot = 0U; slot < HYR_AUDIO_MAX_VOICES; ++slot) {
+        if (atomic_load_explicit(&engine->voice_state[slot],
+                                 memory_order_acquire) != 0U) {
+            ++active;
+        }
+    }
+    diagnostics_out->rendered_blocks = atomic_load_explicit(
+        &engine->rendered_blocks, memory_order_relaxed);
+    diagnostics_out->rendered_frames = atomic_load_explicit(
+        &engine->rendered_frames, memory_order_relaxed);
+    diagnostics_out->dropped_commands = atomic_load_explicit(
+        &engine->dropped_commands, memory_order_relaxed);
+    diagnostics_out->bad_samples = atomic_load_explicit(
+        &engine->bad_samples, memory_order_relaxed);
+    diagnostics_out->clipped_samples = atomic_load_explicit(
+        &engine->clipped_samples, memory_order_relaxed);
+    diagnostics_out->active_voices = active;
+}
+
+uint32_t hyr_audio_output_sample_rate(const HyrAudioEngine *engine) {
+    return engine != NULL ? engine->config.output_sample_rate_hz : 0U;
+}
+
+uint32_t hyr_audio_max_block_frames(const HyrAudioEngine *engine) {
+    return engine != NULL ? engine->config.max_block_frames : 0U;
+}
+
+const char *hyr_audio_status_name(HyrAudioStatus status) {
+    switch (status) {
+    case HYR_AUDIO_OK: return "ok";
+    case HYR_AUDIO_INVALID_ARGUMENT: return "invalid argument";
+    case HYR_AUDIO_OUT_OF_MEMORY: return "out of memory";
+    case HYR_AUDIO_QUEUE_FULL: return "command queue full";
+    case HYR_AUDIO_VOICE_BUSY: return "voice slot busy";
+    case HYR_AUDIO_VOICE_IDLE: return "voice slot idle";
+    case HYR_AUDIO_UNSUPPORTED_ATOMICS: return "required atomics are not lock-free";
+    default: return "unknown audio status";
+    }
 }
