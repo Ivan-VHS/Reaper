@@ -147,6 +147,13 @@ static void test_caller_owned_workspace_is_allocation_free(void) {
 
     assert(reaper_dabi_runtime_init(&runtime, &host, NULL) == REAPER_DABI_OK);
 
+    workspace[0] = reaper_dabi_i64(77);
+    assert(reaper_dabi_program_execute_with_workspace(
+        &runtime, &program, &workspace[0], &error, workspace, 3u
+    ) == REAPER_DABI_INVALID_ARGUMENT);
+    assert(workspace[0].tag == REAPER_DABI_TAG_I64 &&
+           workspace[0].payload.i64 == 77);
+
     assert(reaper_dabi_program_execute_with_workspace(
         &runtime, &program, &result, &error, workspace, 2u
     ) == REAPER_DABI_RANGE_ERROR);
