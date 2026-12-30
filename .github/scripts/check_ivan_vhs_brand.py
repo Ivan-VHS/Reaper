@@ -24,6 +24,41 @@ TECHNICAL_INTEGRATION_PREFIXES = (
 )
 
 
+ROOT = Path(__file__).resolve().parents[2]
+MARKERS = ("Open" + "AI", "Chat" + "GPT")
+OWNER_HANDLE = "Ivan" + "-VHS"
+MARKER_PATTERNS = tuple(re.compile(re.escape(value), re.IGNORECASE) for value in MARKERS)
+HANDLE_PATTERN = re.compile(re.escape(OWNER_HANDLE), re.IGNORECASE)
+TECHNICAL_REFERENCE = re.compile(
+    r"compatib|chat[ -]completions|wire[ -]format|protocol|endpoint|"
+    r"interoperab|provider[ -]api|api[ -](?:shape|contract|schema)|"
+    r"\bsdk\b|dependenc|package import|\bimport\b|\brequire\b|"
+    r"\b(?:integration|workflow|command|connector|adapter|bridge|"
+    r"secret|token|credential|environment variable|request|response|"
+    r"model|agent|runtime|cli|service|tool)\b",
+    re.IGNORECASE,
+)
+LEGAL_NOTICE = re.compile(r"copyright|all rights reserved|SPDX-License-Identifier|licensed under|license agreement|redistribution and use|third.party notices", re.IGNORECASE)
+VISIBLE_BRAND_CONTEXT = re.compile(
+    r"powered by|built with|logo|wordmark|sponsor|endorse|"
+    r"brand identity|brand lockup|assistant identity",
+    re.IGNORECASE,
+)
+VISIBLE_BRAND_PATH = re.compile(r"logo|wordmark|brand|lockup|sponsor|identity", re.IGNORECASE)
+TECHNICAL_INTEGRATION_FILES = frozenset({
+    "CodeMentor_v2.rpr", ".github/workflows/chatgpt-github-fabric.yml",
+    ".github/workflows/chatgpt-github-fabric-events.yml", ".github/workflows/chatgpt-github-assistant.yml",
+    ".github/workflows/chatgpt-command-gateway.yml", ".github/workflows/chatgpt-code-helper.yml",
+    "tests/openai_plugin_fabric_smoke.rpr", "tests/chatgpt_github_fabric.rpr", "tests/test_kontexa.py",
+    "scripts/verify_ivhs_brand.py", "integrations/openai_plugin_fabric.rpr",
+    "integrations/chatgpt_github_fabric.rpr", "integrations/openai-tools/server.rpr",
+    "docs/CHATGPT_GITHUB_FABRIC_V1.md", "docs/OPENAI_PLUGIN_CAPABILITY_FABRIC_V1.md",
+    "docs/IVAN_VHS_README_CATALOG.md", "schemas/chatgpt-github-profile.v1.schema.json",
+})
+TECHNICAL_INTEGRATION_PREFIXES = (
+    "integrations/chatgpt/", "integrations/openai-tools/", "applications/chatgpt_code_helper/",
+)
+
 SKIP_DIRS = {
     ".git", ".hg", ".svn", ".venv", "venv", ".tox", "__pycache__",
     "node_modules", "vendor", "third_party", "third-party", "upstream",
@@ -75,7 +110,10 @@ def scan_file(
         return
 
     for marker, pattern in zip(MARKERS, MARKER_PATTERNS):
-        if pattern.search(relative) and VISIBLE_BRAND_PATH.search(relative):
+        if pattern.search(relative) and VISIBLE_BRAND_PATH.search(relative) and (
+            relative not in TECHNICAL_INTEGRATION_FILES
+            and not relative.startswith(TECHNICAL_INTEGRATION_PREFIXES)
+        ):
             violations.append({
                 "path": relative,
                 "line": 0,
@@ -102,7 +140,6 @@ def scan_file(
                 or is_identifier
                 or relative in TECHNICAL_INTEGRATION_FILES
                 or relative.startswith(TECHNICAL_INTEGRATION_PREFIXES)
-                or relative.startswith("audit/monolith/repository-file-inventory")
             )
             record = {
                 "path": relative,
