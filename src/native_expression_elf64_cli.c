@@ -12,6 +12,20 @@
 
 #define REAPER_NATIVE_AOT_SOURCE_MAX (1024u * 1024u)
 
+#if defined(__unix__) || defined(__APPLE__)
+static int paths_refer_to_same_file(const char *source_path, const char *output_path) {
+    struct stat source_stat;
+    struct stat output_stat;
+    if (source_path == NULL || output_path == NULL ||
+        stat(source_path, &source_stat) != 0 ||
+        stat(output_path, &output_stat) != 0) {
+        return 0;
+    }
+    return source_stat.st_dev == output_stat.st_dev &&
+           source_stat.st_ino == output_stat.st_ino;
+}
+#endif
+
 static void print_usage(FILE *stream, const char *program) {
     (void)fprintf(stream,
         "Usage: %s <source.rpr> -o <output.elf>\n"
@@ -111,8 +125,12 @@ int main(int argc, char **argv) {
     }
     source_path = argv[1];
     output_path = argv[3];
-    if (strcmp(source_path, output_path) == 0) {
-        (void)fprintf(stderr, "reaper-native-aot: source and output paths must be different\n");
+    if (strcmp(source_path, output_path) == 0
+#if defined(__unix__) || defined(__APPLE__)
+        || paths_refer_to_same_file(source_path, output_path)
+#endif
+    ) {
+        (void)fprintf(stderr, "reaper-native-aot: source and output must not refer to the same file\n");
         return 2;
     }
 
