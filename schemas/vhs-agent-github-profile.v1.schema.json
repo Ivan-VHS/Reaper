@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/vhs-agent-github-profile.v1.schema.json",
-  "title": "VHS VHS Agent GitHub Fabric Profile",
+  "title": "VHS Agent GitHub Fabric Profile",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "repository", "domain", "language", "modules", "triggers", "allowed_actions", "denied_actions", "domain_guidance"],
   "properties": {
-    "schema": {"const": "vhs.vhs-agent-github-profile.v1"},
+    "schema": {"const": "vhs.agent-github-profile.v1"},
     "repository": {"type": "string", "minLength": 3, "maxLength": 120, "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},
     "domain": {"type": "string", "minLength": 2, "maxLength": 100},
     "language": {"const": "Reaper"},
