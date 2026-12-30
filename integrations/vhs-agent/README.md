@@ -23,7 +23,7 @@ Create an Actions secret named `OPENAI_API_KEY` in every target repository, or a
 
 The current VHS Agent transport requires an OpenAI API key. API usage is billed separately by the provider. Without the secret, C17 and Reaper policy validation still runs but model/tool calls are skipped.
 
-Optional auto-merge setting: repository Actions variable `VHS_AGENT_AUTOMERGE=enabled`. It is off by default and does not bypass reviews, checks, merge queues or branch protection. The old `CHATGPT_AUTOMERGE` variable is accepted only as a temporary compatibility fallback.
+Optional auto-merge setting: repository Actions variable `VHS_AGENT_AUTOMERGE=enabled`. It is off by default and does not bypass reviews, checks, merge queues or branch protection. The old `VHS_AGENT_AUTOMERGE` variable is accepted only as a temporary compatibility fallback.
 
 ## Permissions and safety
 
