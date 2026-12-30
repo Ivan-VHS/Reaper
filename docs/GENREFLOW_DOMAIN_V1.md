@@ -39,6 +39,26 @@ numerators are 1..32 and denominators are 1, 2, 4, 8 or 16. Current roles are
 kick, snare, hat, bass, sample and lead. A v1 genre admits one to six role
 entries.
 
+### Style Atlas Entry: `genreflow.style-atlas-entry.v1`
+
+The style atlas is a VentuSample-owned vocabulary. Reaper does not vendor or
+maintain a parallel genre list. This contract validates one normalized row at
+the boundary:
+
+`[schema, id, family, genre, style, source, source_id, generation_support, native_profile_id]`
+
+- `source` is `musicbrainz` or `ventusample-native`.
+- `generation_support` is `catalog_only` or `native_profile`.
+- A `catalog_only` row must use `none` for `native_profile_id`.
+- A native VentuSample row must declare a concrete renderer profile ID.
+- MusicBrainz identifiers remain source references; the taxonomy placement
+  does not assert that one universal classification is culturally definitive.
+
+The contract admits the record shape only. VentuSample owns catalogue updates,
+source attribution, editorial classification, UI discovery and the actual
+render-profile mapping. A catalogue row never implies that the renderer can
+synthesize that style.
+
 ### Composition: `genreflow.composition.v1`
 
 `[schema, title, tempo, swing, meter_num, meter_den, root_pitch_class,
