@@ -102,6 +102,8 @@ typedef struct {
     double pointer_y;
     int window_active;
     int reduced_motion;
+    int show_project_tree;
+    int show_inspector;
     ReaperStudioSpatialRenderer *spatial_renderer;
 } StudioWindow;
 
@@ -239,6 +241,8 @@ static void render_spatial_backdrop(HDC dc) {
     frame.pointer_y = g_studio.pointer_y;
     frame.window_focused = g_studio.window_active;
     frame.reduced_motion = g_studio.reduced_motion;
+    frame.show_project_tree = g_studio.show_project_tree;
+    frame.show_inspector = g_studio.show_inspector;
     result = reaper_studio_spatial_renderer_render(g_studio.spatial_renderer, &frame);
     if (result != REAPER_STUDIO_SPATIAL_RENDER_OK) {
         FillRect(dc, &client, g_background_brush);
@@ -1801,6 +1805,8 @@ static void layout_children(HWND window) {
     width = (unsigned int)(client.right - client.left);
     height = (unsigned int)(client.bottom - client.top);
     if (!reaper_studio_layout_for_viewport(width, height, &layout)) return;
+    g_studio.show_project_tree = layout.show_project_tree;
+    g_studio.show_inspector = layout.show_inspector;
     tree_width = (int)layout.project_width;
     inspector_width = (int)layout.inspector_width;
     output_height = (int)layout.output_height;
@@ -1813,14 +1819,14 @@ static void layout_children(HWND window) {
     if (g_studio.project_tree != NULL) {
         ShowWindow(g_studio.project_tree, layout.show_project_tree ? SW_SHOW : SW_HIDE);
         if (layout.show_project_tree)
-            MoveWindow(g_studio.project_tree, panel_inset + 5, workspace_top + panel_inset,
+            MoveWindow(g_studio.project_tree, panel_inset + 11, workspace_top + panel_inset,
                        tree_width > 12 ? tree_width - 12 : tree_width,
                        workspace_bottom - workspace_top - 2 * panel_inset, TRUE);
     }
     if (g_studio.inspector != NULL) {
         ShowWindow(g_studio.inspector, layout.show_inspector ? SW_SHOW : SW_HIDE);
         if (layout.show_inspector)
-            MoveWindow(g_studio.inspector, (int)width - inspector_width - 10,
+            MoveWindow(g_studio.inspector, (int)width - inspector_width - 6,
                        workspace_top + panel_inset,
                        inspector_width > 12 ? inspector_width - 12 : inspector_width,
                        workspace_bottom - workspace_top - 2 * panel_inset, TRUE);
@@ -1898,7 +1904,7 @@ static void create_controls(HWND window) {
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW | BS_NOTIFY,
         12, 6, 80, 44, window, (HMENU)(INT_PTR)ID_BUTTON_OPEN, g_instance, NULL);
     g_studio.save_button = CreateWindowExW(0, L"BUTTON", L"Save",
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW | BS_NOTIFY,
         100, 6, 80, 44, window, (HMENU)(INT_PTR)ID_BUTTON_SAVE, g_instance, NULL);
     g_studio.check_button = CreateWindowExW(0, L"BUTTON", L"Check",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
