@@ -1,0 +1,32 @@
+# DABI64 native target ABI and machine-code conformance.
+
+import "dabi64_backend_v1.rpr" as dabi64
+
+make frame := [1229084996, 1, 0, 48, 2, 0, 0, 0, 0, 65536, 0]
+make args := [[42, 1, 0], [-7, 1, 0]]
+assert(dabi64["dabi64_frame_descriptor_valid"](frame), "canonical DABI64 v1 frame must validate")
+assert(dabi64["dabi64_call_admission"](frame, 4096, 8192, 16384, args) == "admit-dabi64-scalar-call", "aligned scalar DABI64 call must be admitted")
+assert(dabi64["dabi64_call_admission"](frame, 4097, 8192, 16384, args) == "deny-pointer-or-stack-alignment", "misaligned frame pointer must fail")
+assert(dabi64["dabi64_call_admission"](frame, 4096, 8192, 16385, args) == "deny-pointer-or-stack-alignment", "unaligned pre-call stack must fail")
+assert(dabi64["dabi64_call_admission"](frame, 4096, 8192, 16384, [[1, 2, 0], [-7, 1, 0]]) == "deny-argument-layout", "non-i64 argument tag must fail the scalar backend")
+assert(not dabi64["dabi64_frame_descriptor_valid"]([1229084996, 1, 0, 48, 65, 0, 0, 0, 0, 65536, 0]), "argument count above 64 must fail")
+assert(not dabi64["dabi64_frame_descriptor_valid"]([1229084996, 1, 0, 48, 1, 1, 0, 0, 0, 65536, 0]), "v1 captures are reserved")
+assert(not dabi64["dabi64_frame_descriptor_valid"]([1229084996, 1, 0, 48, 1, 0, 1, 0, 0, 65536, 0]), "unknown call frame flags must fail")
+assert(dabi64["dabi64_value_layout"]()[2] == ["kind", 8, 4], "DuckValue kind offset is 8")
+assert(dabi64["dabi64_result_layout"]()[3] == ["flags", 12, 4], "DuckCallResult flags offset is 12")
+assert(dabi64["dabi64_frame_layout"]()[10] == ["captures", 40, 8], "DuckCallFrame captures offset is 40")
+
+make emitted := dabi64["dabi64_emit_i64_return"](42)
+assert(emitted[0] == "OK", "DABI64 i64-return code generation succeeds")
+assert(dabi64["dabi64_artifact_valid"](emitted[1]), "emitted machine artifact validates against DABI64")
+assert(size(emitted[1][4]) == 33, "scalar entry function has the exact 33-byte encoding")
+assert(emitted[1][4][0] == 72 and emitted[1][4][1] == 184, "entry begins with movabs rax, imm64")
+assert(emitted[1][4][10] == 73 and emitted[1][4][11] == 137 and emitted[1][4][12] == 3, "payload is written through R11")
+assert(emitted[1][4][13] == 65 and emitted[1][4][14] == 199, "DABI64 result type tag is written")
+assert(emitted[1][4][32] == 195, "entry returns with RET")
+assert(dabi64["dabi64_emit_i64_return"](-9223372036854775808)[0] == "OK", "minimum signed i64 is encodable")
+assert(dabi64["dabi64_emit_i64_return"](9223372036854775807)[0] == "OK", "maximum signed i64 is encodable")
+assert(dabi64["dabi64_emit_i64_return"](1.5)[0] == "ERR", "fractional result is rejected")
+assert(dabi64["dabi64_emit_i64_return"](9223372036854775808)[0] == "ERR", "out-of-range result is rejected")
+
+emit "REAPER_DABI64_NATIVE_BACKEND_V1:PASS"
