@@ -68,8 +68,11 @@ close. Path policy and flag interpretation remain host responsibilities.
 include/reaper/dabi64_program.h and src/dabi64_program.c define a verified,
 step-limited runtime-program executor. It supports checked i64 arithmetic,
 string constants, runtime calls, jumps, boolean conditional branches and
-return. All value slots are held in one cleanup frame and released on every
-exit path. The tests include an iterator loop over strings with host output.
+return. File calls are available to verified `CALL` instructions using the
+same descriptor table as direct host dispatch. All value slots are held in one
+cleanup frame and released on every exit path. The tests include an iterator
+loop over strings with host output and a verified file open/read/write/close
+program over mock host callbacks.
 
 The command-line option
 reaper-c --run-dabi64 examples/native_expression.rpr lowers the currently
