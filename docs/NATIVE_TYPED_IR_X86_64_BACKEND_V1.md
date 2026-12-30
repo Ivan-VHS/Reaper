@@ -76,6 +76,8 @@ This is not yet a complete Reaper compiler or whole-source AOT route. It does no
 
 The repository's existing DABI64 LIR-to-assembly backend remains a separate target-specific path. DABI64 is not SysV AMD64 and must not be selected by this emitter.
 
+**Separate end-to-end consumer:** `reaper_native_compile_expression_elf64` now adapts the existing native expression frontend and verified HIR/MIR/LIR to Canonical Typed IR v1, invokes this backend, emits a startup object, resolves relocations with the in-tree ELF64 linker and produces a runnable static ELF64 ET_EXEC for a bounded signed-i64 expression profile. See [REAPER_NATIVE_AOT_TO_EXECUTABLE_V1.md](REAPER_NATIVE_AOT_TO_EXECUTABLE_V1.md). This consumer does not expand the standalone backend's IR subset or make the whole language native.
+
 ## Verification
 
 The focused test target and Linux execution harness check:
