@@ -103,7 +103,7 @@ def verify_profile_coverage(starts: set[str], continues: set[str]) -> None:
     else:
         raise RuntimeError("canonical .rpr unexpectedly accepted a Unicode identifier")
 
-    for invalid in ("\u0301name", "😀name", "a★"):
+    for invalid in ("\u0301name", "😀name", "a\u200Bname"):
         try:
             tokenize(f"make {invalid} := 1", "invalid.rpru")
         except LexError:

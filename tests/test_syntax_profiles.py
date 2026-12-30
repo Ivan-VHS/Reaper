@@ -80,7 +80,7 @@ class SyntaxProfileTests(unittest.TestCase):
             tokenize("make café := 1", "legacy.rpr")
 
         # Unicode punctuation, emoji and a leading combining mark are not names.
-        for invalid_name in ("😀name", "★name", "\u0301name"):
+        for invalid_name in ("😀name", "\u0301name", "a\u200Bname"):
             with self.subTest(invalid_name=invalid_name):
                 with self.assertRaises(LexError):
                     tokenize(f"make {invalid_name} := 1", "invalid.rpru")
