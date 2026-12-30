@@ -43,6 +43,27 @@ target_link_libraries(ivhs-installer-host PRIVATE reaper_ivhs_installer_host)
 add_library(reaper_most_text STATIC src/most_text.c)
 target_include_directories(reaper_most_text PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Lossless UTF-8 Markdown structure for Reaper programs and native hosts.
+add_library(reaper_markdown STATIC src/markdown.c)
+target_include_directories(reaper_markdown PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_markdown PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_markdown PRIVATE /W4)
+else()
+    target_compile_options(reaper_markdown PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+# Opt-in scalar ABI consumed by Reaper's checked ffi_open/ffi_bind interface.
+add_library(reaper_markdown_ffi SHARED src/markdown_ffi.c)
+target_include_directories(reaper_markdown_ffi PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_markdown_ffi PRIVATE reaper_markdown)
+set_target_properties(reaper_markdown_ffi PROPERTIES OUTPUT_NAME reaper_markdown_ffi WINDOWS_EXPORT_ALL_SYMBOLS ON)
+if(MSVC)
+    target_compile_options(reaper_markdown_ffi PRIVATE /W4)
+else()
+    target_compile_options(reaper_markdown_ffi PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Reusable C17 nearest-rank primitive; Reaper source remains the application-level implementation.
 add_library(reaper_latency_rank STATIC src/latency_rank.c)
 target_include_directories(reaper_latency_rank PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -819,7 +840,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot reaper_varint reaper_semantic_gate)
+target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot reaper_varint reaper_semantic_gate reaper_markdown)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -1083,6 +1104,7 @@ target_link_libraries(reaper_bua INTERFACE
     reaper_typed_registry
     reaper_execution_trace
     reaper_most_text
+    reaper_markdown
     reaper_ui_extent
     reaper_graphics_renderer
 )
@@ -1184,6 +1206,11 @@ endif()
 
 if(REAPER_BUILD_TESTS)
  enable_testing()
+ add_executable(reaper-markdown-tests tests/test_markdown.c)
+ target_link_libraries(reaper-markdown-tests PRIVATE reaper_markdown)
+ reaper_enable_native_test_assertions(reaper-markdown-tests)
+ add_test(NAME native-markdown-document-core COMMAND reaper-markdown-tests)
+
  add_executable(reaper-facade-tests tests/test_facade.c)
  target_link_libraries(reaper-facade-tests PRIVATE reaper_facade)
  add_test(NAME native-reaper-facade-contract COMMAND reaper-facade-tests)
@@ -1989,7 +2016,9 @@ install(FILES include/reaper/fundamental_atoms.h DESTINATION include/reaper)
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_hyter ARCHIVE DESTINATION lib)
 install(FILES include/reaper/hyter.h DESTINATION include/reaper)
-install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
+install(TARGETS reaper_most_text reaper_markdown reaper_volt15 reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
+install(TARGETS reaper_markdown_ffi LIBRARY DESTINATION lib RUNTIME DESTINATION bin ARCHIVE DESTINATION lib)
+install(FILES include/reaper/markdown.h DESTINATION include/reaper)
 install(TARGETS reaper_kaskad_cascade ARCHIVE DESTINATION lib)
 install(FILES include/reaper/kaskad_cascade.h DESTINATION include/reaper)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)

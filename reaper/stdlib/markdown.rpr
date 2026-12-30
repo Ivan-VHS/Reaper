@@ -1,0 +1,29 @@
+# Reaper Standard Library: lossless Markdown document inspection.
+#
+# The caller supplies an explicitly opened native library. Native FFI is
+# opt-in at runtime; importing this module does not load executable code.
+
+export craft markdown_is_valid(library, source) {
+    make function := ffi_bind(library, "reaper_markdown_is_valid_v1", "bool", "cstr")
+    yield function(source)
+}
+
+export craft markdown_codepoint_count(library, source) {
+    make function := ffi_bind(library, "reaper_markdown_codepoint_count_v1", "u64", "cstr")
+    yield function(source)
+}
+
+export craft markdown_line_count(library, source) {
+    make function := ffi_bind(library, "reaper_markdown_line_count_v1", "u64", "cstr")
+    yield function(source)
+}
+
+export craft markdown_block_count(library, source) {
+    make function := ffi_bind(library, "reaper_markdown_block_count_v1", "u64", "cstr")
+    yield function(source)
+}
+
+export craft markdown_heading_count(library, source) {
+    make function := ffi_bind(library, "reaper_markdown_heading_count_v1", "u64", "cstr")
+    yield function(source)
+}
