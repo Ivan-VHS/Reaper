@@ -345,6 +345,17 @@ static bool asset_matches_profile(
         add_issue(report, REAPER_VENTU_ISSUE_CLIPPING, asset_index, false);
         okay = false;
     }
+    if (!isfinite(asset->rms_dbfs) || asset->rms_dbfs > 0.0 ||
+        !isfinite(asset->duration_seconds) || asset->duration_seconds <= 0.0) {
+        add_issue(report, REAPER_VENTU_ISSUE_METADATA_MISMATCH, asset_index, false);
+        okay = false;
+    }
+    if (asset->integrated_lufs_available &&
+        (!isfinite(asset->integrated_lufs) ||
+         asset->integrated_lufs < -120.0 || asset->integrated_lufs > 24.0)) {
+        add_issue(report, REAPER_VENTU_ISSUE_METADATA_MISMATCH, asset_index, false);
+        okay = false;
+    }
     if (!reaper_ventu_qualify_true_peak(&asset->true_peak_attestation) ||
         asset->true_peak_attestation.source_sample_rate_hz != asset->sample_rate_hz ||
         !isfinite(asset->true_peak_dbtp)) {
@@ -863,19 +874,32 @@ bool reaper_ventu_write_receipt_json(
         writer_append(&writer, ",\"sha256\":");
         writer_json_string(&writer, asset->reopened_file_sha256);
         writer_format(&writer,
-            ",\"file_size_bytes\":%llu,\"frames\":%llu,\"sample_rate_hz\":%u,"
-            "\"channels\":%u,\"bit_depth\":%u,\"sample_peak_dbfs\":%.6f,"
-            "\"true_peak_dbtp\":%.6f,\"true_peak_oversampling\":%u,"
-            "\"true_peak_oversampled_rate_hz\":%u,\"dc_offset\":%.9f,"
-            "\"clipped_sample_count\":%llu,\"rights\":",
+            ",\"file_size_bytes\":%llu,\"frames\":%llu,\"duration_seconds\":%.9f,"
+            "\"sample_rate_hz\":%u,\"channels\":%u,\"bit_depth\":%u,"
+            "\"sample_peak_dbfs\":%.6f,\"rms_dbfs\":%.6f,"
+            "\"true_peak_dbtp\":%.6f,\"true_peak_standard\":",
             (unsigned long long)asset->reopened_file_byte_size,
             (unsigned long long)asset->reopened_file_frames,
-            asset->sample_rate_hz, (unsigned)asset->channels,
-            (unsigned)asset->bit_depth, asset->sample_peak_dbfs,
-            asset->true_peak_dbtp, asset->true_peak_attestation.oversampling_ratio,
+            asset->duration_seconds, asset->sample_rate_hz, (unsigned)asset->channels,
+            (unsigned)asset->bit_depth, asset->sample_peak_dbfs, asset->rms_dbfs,
+            asset->true_peak_dbtp);
+        writer_json_string(&writer, asset->true_peak_attestation.standard_id);
+        writer_format(&writer,
+            ",\"true_peak_oversampling\":%u,\"true_peak_oversampled_rate_hz\":%u,"
+            "\"true_peak_test_cases_passed\":%u,\"true_peak_test_cases_total\":%u,"
+            "\"dc_offset\":%.9f,\"clipped_sample_count\":%llu,\"integrated_lufs\":",
+            asset->true_peak_attestation.oversampling_ratio,
             asset->true_peak_attestation.oversampled_sample_rate_hz,
+            asset->true_peak_attestation.minimum_test_cases_passed,
+            asset->true_peak_attestation.minimum_test_cases_total,
             asset->absolute_dc_offset,
             (unsigned long long)asset->clipped_sample_count);
+        if (asset->integrated_lufs_available) {
+            writer_format(&writer, "%.6f", asset->integrated_lufs);
+        } else {
+            writer_append(&writer, "null");
+        }
+        writer_append(&writer, ",\"rights\":");
         writer_json_string(&writer, rights_name(asset->rights_status));
         writer_append(&writer, ",\"provenance\":");
         writer_json_string(&writer, provenance_name(asset->provenance));
