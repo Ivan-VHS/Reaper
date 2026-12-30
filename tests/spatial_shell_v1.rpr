@@ -61,15 +61,21 @@ assert(fallback[0] == "OK", "software/native fallback remains valid")
 assert(fallback[1]["fallback"] == "native-opaque-high-contrast",
        "unsupported hardware uses the safe fallback")
 assert(fallback[1]["reduced_motion"] == true, "fallback keeps accessibility policy")
+assert(fallback[1]["target_fps"] == 20, "the shipped software renderer uses its real frame target")
+assert(fallback[1]["renderer_status"] == "native-c17-software-renderer",
+       "the shell identifies the renderer that is actually shipped")
+assert(fallback[1]["gpu_acceleration"] == false,
+       "GPU capability planning is not misreported as active GPU rendering")
 
-make accelerated := shell["spatial_shell_render_policy"](
+# This is a capability-planner contract only; it does not assert a GPU backend exists.
+make capability_plan := shell["spatial_shell_render_policy"](
     [true, true, true, false, true, true, true, true, true, true],
     false, 8000
 )
-assert(accelerated[0] == "OK", "capability-gated spatial path validates")
-assert(accelerated[1]["spatial_plan"][2] == "vulkan-1.3-pbr",
+assert(capability_plan[0] == "OK", "capability-gated spatial plan validates")
+assert(capability_plan[1]["spatial_plan"][2] == "vulkan-1.3-pbr",
        "full capabilities admit the Vulkan PBR render plan")
-assert(accelerated[1]["spatial_plan"][3] == "variance-shadow-map",
+assert(capability_plan[1]["spatial_plan"][3] == "variance-shadow-map",
        "VSM is selected when ray-tracing is not qualified")
 
 emit "CLO_REAPER_SPATIAL_STUDIO_SHELL_V1:PASS"
