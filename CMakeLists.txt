@@ -1655,6 +1655,20 @@ if(REAPER_BUILD_TESTS)
    -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_dabi64_lir_cli.cmake
  )
 
+ foreach(unsupported_fixture IN ITEMS
+     dabi64_lir_unsupported_f64.rpr
+     dabi64_lir_unsupported_division.rpr
+     dabi64_lir_unsupported_lazy_logic.rpr
+ )
+  add_test(NAME native-dabi64-lir-rejects-${unsupported_fixture}
+   COMMAND ${CMAKE_COMMAND}
+    -DREAPER_COMPILER=$<TARGET_FILE:reaper-c>
+    -DREAPER_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/${unsupported_fixture}
+    -DREAPER_EXPECT_FAILURE=ON
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_dabi64_lir_cli.cmake
+  )
+ endforeach()
+
  add_executable(reaper-command-palette-tests tests/test_command_palette.c)
  target_link_libraries(reaper-command-palette-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-command-palette-tests)
