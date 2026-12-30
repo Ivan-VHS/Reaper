@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/runtime-mesh-profile.v1.schema.json",
+  "title": "VHS Runtime Mesh repository profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "profile_schema",
+    "repository",
+    "project_role",
+    "adoption_status",
+    "policy_owner",
+    "host_owner",
+    "host_contract",
+    "batch_api",
+    "profile_limits",
+    "discovery",
+    "launch_policy",
+    "always_online_policy",
+    "verified_services"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vhs.runtime-mesh-profile.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^Ivan-VHS/[A-Za-z0-9_.-]+$"
+    },
+    "project_role": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 96
+    },
+    "adoption_status": {
+      "const": "profile_only"
+    },
+    "policy_owner": {
+      "const": "Ivan-VHS/Reaper"
+    },
+    "host_owner": {
+      "const": "Ivan-VHS/Pytyliki"
+    },
+    "host_contract": {
+      "const": "vhs.language-host.v1"
+    },
+    "batch_api": {
+      "const": "pl_vlf_mesh_execute_parallel"
+    },
+    "profile_limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "recommended_parallel_workers",
+        "host_parallel_workers_max",
+        "max_batch_requests"
+      ],
+      "properties": {
+        "recommended_parallel_workers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "host_parallel_workers_max": {
+          "const": 16
+        },
+        "max_batch_requests": {
+          "const": 64
+        }
+      }
+    },
+    "discovery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "extensions_are_inventory_only",
+        "catalogue_is_not_availability_proof"
+      ],
+      "properties": {
+        "mode": {
+          "const": "repository-profile-driven"
+        },
+        "extensions_are_inventory_only": {
+          "const": true
+        },
+        "catalogue_is_not_availability_proof": {
+          "const": true
+        }
+      }
+    },
+    "launch_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default_mode",
+        "autostart",
+        "auto_install",
+        "verified_adapter_required",
+        "local_toolchain_required",
+        "explicit_consent_per_worker",
+        "unique_sandbox_per_worker",
+        "preflight_all_before_launch"
+      ],
+      "properties": {
+        "default_mode": {
+          "const": "inspect"
+        },
+        "autostart": {
+          "const": false
+        },
+        "auto_install": {
+          "const": false
+        },
+        "verified_adapter_required": {
+          "const": true
+        },
+        "local_toolchain_required": {
+          "const": true
+        },
+        "explicit_consent_per_worker": {
+          "const": true
+        },
+        "unique_sandbox_per_worker": {
+          "const": true
+        },
+        "preflight_all_before_launch": {
+          "const": true
+        }
+      }
+    },
+    "always_online_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "coordinator",
+        "worker",
+        "health_and_restart"
+      ],
+      "properties": {
+        "coordinator": {
+          "const": "managed_by_native_host_or_os_service_manager"
+        },
+        "worker": {
+          "const": "only_explicitly_declared_long_running_services"
+        },
+        "health_and_restart": {
+          "const": "disabled_until_service_descriptor_and_health_contract_are_verified"
+        }
+      }
+    },
+    "verified_services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "service_id",
+          "adapter_id",
+          "toolchain_id",
+          "entrypoint",
+          "sandbox_profile",
+          "health_contract"
+        ],
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "adapter_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "toolchain_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "entrypoint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "sandbox_profile": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "health_contract": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 240
+      }
+    },
+    "profile_schema": {
+      "const": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/runtime-mesh-profile.v1.schema.json"
+    }
+  }
+}

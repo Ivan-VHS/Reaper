@@ -176,6 +176,29 @@
         "adapter_hash",
         "runtime_identity"
       ]
+    },
+    {
+      "id": "VHOST-010",
+      "name": "execution.launch_batch",
+      "mutating": true,
+      "capabilities": [
+        "process.spawn"
+      ],
+      "request_fields": [
+        "plans",
+        "max_parallel",
+        "explicit_consent_per_plan",
+        "capability_token_per_plan",
+        "workspace_scope_per_plan",
+        "resource_budget_per_plan"
+      ],
+      "response_fields": [
+        "batch_status",
+        "results_in_request_order",
+        "per_plan_exit_status",
+        "per_plan_evidence_handle",
+        "parallelism_status"
+      ]
     }
   ],
   "execution_policy": {
