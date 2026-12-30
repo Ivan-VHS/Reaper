@@ -2,7 +2,7 @@
 # This Reaper module has no implicit network, filesystem, clock or process effects.
 # A trusted host adapter performs explicitly granted GitHub/OpenAI transport.
 
-export make VAGF_SCHEMA := "vhs.vhs-agent-github-profile.v1"
+export make VAGF_SCHEMA := "vhs.agent-github-profile.v1"
 export make VAGF_REPOSITORY := "Ivan-VHS/Reaper"
 export make VAGF_DOMAIN := "language_compiler_and_repository_orchestration"
 
