@@ -1,19 +1,22 @@
 import "../integrations/ventu_audio_quality.rpr" as quality
 
-make ready := ["PASS", "PASS", true, 0, 0, "attested"]
-make technical_review := ["REVIEW", "PASS", false, 0, 0, "missing"]
-make blocked := ["BLOCKED", "BLOCKED", false, 2, 1, "missing"]
-make warning := ["REVIEW", "PASS", false, 0, 1, "attested"]
+make ready_native := ["PASS", "PASS", true, 0, 0, "native_generated"]
+make ready_licensed := ["PASS", "PASS", true, 0, 0, "attested"]
+make missing_rights := ["BLOCKED", "PASS", false, 0, 1, "missing"]
+make blocked := ["BLOCKED", "BLOCKED", false, 2, 0, "missing"]
+make warning := ["BLOCKED", "PASS", false, 0, 1, "attested"]
 make wrong_shape := ["PASS", "PASS", true, 0, 0]
 
-assert(quality["sample_pack_release_decision"](ready)[0] == "READY",
-       "complete technical evidence and rights attestation may reach READY")
-assert(quality["sample_pack_release_decision"](technical_review)[0] == "REVIEW",
-       "technical pass without commercial rights attestation remains REVIEW")
+assert(quality["sample_pack_release_decision"](ready_native)[0] == "READY",
+       "native procedural assets pass automatic first-party provenance")
+assert(quality["sample_pack_release_decision"](ready_licensed)[0] == "READY",
+       "machine-readable imported-source rights records may pass")
+assert(quality["sample_pack_release_decision"](missing_rights)[0] == "REJECT",
+       "missing imported-source provenance blocks without a review state")
 assert(quality["sample_pack_release_decision"](blocked)[0] == "REJECT",
        "technical failure and blocked assets reject the release")
-assert(quality["sample_pack_release_decision"](warning)[0] == "REVIEW",
-       "unresolved advisory findings prevent READY")
+assert(quality["sample_pack_release_decision"](warning)[0] == "REJECT",
+       "unresolved warning blocks automatic promotion")
 assert(quality["sample_pack_release_decision"](wrong_shape)[0] == "REJECT",
        "wrong projection shape fails closed")
 assert(quality["sample_pack_release_decision"]([
@@ -21,6 +24,6 @@ assert(quality["sample_pack_release_decision"]([
 ])[0] == "REJECT", "negative issue counts fail closed")
 assert(quality["sample_pack_release_decision"]([
     "PASS", "PASS", true, 0, 0, "unknown"
-])[0] == "REVIEW", "unknown rights state cannot promote release")
+])[0] == "REJECT", "unknown rights state fails closed")
 
 emit "REAPER_VENTUSAMPLE_INDUSTRY_CONFORMANCE_2026:PASS"
