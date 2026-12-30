@@ -34,6 +34,7 @@ struct ReaperStudioSpatialRenderer {
     float *depth;
     float *glow;
     float *glow_temp;
+    ReaperStudioSpatialManifest manifest;
 };
 
 static int finite_range(double value, double low, double high) {
@@ -125,6 +126,7 @@ ReaperStudioSpatialRenderResult reaper_studio_spatial_renderer_create(
     *out_renderer = NULL;
     renderer = (ReaperStudioSpatialRenderer *)calloc(1u, sizeof *renderer);
     if (renderer == NULL) return REAPER_STUDIO_SPATIAL_RENDER_OUT_OF_MEMORY;
+    reaper_studio_spatial_manifest_default(&renderer->manifest);
     result = reaper_studio_spatial_renderer_resize(renderer, width, height);
     if (result != REAPER_STUDIO_SPATIAL_RENDER_OK) {
         free(renderer);
@@ -140,20 +142,12 @@ void reaper_studio_spatial_renderer_destroy(ReaperStudioSpatialRenderer *rendere
     free(renderer);
 }
 
-static void set_material(ReaperUiSpatialMaterial *material,
-                         float ar, float ag, float ab, float metallic,
-                         float roughness, float ao,
-                         float er, float eg, float eb) {
-    memset(material, 0, sizeof *material);
-    material->albedo[0] = ar;
-    material->albedo[1] = ag;
-    material->albedo[2] = ab;
-    material->metallic = metallic;
-    material->roughness = roughness;
-    material->ambient_occlusion = ao;
-    material->emissive[0] = er;
-    material->emissive[1] = eg;
-    material->emissive[2] = eb;
+ReaperStudioSpatialRenderResult reaper_studio_spatial_renderer_set_manifest(
+    ReaperStudioSpatialRenderer *renderer, const ReaperStudioSpatialManifest *manifest) {
+    if (renderer == NULL || !reaper_studio_spatial_manifest_validate(manifest))
+        return REAPER_STUDIO_SPATIAL_RENDER_INVALID_ARGUMENT;
+    renderer->manifest = *manifest;
+    return REAPER_STUDIO_SPATIAL_RENDER_OK;
 }
 
 static void surface_set(SpatialSurface *surface, float x, float y,
@@ -190,25 +184,21 @@ static size_t build_scene(const ReaperStudioSpatialRenderer *renderer,
     const float center_width = fmaxf(64.0f, center_right - center_left);
     const float output_height = fminf(height * 0.25f, 240.0f);
     const float editor_height = fmaxf(55.0f, bottom - top - output_height - 6.0f);
-    const float parallax = frame->reduced_motion ? 0.0f : 2.7f;
+    const ReaperStudioSpatialManifest *manifest = &renderer->manifest;
+    const float parallax = frame->reduced_motion ? 0.0f : manifest->parallax_pixels;
     const float px = ((float)clamp_float((float)frame->pointer_x, 0.0f, 1.0f) - 0.5f) * parallax;
     const float py = ((float)clamp_float((float)frame->pointer_y, 0.0f, 1.0f) - 0.5f) * parallax;
     const float pulse = frame->reduced_motion ? 0.0f :
-        0.5f + 0.5f * sinf((float)frame->time_seconds * 0.65f);
-    ReaperUiSpatialMaterial shell, graphite, glass, gold, white;
+        0.5f + 0.5f * sinf((float)frame->time_seconds * manifest->pulse_rate);
+    ReaperUiSpatialMaterial shell = manifest->materials[REAPER_STUDIO_SPATIAL_MATERIAL_OBSIDIAN];
+    ReaperUiSpatialMaterial graphite = manifest->materials[REAPER_STUDIO_SPATIAL_MATERIAL_GRAPHITE];
+    ReaperUiSpatialMaterial glass = manifest->materials[REAPER_STUDIO_SPATIAL_MATERIAL_GLASS];
+    ReaperUiSpatialMaterial gold = manifest->materials[REAPER_STUDIO_SPATIAL_MATERIAL_GOLD];
+    ReaperUiSpatialMaterial white = manifest->materials[REAPER_STUDIO_SPATIAL_MATERIAL_IVORY];
     size_t count = 0u;
     size_t i;
-
-    set_material(&shell, 0.010f, 0.013f, 0.016f, 0.42f, 0.31f, 0.98f,
-                 0.004f, 0.0025f, 0.0002f);
-    set_material(&graphite, 0.024f, 0.029f, 0.034f, 0.34f, 0.28f, 0.94f,
-                 0.009f, 0.006f, 0.0005f);
-    set_material(&glass, 0.040f, 0.046f, 0.050f, 0.22f, 0.19f, 0.90f,
-                 0.012f, 0.009f, 0.001f);
-    set_material(&gold, 0.68f, 0.48f, 0.075f, 0.88f, 0.20f, 0.96f,
-                 0.11f + pulse * 0.07f, 0.054f + pulse * 0.03f, 0.002f);
-    set_material(&white, 0.58f, 0.59f, 0.57f, 0.30f, 0.27f, 0.93f,
-                 0.014f, 0.012f, 0.008f);
+    gold.emissive[0] *= 0.82f + pulse * 0.36f;
+    gold.emissive[1] *= 0.82f + pulse * 0.36f;
 
     surface_set(&surfaces[count++], margin, top - 2.0f, width - 2.0f * margin,
                 bottom - top + 4.0f, 13.0f, 1.0f, 11.0f, 3.0f, 0.72f, 0.98f, &shell);
@@ -243,12 +233,13 @@ static size_t build_scene(const ReaperStudioSpatialRenderer *renderer,
         const float pointer_y = (float)frame->pointer_y * height;
         const int hovered = pointer_x >= bx && pointer_x <= bx + bw &&
                             pointer_y >= by && pointer_y <= by + bh;
-        const float lift = hovered && !frame->reduced_motion ? 1.8f : 0.0f;
+        const float lift = hovered && !frame->reduced_motion ? manifest->hover_lift : 0.0f;
         const ReaperUiSpatialMaterial *button_material =
             (i == 3u) ? &gold : (i == 2u || i == 4u) ? &white : &glass;
         surface_set(&surfaces[count++], bx + px * 1.1f, by + py * 1.1f,
                     bw, bh, 5.0f + lift, 13.0f + lift, 4.0f, 1.2f,
-                    hovered ? 1.0f : 0.48f, 0.98f, button_material);
+                    hovered ? manifest->hover_shadow : manifest->idle_shadow,
+                    0.98f, button_material);
     }
     return count;
 }
@@ -257,11 +248,12 @@ static void fill_background(ReaperStudioSpatialRenderer *renderer,
                             const ReaperStudioSpatialFrame *frame) {
     uint32_t x, y;
     const float time = frame->reduced_motion ? 0.0f : (float)frame->time_seconds;
+    const float pulse_rate = renderer->manifest.pulse_rate;
     for (y = 0u; y < renderer->height; ++y) {
         for (x = 0u; x < renderer->width; ++x) {
             const float u = (float)x / (float)renderer->width;
             const float v = (float)y / (float)renderer->height;
-            const float dx = u - (0.78f + 0.018f * sinf(time * 0.22f));
+            const float dx = u - (0.78f + 0.018f * sinf(time * pulse_rate * 0.34f));
             const float dy = v - 0.16f;
             const float gx = u - 0.08f;
             const float gy = v - 0.82f;
@@ -322,8 +314,13 @@ static void shade_pixel(ReaperStudioSpatialRenderer *renderer, size_t pixel,
                         const float normal_x, const float normal_y, const float normal_z,
                         const ReaperUiSpatialMaterial *material, float opacity,
                         int focused) {
-    const float key_x = -0.31f, key_y = -0.43f, key_z = 0.85f;
-    const float fill_x = 0.51f, fill_y = 0.24f, fill_z = 0.82f;
+    const ReaperStudioSpatialManifest *manifest = &renderer->manifest;
+    const float key_x = manifest->key_direction[0];
+    const float key_y = manifest->key_direction[1];
+    const float key_z = manifest->key_direction[2];
+    const float fill_x = manifest->fill_direction[0];
+    const float fill_y = manifest->fill_direction[1];
+    const float fill_z = manifest->fill_direction[2];
     const float view_x = 0.02f, view_y = -0.10f, view_z = 0.99f;
     float half_x = key_x + view_x;
     float half_y = key_y + view_y;
@@ -347,10 +344,13 @@ static void shade_pixel(ReaperStudioSpatialRenderer *renderer, size_t pixel,
         const float f0 = 0.04f * (1.0f - material->metallic) +
                          albedo * material->metallic;
         const float ambient = 0.14f + material->ambient_occlusion * 0.13f;
-        const float direct = diffuse * (1.0f - material->metallic) * 0.82f;
-        const float fill_light = fill * 0.16f;
-        const float reflection = specular * f0 * 0.58f;
-        const float rim_color = channel == 0u ? 0.72f : channel == 1u ? 0.53f : 0.10f;
+        const float direct = diffuse * manifest->key_intensity *
+                             manifest->key_color[channel] * (1.0f - material->metallic);
+        const float fill_light = fill * manifest->fill_intensity *
+                                 manifest->fill_color[channel] * (1.0f - material->metallic);
+        const float reflection = specular * f0 * manifest->key_intensity *
+                                 manifest->key_color[channel] * 0.35f;
+        const float rim_color = manifest->rim_color[channel] * manifest->rim_intensity;
         const float emissive = material->emissive[channel] + edge * rim_color;
         result[channel] = albedo * (ambient + direct + fill_light) +
                           reflection + emissive;
@@ -439,8 +439,8 @@ static ReaperStudioSpatialRenderResult draw_surface(
     for (index = 0u; index < mesh.vertex_count; ++index) {
         const ReaperUiSpatialVertex *vertex = &mesh.vertices[index];
         ProjectedVertex *out = &projected[index];
-        const float camera_skew = 0.22f;
-        const float camera_lift = 0.34f;
+        const float camera_skew = renderer->manifest.camera_skew;
+        const float camera_lift = renderer->manifest.camera_lift;
         out->x = surface->x + surface->width * 0.5f + vertex->position.x +
                  vertex->position.z * camera_skew;
         out->y = surface->y + surface->height * 0.5f + vertex->position.y -
@@ -530,9 +530,9 @@ ReaperStudioSpatialRenderResult reaper_studio_spatial_renderer_render(
     for (pixel = 0u; pixel < renderer->pixel_count; ++pixel) {
         const size_t color_index = pixel * 3u;
         renderer->pixels[pixel] = pack_pixel(
-            renderer->color[color_index] + renderer->glow[color_index] * 0.42f,
-            renderer->color[color_index + 1u] + renderer->glow[color_index + 1u] * 0.42f,
-            renderer->color[color_index + 2u] + renderer->glow[color_index + 2u] * 0.42f);
+            renderer->color[color_index] + renderer->glow[color_index] * renderer->manifest.bloom_strength,
+            renderer->color[color_index + 1u] + renderer->glow[color_index + 1u] * renderer->manifest.bloom_strength,
+            renderer->color[color_index + 2u] + renderer->glow[color_index + 2u] * renderer->manifest.bloom_strength);
     }
     return REAPER_STUDIO_SPATIAL_RENDER_OK;
 }
