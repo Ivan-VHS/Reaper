@@ -1,0 +1,70 @@
+{
+  "schema": "builder-upt.project.v1",
+  "project_id": "reaper",
+  "name": "Reaper",
+  "version": "development",
+  "description": "Builder-UPT development plan for the Reaper reference runtime and native C17 components. Partial until executed on a supported host.",
+  "targets": [
+    {
+      "target_id": "reference-and-native",
+      "maturity": "partial",
+      "steps": [
+        {
+          "step_id": "python-tests",
+          "dependencies": [],
+          "toolchain": "python",
+          "argv": [
+            "python",
+            "-m",
+            "pytest",
+            "-q"
+          ],
+          "timeout_seconds": 3600
+        },
+        {
+          "step_id": "configure-native",
+          "dependencies": [],
+          "toolchain": "cmake",
+          "argv": [
+            "cmake",
+            "-S",
+            ".",
+            "-B",
+            "{output}/native",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DBUILD_TESTING=ON"
+          ],
+          "timeout_seconds": 1800
+        },
+        {
+          "step_id": "build-native",
+          "dependencies": [
+            "configure-native"
+          ],
+          "toolchain": "cmake",
+          "argv": [
+            "cmake",
+            "--build",
+            "{output}/native",
+            "--parallel"
+          ],
+          "timeout_seconds": 3600
+        },
+        {
+          "step_id": "native-tests",
+          "dependencies": [
+            "build-native"
+          ],
+          "toolchain": "cmake",
+          "argv": [
+            "ctest",
+            "--test-dir",
+            "{output}/native",
+            "--output-on-failure"
+          ],
+          "timeout_seconds": 3600
+        }
+      ]
+    }
+  ]
+}
