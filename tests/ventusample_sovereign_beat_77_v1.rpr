@@ -1,0 +1,83 @@
+import "../ecosystem/ventusample/sovereign_beat_77_v1.rpr" as sovereign
+
+craft resolved_entry(index) {
+    make entry := sovereign["sovereign_beat_catalog"]()[index]
+    yield [
+        entry[0], entry[1], entry[2], entry[3], entry[4],
+        "resolved", "fixture-receipt-" ++ text(entry[0])
+    ]
+}
+
+craft duplicate_entry(index) {
+    when index == 76 {
+        make entry := sovereign["sovereign_beat_catalog"]()[0]
+        yield [
+            entry[0], entry[1], entry[2], entry[3], entry[4],
+            "resolved", "duplicate-receipt"
+        ]
+    }
+    yield resolved_entry(index)
+}
+
+craft reordered_entry(index) {
+    when index == 0 { yield resolved_entry(1) }
+    when index == 1 { yield resolved_entry(0) }
+    yield resolved_entry(index)
+}
+
+craft unresolved_entry(index) {
+    make entry := resolved_entry(index)
+    when index == 35 {
+        yield [
+            entry[0], entry[1], entry[2], entry[3], entry[4],
+            "missing", entry[6]
+        ]
+    }
+    yield entry
+}
+
+make complete_items := range(0, 77) :: map(resolved_entry)
+make complete_plan := ["ventusample.sovereign-beat-77.v1", 1, complete_items]
+make duplicate_plan := [
+    "ventusample.sovereign-beat-77.v1", 1,
+    range(0, 77) :: map(duplicate_entry)
+]
+make reordered_plan := [
+    "ventusample.sovereign-beat-77.v1", 1,
+    range(0, 77) :: map(reordered_entry)
+]
+make unresolved_plan := [
+    "ventusample.sovereign-beat-77.v1", 1,
+    range(0, 77) :: map(unresolved_entry)
+]
+make incomplete_plan := [
+    "ventusample.sovereign-beat-77.v1", 1,
+    range(0, 76) :: map(resolved_entry)
+]
+make wrong_schema_plan := ["ventusample.sovereign-beat-76.v1", 1, complete_items]
+
+assert(size(sovereign["sovereign_beat_catalog"]()) == 77,
+       "canonical Sovereign catalog must contain exactly 77 entries")
+assert(sovereign["sovereign_beat_catalog"]()[0][0] == 1 and
+       sovereign["sovereign_beat_catalog"]()[76][0] == 77,
+       "catalog must retain its complete one-based ID range")
+assert(sovereign["sovereign_beat_plan_valid"](complete_plan),
+       "a complete, ordered, evidence-backed 77-element plan is accepted")
+assert(sovereign["sovereign_beat_coverage_count"](complete_plan) == 77,
+       "complete plans report all 77 covered elements")
+assert(sovereign["sovereign_beat_admission"](complete_plan) == "admit-complete-sovereign-77",
+       "only complete plans pass admission")
+assert(not sovereign["sovereign_beat_plan_valid"](duplicate_plan),
+       "duplicate IDs are rejected")
+assert(not sovereign["sovereign_beat_plan_valid"](reordered_plan),
+       "reordered IDs are rejected")
+assert(not sovereign["sovereign_beat_plan_valid"](unresolved_plan),
+       "unresolved elements are rejected")
+assert(not sovereign["sovereign_beat_plan_valid"](incomplete_plan),
+       "missing elements are rejected")
+assert(not sovereign["sovereign_beat_plan_valid"](wrong_schema_plan),
+       "unknown schema versions are rejected")
+assert(sovereign["sovereign_beat_admission"](incomplete_plan) == "deny-incomplete-sovereign-77",
+       "incomplete plans fail closed")
+
+emit "REAPER_VENTUSAMPLE_SOVEREIGN_BEAT_77_V1:PASS"
