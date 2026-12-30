@@ -283,13 +283,11 @@ class NativeStudioWorkbench:
         self.ScrolledText = ScrolledText
         self.app = app
         self.window = tk.Toplevel(app)
-        self.window.title("Reaper Studio 2027 — Native Workbench")
-        self.window.geometry("1440x810")
-        self.window.minsize(1120, 630)
-        try:
-            self.window.aspect(16, 9, 16, 9)
-        except tk.TclError:
-            pass
+        from reaper.ui_theme import apply_studio_surface, fit_studio_window
+        apply_studio_surface(self.window)
+        self.window.title("Reaper Studio — Native Workbench")
+        fit_studio_window(self.window, preferred_width=1440, preferred_height=900,
+                          min_width=960, min_height=600, aspect_ratio=16 / 9)
         self._tree_nodes: dict[str, Node] = {}
         self._flow_nodes: dict[str, Node] = {}
         self._analysis: dict[str, Any] = {}

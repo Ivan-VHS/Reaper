@@ -150,91 +150,51 @@ class HardwareButton(tk.Canvas):
         return "break"
 
     def _draw(self) -> None:
+        """Paint a crisp, flat action control without decorative physical effects."""
         self.delete("all")
         width = max(self.winfo_width(), self.winfo_reqwidth())
         height = max(self.winfo_height(), self.winfo_reqheight())
         palette = self.palette
-        shift = 2 if self._pressed else 0
-
-        shadow = palette.get("metal_shadow", "#050608")
-        edge = palette.get("metal_edge", "#56616A")
-        highlight = palette.get("metal_highlight", "#86929A")
-        lowlight = palette.get("metal_lowlight", "#0B0E11")
-        text_color = palette.get("fg", "#F5F2EB")
-        lamp = palette.get("metal_lamp", "#84929A")
 
         if self.variant == "primary":
-            top = palette.get("signal_top", "#FFF1B8")
-            bottom = palette.get("signal_bottom", palette.get("brand", "#FFE600"))
-            text_color = palette.get("signal_ink", "#18150A")
-            lamp = palette.get("signal_ink", "#18150A")
+            fill = palette.get("brand", "#175FE8")
+            foreground = palette.get("on_brand", "#FFFFFF")
+            border = fill
+            if self._hover and not self._pressed:
+                fill = palette.get("brand_hover", fill)
+            if self._pressed:
+                fill = palette.get("brand_hover", fill)
         elif self.variant == "danger":
-            top = palette.get("danger_top", "#F2A29A")
-            bottom = palette.get("danger_bottom", palette.get("error", "#B51A10"))
-            text_color = palette.get("on_red", "#FFFFFF")
-            lamp = palette.get("on_red", "#FFFFFF")
+            fill = palette.get("surface", "#FFFFFF")
+            foreground = palette.get("error", "#B42318")
+            border = foreground
+            if self._hover:
+                fill = palette.get("selection", "#FCE9E7")
         else:
-            top = palette.get("metal_top", "#394148")
-            bottom = palette.get("metal_bottom", "#1B2025")
-
-        if self._hover and not self._pressed:
-            top = mix_color(top, "#FFFFFF", 0.09)
-            bottom = mix_color(bottom, "#FFFFFF", 0.045)
-        if self._pressed:
-            top = mix_color(top, shadow, 0.25)
-            bottom = mix_color(bottom, shadow, 0.10)
+            fill = palette.get("elevated", "#F7F9FD")
+            foreground = palette.get("fg", "#17243A")
+            border = palette.get("border", "#D9E2EF")
+            if self._hover or self._pressed:
+                fill = palette.get("selection", "#E6EFFF")
 
         self.create_rectangle(
-            1, 3, width - 2, height - 1,
-            fill=shadow, outline=shadow,
-        )
-        self.create_rectangle(
-            1, 1 + shift, width - 2, height - 4 + shift,
-            fill=edge, outline=shadow, width=1,
-        )
-        face_top = 3 + shift
-        face_bottom = height - 6 + shift
-        stops = gradient_colors(top, bottom, max(4, min(18, (face_bottom - face_top) // 2)))
-        step_height = max(1, (face_bottom - face_top) / len(stops))
-        for index, color in enumerate(stops):
-            y1 = face_top + index * step_height
-            y2 = min(face_bottom, face_top + (index + 1) * step_height + 1)
-            self.create_rectangle(4, y1, width - 5, y2, fill=color, outline=color)
-
-        self.create_line(4, face_top, width - 5, face_top, fill=highlight, width=1)
-        self.create_line(4, face_top + 1, 4, face_bottom - 1, fill=highlight)
-        self.create_line(5, face_bottom, width - 5, face_bottom, fill=lowlight, width=1)
-        self.create_rectangle(4, face_top, width - 5, face_bottom, outline=lowlight, width=1)
-
-        lamp_x = 12
-        lamp_y = height // 2 + shift
-        self.create_oval(
-            lamp_x - 5, lamp_y - 5, lamp_x + 5, lamp_y + 5,
-            fill=shadow, outline=lowlight,
-        )
-        self.create_oval(
-            lamp_x - 3, lamp_y - 3, lamp_x + 3, lamp_y + 3,
-            fill=lamp, outline=highlight if self.variant == "primary" else lamp,
-        )
-        if self.variant == "primary":
-            self.create_oval(
-                lamp_x - 1, lamp_y - 1, lamp_x + 1, lamp_y + 1,
-                fill=palette.get("signal_top", "#FFF1B8"), outline="",
-            )
-
-        self.create_text(
-            width // 2 + 5,
-            height // 2 + shift,
-            text=self.label,
-            fill=text_color,
-            font=("Segoe UI", 8, "bold"),
-            anchor="center",
+            1, 1, width - 2, height - 2,
+            fill=fill, outline=border, width=1,
         )
         if self._focused:
             self.create_rectangle(
-                2, 2, width - 3, height - 5,
-                outline=palette.get("focus", "#FFE600"), width=2,
+                3, 3, width - 4, height - 4,
+                outline=palette.get("focus", palette.get("brand", "#175FE8")),
+                width=2,
             )
+        self.create_text(
+            width // 2,
+            height // 2,
+            text=self.label,
+            fill=foreground,
+            font=("TkDefaultFont", 9, "bold"),
+            anchor="center",
+        )
 
 
 class TactilePanel(tk.Frame):

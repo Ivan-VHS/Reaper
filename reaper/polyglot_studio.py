@@ -535,21 +535,17 @@ def launch_gui(
     try:
         import tkinter as tk
         from tkinter import filedialog, messagebox, simpledialog, ttk
+        from reaper.ui_theme import apply_studio_surface, fit_studio_window, studio_font
     except ImportError as error:
         raise StudioError("Tkinter is required for the desktop interface") from error
 
     class PolyglotWindow:
         def __init__(self, root, *, parent=None, host=None) -> None:
             self.root = root
-            self.host = host or root
-            self.parent = parent
-            self.embedded = parent is not None
-            self.container = ttk.Frame(parent if parent is not None else root)
-            self.container.pack(fill="both", expand=True)
-            if not self.embedded:
-                self.root.title(f"{APP_TITLE} · {APP_VERSION}")
-                self.root.geometry("1660x1000")
-                self.root.minsize(1180, 760)
+            self.root.title(f"{APP_TITLE} · {APP_VERSION}")
+            apply_studio_surface(self.root)
+            fit_studio_window(self.root, preferred_width=1600, preferred_height=1000,
+                              min_width=980, min_height=620, aspect_ratio=16 / 9)
             self.workspace: Path | None = None
             self.open_buffers: dict[str, tk.Text] = {}
             self.buffer_frames: dict[str, ttk.Frame] = {}
@@ -579,16 +575,37 @@ def launch_gui(
         def _build_styles(self) -> None:
             """Define only Polyglot-specific accents; the Reaper host owns global ttk styles."""
             style = ttk.Style(self.root)
-            style.configure(
-                "Polyglot.Title.TLabel",
-                font=("Segoe UI Semibold", 17),
-                foreground="#f5d800",
-            )
-            style.configure(
-                "Polyglot.Section.TLabel",
-                font=("Segoe UI Semibold", 10),
-                foreground="#f5d800",
-            )
+            palette = getattr(self.root, "_studio_palette", {})
+            bg = palette.get("bg", "#F2F5FA")
+            surface = palette.get("surface", "#FFFFFF")
+            raised = palette.get("elevated", "#F7F9FD")
+            fg = palette.get("fg", "#17243A")
+            secondary = palette.get("secondary", "#35445D")
+            accent = palette.get("brand", "#175FE8")
+            hover = palette.get("brand_hover", "#0F4FCC")
+            selection = palette.get("selection", "#E6EFFF")
+            selection_fg = palette.get("selection_fg", "#173A78")
+            border = palette.get("border", "#D9E2EF")
+            style.configure("TFrame", background=bg)
+            style.configure("TLabel", background=bg, foreground=fg, font=studio_font(self.root, "ui", 10))
+            style.configure("Title.TLabel", background=bg, font=studio_font(self.root, "heading", 17), foreground=fg)
+            style.configure("Section.TLabel", background=surface, font=studio_font(self.root, "heading", 10), foreground=accent)
+            style.configure("TButton", padding=(9, 7), background=raised, foreground=fg,
+                            bordercolor=border, relief="flat", focusthickness=2, focuscolor=accent)
+            style.map("TButton", background=[("pressed", selection), ("active", surface)],
+                      foreground=[("active", accent)], bordercolor=[("focus", accent)])
+            style.configure("Treeview", background=surface, fieldbackground=surface, foreground=fg,
+                            rowheight=32, bordercolor=border, relief="flat")
+            style.configure("Treeview.Heading", background=raised, foreground=secondary,
+                            bordercolor=border, relief="flat", padding=(8, 6))
+            style.map("Treeview", background=[("selected", selection)],
+                      foreground=[("selected", selection_fg)])
+            style.configure("TNotebook", background=bg, borderwidth=0)
+            style.configure("TNotebook.Tab", background=raised, foreground=secondary, padding=(11, 7))
+            style.map("TNotebook.Tab", background=[("selected", surface), ("active", selection)],
+                      foreground=[("selected", accent), ("active", fg)])
+            style.configure("Vertical.TScrollbar", background=raised, troughcolor=bg,
+                            bordercolor=bg, arrowcolor=secondary)
 
         def _panel(self, parent, title: str):
             outer = ttk.Frame(parent)
@@ -783,9 +800,13 @@ def launch_gui(
             right_tabs.add(task_page, text="Context")
 
         def _output_tab(self, title: str) -> tk.Frame:
-            frame = ttk.Frame(self.output_tabs if hasattr(self, "output_tabs") else self.container)
-            text = tk.Text(frame, height=9, wrap="word", background="#101010", foreground="#e8e8e8",
-                           insertbackground="#f5d800", borderwidth=0, font=("Cascadia Code", 9))
+            frame = ttk.Frame(self.output_tabs if hasattr(self, "output_tabs") else self.root)
+            palette = self.root._studio_palette
+            text = tk.Text(frame, height=9, wrap="word",
+                           background=palette["editor_bg"], foreground=palette["editor_fg"],
+                           insertbackground=palette["focus"], selectbackground=palette["selection"],
+                           selectforeground=palette["selection_fg"], borderwidth=0,
+                           font=studio_font(self.root, "mono", 9))
             scroll = ttk.Scrollbar(frame, command=text.yview)
             text.configure(yscrollcommand=scroll.set, state="disabled")
             scroll.pack(side="right", fill="y")
@@ -1003,9 +1024,14 @@ def launch_gui(
                 messagebox.showerror(APP_TITLE, str(error))
                 return
             frame = ttk.Frame(self.editor_tabs)
-            editor = tk.Text(frame, undo=True, wrap="none", background="#0d0d0d", foreground="#eeeeee",
-                             insertbackground="#f5d800", selectbackground="#5a4e00",
-                             font=("Cascadia Code", 10), padx=8, pady=8)
+            palette = self.root._studio_palette
+            editor = tk.Text(frame, undo=True, wrap="none",
+                             background=palette["editor_bg"], foreground=palette["editor_fg"],
+                             insertbackground=palette["focus"], selectbackground=palette["selection"],
+                             selectforeground=palette["selection_fg"],
+                             font=studio_font(self.root, "mono", 10), padx=10, pady=10,
+                             borderwidth=0, highlightthickness=1,
+                             highlightbackground=palette["border"], highlightcolor=palette["focus"])
             yscroll = ttk.Scrollbar(frame, orient="vertical", command=editor.yview)
             xscroll = ttk.Scrollbar(frame, orient="horizontal", command=editor.xview)
             editor.configure(yscrollcommand=yscroll.set, xscrollcommand=xscroll.set)
@@ -2068,12 +2094,77 @@ def launch_gui(
             self.output_tabs.select(self.problems)
 
         def command_palette(self) -> None:
-            """Use the application's global command palette; never create a second window."""
-            callback = getattr(self.host, "show_command_palette", None)
-            if callable(callback):
-                callback()
-            else:
-                self.log("Command palette is available in the Reaper Studio host.", pane=self.problems)
+            dialog = tk.Toplevel(self.root)
+            dialog.title("Command palette")
+            dialog.geometry("560x520")
+            dialog.transient(self.root)
+            query = tk.StringVar()
+            entry = ttk.Entry(dialog, textvariable=query)
+            entry.pack(fill="x", padx=10, pady=10)
+            palette = self.root._studio_palette
+            listing = tk.Listbox(dialog, background=palette["surface"], foreground=palette["fg"],
+                                 selectbackground=palette["selection"],
+                                 selectforeground=palette["selection_fg"],
+                                 font=studio_font(self.root, "ui", 10),
+                                 borderwidth=0, highlightthickness=1,
+                                 highlightbackground=palette["border"], highlightcolor=palette["focus"])
+            listing.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+            actions = [
+                ("Open workspace", self.choose_workspace), ("Open file", self.open_file),
+                ("New file", self.new_file), ("Save", self.save_current), ("Save all", self.save_all),
+                ("Find in workspace", self.find_in_workspace), ("Project federation map", self.show_project_index),
+                ("Workspace health", self.show_health), ("Dependency graph", self.show_dependencies),
+                ("Fleet status", self.show_fleet_status), ("Fleet check", lambda: self.run_fleet_task("check")),
+                ("Fleet build", lambda: self.run_fleet_task("build")), ("Fleet test", lambda: self.run_fleet_task("test")),
+                ("Refresh explorer", self.refresh_all), ("Command reference", self.show_command_reference),
+                ("Check", lambda: self.run_task("check")), ("Build", lambda: self.run_task("build")),
+                ("Run", lambda: self.run_task("run")), ("Test", lambda: self.run_task("test")),
+                ("Lint", lambda: self.run_task("lint")), ("Analyze", lambda: self.run_task("analyze")),
+                ("Format current file", self.format_current), ("Clean generated build outputs", lambda: self.run_task("clean")),
+                ("Package project", lambda: self.run_task("package")), ("Coverage", lambda: self.run_task("coverage")),
+                ("Security audit", lambda: self.run_task("security")), ("Build documentation", lambda: self.run_task("docs")),
+                ("Profile source", lambda: self.run_task("profile")), ("Benchmark", lambda: self.run_task("benchmark")),
+                ("LSP start", self.start_lsp), ("LSP stop current project", self.stop_lsp),
+                ("LSP completion", self.lsp_completion),
+                ("LSP hover", self.lsp_hover), ("LSP definition", self.lsp_definition),
+                ("LSP references", self.lsp_references), ("LSP diagnostics", self.show_lsp_diagnostics),
+                ("LSP document symbols", self.lsp_document_symbols),
+                ("LSP workspace symbols", self.lsp_workspace_symbols),
+                ("LSP code actions preview", self.lsp_code_actions),
+                ("LSP rename preview", self.lsp_rename),
+                ("LSP semantic tokens", self.lsp_semantic_tokens),
+                ("LSP formatting preview", self.lsp_format_preview),
+                ("DAP connect", self.connect_dap), ("Toggle breakpoint", self.toggle_breakpoint),
+                ("DAP continue", lambda: self.dap_control("continue")), ("DAP step", lambda: self.dap_control("next")),
+                ("DAP step in", lambda: self.dap_control("step-in")), ("DAP step out", lambda: self.dap_control("step-out")),
+                ("DAP pause", lambda: self.dap_control("pause")), ("DAP stop", self.stop_dap),
+                ("DAP inspect stack and locals", self.show_debug_stack),
+                ("Git status", lambda: self.git_action("status")), ("Git diff", lambda: self.git_action("diff")),
+                ("Git log", lambda: self.git_action("log")), ("Git branch", lambda: self.git_action("branch")),
+                ("Stage current file", self.stage_current), ("Commit staged", self.commit),
+                ("Fetch", lambda: self.git_action("fetch")), ("Pull fast-forward only", lambda: self.git_action("pull")),
+                ("Push", lambda: self.git_action("push")), ("Clone all fleet repositories", self.clone_fleet),
+                ("Fetch local fleet", self.sync_fleet),
+                ("Language matrix", self.show_language_matrix), ("Toolchain refresh", self._refresh_tools),
+            ]
+            def refill(*_args) -> None:
+                listing.delete(0, "end")
+                needle = query.get().casefold()
+                for label, _command in actions:
+                    if needle in label.casefold():
+                        listing.insert("end", label)
+            def execute(_event=None) -> None:
+                selection = listing.curselection()
+                if not selection:
+                    return
+                label = listing.get(selection[0])
+                dialog.destroy()
+                next(command for title, command in actions if title == label)()
+            query.trace_add("write", refill)
+            listing.bind("<Double-1>", execute)
+            entry.bind("<Return>", execute)
+            refill()
+            entry.focus_set()
 
         def refresh_all(self) -> None:
             self.refresh_tree()

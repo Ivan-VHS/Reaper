@@ -252,6 +252,18 @@ class GuiBuilderProjectTests(unittest.TestCase):
         with self.assertRaisesRegex(GuiBuilderProjectError, "theme.accent"):
             validate_project(project)
 
+    def test_new_project_uses_white_cobalt_studio_theme(self) -> None:
+        project = new_project()
+        self.assertEqual(project["theme"], {
+            "canvas": "#F2F5FA",
+            "surface": "#FFFFFF",
+            "text": "#17243A",
+            "muted": "#5F6F85",
+            "accent": "#175FE8",
+            "border": "#7C94B4",
+            "button_text": "#FFFFFF",
+        })
+
     def test_undo_redo_and_branching_history(self) -> None:
         project = new_project()
         history = ProjectHistory(project, limit=2)

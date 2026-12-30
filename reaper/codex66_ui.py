@@ -1,6 +1,8 @@
 """Native VHS-66 feature browser for Reaper Studio."""
 from __future__ import annotations
 
+from .ui_theme import apply_studio_surface, fit_studio_window
+
 import tkinter as tk
 from tkinter import filedialog, ttk
 from pathlib import Path
@@ -23,10 +25,15 @@ class VHS66Window(tk.Frame):
         host: tk.Misc | None = None,
     ) -> None:
         super().__init__(master)
-        self.host = host or master
+        apply_studio_surface(self)
+        self.master = master
         self.commands = dict(commands)
         self._visible = ()
         self._selected_id: str | None = None
+        self.title("VHS-66 // Reaper Studio IDE")
+        fit_studio_window(self, preferred_width=1440, preferred_height=900,
+                          min_width=900, min_height=560, aspect_ratio=16 / 9)
+        self.transient(master)
         self._build()
         self._refresh()
 
