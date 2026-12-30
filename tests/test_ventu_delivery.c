@@ -251,6 +251,43 @@ static void test_clean_pack_passes_and_writes_receipt(void)
         receipt, 24u, &written));
 }
 
+static void test_policy_evidence_bridge_fails_closed(void)
+{
+    ReaperVentuDeliveryProfile profile = base_profile(REAPER_VENTU_ASSET_ONE_SHOT);
+    ReaperVentuAssetEvidence asset = base_asset();
+    ReaperVentuPackEvidence pack = base_pack(&asset, 1u);
+    ReaperVentuPackReport report;
+    ReaperVentuHumanReview review = approved_review();
+    ReaperVentuPolicyEvidence evidence;
+
+    assert(reaper_ventu_validate_pack(&profile, &pack, &report));
+    assert(report.result == REAPER_VENTU_RESULT_PASS);
+    assert(reaper_ventu_build_policy_evidence(
+        &profile, &pack, &report, &review, true, true, &evidence));
+    assert(evidence.result == REAPER_VENTU_RESULT_PASS);
+    assert(evidence.wav_readback_complete);
+    assert(evidence.manifest_sha256_valid);
+    assert(evidence.all_asset_sha256_valid);
+    assert(evidence.all_true_peak_qualified);
+    assert(evidence.format_and_metadata_match);
+    assert(evidence.kind_specific_structure_valid);
+    assert(evidence.rights_and_destination_valid);
+    assert(evidence.human_review_complete);
+    assert(evidence.receipt_persisted && evidence.receipt_readback_valid);
+
+    assert(reaper_ventu_build_policy_evidence(
+        &profile, &pack, &report, &review, false, false, &evidence));
+    assert(evidence.result == REAPER_VENTU_RESULT_HOLD);
+
+    pack.reopened_manifest_sha256 = kHashA;
+    assert(reaper_ventu_validate_pack(&profile, &pack, &report));
+    assert(report.result == REAPER_VENTU_RESULT_FAIL);
+    assert(reaper_ventu_build_policy_evidence(
+        &profile, &pack, &report, &review, true, true, &evidence));
+    assert(evidence.result == REAPER_VENTU_RESULT_FAIL);
+    assert(!evidence.manifest_sha256_valid);
+}
+
 static void test_readback_hash_and_peak_fail_closed(void)
 {
     ReaperVentuDeliveryProfile profile = base_profile(REAPER_VENTU_ASSET_ONE_SHOT);
@@ -431,6 +468,7 @@ int main(void)
     test_true_peak_qualification();
     test_loop_frame_math();
     test_clean_pack_passes_and_writes_receipt();
+    test_policy_evidence_bridge_fails_closed();
     test_readback_hash_and_peak_fail_closed();
     test_rights_and_destination_rules();
     test_loop_grid_profile();
