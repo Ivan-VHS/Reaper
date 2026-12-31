@@ -39,7 +39,7 @@ source locations and unknown failure classes produce no speculative edit.
 - Candidate verification uses a new interpreter; it does not reuse failed runtime state.
 - Native FFI is disabled.
 - Calls, grouped expressions and implicit flow invocations (`~>`) are conservatively excluded from automatic replay.
-- The replay is bounded; a timeout/resource/output failure leaves the candidate unverified.
+- The replay is bounded by interpreter-step, heap, collection, open-resource, source-size and output limits; hitting a limit leaves the candidate unverified.
 - A successful replay proves only that the candidate completed under this constrained
   reference-runtime profile. It does not prove correctness for every input or backend.
 - The original source is immutable inside the repair engine.
