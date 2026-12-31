@@ -1,0 +1,12 @@
+[Unit]
+Description=Periodic liveness probe for the Reaper Runtime
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=60s
+AccuracySec=10s
+Persistent=true
+Unit=reaper-runtime-healthcheck.service
+
+[Install]
+WantedBy=timers.target

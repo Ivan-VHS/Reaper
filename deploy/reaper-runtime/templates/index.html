@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090909">
+  <meta name="description" content="The always-on Reaper language runtime service.">
+  <title>{{service}} · Ivan-VHS</title>
+  <link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <a class="wordmark" href="/" aria-label="Reaper Runtime home">
+        <span class="mark" aria-hidden="true">R</span>
+        <span>IVAN-VHS <b>/ REAPER</b></span>
+      </a>
+      <span class="topbar-note">LANGUAGE INFRASTRUCTURE <i>·</i> 01</span>
+    </header>
+
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="live-dot"></span> PERSISTENT RUNTIME / {{status}}</p>
+        <h1 id="page-title">Reaper<span class="period">.</span><br><span class="outline">Always ready.</span></h1>
+        <p class="lede">The Reaper language host is running. Requests are handled by the checked .rpr application and the reference runtime.</p>
+        <div class="actions">
+          <a class="primary-link" href="/api/status">Runtime status <span aria-hidden="true">↗</span></a>
+          <a class="secondary-link" href="/healthz">Health probe <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+
+      <aside class="status-panel" aria-label="Runtime status details">
+        <div class="panel-head"><span>PROCESS / 001</span><span class="panel-light">●</span></div>
+        <div class="panel-status">
+          <span class="status-label">SERVICE STATE</span>
+          <strong>{{status}}</strong>
+          <span class="status-subtitle">HTTP host accepting requests</span>
+        </div>
+        <div class="panel-rule"></div>
+        <dl class="facts">
+          <div><dt>Runtime</dt><dd>{{runtime}}</dd></div>
+          <div><dt>Health route</dt><dd><code>{{health_path}}</code></dd></div>
+          <div><dt>Status route</dt><dd><code>{{status_path}}</code></dd></div>
+          <div><dt>Application</dt><dd><code>app.rpr</code></dd></div>
+        </dl>
+        <div class="panel-foot"><span>REAPER / WEB RUNTIME V1</span><span>● LIVE</span></div>
+      </aside>
+    </section>
+
+    <section class="lower">
+      <div>
+        <p class="eyebrow">01 / SUPERVISION</p>
+        <h2>Boot. Recover.<br>Keep serving.</h2>
+      </div>
+      <p class="lower-copy">The host service starts with the machine, restarts after process failure, and is checked by a systemd timer. The runtime stays on loopback; a TLS reverse proxy handles public traffic.</p>
+    </section>
+
+    <footer class="footer">
+      <span>BUILT WITH <b>REAPER</b> · .RPR SOURCE</span>
+      <span>LOCAL HOST BOUNDARY <i>—</i> HEALTH VERIFIED</span>
+    </footer>
+  </main>
+</body>
+</html>

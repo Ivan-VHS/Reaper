@@ -1,0 +1,54 @@
+name: Reaper Always-on Runtime
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "deploy/reaper-runtime/**"
+      - "reaper/web_runtime.py"
+      - "stdlib/web.rpr"
+      - "tests/test_reaper_runtime_service.py"
+      - ".github/workflows/reaper-always-on-runtime.yml"
+  pull_request:
+    paths:
+      - "deploy/reaper-runtime/**"
+      - "reaper/web_runtime.py"
+      - "stdlib/web.rpr"
+      - "tests/test_reaper_runtime_service.py"
+      - ".github/workflows/reaper-always-on-runtime.yml"
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reaper-always-on-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime-health:
+    name: Validate Reaper runtime service
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install Reaper package
+        run: python -m pip install --disable-pip-version-check --no-deps .
+      - name: Compile the runtime modules
+        run: python -m compileall -q reaper
+      - name: Check the Reaper-authored service application
+        run: python -m reaper --check deploy/reaper-runtime/app.rpr
+      - name: Exercise status, health and restart contracts
+        run: python -m unittest tests.test_reaper_runtime_service tests.test_web_runtime -v
+      - name: Validate host installation scripts
+        run: |
+          bash -n deploy/reaper-runtime/install-systemd.sh
+          bash -n deploy/reaper-runtime/update-systemd.sh
+          bash -n deploy/reaper-runtime/healthcheck.sh
