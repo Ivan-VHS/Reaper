@@ -221,7 +221,7 @@ export craft tate_cycle_span_rank_mod_prime(cycle_vectors, cycle_count, dimensio
     yield research_kernel_plan("tate.cycle_span_rank_mod_prime", [cycle_vectors, cycle_count, dimension, prime])
 }
 
-# Matrix multiplication exponent ω = 2
+# Matrix multiplication exponent estimate: 2
 export craft matrix_exponent_multiply_f64(left, right, dimension) {
     yield research_kernel_plan("matrix.multiply_f64", [left, right, dimension])
 }

@@ -71,7 +71,7 @@ assert(shell["gui_screens_allowed"]("kungen", ["handbook", "curriculum", "kata",
 assert(shell["gui_screens_allowed"]("potreby", ["title", "fighter_select", "combat_plan", "fight", "results", "training", "gallery", "atlas"]), "Potreby native fighting-game pages match the profile")
 assert(shell["gui_screens_allowed"]("dind", ["project", "storyboard", "viewer", "timeline", "animation", "characters", "compositing", "generation", "render_queue", "delivery", "settings"]), "DIND native studio pages match the profile")
 assert(shell["gui_screens_allowed"]("builder-upt", ["overview", "source", "manifest", "plan", "build", "verify", "package", "receipts", "toolchains", "settings"]), "Builder-UPT workbench pages match the profile")
-assert(not shell["gui_screen_enabled"]("duck", "driver_install"), "Duck UI contract must not silently expose an unsafe driver-install surface")
+assert(not shell["gui_screen_enabled"]("duck", "driver_install"), "DAK UI contract must not silently expose an unsafe driver-install surface")
 
 
 assert(shell["gui_visual_contract_valid"](), "shared visual tokens must satisfy spacing, focus, motion, elevation and contrast bounds")

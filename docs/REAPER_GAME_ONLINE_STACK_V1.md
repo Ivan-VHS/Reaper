@@ -21,7 +21,7 @@ Online is an engine capability. Individual games consume the engine's optional h
 | Durable snapshot transaction and recovery | `backend/game_durable_store.rpr` | Enforce commit gate before publication |
 | OS socket, crypto, clock and filesystem operations | Reaper System Runtime host | Actual capability-gated I/O; never run by pure policy functions |
 | World simulation and deterministic state | HYR | Authoritative fixed-step engine state |
-| Session/window/process/device authority | Duck/platform host | Platform lifecycle and capability grants |
+| Session/window/process/device authority | DAK/platform host | Platform lifecycle and capability grants |
 
 ## Canonical data contracts
 

@@ -133,7 +133,7 @@ Those operations remain with Pytyliki, DAK or a separately authorized provider a
 2. Reaper validates schemas, canonical IDs, ownership, contracts, dependency graphs and evidence links; it emits KnowledgeIR and a deterministic PlanIR.
 3. DAK's package layer validates package metadata, dependency closure, signatures and snapshot ancestry.
 4. The distribution adapter promotes a sealed snapshot only when its own transaction and policy gates pass.
-5. Recovery selects a previously verified snapshot and produces an explicit restore plan; Duck executes it under platform policy.
+5. Recovery selects a previously verified snapshot and produces an explicit restore plan; DAK executes it under platform policy.
 6. Every stage appends evidence and a new version. No prior evidence or published snapshot is edited in place.
 
 ## 9. Conformance and exit gates
@@ -144,7 +144,7 @@ A capability is not marked complete until:
 - the .rpr validator runs in the supported conformance harness;
 - JSON Schema and machine-contract validation are wired into CI;
 - a Pytyliki-produced inventory fixture passes both positive and negative validation;
-- Duck validates the same package/snapshot fixtures;
+- DAK validates the same package/snapshot fixtures;
 - the KnowledgeIR and PlanIR wire formats have deterministic golden vectors;
 - repository protection/rulesets and auto-merge policy are verified at the provider level.
 

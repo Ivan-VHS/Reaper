@@ -31,7 +31,7 @@ The inventory was taken from each repository's recursive Git tree on its `main` 
 | Kungen | 3 | 0 | 0 | 0 | 1 | 1 | 0 | 5 |
 | **Total** | **1,473** | **1,117** | **221** | **24** | **149** | **61** | **1,111** | **3,045** |
 
-Counts include implementation, test, example and repository-tooling files with the requested extensions. They do not count documentation, JSON data/contracts, workflow YAML, image assets or build metadata. JS/TS includes `.mjs`; shell includes `.sh` and PowerShell files. The DAK string above identifies the repository name only; the operating-system name remains **Duck**.
+Counts include implementation, test, example and repository-tooling files with the requested extensions. They do not count documentation, JSON data/contracts, workflow YAML, image assets or build metadata. JS/TS includes `.mjs`; shell includes `.sh` and PowerShell files. The DAK string above identifies the repository name only; the operating-system name remains **DAK**.
 
 ## 3. Required Reaper capabilities
 

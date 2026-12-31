@@ -61,7 +61,7 @@ The library is deliberately analysis-only. It does not:
 - grant filesystem, process, network, device or unsafe effects;
 - claim a target is buildable merely because a target string is declared.
 
-The host must collect and hash files through a bounded, permissioned adapter, then pass the records to Reaper. Native mechanisms and hardware measurements belong in Pytyliki; OS/boot/driver integration belongs in Duck OS; device/package evidence belongs in OPlague; audio algorithms and offline rendering belong in VentuSample; merge policy remains fail-closed in SAM. Repository Fabric may coordinate their declarations but does not take over those implementations.
+The host must collect and hash files through a bounded, permissioned adapter, then pass the records to Reaper. Native mechanisms and hardware measurements belong in Pytyliki; OS/boot/driver integration belongs in DAK OS; device/package evidence belongs in OPlague; audio algorithms and offline rendering belong in VentuSample; merge policy remains fail-closed in SAM. Repository Fabric may coordinate their declarations but does not take over those implementations.
 
 ## Run
 
