@@ -1,0 +1,93 @@
+name: Reaper Website
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "site/**"
+      - ".github/workflows/publish-site.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "site/**"
+      - ".github/workflows/publish-site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reaper-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Validate and package static website
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify website entrypoint and theme assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s site/index.html
+                    test -s "site/utka-noir-yellow.css" || { echo "Missing required theme asset: utka-noir-yellow.css" >&2; exit 1; }
+          mkdir -p _site
+          cp -a site/. _site/
+          test -s _site/index.html
+          python - <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+          from urllib.parse import urlsplit, unquote
+
+          root = Path("_site").resolve()
+          missing = []
+
+          class AssetCheck(HTMLParser):
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if key not in {"href", "src"} or not value:
+                          continue
+                      parsed = urlsplit(value)
+                      if parsed.scheme or parsed.netloc or not parsed.path:
+                          continue
+                      path = (root / unquote(parsed.path.lstrip("/"))).resolve()
+                      if root not in path.parents and path != root:
+                          missing.append((value, "path escapes website root"))
+                      elif not path.exists():
+                          missing.append((value, "asset not found"))
+
+          parser = AssetCheck()
+          parser.feed((root / "index.html").read_text(encoding="utf-8"))
+          if missing:
+              raise SystemExit("Unresolved local site assets: " + repr(missing))
+          print("Website entrypoint and local references: PASS")
+          PY
+      - name: Configure GitHub Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v6
+      - name: Upload validated Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy validated website
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Publish website to GitHub Pages
+        uses: actions/deploy-pages@v5
