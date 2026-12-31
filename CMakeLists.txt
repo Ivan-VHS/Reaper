@@ -74,7 +74,19 @@ target_include_directories(reaper_memory PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/incl
 if(REAPER_ENABLE_ZIG_NATIVE_ABI)
     find_program(REAPER_ZIG_EXECUTABLE NAMES zig)
     if(NOT REAPER_ZIG_EXECUTABLE)
-        message(FATAL_ERROR "REAPER_ENABLE_ZIG_NATIVE_ABI requires Zig 0.17.1 or newer on PATH")
+        message(FATAL_ERROR "REAPER_ENABLE_ZIG_NATIVE_ABI requires Zig 0.17.1 on PATH")
+    endif()
+    execute_process(
+        COMMAND "${REAPER_ZIG_EXECUTABLE}" version
+        RESULT_VARIABLE REAPER_ZIG_VERSION_RESULT
+        OUTPUT_VARIABLE REAPER_ZIG_VERSION
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+    if(NOT REAPER_ZIG_VERSION_RESULT EQUAL 0)
+        message(FATAL_ERROR "Unable to read the selected Zig compiler version")
+    endif()
+    if(NOT REAPER_ZIG_VERSION STREQUAL "0.17.1")
+        message(FATAL_ERROR "Reaper's Zig native ABI is pinned to Zig 0.17.1; found ${REAPER_ZIG_VERSION}")
     endif()
 
     set(REAPER_ZIG_PREFIX "${CMAKE_CURRENT_BINARY_DIR}/zig-native")
