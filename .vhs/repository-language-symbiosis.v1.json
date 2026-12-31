@@ -121,7 +121,7 @@
         "Reaper .rpr system contracts",
         "C11/assembly kernel interfaces"
       ],
-      "domain": "Duck OS kernel, boot, native contracts, MORA host shell and OS integration.",
+      "domain": "DAK OS kernel, boot, native contracts, MORA host shell and OS integration.",
       "repository_to_language": [
         "Boot and memory contracts",
         "Syscall/driver boundaries",

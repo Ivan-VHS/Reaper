@@ -67,7 +67,7 @@
       "role": "duck_os_runtime",
       "integration_mode": "backend_federation",
       "maturity": "tested_path",
-      "reaper_relationship": "Consumes Reaper-authored service contracts; Duck owns OS lifecycle, IPC, VFS and storage policy; Pytyliki owns delegated native mechanisms.",
+      "reaper_relationship": "Consumes Reaper-authored service contracts; DAK owns OS lifecycle, IPC, VFS and storage policy; Pytyliki owns delegated native mechanisms.",
       "local_authority": [
         ".architecture/reaper-backend-binding.v1.json",
         "docs/REAPER_BACKEND_BINDING_V1.md"

@@ -786,7 +786,7 @@
     },
     {
       "repository": "Ivan-VHS/DAK",
-      "role": "Duck OS applications, system policy, kernel and target integration",
+      "role": "DAK OS applications, system policy, kernel and target integration",
       "migrate": "application behavior, session policy, package/service orchestration and user-space workflows to Reaper",
       "retain": "kernel, boot, drivers, ISA-specific entry code and low-level memory mechanisms as target artifacts until parity gates pass"
     },

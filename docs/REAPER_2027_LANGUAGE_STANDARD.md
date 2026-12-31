@@ -64,7 +64,7 @@ These boundaries are also reflected in [Feature Matrix](FEATURES.md), [Semantic 
 
 ## 6. Scope and ownership boundaries
 
-Reaper owns language grammar, semantics, compiler policy, typed IR, reference runtime, language tools and general application logic. Bounded native mechanisms and target-specific host operations remain behind the Reaper/Pytyliki boundary. Duck owns OS/kernel implementation; Reaper owns target contracts and compiler interfaces. VentuSample owns audio DSP/rendering. OPlague owns read-only device evidence. Do not duplicate delegated implementations in Reaper merely to make the repository appear self-contained.
+Reaper owns language grammar, semantics, compiler policy, typed IR, reference runtime, language tools and general application logic. Bounded native mechanisms and target-specific host operations remain behind the Reaper/Pytyliki boundary. DAK owns OS/kernel implementation; Reaper owns target contracts and compiler interfaces. VentuSample owns audio DSP/rendering. OPlague owns read-only device evidence. Do not duplicate delegated implementations in Reaper merely to make the repository appear self-contained.
 
 The standard applies to all Reaper-owned artifacts, not just the parser: source modules, compiler passes, runtimes, standard library, examples, tests, APIs, tools, packages, editor integrations, docs, build scripts and CI. Each subsystem inherits its relevant acceptance gate and must retain its own ownership and compatibility boundary.
 

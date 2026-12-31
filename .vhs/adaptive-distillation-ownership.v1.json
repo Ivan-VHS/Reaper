@@ -39,7 +39,7 @@
       "does_not_own": [
         "peer DSL semantics",
         "peer product algorithms",
-        "Duck OS kernel",
+        "DAK OS kernel",
         "audio DSP",
         "mathematical claims",
         "KUNGEN curriculum",
@@ -70,7 +70,7 @@
       ],
       "may_consume": [
         "Reaper language/policy contracts",
-        "Duck OS native target contracts",
+        "DAK OS native target contracts",
         "versioned OPlague or VentuSample interface requests only when explicitly published"
       ],
       "local_boundary": "docs/REPOSITORY_BOUNDARIES_ADP_V1.md"
@@ -96,7 +96,7 @@
       ],
       "may_consume": [
         "versioned generic native mechanisms from Pytyliki",
-        "read-only evidence consumer contracts from Duck OS",
+        "read-only evidence consumer contracts from DAK OS",
         "Reaper language tooling where explicitly used"
       ],
       "local_boundary": "docs/REPOSITORY_BOUNDARIES_ADP_V1.md"
@@ -128,9 +128,9 @@
     {
       "id": "duck-os",
       "repository": "Ivan-VHS/DAK",
-      "domain": "Duck OS boot/kernel/platform and canonical MORA shell/session",
+      "domain": "DAK OS boot/kernel/platform and canonical MORA shell/session",
       "owns": [
-        "Duck OS boot and kernel",
+        "DAK OS boot and kernel",
         "native OS/platform contracts",
         "device lifecycle and driver integration",
         "system services",
@@ -195,7 +195,7 @@
       ],
       "may_consume": [
         "Reaper reference runtime for documented .rpr examples",
-        "Duck OS MORA host/panel interface only when versioned"
+        "DAK OS MORA host/panel interface only when versioned"
       ],
       "local_boundary": "docs/REPOSITORY_BOUNDARIES_ADP_V1.md"
     },
@@ -308,7 +308,7 @@
       "id": "reaper-to-duck-policy",
       "producer": "reaper",
       "consumer": "duck-os",
-      "artifact": "Duck OS source-level policy contracts",
+      "artifact": "DAK OS source-level policy contracts",
       "transport": "versioned source-level contract",
       "effects": [
         "read"
@@ -467,7 +467,7 @@
       "rule": "Do not create or retain competing audio-domain modules outside VentuSample."
     },
     {
-      "from": "any repository except Duck OS",
+      "from": "any repository except DAK OS",
       "to": "MORA shell/session/compositor",
       "rule": "Adapters/panels only; no competing desktop shell implementation."
     },
@@ -496,7 +496,7 @@
     "federation": "local contract documents and fixtures only; canonical YNI graph semantics and edge registry belong to Ynifed",
     "integrations": "thin local adapters only; never shadow implementations",
     "automation": "domain-local actions only; fleet merge authority belongs to SAM",
-    "mora": "Duck OS owns shell/session/compositor; peers may implement panels/adapters only",
+    "mora": "DAK OS owns shell/session/compositor; peers may implement panels/adapters only",
     "design_system": "repository-local product identity unless a separately versioned shared contract exists",
     "schemas": "producer owns canonical schema; consumers may pin fixtures but not redefine producer semantics",
     "math": "Kaskad owns K3 research definitions and truth-status records",
