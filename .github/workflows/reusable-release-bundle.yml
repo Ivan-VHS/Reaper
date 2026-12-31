@@ -78,8 +78,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/Ivan-VHS/Reaper.git reaper-tooling
-          git -C reaper-tooling sparse-checkout set tools/release_bundle.py
+          git init reaper-tooling
+          git -C reaper-tooling remote add origin https://github.com/Ivan-VHS/Reaper.git
+          git -C reaper-tooling fetch --depth=1 origin 59c5b31954fd51a5d01184234d26d4b94c58d5f8
+          git -C reaper-tooling checkout --detach FETCH_HEAD
           test -s reaper-tooling/tools/release_bundle.py
 
       - name: Generate and verify exact release inventory
