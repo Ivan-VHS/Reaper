@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>Reaper.SPIT</AssemblyName>
+    <RootNamespace>Reaper.SPIT</RootNamespace>
+    <Version>0.1.0</Version>
+    <PackageId>Reaper.SPIT</PackageId>
+    <Title>.SPIT — Project Compass &amp; Impact Radar</Title>
+    <Authors>Ivan-VHS</Authors>
+    <Description>Read-only .NET workspace architecture inspection, dependency mapping, change-impact analysis and deterministic evolution planning.</Description>
+    <PackageTags>reaper;dotnet;csharp;architecture;dependency-analysis;impact-analysis;project-inspection;nuget</PackageTags>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Ivan-VHS/Reaper/tree/main/polyglot/csharp</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Ivan-VHS/Reaper</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>Initial public packaging of Project Compass, Impact Radar and Atomic State Weave.</PackageReleaseNotes>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../docs/SPIT_NUGET_README.md" Pack="true" PackagePath="README.md" />
+  </ItemGroup>
+</Project>
