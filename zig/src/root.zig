@@ -296,6 +296,23 @@ test "explicit allocation and reverse-order cleanup use caller-owned allocator" 
     try std.testing.expectEqualSlices(u8, source, copy);
 }
 
+test "fixed-buffer and arena allocators report bounded allocation behavior" {
+    var storage = [_]u8{0} ** 16;
+    var fixed = std.heap.FixedBufferAllocator.init(&storage);
+    const fixed_allocator = fixed.allocator();
+
+    const full = try fixed_allocator.alloc(u8, storage.len);
+    defer fixed_allocator.free(full);
+    try std.testing.expectError(error.OutOfMemory, fixed_allocator.alloc(u8, 1));
+
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const first = try duplicateBytes(arena.allocator(), "owned by arena");
+    const second = try duplicateBytes(arena.allocator(), "same lifetime");
+    try std.testing.expectEqualStrings("owned by arena", first);
+    try std.testing.expectEqualStrings("same lifetime", second);
+}
+
 test "defer and errdefer run on their specified exit paths" {
     var value: u8 = 0;
     setOnScopeExit(&value);
