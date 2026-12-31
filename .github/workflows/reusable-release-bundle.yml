@@ -121,7 +121,7 @@ jobs:
           RELEASE_PLATFORM: ${{ inputs.platform }}
         run: |
           set -euo pipefail
-          test -d release-assets
+          test -d publish-assets
           python reaper-tooling/tools/release_bundle.py create \
             --package-dir publish-assets \
             --repository "$GITHUB_REPOSITORY" \
