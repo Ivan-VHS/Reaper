@@ -34,7 +34,7 @@ The modular monolith is the compiler and toolchain boundary. Target-specific run
 1. One parser, resolver, type system, diagnostic registry and canonical FlowIR feed every tool and target.
 2. The source profile stays explicit: canonical source is `.rpr`; composition uses `::`. Tools must not invent incompatible dialects.
 3. All transformations preserve source spans, stable diagnostic codes and deterministic behavior. Quick fixes are derived from diagnostic identity and validated edits.
-4. Backends consume verified IR and declared target facts. Host hardware characterization belongs to Pytyliki; kernel and OS policy belong to Duck; audio/DSP belongs to VentuSample.
+4. Backends consume verified IR and declared target facts. Host hardware characterization belongs to Pytyliki; kernel and OS policy belong to DAK; audio/DSP belongs to VentuSample.
 5. AOT is the default. Any future JIT is a separately gated and sandboxed execution mode, not a parallel compiler.
 6. Studio, LSP, DAP, CLI and build scripts are adapters over shared compiler libraries. Optional adapters may be omitted from a build profile without creating alternate semantics.
 7. One root build/test gate covers compiler stages, conformance, diagnostics, standard library, targets and packaged tools. Target suites remain independently runnable.

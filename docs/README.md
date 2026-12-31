@@ -240,4 +240,4 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 - [HopeYouRise Game Audio Integration v1](HOPE_YOU_RISE_AUDIO_V1.md) — cue policy, stream/mix flow and host/device ownership.
 - [HYR Game Audio Runtime v1](../hyr/AUDIO_ENGINE_V1.md) — callback, SPSC, voice, bus, profile and qualification contract.
 
-- [HYR ecosystem adapters v1](HYR_ECOSYSTEM_ADAPTERS_V1.md) — integration boundaries for Duck, Pytyliki, OPlague, Kaskad, MEMENTO, Ynifed, VentuSample and SAM.
+- [HYR ecosystem adapters v1](HYR_ECOSYSTEM_ADAPTERS_V1.md) — integration boundaries for DAK, Pytyliki, OPlague, Kaskad, MEMENTO, Ynifed, VentuSample and SAM.

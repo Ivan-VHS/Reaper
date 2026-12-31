@@ -29,7 +29,7 @@ The A/B/C review below follows the repository's Infernal Style naming procedure.
 
 | Existing forms | A — Minimalist | B — Infernal | C — Domain | Selected |
 |---|---|---|---|---|
-| `DAK`, `Dak`, `Duck`, `Dac` for the OS | **DAK** | DAK Sovereign | Operating System | **DAK** |
+| `DAK`, `Dak`, `DAK`, `Dac` for the OS | **DAK** | DAK Sovereign | Operating System | **DAK** |
 | `Reaper`, `RIPER`, `REAPER` for the language | **Reaper** | Reaper Forge | Systems Programming Language | **Reaper** |
 | `MEMENTO` / `Memento` | **MEMENTO** | MEMENTO Vault | Local-First Workspace | **MEMENTO** |
 | `KUNGEN` / `Kungen` | **KUNGEN** | KUNGEN Dojo | Karate Learning Archive | **KUNGEN** |
@@ -44,11 +44,11 @@ The remaining portfolio brands — Pytyliki, Reaper, OPlague, VentuSample, Kaska
 
 - `DAK` is the product name and the existing repository slug.
 - `dak` remains valid where a lowercase technical namespace is required.
-- `Dak`, `Duck` and `Dac` are not alternate OS names.
+- `Dak`, `DAK` and `Dac` are not alternate OS names.
 - The v1 project-contract schema now accepts `dak` as the canonical integration identifier.
 - The legacy `duckos` schema value remains accepted for compatibility with historical v1 records. New records should write `dak`.
 - The old product-naming document that called the OS “Dak” has been replaced by the DAK naming canon.
-- References to “Duck owns the kernel” and “Duck operating-system repository” were corrected to DAK in Reaper's architecture and continuity documents.
+- References to “DAK owns the kernel” and “DAK operating-system repository” were corrected to DAK in Reaper's architecture and continuity documents.
 - A broken sovereign-canon link was corrected to the existing `DAK_SOVEREIGN_CANON.md` document.
 
 ## 4. Reaper language identity
@@ -78,7 +78,7 @@ Do not run a global text replacement over the word “duck”. It would corrupt 
 1. Added the canonical product registry and naming rules in `docs/PRODUCT_NAMING_STANDARD.md`.
 2. Added the standard link to all 10 accessible repository README entry points.
 3. Replaced the conflicting OS naming canon with a DAK-only canon.
-4. Corrected Reaper architecture and continuity wording that called the OS “Duck”.
+4. Corrected Reaper architecture and continuity wording that called the OS “DAK”.
 5. Corrected the Reaper DAK boot-target document and fixed its sovereign-canon documentation link.
 6. Added `dak` to the unified project-contract schema while retaining `duckos` as a legacy v1 value.
 7. Corrected the catalytic extension pack's displayed language name and metadata to Reaper, while preserving its old document path as a compatibility link.

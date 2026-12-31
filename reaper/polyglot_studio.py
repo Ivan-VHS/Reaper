@@ -66,7 +66,7 @@ FLEET = (
     Repository("Pytyliki", "C11 processor diagnostics and repeatable measurements", ("C", "Python", "Rust"), "https://github.com/Ivan-VHS/Pytyliki.git"),
     Repository("OPlague", "Read-only hardware inventory and driver-package analysis", ("Python", "Rust", "Slint"), "https://github.com/Ivan-VHS/OPlague.git"),
     Repository("VentuSample", "Deterministic audio generation and production engine", ("C", "C++", "Python"), "https://github.com/Ivan-VHS/VentuSample.git"),
-    Repository("DAK", "Duck platform foundations, native contracts and desktop surfaces", ("C", "C++", "Python", "JavaScript", "HTML", "CSS"), "https://github.com/Ivan-VHS/DAK.git"),
+    Repository("DAK", "DAK platform foundations, native contracts and desktop surfaces", ("C", "C++", "Python", "JavaScript", "HTML", "CSS"), "https://github.com/Ivan-VHS/DAK.git"),
     Repository("Kaskad", "K3 mathematical research, exact reference package and native tools", ("Python", "C", "HTML", "CSS"), "https://github.com/Ivan-VHS/Kaskad.git"),
     Repository("SAM", "Polyglot policy and safe auto-merge control plane", ("C#", "TypeScript", "Go", "Rust", "Kotlin", "Swift", "PHP", "SQL", "Bash", "Lua", "Zig", "Haskell", "Erlang", "Reaper"), "https://github.com/Ivan-VHS/SAM.git"),
     Repository("Kungen", "Karate-dō method, training catalogue and editorial system", ("Markdown", "JSON", "HTML", "CSS", "Python"), "https://github.com/Ivan-VHS/Kungen.git"),

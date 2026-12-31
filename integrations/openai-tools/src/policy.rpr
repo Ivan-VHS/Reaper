@@ -27,3 +27,26 @@ export craft execution_invariants() {
 export craft policy_report() {
     yield {"schema": OPENAI_MCP_POLICY_SCHEMA, "default": "deny", "effect_approval_count": size(approval_required_effects()), "denied_effect_count": size(denied_by_default_effects()), "invariants": execution_invariants(), "provider_credentials_in_source": false, "automatic_provider_discovery": false, "model_can_grant_permissions": false}
 }
+
+
+# Strict offline admission. These effects never reach the network or account SDKs.
+export craft offline_denied_effects() {
+    yield ["network.read", "network.write", "cloud.read_or_write", "github.read_or_write", "github.write", "account.read", "account.write", "account.read_or_write"]
+}
+
+export craft offline_effect_is_denied(effect) {
+    when contains(offline_denied_effects(), effect) { yield true }
+    yield false
+}
+
+export craft offline_policy_report() {
+    yield {
+        "schema": OPENAI_MCP_POLICY_SCHEMA,
+        "mode": "strict_offline",
+        "outbound_network": false,
+        "remote_accounts": false,
+        "denied_effects": offline_denied_effects(),
+        "local_file_access": "scoped_local_root_only",
+        "queued_external_actions": "export_only_no_dispatch"
+    }
+}

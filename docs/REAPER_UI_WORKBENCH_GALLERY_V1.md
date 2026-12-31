@@ -10,7 +10,7 @@
 
 The gallery brings the fifteen supplied UI builder concepts into Reaper Studio's existing AST-backed UI Builder. It does not introduce a parallel .ui.rpr grammar, renderer or runtime. The pack preserves each screen as ordinary Reaper source with one canonical make ui declaration and a small manifest mapping stable IDs to the original uploaded archives.
 
-The gallery includes Audio Deck, Fighter HUD, Duck Desktop Shell, Duck Mobile UI, CPU Bench, Math Graph, Driver Hub, Repo Sync, Mixer Strip, Pad Matrix, Sprite Atlas, Optical Stage, Film Board, Lyric Grid and Debug Console.
+The gallery includes Audio Deck, Fighter HUD, DAK Desktop Shell, DAK Mobile UI, CPU Bench, Math Graph, Driver Hub, Repo Sync, Mixer Strip, Pad Matrix, Sprite Atlas, Optical Stage, Film Board, Lyric Grid and Debug Console.
 
 ## Workflow
 

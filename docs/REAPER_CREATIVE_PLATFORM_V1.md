@@ -14,10 +14,10 @@ Reaper is the language, semantic core, creative orchestration layer and owner of
 | Domain | Contract / policy owner | Execution owner | Current maturity |
 |---|---|---|---|
 | Semantic visual scene | Reaper | Reaper C17 reference scene + renderer adapters | Partial: retained scene, deterministic layout, SVG reference renderer |
-| Advanced visual/native rendering | Reaper | Qualified Pytyliki/native providers and Duck host surfaces | Delegated: clipping, shaping, vector paths, GPU and platform backends remain open |
+| Advanced visual/native rendering | Reaper | Qualified Pytyliki/native providers and DAK host surfaces | Delegated: clipping, shaping, vector paths, GPU and platform backends remain open |
 | Game logic and deterministic policy | Reaper | Reaper source/runtime | Partial: bounded game logic, physics and game-native request validation |
 | Game execution | Reaper contracts | HYR | Partial: standalone C17 runtime; not a universal 2D/2.5D/3D production engine |
-| OS/device/session services | Reaper request contracts | Duck | Delegated to explicit host adapters |
+| OS/device/session services | Reaper request contracts | DAK | Delegated to explicit host adapters |
 | Audio production and sound editing | Reaper integration contract only | VentuSample | External owner: DAW, recording, editing, DSP, device runtime, rendering and codecs |
 | Cross-project interoperability | Reaper ABI/schema ownership | Versioned native adapters | Specified |
 | Local learning | Reaper | Existing CPU neural/AutoTeacher reference | Partial |

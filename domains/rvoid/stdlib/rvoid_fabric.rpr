@@ -135,7 +135,7 @@ export craft validate_rvoid_result(request_value, route_plan, response_value) {
     yield core["validate_response"](request_value, route_plan, response_value)
 }
 
-# The Duck OS bridge is a policy envelope only. DAK resolves the model ID to a
+# The DAK OS bridge is a policy envelope only. DAK resolves the model ID to a
 # signed, locally installed model binding and enforces process/resource limits.
 export craft build_duck_request(request_id, model_id, task, prompt, max_new_tokens, memory_budget_bytes, deadline_ms) {
     yield [
@@ -155,10 +155,10 @@ export craft build_duck_request(request_id, model_id, task, prompt, max_new_toke
 
 export craft validate_duck_request(request_value) {
     when kind(request_value) != "list" or size(request_value) != 11 {
-        yield "RVOID-FABRIC-0010: Duck request must contain 11 fields"
+        yield "RVOID-FABRIC-0010: DAK request must contain 11 fields"
     }
     when request_value[0] != RVOID_DAK_REQUEST_SCHEMA {
-        yield "RVOID-FABRIC-0011: Duck request schema is unsupported"
+        yield "RVOID-FABRIC-0011: DAK request schema is unsupported"
     }
     when kind(request_value[1]) != "text" or size(request_value[1]) == 0 or
         kind(request_value[2]) != "text" or size(request_value[2]) == 0 {
@@ -183,7 +183,7 @@ export craft validate_duck_request(request_value) {
         yield "RVOID-FABRIC-0018: deadline must be in 100..600000 ms"
     }
     when request_value[9] != "local_only" {
-        yield "RVOID-FABRIC-0019: the Duck bridge is local-only"
+        yield "RVOID-FABRIC-0019: the DAK bridge is local-only"
     }
     when kind(request_value[10]) != "list" or len(request_value[10]) != 1 or request_value[10][0] != "compute" {
         yield "RVOID-FABRIC-0020: compute must be the only requested effect"
