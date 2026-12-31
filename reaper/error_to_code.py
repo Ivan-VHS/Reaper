@@ -20,6 +20,8 @@ from .errors import FAILURE_KINDS, ReaperRuntimeError
 SCHEMA = "reaper.runtime-error-to-code.v1"
 _OPERATION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
+_SAFE_ACTION = re.compile(r"^[a-z][a-z0-9._:-]{0,63}$")
+_SAFE_STAGE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 T = TypeVar("T")
 
 
@@ -99,14 +101,23 @@ def amplify_runtime_error(
     """Build a deterministic report without copying user messages or payloads."""
     if not isinstance(error, ReaperRuntimeError):
         raise TypeError("error must be a ReaperRuntimeError")
+    if not isinstance(idempotent, bool):
+        raise TypeError("idempotent must be an explicit boolean")
     _validate_inputs(operation_id, input_fingerprint)
     diagnostic = diagnose_exception(error)
     definition = explain_diagnostic(diagnostic.code) or {}
-    kind = str(getattr(error, "kind", "error"))
+    raw_kind = getattr(error, "kind", "error")
+    kind = raw_kind if isinstance(raw_kind, str) and raw_kind in FAILURE_KINDS else "unclassified"
+    spec = FAILURE_KINDS.get(kind, {})
+    raw_action = getattr(error, "action", spec.get("action", "inspect"))
+    action = raw_action if isinstance(raw_action, str) and _SAFE_ACTION.fullmatch(raw_action) else spec.get("action", "inspect")
+    raw_stage = getattr(error, "stage", None) or "runtime"
+    stage = raw_stage if isinstance(raw_stage, str) and _SAFE_STAGE.fullmatch(raw_stage) else "runtime"
+    raw_severity = getattr(error, "severity", "error")
+    severity = raw_severity if raw_severity in {"error", "warning", "info"} else "error"
     retry_eligible = bool(
         idempotent and kind == "glitch" and getattr(error, "retryable", False)
     )
-    spec = FAILURE_KINDS.get(kind, {})
     report_identity = {
         "schema": SCHEMA,
         "operation_id": operation_id,
@@ -137,10 +148,10 @@ def amplify_runtime_error(
         "diagnostic": {
             "code": diagnostic.code,
             "kind": kind,
-            "severity": diagnostic.severity,
-            "stage": diagnostic.stage,
+            "severity": severity,
+            "stage": stage,
             "retryable": bool(getattr(error, "retryable", False)),
-            "recommended_action": getattr(error, "action", spec.get("action", "inspect")),
+            "recommended_action": action,
         },
         "root_cause": {
             "summary": definition.get("summary", "No specific diagnostic summary is available."),
@@ -148,7 +159,7 @@ def amplify_runtime_error(
         },
         "repair": {
             "state": "review-required",
-            "action": getattr(error, "action", spec.get("action", "inspect")),
+            "action": action,
             "automatic_execution": False,
             "human_review_required": True,
         },
