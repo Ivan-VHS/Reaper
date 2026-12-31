@@ -116,6 +116,8 @@ class ReaperRuntimeError(ReaperError):
         action: str | None = None,
         **kwargs: Any,
     ) -> None:
+        if not isinstance(kind, str) or not kind:
+            raise ValueError("kind must be a non-empty string")
         spec = FAILURE_KINDS.get(kind, {})
         self.kind = kind
         self.retryable = (
