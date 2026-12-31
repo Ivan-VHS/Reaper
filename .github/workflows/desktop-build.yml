@@ -242,7 +242,7 @@ jobs:
       - name: Build native Studio shell and contract tests
         run: |
           cmake -S . -B build-native -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
-          cmake --build build-native --config Release --target reaper-studio-native reaper-studio-shell-tests --parallel 2
+          cmake --build build-native --config Release --target reaper-studio-shell-tests --parallel 2
           ctest --test-dir build-native -C Release --output-on-failure -R native-studio-shell-contract
       - name: Build x86_64 desktop application
         run: python -m PyInstaller --noconfirm --clean --windowed --target-architecture x86_64 --name Reaper-Studio --collect-data reaper reaper_desktop.py
