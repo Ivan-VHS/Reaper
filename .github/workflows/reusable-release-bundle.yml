@@ -57,7 +57,7 @@ jobs:
         with:
           pattern: ${{ inputs.artifact_pattern }}
           path: release-assets
-          merge-multiple: true
+          merge-multiple: false
 
       - name: Check out the exact caller source revision
         uses: actions/checkout@v7
@@ -74,6 +74,37 @@ jobs:
           output-file: release-assets/SBOM.cdx.json
           upload-artifact: false
 
+      - name: Flatten verified candidates with collision-safe names
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d release-assets
+          mkdir -p publish-assets
+          python - <<'PY'
+          from pathlib import Path
+          from shutil import copy2
+
+          source = Path("release-assets")
+          target = Path("publish-assets")
+          used = set()
+          files = sorted(path for path in source.rglob("*") if path.is_file())
+          if not files:
+              raise SystemExit("No release candidate files were downloaded.")
+          for path in files:
+              relative = path.relative_to(source)
+              name = path.name
+              if name in used:
+                  prefix = relative.parts[0] if len(relative.parts) > 1 else "asset"
+                  name = f"{prefix}-{name}"
+                  counter = 2
+                  while name in used:
+                      name = f"{prefix}-{counter}-{path.name}"
+                      counter += 1
+              used.add(name)
+              copy2(path, target / name)
+          print(f"Prepared {len(used)} unique release assets.")
+          PY
+          test -n "$(find publish-assets -maxdepth 1 -type f -print -quit)"
       - name: Fetch the canonical Reaper release verifier
         shell: bash
         run: |
@@ -92,21 +123,21 @@ jobs:
           set -euo pipefail
           test -d release-assets
           python reaper-tooling/tools/release_bundle.py create \
-            --package-dir release-assets \
+            --package-dir publish-assets \
             --repository "$GITHUB_REPOSITORY" \
             --version "$GITHUB_REF_NAME" \
             --source-ref "$GITHUB_REF" \
             --source-commit "$GITHUB_SHA" \
             --platform "$RELEASE_PLATFORM"
-          python reaper-tooling/tools/release_bundle.py verify --package-dir release-assets
-          cd release-assets
+          python reaper-tooling/tools/release_bundle.py verify --package-dir publish-assets
+          cd publish-assets
           sha256sum --check SHA256SUMS.txt
 
       - name: Attest the complete release inventory
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: |
-            release-assets/*
+            publish-assets/*
 
       - name: Create release if missing, upload new assets, then prune stale assets
         shell: bash
@@ -132,11 +163,11 @@ jobs:
             fi
           fi
 
-          find release-assets -type f -print0 | while IFS= read -r -d '' file; do
+          find publish-assets -type f -print0 | while IFS= read -r -d '' file; do
             gh release upload "$tag" "$file" --clobber --repo "$repo"
           done
 
-          find release-assets -type f -printf '%f\n' | sort -u > expected-assets.txt
+          find publish-assets -type f -printf '%f\n' | sort -u > expected-assets.txt
           gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name' > existing-assets.txt
           while IFS= read -r old_name; do
             if ! grep -Fxq -- "$old_name" expected-assets.txt; then
