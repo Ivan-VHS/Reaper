@@ -167,10 +167,10 @@ def _is_replay_safe(source: str) -> tuple[bool, str]:
     # Parentheses are currently excluded because they can represent calls or
     # grouped expressions whose evaluation context this recovery pass cannot
     # prove side-effect free.
-    if "(" in masked or ")" in masked:
+    if "(" in masked or ")" in masked or "~>" in masked:
         return False, (
-            "automatic verification was skipped because calls or grouped "
-            "expressions may have side effects"
+            "automatic verification was skipped because calls, flow invocations "
+            "or grouped expressions may have side effects"
         )
     if _EXTERNAL_EFFECT_WORDS.search(masked):
         return False, (
