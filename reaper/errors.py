@@ -168,3 +168,8 @@ class ReaperRuntimeError(ReaperError):
 
 class ExecutionLimitError(ReaperRuntimeError):
     """Raised when a program exceeds its configured instruction budget."""
+
+    def __init__(self, message: str, **kwargs: Any) -> None:
+        kwargs["code"] = kwargs.get("code") or "RPR-E0101"
+        kwargs.setdefault("stage", "runtime")
+        super().__init__(message, **kwargs)
