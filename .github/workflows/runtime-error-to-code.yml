@@ -1,0 +1,72 @@
+name: Runtime Error-to-Code Amplification
+
+on:
+  pull_request:
+    paths:
+      - "reaper/errors.py"
+      - "reaper/diagnostic_catalog.py"
+      - "reaper/error_to_code.py"
+      - "tests/test_diagnostics.py"
+      - "tests/test_error_to_code.py"
+      - "schemas/runtime-error-to-code.v1.schema.json"
+      - "docs/RUNTIME_ERROR_TO_CODE_AMPLIFICATION_V1.md"
+      - ".github/workflows/runtime-error-to-code.yml"
+  push:
+    branches: [main]
+    paths:
+      - "reaper/errors.py"
+      - "reaper/diagnostic_catalog.py"
+      - "reaper/error_to_code.py"
+      - "tests/test_diagnostics.py"
+      - "tests/test_error_to_code.py"
+      - "schemas/runtime-error-to-code.v1.schema.json"
+      - "docs/RUNTIME_ERROR_TO_CODE_AMPLIFICATION_V1.md"
+      - ".github/workflows/runtime-error-to-code.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-error-to-code-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    name: Python ${{ matrix.python-version }} contract tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Test stable typed diagnostics
+        run: python -m unittest discover -s tests -p "test_diagnostics.py" -v
+      - name: Test bounded error-to-code amplification
+        run: python -m unittest discover -s tests -p "test_error_to_code.py" -v
+      - name: Compile touched runtime and test modules
+        run: python -m compileall -q reaper/errors.py reaper/diagnostic_catalog.py reaper/error_to_code.py tests/test_diagnostics.py tests/test_error_to_code.py
+      - name: Validate the versioned JSON schema
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("schemas/runtime-error-to-code.v1.schema.json")
+          schema = json.loads(path.read_text(encoding="utf-8"))
+          required = {
+              "schema", "report_id", "operation_id", "input_fingerprint",
+              "diagnostic", "root_cause", "repair", "handler",
+              "regression_test", "retry",
+          }
+          assert schema["properties"]["schema"]["const"] == "reaper.runtime-error-to-code.v1"
+          assert set(schema["required"]) == required
+          assert schema["additionalProperties"] is False
+          assert schema["properties"]["repair"]["properties"]["automatic_execution"]["const"] is False
+          print("RUNTIME_ERROR_TO_CODE_SCHEMA:PASS")
+          PY
