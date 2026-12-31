@@ -109,7 +109,7 @@ The shared grammar is applied through each product's own identity profile. These
 
 | Product | Visual and interaction direction | Preserve |
 |---|---|---|
-| **Duck** (repository slug: `DAK`) | Mora desktop; restrained black / white / yellow technical shell where adopted | The OS product is named **Duck**. `DAK` is a repository and legacy technical identifier, never the visible OS name. |
+| **DAK** (repository slug: `DAK`) | Mora desktop; restrained black / white / yellow technical shell where adopted | The OS product is named **DAK**. `DAK` is a repository and legacy technical identifier, never the visible OS name. |
 | **Reaper** | Flow Foundry; flow ribbons, syntax geometry and its own documented palette | Reaper remains the programming language and toolchain. |
 | **Pytyliki** | Imperial Noir technical instrument and diagnostic workbench | Measurements, units, host provenance and read-only boundaries remain neutral and exact. |
 | **OPlague** | Imperial Blue / Charcoal / Alabaster evidence workbench | Inspection is distinct from approval-gated system-changing operations. |
@@ -122,9 +122,9 @@ A product identity may evolve through its own versioned specification. Do not bo
 
 ## 7. Naming and product boundaries
 
-- The operating system's only user-facing product name is **Duck**. The GitHub repository remains `Ivan-VHS/DAK`; this technical locator is not the product name.
+- The operating system's only user-facing product name is **DAK**. The GitHub repository remains `Ivan-VHS/DAK`; this technical locator is not the product name.
 - **Reaper** is the programming language and toolchain. Keep this exact spelling.
-- **Mora** is the Duck desktop shell.
+- **Mora** is the DAK desktop shell.
 - **Potreby** is a fully offline 1-v-1 fighting game. Do not add online multiplayer, matchmaking, servers or network-dependent game features unless explicitly requested.
 - Audio modules and audio-production functionality belong in **VentuSample**, not in unrelated repositories.
 - Preserve established repository paths, ABI symbols, file formats, command IDs, package names and schema keys until a separately reviewed, versioned migration is completed.

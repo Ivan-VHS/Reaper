@@ -70,7 +70,7 @@ class UiLayout16x9And8KTests(unittest.TestCase):
             source = dak_shell.read_text(encoding="utf-8")
             self.assertIn("QSize initialSize(1600, 900)", source)
             self.assertIn("Qt::KeepAspectRatio", source)
-            self.assertIn("Duck OS // BLACKLINE", source)
+            self.assertIn("DAK OS // BLACKLINE", source)
 
         sam_shell = ROOT / "ui" / "index.html"
         if sam_shell.is_file():
