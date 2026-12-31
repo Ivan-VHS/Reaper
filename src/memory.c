@@ -1,5 +1,9 @@
 #include "reaper/memory.h"
 
+#ifdef REAPER_USE_ZIG_NATIVE_ABI
+#include "ivhs_reaper_zig.h"
+#endif
+
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,20 +17,34 @@ static int is_power_of_two(size_t value)
 
 static int add_overflow_size(size_t left, size_t right, size_t *out)
 {
-    if (left > SIZE_MAX - right) {
+#ifdef REAPER_USE_ZIG_NATIVE_ABI
+    if (out == NULL) {
+        return 1;
+    }
+    return ivhs_reaper_size_add(left, right, out) != IVHS_REAPER_ZIG_OK;
+#else
+    if (out == NULL || left > SIZE_MAX - right) {
         return 1;
     }
     *out = left + right;
     return 0;
+#endif
 }
 
 static int multiply_overflow_size(size_t left, size_t right, size_t *out)
 {
-    if (left != 0u && right > SIZE_MAX / left) {
+#ifdef REAPER_USE_ZIG_NATIVE_ABI
+    if (out == NULL) {
+        return 1;
+    }
+    return ivhs_reaper_size_multiply(left, right, out) != IVHS_REAPER_ZIG_OK;
+#else
+    if (out == NULL || (left != 0u && right > SIZE_MAX / left)) {
         return 1;
     }
     *out = left * right;
     return 0;
+#endif
 }
 
 static int pointer_range_valid(const void *pointer, size_t extent)
