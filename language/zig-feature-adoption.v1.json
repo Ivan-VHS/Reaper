@@ -522,7 +522,8 @@
       "implementation_points": [
         "reaper/platform_v2/types.py",
         "reaper/result.py",
-        "zig/include/ivhs_reaper_zig.h"
+        "zig/include/ivhs_reaper_zig.h",
+        "zig/src/root.zig"
       ],
       "evidence": [
         "zig/src/root.zig",
