@@ -1,0 +1,52 @@
+name: Release bundle contract
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "tools/release_bundle.py"
+      - "tests/test_release_bundle.py"
+      - ".github/workflows/release-bundle-contract.yml"
+  pull_request:
+    paths:
+      - "tools/release_bundle.py"
+      - "tests/test_release_bundle.py"
+      - ".github/workflows/release-bundle-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-bundle-contract-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Release manifest and payload integrity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Compile release tooling
+        run: python -m py_compile tools/release_bundle.py tests/test_release_bundle.py
+      - name: Run deterministic bundle tests
+        run: python -m unittest tests.test_release_bundle -v
+      - name: Exercise the real CLI on a staged package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/release-smoke/bin
+          printf 'release payload\n' > build/release-smoke/README.txt
+          printf 'native executable fixture\n' > build/release-smoke/bin/app.exe
+          python tools/release_bundle.py create \
+            --package-dir build/release-smoke \
+            --repository "$GITHUB_REPOSITORY" \
+            --version v1.0.0 \
+            --source-ref "$GITHUB_REF" \
+            --source-commit "$GITHUB_SHA" \
+            --platform test-fixture
+          python tools/release_bundle.py verify --package-dir build/release-smoke
