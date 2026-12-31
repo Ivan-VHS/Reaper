@@ -21,7 +21,7 @@ This standard extends VHS Language Fabric; it does not replace the four-language
 |---|---|---|
 | Product policy, general workflows, language semantics and cross-domain orchestration | Reaper | Canonical control language and coordination |
 | Bounded native mechanisms, host services, target-specific operations and resource accounting | Pytyliki | Canonical native-mechanism language |
-| OS-specific implementation and privileged system ownership | DAK / Duck | Boot, kernel, memory, drivers, services and target integration |
+| OS-specific implementation and privileged system ownership | DAK / DAK | Boot, kernel, memory, drivers, services and target integration |
 | Domain implementation | Owning specialist repository | Audio, device evidence, mathematics, decisions, merge policy or methodology |
 | Language interchange and module calls | VHS Language Fabric | Typed values, source provenance, ownership, effects, capabilities and budgets |
 | Portfolio integration | Directed contract registry | Declares only real provider/consumer relationships |

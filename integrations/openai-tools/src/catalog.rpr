@@ -1,5 +1,6 @@
 # Reaper-owned loader and dispatcher for the canonical JSON Schema tool catalog.
 import "local_handlers.rpr" as local
+import "policy.rpr" as policy
 
 export make OPENAI_MCP_CATALOG_PATH := "integrations/openai-tools/src/catalog.v1.json"
 export make OPENAI_MCP_CATALOG_SCHEMA := "reaper.openai-mcp-tool-catalog.v1"
@@ -132,6 +133,15 @@ export craft dispatch_tool(name, arguments) {
     when not schema_value_valid(arguments, spec["inputSchema"]) {
         yield {"ok": false, "code": "INVALID_ARGUMENTS", "tool": name, "message": "One or more arguments do not match the declared JSON Schema."}
     }
+    when policy["offline_effect_is_denied"](spec["effect"]) {
+        yield {
+            "ok": false,
+            "code": "OFFLINE_EFFECT_DENIED",
+            "tool": name,
+            "effect": spec["effect"],
+            "message": "Strict offline mode blocks this external network, cloud or account effect. Import a local snapshot or export an offline draft instead; no remote operation was attempted."
+        }
+    }
     when spec["execution_status"] == "implemented" {
         yield local["dispatch_local"](name, arguments)
     }
@@ -153,5 +163,5 @@ export craft catalog_readiness() {
     each item in tools {
         when item["execution_status"] == "implemented" { change ready := ready + 1 }
     }
-    yield {"schema": OPENAI_MCP_CATALOG_SCHEMA, "tool_count": OPENAI_MCP_TOOL_COUNT, "registered": tool_catalog_valid(), "executable_adapters": ready, "provider_adapters_required": OPENAI_MCP_TOOL_COUNT - ready, "status": "partial_local_adapters"}
+    yield {"schema": OPENAI_MCP_CATALOG_SCHEMA, "tool_count": OPENAI_MCP_TOOL_COUNT, "registered": tool_catalog_valid(), "executable_adapters": ready, "provider_adapters_required": OPENAI_MCP_TOOL_COUNT - ready, "status": "strict_offline_partial_local_adapters", "outbound_network": false, "remote_accounts": false}
 }

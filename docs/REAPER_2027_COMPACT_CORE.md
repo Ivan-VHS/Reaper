@@ -139,7 +139,7 @@ Until that work lands, report the actual accepted grammar and implementation lev
 |---|---|---|
 | 1 — Host/reference | A named host implementation supports a declared source subset | Golden .rpr corpus, positive and negative cases, deterministic outputs and JSON diagnostics |
 | 2 — Native/cross/ELF | A named native or cross target supports a declared subset | Reproducible build, executable/object inspection, target execution where available, ABI and failure-path tests |
-| 3 — DABI64 / Duck | A specific DABI64 or Duck target is supported | Tier-2 evidence plus golden structure layout, alignment, argument/return calling convention, symbol, relocation and error-boundary tests on the target or a documented emulator |
+| 3 — DABI64 / DAK | A specific DABI64 or DAK target is supported | Tier-2 evidence plus golden structure layout, alignment, argument/return calling convention, symbol, relocation and error-boundary tests on the target or a documented emulator |
 
 A target is not supported merely because a backend name, header, ABI document or code-generation stub exists. Publish support per target and per feature; do not generalize a scalar AOT subset into full language parity.
 

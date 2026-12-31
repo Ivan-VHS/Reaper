@@ -103,7 +103,7 @@ The following identities remain intentionally distinct. Shared grammar is mandat
 | **Reaper** | Flow-first editor and developer toolchain | Technical dark workspace, compact navigation, code-first typography; syntax colors remain language semantics |
 | **OPlague** | Hardware evidence and lifecycle workbench | Preserve Imperial Blue / Charcoal / Alabaster and its contrast rules; red and cerulean stay restricted semantic/graphic accents |
 | **VentuSample** | Audio and sample-production workstation | Dark studio surfaces; waveforms and meters retain audio-domain meaning; accent marks selection and transport state |
-| **Duck** | Operating system and Mora desktop shell | Duck is the only user-facing OS name; black/white/yellow foundation; Mora remains the desktop-shell name |
+| **DAK** | Operating system and Mora desktop shell | DAK is the only user-facing OS name; black/white/yellow foundation; Mora remains the desktop-shell name |
 | **Kaskad** | Mathematical research and reading system | Editorial reading layout, exact formula typography and traceable evidence; color never implies proof validity |
 | **SAM** | Repository policy and merge-control plane | Dense but calm control-room layout; explicit queue, approval and check states |
 | **KUNGEN** | Karate learning and editorial handbook | Preserve KUNGEN QUIET PRISM (violet/grey/white/raven black), approved mark and authored visual grammar |
@@ -113,7 +113,7 @@ A profile is not an implementation claim. A design token, mockup or roadmap entr
 ## 9. Product and information integrity
 
 - Product names, technical identifiers and compatibility aliases are separate concerns.
-- The operating system is named **Duck** in user-facing copy. The existing GitHub repository slug **DAK**, stable ABI identifiers and historical migration paths may remain technical locators; they are not alternate product names.
+- The operating system is named **DAK** in user-facing copy. The existing GitHub repository slug **DAK**, stable ABI identifiers and historical migration paths may remain technical locators; they are not alternate product names.
 - **Reaper** is the language name and must retain this exact spelling.
 - Preserve existing ownership boundaries: audio modules belong to VentuSample; Potreby remains an offline 1-v-1 fighting game; product-specific safety and authorization boundaries stay intact.
 - Never imply that a feature, binary, native backend, platform or security guarantee exists solely because it appears in a design document.

@@ -24,7 +24,7 @@ Avoid visual noise: stacked gradients, ornamental dashboards, giant rounded card
 
 **Ivan-VHS** is the portfolio identity. Every product keeps its own name, purpose, domain language and release boundary. A shared design system is not permission to rename products or make their screens identical.
 
-Use the canonical product spellings from [Product Naming Standard](PRODUCT_NAMING_STANDARD.md). The operating system's user-facing name is **Duck**; the GitHub repository slug `DAK` remains a stable repository locator and is not a display name. **Mora** is the Duck desktop shell. **Reaper** is the programming language and toolchain.
+Use the canonical product spellings from [Product Naming Standard](PRODUCT_NAMING_STANDARD.md). The operating system's user-facing name is **DAK**; the GitHub repository slug `DAK` remains a stable repository locator and is not a display name. **Mora** is the DAK desktop shell. **Reaper** is the programming language and toolchain.
 
 Use a shared shell for common navigation, controls, dialogs, focus, status and feedback. Preserve product identity in the work surface, editorial voice and domain-specific content. A Kaskad proof ledger should not look like an audio mixer; a Reaper editor should not become a generic card dashboard.
 
@@ -133,7 +133,7 @@ Trust is part of the visual system: display real timestamps, units, source and f
 
 | Product | Primary visual/workflow profile | Must remain distinct |
 |---|---|---|
-| **Duck / Mora** | System shell, application catalogue, settings and native service status | Kernel, host shell, browser/PWA and services are separate execution layers |
+| **DAK / Mora** | System shell, application catalogue, settings and native service status | Kernel, host shell, browser/PWA and services are separate execution layers |
 | **Reaper** | Editor-first developer workbench, source, diagnostics, build and debug | Language semantics and compiler services remain the source of truth |
 | **Pytyliki** | Hardware diagnostics, bounded measurements and evidence reports | Measurements retain units, limits, provenance and repeatability boundaries |
 | **OPlague** | Device graph, package evidence, change plans and recovery | Inspection is non-mutating; privileged lifecycle actions require approval |
