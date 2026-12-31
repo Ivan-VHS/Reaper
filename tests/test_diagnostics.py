@@ -69,7 +69,10 @@ class DiagnosticCatalogTests(unittest.TestCase):
 
     def test_lexer_and_budget_errors_have_distinct_codes(self):
         self.assertEqual(diagnose_exception(LexError("bad token")).code, "RPR-E0001")
-        self.assertEqual(diagnose_exception(ExecutionLimitError("step limit")).code, "RPR-E0101")
+        limit_error = ExecutionLimitError("step limit")
+        self.assertEqual(diagnose_exception(limit_error).code, "RPR-E0101")
+        self.assertEqual(limit_error.code, "RPR-E0101")
+        self.assertEqual(limit_error.as_failure_context().code, "RPR-E0101")
 
     def test_runtime_failure_kinds_keep_their_stable_codes_and_metadata(self):
         for kind, spec in FAILURE_KINDS.items():
