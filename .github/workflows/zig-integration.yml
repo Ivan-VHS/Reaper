@@ -57,5 +57,5 @@ jobs:
       - name: Run the Reaper C17 memory kernel against the Zig adapter
         run: |
           cmake -S . -B build-zig -DREAPER_ENABLE_ZIG_NATIVE_ABI=ON -DCMAKE_BUILD_TYPE=Debug
-          cmake --build build-zig --target reaper_memory reaper-zig-abi-tests
+          cmake --build build-zig --target reaper_memory reaper-zig-abi-tests reaper-memory-tests
           ctest --test-dir build-zig -R "native-(reaper-zig-c-abi|memory-kernel-v1)" --output-on-failure
