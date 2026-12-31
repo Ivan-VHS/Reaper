@@ -95,7 +95,7 @@ class DiagnosticCatalogTests(unittest.TestCase):
         self.assertFalse(error.retryable)
         self.assertEqual(error.severity, "error")
         self.assertEqual(error.action, "inspect")
-        self.assertFalse(diagnose_exception(error).retryable)
+        self.assertFalse(diagnose_exception(error).details["failure"]["retryable"])
 
 class DiagnosticSpanContractTests(unittest.TestCase):
     def test_offset_spans_require_a_complete_integer_pair(self):
