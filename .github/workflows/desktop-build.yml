@@ -218,65 +218,15 @@ jobs:
   publish-release:
     if: startsWith(github.ref, 'refs/tags/')
     needs: [build-windows, build-linux, build-macos]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    uses: ./.github/workflows/reusable-release-bundle.yml
+    with:
+      artifact_pattern: "Reaper-*"
+      release_title: "Reaper Studio"
+      draft: true
+      prerelease: false
+      platform: "windows-x64,linux-x86_64,macos-arm64"
     permissions:
+      actions: read
       contents: write
       id-token: write
       attestations: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - uses: actions/download-artifact@v8
-        with:
-          name: Reaper-Studio-windows-x64
-          path: release-assets
-      - uses: actions/download-artifact@v8
-        with:
-          name: Reaper-Studio-linux-x86_64
-          path: release-assets
-      - uses: actions/download-artifact@v8
-        with:
-          name: Reaper-Studio-macos-arm64
-          path: release-assets
-      - uses: actions/download-artifact@v8
-        with:
-          name: Reaper-runtime-wheel
-          path: release-assets
-      - name: Generate CycloneDX SBOM
-        uses: anchore/sbom-action@f8bdd1d8ac5e901a77a92f111440fdb1b593736b # v0.20.6
-        with:
-          path: .
-          format: cyclonedx-json
-          output-file: release-assets/SBOM.cdx.json
-          upload-artifact: false
-      - name: Generate and verify unified release bundle manifest
-        shell: bash
-        env:
-          SOURCE_COMMIT: ${{ github.sha }}
-          SOURCE_REF: ${{ github.ref }}
-          RELEASE_VERSION: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          python tools/release_bundle.py create \
-            --package-dir release-assets \
-            --repository "$GITHUB_REPOSITORY" \
-            --version "$RELEASE_VERSION" \
-            --source-ref "$SOURCE_REF" \
-            --source-commit "$SOURCE_COMMIT" \
-            --platform "windows-x64,linux-x86_64,macos-arm64"
-          python tools/release_bundle.py verify --package-dir release-assets
-      - name: Attest release assets
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
-        with:
-          subject-path: "release-assets/*"
-      - name: Publish verified draft release
-        uses: softprops/action-gh-release@72f2c25fcb47643c292f7107632f7a47c1df5cd8 # v2.3.2
-        with:
-          draft: true
-          generate_release_notes: true
-          files: release-assets/*
