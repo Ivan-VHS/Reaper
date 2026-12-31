@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from pathlib import Path
 
 from reaper.error_to_code import (
     amplify_runtime_error,
@@ -38,6 +39,51 @@ class ErrorToCodeTests(unittest.TestCase):
         self.assertEqual(first["diagnostic"]["code"], error.code)
         self.assertEqual(first["repair"]["automatic_execution"], False)
         self.assertEqual(first["repair"]["human_review_required"], True)
+
+    def test_unknown_failure_metadata_is_sanitized_in_the_report(self):
+        error = ReaperRuntimeError(
+            "message must not be copied",
+            kind="token=private-value",
+            severity="token=private-value",
+            action="token=private-value",
+            stage="token=private-value",
+        )
+        report = amplify_runtime_error(error, operation_id="safe.report")
+        serialized = json.dumps(report, ensure_ascii=False)
+        self.assertNotIn("private-value", serialized)
+        self.assertEqual(report["diagnostic"]["kind"], "unclassified")
+        self.assertEqual(report["diagnostic"]["severity"], "error")
+        self.assertEqual(report["diagnostic"]["stage"], "runtime")
+        self.assertEqual(report["diagnostic"]["recommended_action"], "inspect")
+
+    def test_report_keys_match_the_versioned_schema_contract(self):
+        root = Path(__file__).resolve().parents[1]
+        schema = json.loads(
+            (root / "schemas" / "runtime-error-to-code.v1.schema.json").read_text(encoding="utf-8")
+        )
+        report = amplify_runtime_error(
+            ReaperRuntimeError("fixture", kind="bug"),
+            operation_id="compiler.parse",
+        )
+        self.assertEqual(set(report), set(schema["required"]))
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(schema["properties"]["schema"]["const"], report["schema"])
+
+    def test_idempotency_flag_must_be_a_boolean(self):
+        calls = []
+        with self.assertRaises(TypeError):
+            execute_with_amplification(
+                lambda: calls.append(1),
+                operation_id="flag.check",
+                idempotent=1,
+            )
+        with self.assertRaises(TypeError):
+            amplify_runtime_error(
+                ReaperRuntimeError("fixture", kind="glitch"),
+                operation_id="flag.check",
+                idempotent=1,
+            )
+        self.assertEqual(calls, [])
 
     def test_only_explicitly_idempotent_retryable_glitches_get_a_handler(self):
         eligible = amplify_runtime_error(
