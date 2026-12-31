@@ -7,7 +7,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
 option(REAPER_BUILD_FUZZERS "Build Clang libFuzzer targets for native Reaper frontend inputs" OFF)
-option(REAPER_ENABLE_ZIG_NATIVE_ABI "Use the opt-in Zig 0.17.1 checked arithmetic adapter in the C17 memory kernel" OFF)
+option(REAPER_ENABLE_ZIG_NATIVE_ABI "Use Zig 0.17.1 checked arithmetic, alignment and slice guards in the C17 memory kernel" OFF)
 set(REAPER_ZIG_TARGET "" CACHE STRING "Zig target triple matching the active CMake toolchain (optional)")
 
 # SHA-256 and repository content identity are independent C17 leaf modules.
