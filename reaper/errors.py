@@ -111,29 +111,53 @@ class ReaperRuntimeError(ReaperError):
         message: str,
         *,
         kind: str = "error",
-        retryable: bool = False,
-        severity: str = "error",
-        action: str = "inspect",
+        retryable: bool | None = None,
+        severity: str | None = None,
+        action: str | None = None,
         **kwargs: Any,
     ) -> None:
+        spec = FAILURE_KINDS.get(kind, {})
         self.kind = kind
-        self.retryable = bool(retryable)
-        self.severity = severity
-        self.action = action
+        self.retryable = (
+            bool(spec.get("retryable", False))
+            if retryable is None
+            else bool(retryable)
+        )
+        self.severity = severity or spec.get("severity", "error")
+        self.action = action or spec.get("action", "inspect")
+        code = kwargs.pop("code", None) or spec.get("code")
         details = dict(kwargs.pop("details", {}) or {})
         details.setdefault("failure", {
             "kind": kind,
+            "code": code,
             "retryable": self.retryable,
-            "severity": severity,
-            "action": action,
+            "severity": self.severity,
+            "action": self.action,
         })
-        super().__init__(message, details=details, **kwargs)
+        super().__init__(message, code=code, details=details, **kwargs)
+
+    def amplification_plan(
+        self,
+        operation_id: str,
+        *,
+        idempotent: bool = False,
+        input_fingerprint: str | None = None,
+    ) -> dict[str, Any]:
+        """Build a safe, reviewable error-to-code remediation report."""
+        from .error_to_code import amplify_runtime_error
+
+        return amplify_runtime_error(
+            self,
+            operation_id=operation_id,
+            idempotent=idempotent,
+            input_fingerprint=input_fingerprint,
+        )
 
     def as_failure_context(self) -> FailureContext:
         return FailureContext(
             str(self),
             kind=self.kind,
-            code=self.code or "RPR-R0001",
+            code=self.code or FAILURE_KINDS.get(self.kind, {}).get("code", "RPR-R0001"),
             retryable=self.retryable,
             severity=self.severity,
             action=self.action,
