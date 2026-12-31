@@ -6,7 +6,7 @@ on:
     tags: ["v*"]
     paths-ignore: ["README*", "docs/**"]
   pull_request:
-    paths: ["reaper/**", "tests/**", "src/**", "include/reaper/**", "studio/native/**", "CMakeLists.txt", "studio/experience_shell.rpr", "reaper_desktop.py", "pyproject.toml", ".github/workflows/desktop-build.yml"]
+    paths: ["reaper/**", "tests/**", "src/**", "include/reaper/**", "studio/native/**", "CMakeLists.txt", "studio/experience_shell.rpr", "reaper_desktop.py", "pyproject.toml", "tools/release_bundle.py", ".github/workflows/release-bundle-contract.yml", ".github/workflows/desktop-build.yml"]
   workflow_dispatch:
 
 permissions:
@@ -254,50 +254,22 @@ jobs:
           format: cyclonedx-json
           output-file: release-assets/SBOM.cdx.json
           upload-artifact: false
-      - name: Generate release manifest and SHA-256 checksums
+      - name: Generate and verify unified release bundle manifest
+        shell: bash
         env:
           SOURCE_COMMIT: ${{ github.sha }}
           SOURCE_REF: ${{ github.ref }}
           RELEASE_VERSION: ${{ github.ref_name }}
-        shell: bash
         run: |
           set -euo pipefail
-          python - <<'PY'
-          import hashlib
-          import json
-          import os
-          from datetime import datetime, timezone
-          from pathlib import Path
-
-          root = Path("release-assets")
-          files = sorted(p for p in root.rglob("*") if p.is_file())
-          manifest = {
-              "schema": "ivan-vhs.release-manifest.v1",
-              "schema_version": 1,
-              "repository": os.environ["GITHUB_REPOSITORY"],
-              "version": os.environ["RELEASE_VERSION"],
-              "source_ref": os.environ["SOURCE_REF"],
-              "source_commit": os.environ["SOURCE_COMMIT"],
-              "created_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-              "artifacts": [
-                  {
-                      "path": p.relative_to(root).as_posix(),
-                      "size_bytes": p.stat().st_size,
-                      "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
-                  }
-                  for p in files
-              ],
-          }
-          (root / "RELEASE-MANIFEST.json").write_text(
-              json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
-          )
-          with (root / "SHA256SUMS.txt").open("w", encoding="ascii", newline="\n") as stream:
-              for path in sorted(p for p in root.rglob("*") if p.is_file() and p.name != "SHA256SUMS.txt"):
-                  digest = hashlib.sha256(path.read_bytes()).hexdigest()
-                  stream.write(f"{digest}  {path.relative_to(root).as_posix()}\\n")
-          PY
-          cd release-assets
-          sha256sum --check SHA256SUMS.txt
+          python tools/release_bundle.py create \
+            --package-dir release-assets \
+            --repository "$GITHUB_REPOSITORY" \
+            --version "$RELEASE_VERSION" \
+            --source-ref "$SOURCE_REF" \
+            --source-commit "$SOURCE_COMMIT" \
+            --platform "windows-x64,linux-x86_64,macos-arm64"
+          python tools/release_bundle.py verify --package-dir release-assets
       - name: Attest release assets
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
