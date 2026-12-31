@@ -1,36 +1,53 @@
-* text=auto
+# Shared text and line-ending policy across Ivan-VHS repositories.
+* text=auto eol=lf
 
-*.c text eol=lf
-*.h text eol=lf
-*.cpp text eol=lf
-*.hpp text eol=lf
-*.py text eol=lf
-*.rpr text eol=lf diff
-*.sh text eol=lf
-*.js text eol=lf
-*.mjs text eol=lf
-*.json text eol=lf
-*.yml text eol=lf
-*.yaml text eol=lf
-*.toml text eol=lf
-*.xml text eol=lf
-*.md text eol=lf diff=markdown
-*.mmd text eol=lf diff=markdown
+# Preserve native Windows command-script line endings.
 *.bat text eol=crlf
 *.cmd text eol=crlf
 
-*.png binary
-*.jpg binary
-*.jpeg binary
-*.webp binary
-*.ico binary
-*.wav binary
-*.mp3 binary
-*.flac binary
-*.pdf binary
-*.exe binary
+# Keep documentation and Reaper sources readable in diffs.
+*.md text eol=lf diff=markdown
+*.mmd text eol=lf diff=markdown
+*.rpr text eol=lf diff
+
+# Known text-based project formats.
+*.ptl text eol=lf
+*.qcs text eol=lf
+*.vti text eol=lf
+
+# Binary assets, media, archives, packages and compiled outputs.
+*.7z binary
+*.a binary
+*.aiff binary
+*.bmp binary
+*.docx binary
 *.dll binary
+*.elf binary
+*.exe binary
+*.flac binary
+*.gif binary
+*.gz binary
+*.ico binary
+*.iso binary
+*.jpeg binary
+*.jpg binary
+*.lib binary
+*.mp3 binary
+*.mp4 binary
 *.o binary
 *.obj binary
-*.a binary
-*.lib binary
+*.ogg binary
+*.pdf binary
+*.pdb binary
+*.pptx binary
+*.so binary
+*.sys binary
+*.tar binary
+*.wav binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.xls binary
+*.xlsx binary
+*.xz binary
+*.zip binary
