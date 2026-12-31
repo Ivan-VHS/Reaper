@@ -837,9 +837,9 @@
       "id": "ZIG-044",
       "name": "Atomic read-modify-write",
       "area": "concurrency",
-      "zig_feature": "Atomic operations including fetch-add and compare-exchange",
+      "zig_feature": "Atomic read-modify-write: fetch-add is exposed; compare-exchange remains a gap",
       "reaper_status": "partial",
-      "zig_adapter_status": "tested-slice",
+      "zig_adapter_status": "partial",
       "owner": "Pytyliki",
       "implementation_points": [
         "zig/src/root.zig",
@@ -850,7 +850,7 @@
         "zig/src/root.zig",
         "zig/tests/c_abi_smoke.c"
       ],
-      "next_gate": "Move target-qualified atomics to Pytyliki and add race/CAS tests across supported memory models.",
+      "next_gate": "Add compare-exchange with validated success/failure memory-order pairs, plus contention and race tests; keep target-qualified atomics in Pytyliki.",
       "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
     },
     {
