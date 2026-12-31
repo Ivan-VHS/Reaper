@@ -19,7 +19,6 @@ on:
       - "tests/test_zig_feature_adoption.py"
       - "CMakeLists.txt"
       - "src/memory.c"
-      - ".github/workflows/zig-integration.yml"
   workflow_dispatch:
 
 permissions:
