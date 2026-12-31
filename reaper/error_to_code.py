@@ -114,7 +114,7 @@ def amplify_runtime_error(
     raw_stage = getattr(error, "stage", None) or "runtime"
     stage = raw_stage if isinstance(raw_stage, str) and _SAFE_STAGE.fullmatch(raw_stage) else "runtime"
     raw_severity = getattr(error, "severity", "error")
-    severity = raw_severity if raw_severity in {"error", "warning", "info"} else "error"
+    severity = raw_severity if isinstance(raw_severity, str) and raw_severity in {"error", "warning", "info"} else "error"
     retry_eligible = bool(
         idempotent and kind == "glitch" and getattr(error, "retryable", False)
     )
@@ -200,6 +200,8 @@ def run_with_bounded_retry(
         raise ValueError("operation must be callable")
     if idempotent is not True:
         raise ValueError("bounded retry requires idempotent=True")
+    if retryable is not None and not callable(retryable):
+        raise ValueError("retryable must be callable when provided")
     attempts, base_delay, max_delay = _retry_settings(
         attempts=attempts,
         base_delay_seconds=base_delay_seconds,
@@ -246,6 +248,10 @@ def execute_with_amplification(
     """
     if not callable(operation):
         raise ValueError("operation must be callable")
+    if not isinstance(idempotent, bool):
+        raise TypeError("idempotent must be an explicit boolean")
+    if retryable is not None and not callable(retryable):
+        raise ValueError("retryable must be callable when provided")
     _validate_inputs(operation_id, input_fingerprint)
     _retry_settings(
         attempts=attempts,
