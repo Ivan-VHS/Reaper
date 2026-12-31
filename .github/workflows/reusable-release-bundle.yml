@@ -1,0 +1,140 @@
+name: Reusable verified release bundle
+
+on:
+  workflow_call:
+    inputs:
+      artifact_pattern:
+        description: GitHub Actions artifact name pattern produced by the caller build jobs.
+        required: true
+        type: string
+      release_title:
+        description: Human-readable title for the component release.
+        required: true
+        type: string
+      draft:
+        description: Create a draft release when the tag has no release yet.
+        required: false
+        default: true
+        type: boolean
+      prerelease:
+        description: Mark a newly created release as a prerelease.
+        required: false
+        default: false
+        type: boolean
+      platform:
+        description: Platform coverage recorded in the unified release manifest.
+        required: false
+        default: multi-platform
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  publish:
+    name: Verify, attest, and replace release assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Require an immutable version tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_TYPE" = tag || {
+            echo "Release publication requires a Git tag." >&2
+            exit 1
+          }
+          [[ "$GITHUB_REF_NAME" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]] || {
+            echo "Release tag must use semantic versioning." >&2
+            exit 1
+          }
+
+      - name: Download only the caller's release candidates
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ${{ inputs.artifact_pattern }}
+          path: release-assets
+          merge-multiple: true
+
+      - name: Fetch the canonical Reaper release verifier
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/Ivan-VHS/Reaper.git reaper-tooling
+          git -C reaper-tooling sparse-checkout set tools/release_bundle.py
+          test -s reaper-tooling/tools/release_bundle.py
+
+      - name: Generate and verify exact release inventory
+        shell: bash
+        env:
+          RELEASE_PLATFORM: ${{ inputs.platform }}
+        run: |
+          set -euo pipefail
+          test -d release-assets
+          python reaper-tooling/tools/release_bundle.py create \
+            --package-dir release-assets \
+            --repository "$GITHUB_REPOSITORY" \
+            --version "$GITHUB_REF_NAME" \
+            --source-ref "$GITHUB_REF" \
+            --source-commit "$GITHUB_SHA" \
+            --platform "$RELEASE_PLATFORM"
+          python reaper-tooling/tools/release_bundle.py verify --package-dir release-assets
+          cd release-assets
+          sha256sum --check SHA256SUMS.txt
+
+      - name: Attest the complete release inventory
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: |
+            release-assets/*
+
+      - name: Create release if missing, upload new assets, then prune stale assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TITLE: ${{ inputs.release_title }}
+          RELEASE_DRAFT: ${{ inputs.draft }}
+          RELEASE_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          repo="$GITHUB_REPOSITORY"
+
+          if ! gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+            if [[ "$RELEASE_DRAFT" == "true" && "$RELEASE_PRERELEASE" == "true" ]]; then
+              gh release create "$tag" --title "$RELEASE_TITLE" --generate-notes --draft --prerelease --repo "$repo"
+            elif [[ "$RELEASE_DRAFT" == "true" ]]; then
+              gh release create "$tag" --title "$RELEASE_TITLE" --generate-notes --draft --repo "$repo"
+            elif [[ "$RELEASE_PRERELEASE" == "true" ]]; then
+              gh release create "$tag" --title "$RELEASE_TITLE" --generate-notes --prerelease --repo "$repo"
+            else
+              gh release create "$tag" --title "$RELEASE_TITLE" --generate-notes --repo "$repo"
+            fi
+          fi
+
+          find release-assets -type f -print0 | while IFS= read -r -d '' file; do
+            gh release upload "$tag" "$file" --clobber --repo "$repo"
+          done
+
+          find release-assets -type f -printf '%f\n' | sort -u > expected-assets.txt
+          gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name' > existing-assets.txt
+          while IFS= read -r old_name; do
+            if ! grep -Fxq -- "$old_name" expected-assets.txt; then
+              gh release delete-asset "$tag" "$old_name" --yes --repo "$repo"
+            fi
+          done < existing-assets.txt
+
+          {
+            echo "## Verified release bundle"
+            echo
+            echo "- Repository: $repo"
+            echo "- Tag: $tag"
+            echo "- Source commit: $GITHUB_SHA"
+            echo "- Replaced release assets with the exact verified bundle inventory."
+            echo
+            echo "### Assets"
+            sed 's/^/- /' expected-assets.txt
+          } >> "$GITHUB_STEP_SUMMARY"
