@@ -2138,13 +2138,17 @@ class ReaperStudio(tk.Tk):
         self.status.set("Выполнение в фоновом потоке…")
 
         def worker() -> None:
-            captured_output: list[str] = []
             try:
-                Interpreter(output=lambda line: captured_output.append(str(line))).run(source, filename)
+                Interpreter(output=lambda line: self._run_queue.put(("line", str(line)))).run(source, filename)
             except ReaperError as error:
-                from reaper.runtime_repair import repair_runtime_source
+                try:
+                    from reaper.runtime_repair import repair_runtime_source
 
-                repair = repair_runtime_source(source, filename, error)
+                    repair = repair_runtime_source(source, filename, error)
+                except Exception as repair_error:
+                    self._run_queue.put(("error", f"{error}\nАвтоисправление остановлено: {type(repair_error).__name__}: {repair_error}"))
+                    return
+
                 if repair.verified and repair.repaired_source is not None:
                     self._run_queue.put(("runtime-repair", {
                         "original_source": source,
@@ -2154,8 +2158,6 @@ class ReaperStudio(tk.Tk):
                         "reason": repair.reason,
                     }))
                 elif repair.suggested_source is not None:
-                    for line in captured_output:
-                        self._run_queue.put(("line", line))
                     self._run_queue.put(("runtime-repair-suggestion", {
                         "suggested_source": repair.suggested_source,
                         "steps": repair.steps,
@@ -2163,16 +2165,10 @@ class ReaperStudio(tk.Tk):
                         "error": str(error),
                     }))
                 else:
-                    for line in captured_output:
-                        self._run_queue.put(("line", line))
                     self._run_queue.put(("error", str(error)))
             except Exception as error:
-                for line in captured_output:
-                    self._run_queue.put(("line", line))
                 self._run_queue.put(("error", f"{type(error).__name__}: {error}"))
             else:
-                for line in captured_output:
-                    self._run_queue.put(("line", line))
                 self._run_queue.put(("done", "Выполнение завершено"))
         threading.Thread(target=worker, name="reaper-studio-runner", daemon=True).start()
 
@@ -2188,6 +2184,7 @@ class ReaperStudio(tk.Tk):
                     repaired_source = details.get("repaired_source", "")
                     steps = details.get("steps", ())
                     self._running = False
+                    self.clear_output()
                     if self._source() == original_source and isinstance(repaired_source, str):
                         self.editor.delete("1.0", "end")
                         self.editor.insert("1.0", repaired_source)
@@ -2206,6 +2203,8 @@ class ReaperStudio(tk.Tk):
                     else:
                         self._append_output("RUNTIME-TO-CODE: исходник изменился во время проверки; кандидат не применён.")
                         self._append_output(str(repaired_source))
+                        for line in details.get("output", ()):
+                            self._append_output(str(line))
                         self.status.set("Исправление проверено, но не применено: исходник изменён")
                 elif kind == "runtime-repair-suggestion":
                     details = payload if isinstance(payload, dict) else {}
