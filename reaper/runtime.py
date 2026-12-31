@@ -65,6 +65,7 @@ from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
 from .source import SourceMap
 from .token_catalog import token_catalog, token_info, token_is_reserved
+from .file_formats import file_format_registry
 from .streaming import ResultValue, StreamValue
 from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
 from .functionalitet import FunctionalitetRegistry
