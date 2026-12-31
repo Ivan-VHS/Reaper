@@ -1003,6 +1003,7 @@ if(REAPER_BUILD_TESTS)
 
     if(REAPER_ENABLE_ZIG_NATIVE_ABI)
         add_executable(reaper-zig-abi-tests zig/tests/c_abi_smoke.c)
+        add_dependencies(reaper-zig-abi-tests reaper_zig_native_abi_build)
         target_include_directories(reaper-zig-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/zig/include)
         target_link_libraries(reaper-zig-abi-tests PRIVATE reaper_zig_native_abi)
         reaper_enable_native_test_assertions(reaper-zig-abi-tests)
