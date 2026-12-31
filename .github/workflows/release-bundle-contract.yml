@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-bundle-contract-\${{ github.ref }}
+  group: release-bundle-contract-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,7 +34,7 @@ jobs:
       - name: Compile release tooling
         run: python -m py_compile tools/release_bundle.py tests/test_release_bundle.py
       - name: Run deterministic bundle tests
-        run: python -m unittest tests.test_release_bundle -v
+        run: python -m unittest discover -s tests -p 'test_release_bundle.py' -v
       - name: Exercise the real CLI on a staged package
         shell: bash
         run: |
