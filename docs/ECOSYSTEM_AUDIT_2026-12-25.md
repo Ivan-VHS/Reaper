@@ -9,11 +9,11 @@
 
 The nine visible repositories contain **17,385 tracked files**. All nine recursive Git trees were returned without truncation. The root README files expose **528 internal relative links; all 528 resolve** against the corresponding repository tree.
 
-The main problem is therefore not broken root navigation. It is inconsistent cross-repository topology: the same upstream projects appear in more than one checkout location, manifests disagree on where those checkouts live, integration maturity is described at different layers, and product/version data is not always reconciled between an upstream repository and its Duck integration copy.
+The main problem is therefore not broken root navigation. It is inconsistent cross-repository topology: the same upstream projects appear in more than one checkout location, manifests disagree on where those checkouts live, integration maturity is described at different layers, and product/version data is not always reconciled between an upstream repository and its DAK integration copy.
 
 | Repository | Tracked files | GitHub Actions workflow files |
 |---|---:|---:|
-| [Duck OS repository (DAK)](https://github.com/Ivan-VHS/DAK) | 5,371 | 176 |
+| [DAK OS repository (DAK)](https://github.com/Ivan-VHS/DAK) | 5,371 | 176 |
 | [Reaper](https://github.com/Ivan-VHS/Reaper) | 5,099 | 155 |
 | [Pytyliki](https://github.com/Ivan-VHS/Pytyliki) | 1,770 | 116 |
 | [VentuSample](https://github.com/Ivan-VHS/VentuSample) | 1,398 | 101 |
@@ -142,13 +142,13 @@ This is a useful starting graph, but it is not a complete graph of all nine repo
 
 - **Reaper:** canonical language semantics, compiler policy, shared typed contracts, effect/capability admission and cross-domain orchestration.
 - **Pytyliki:** bounded native mechanisms and processor/host measurements; hardware inspection remains read-only by default.
-- **Duck OS (DAK):** boot, kernel, DABI64, IPC, VFS, user-space services, Mora and application admission. A host workbench is not proof of a process running inside the kernel session.
+- **DAK OS (DAK):** boot, kernel, DABI64, IPC, VFS, user-space services, Mora and application admission. A host workbench is not proof of a process running inside the kernel session.
 - **OPlague:** device and driver-package evidence, compatibility candidates and explicitly authorized lifecycle transactions. Inventory is not authorization to mutate hardware.
 - **VentuSample:** sole owner of audio production, sample generation, DSP, routing and rendering. Its real-time path must remain isolated from blocking control-plane work.
 - **Kaskad:** mathematics, definitions, claims, proofs and reproducible research evidence. Computational output must not change proof status.
 - **SAM:** merge eligibility, dependency-aware queue policy and decision receipts. GitHub remains the merge authority.
 - **Kungen:** authored curriculum and handbook, with editorial provenance and practice-safety boundaries. No artificial Reaper runtime dependency.
-- **Potreby:** separately versioned game source and a Duck/Mora/Illidia application integration. The Duck-owned port and upstream game source need explicit version/provenance linkage.
+- **Potreby:** separately versioned game source and a DAK/Mora/Illidia application integration. The DAK-owned port and upstream game source need explicit version/provenance linkage.
 
 ## 6. Registry and manifest drift
 
@@ -180,7 +180,7 @@ Other shape gaps: VentuSample has a component manifest but no `.ecosystem/adapte
 
 ## 7. Potreby source and application drift
 
-Potreby is a separately visible upstream repository and also has a Duck-owned integration tree and Illidia entry. The source-reference design is sensible: the [external source reference](https://github.com/Ivan-VHS/DAK/blob/main/federation/potreby-source.v1.json) pins the upstream v0.4.0 source and disables automatic checkout, build and execution; the [Illidia entry](https://github.com/Ivan-VHS/DAK/blob/main/apps/potreby/illidia-entry.v1.json) points to a user-space application package.
+Potreby is a separately visible upstream repository and also has a DAK-owned integration tree and Illidia entry. The source-reference design is sensible: the [external source reference](https://github.com/Ivan-VHS/DAK/blob/main/federation/potreby-source.v1.json) pins the upstream v0.4.0 source and disables automatic checkout, build and execution; the [Illidia entry](https://github.com/Ivan-VHS/DAK/blob/main/apps/potreby/illidia-entry.v1.json) points to a user-space application package.
 
 The current descriptors nevertheless disagree on product facts:
 
@@ -203,11 +203,11 @@ These are source-of-truth and migration-status conflicts. Reconcile the canonica
 | Runtime | Explicit subprocess, trusted FFI, local IPC or file exchange | Capability checks, bounded inputs, cancellation and stable errors |
 | Data and evidence | Project-owned state and versioned reports | Provenance, deterministic fields, size limits and redaction |
 | Desktop/app integration | Mora workbench and Illidia launch manifests | Explicit user launch, path confinement, no automatic execution |
-| Security | Duck-issued capability and project-specific trust boundary | Deny by default; no ambient privilege |
+| Security | DAK-issued capability and project-specific trust boundary | Deny by default; no ambient privilege |
 | Governance | Reaper contract authority and SAM merge policy | Required checks, review policy, idempotent actuator |
 | Release and update | Independent release cadence and pinned composition | Compatibility matrix, rollback and deliberate pin refresh |
 
-A healthy dependency direction is inward toward stable contracts and outward through adapters. Reaper must not absorb each project's domain implementation; Duck must not load workbench code into the kernel; SAM must not bypass GitHub; and no repository may silently execute another repository's artifacts.
+A healthy dependency direction is inward toward stable contracts and outward through adapters. Reaper must not absorb each project's domain implementation; DAK must not load workbench code into the kernel; SAM must not bypass GitHub; and no repository may silently execute another repository's artifacts.
 
 ## 9. Prioritized corrective work
 
@@ -222,8 +222,8 @@ A healthy dependency direction is inward toward stable contracts and outward thr
 
 1. Read the actual upstream roster and candidate-asset approval state.
 2. Choose one canonical roster count and one source-version record.
-3. Update the upstream and Duck-owned manifests/docs with an explicit provenance relation.
-4. Run upstream Potreby tests and Duck integration tests independently.
+3. Update the upstream and DAK-owned manifests/docs with an explicit provenance relation.
+4. Run upstream Potreby tests and DAK integration tests independently.
 
 ### P1 — normalize portfolio and adapter registries
 
@@ -245,7 +245,7 @@ A healthy dependency direction is inward toward stable contracts and outward thr
 
 - Reaper: `.architecture/ecosystem-repository-registry.v1.json`, `ecosystem/repository_registry.v1.rpr`, registry schema/workflow, `.architecture/backend-federation.v1.json`, `docs/ECOSYSTEM_REPOSITORY_INTEGRATION_V1.md`.
 - DAK: `.gitmodules`, `federation/repositories.v1.json`, `federation/integration-graph.v1.json`, `federation/potreby-source.v1.json`, `federation/mora-workbenches.v1.json`, `apps/potreby/illidia-entry.v1.json`, `tools/federate_repositories.py`, `tests/test_repository_federation.py`, `schemas/repository-federation.v1.schema.json`, `.github/workflows/repository-federation.yml`, `docs/REPOSITORY_FEDERATION.md`, `docs/ECOSYSTEM_INTEGRATION.md`.
-- Project contracts and boundary documents: Pytyliki, Reaper, OPlague, VentuSample, Duck/DAK, Kaskad, Kungen, SAM and Potreby.
+- Project contracts and boundary documents: Pytyliki, Reaper, OPlague, VentuSample, DAK/DAK, Kaskad, Kungen, SAM and Potreby.
 - Root README link sets and repository recursive Git trees for all nine connected repositories.
 
 **Verification status:** tree enumeration, root README link resolution, duplicate-blob comparison and manifest/topology inspection completed. No repository-wide build, all-source static analysis, full test matrix or merge is claimed by this audit.

@@ -22,15 +22,15 @@ The common construction language is **Neo-Industrial / Future Luminous Functiona
 
 | Repository / product | Primary UI stack | Surface and visual direction | Integration role |
 |---|---|---|---|
-| **Pytyliki** | Python Tk/ttk shell + C11/CMake measurement core | Processor Engineering Workbench; dense measurement tables, topology and evidence views | Reuse Reaper UI policy; expose bounded host evidence to Duck, Reaper and OPlague through typed contracts |
+| **Pytyliki** | Python Tk/ttk shell + C11/CMake measurement core | Processor Engineering Workbench; dense measurement tables, topology and evidence views | Reuse Reaper UI policy; expose bounded host evidence to DAK, Reaper and OPlague through typed contracts |
 | **Reaper** | Native Win32 C shell + RichEdit; Reaper-language Studio policy | Reaper Studio: project tree, source editor, compiler, diagnostics, typed IR and debugger | Own UI policy vocabulary and portfolio schema; keep compiler services renderer-independent |
-| **OPlague** | Rust 2024 + compiled Slint UI | Device Workbench: inventory, package evidence, match review and explicit action preview | Consume Pytyliki hardware facts; publish read-only device evidence to Duck through contracts |
+| **OPlague** | Rust 2024 + compiled Slint UI | Device Workbench: inventory, package evidence, match review and explicit action preview | Consume Pytyliki hardware facts; publish read-only device evidence to DAK through contracts |
 | **VentuSample** | C++20 / Qt 6 Widgets; QPainter custom surfaces; Qt Quick only for isolated high-motion panels where justified | Workstation: crate browser, chop view, drum/arrangement timeline, mixer and analysis | Own DSP and audio domain; provide reviewed audio assets/references to DIND and Potreby |
-| **Duck / Mora** | Native Qt 6 Widgets shell + Qt Quick/QML for selected composited shell surfaces | OS desktop, capability center, windows, dock, launcher and system settings; BLACKLINE remains a distinct touch-first layout | Consume Pytyliki and OPlague evidence; launch registered workbenches without merging their private source |
+| **DAK / Mora** | Native Qt 6 Widgets shell + Qt Quick/QML for selected composited shell surfaces | OS desktop, capability center, windows, dock, launcher and system settings; BLACKLINE remains a distinct touch-first layout | Consume Pytyliki and OPlague evidence; launch registered workbenches without merging their private source |
 | **Kaskad** | Swift package core exists; SwiftUI is a proposed macOS workbench adapter, not yet implemented | Research Workbench: source/claim index, proof obligations, finite lab and publication preview | Consume Reaper schemas and Pytyliki exact-computation receipts; mathematics remains canonical source |
 | **SAM** | Python CLI as primary surface; Textual TUI is an optional proposal; current browser Control Room remains read-only fixture viewer | Gatehouse: eligibility reasons, queue plan, receipt and host-state reconciliation | Consume Reaper merge policy; GitHub remains the only merge authority and actuator |
 | **Kungen** | MkDocs Material editorial site | Karate handbook and curriculum; quiet editorial layout, source notes, technique atlas and safe mobile reading | Documentation-only integration; no unrelated application surface |
-| **Potreby** | C++20 game client; SDL3 proposed for native window/input/gamepad; custom game renderer; Dear ImGui only for developer diagnostics | Fighting-game presentation: roster, arena, 60 Hz combat HUD, move/impact cues and controller navigation | Consume approved audio/assets from VentuSample and launcher contracts from Duck; never change deterministic simulation timing |
+| **Potreby** | C++20 game client; SDL3 proposed for native window/input/gamepad; custom game renderer; Dear ImGui only for developer diagnostics | Fighting-game presentation: roster, arena, 60 Hz combat HUD, move/impact cues and controller navigation | Consume approved audio/assets from VentuSample and launcher contracts from DAK; never change deterministic simulation timing |
 | **DIND** | Reaper-language UI contracts + native host adapter; Qt 6 is a candidate renderer only after host/source qualification | Video/animation studio: viewer-dominant layout, media bin, frame-accurate timeline, inspector and render queue | Coordinate peer integrations by manifests; VentuSample owns audio; Reaper owns language semantics |
 | **Builder-UPT** | Python Tk/ttk native desktop workbench | Project Foundry: project selection, toolchain inventory, plan preview, build log and release receipt | Package other repositories through manifests and safe adapters; no private source coupling |
 | **Noi** | No UI source has been found in the current repository tree | UI work is intentionally unimplemented until the product source and runtime surface exist | Do not invent app screens or upload a generic HTML shell |
@@ -69,7 +69,7 @@ A screen must have truthful loading, empty, error, disabled, pending and success
 - **Pytyliki** owns hardware characterization and bounded native measurement.
 - **OPlague** owns device and driver evidence; host mutation remains separately gated.
 - **VentuSample** owns audio, DSP, generation and offline rendering.
-- **Duck** owns OS, shell, device ABI and capability policy.
+- **DAK** owns OS, shell, device ABI and capability policy.
 - **Kaskad** owns mathematical records, proof status and research provenance.
 - **SAM** owns merge eligibility, queue planning and auto-merge request; never bypass GitHub protections.
 - **Kungen** owns karate handbook/curriculum and editorial source provenance.
@@ -86,7 +86,7 @@ Exchange contracts and receipts instead of copying code. A product may consume a
 
 **Wave B — shared native grammar.** Implement shell, workspace, inspector, collection, command palette, status/receipt and focus primitives in each existing renderer. Keep platform controls native.
 
-**Wave C — domain screens.** Rework one high-value workflow per app first: Pytyliki benchmark run; Reaper compile/debug; OPlague inventory/match review; Ventu chop/arrangement; Duck launcher/settings; Kaskad claim/proof review; SAM gate/receipt; Kungen technique reading; Potreby roster/combat HUD; DIND viewer/timeline; Builder-UPT plan/build; Noi only after source discovery.
+**Wave C — domain screens.** Rework one high-value workflow per app first: Pytyliki benchmark run; Reaper compile/debug; OPlague inventory/match review; Ventu chop/arrangement; DAK launcher/settings; Kaskad claim/proof review; SAM gate/receipt; Kungen technique reading; Potreby roster/combat HUD; DIND viewer/timeline; Builder-UPT plan/build; Noi only after source discovery.
 
 **Wave D — verification.** Build each app using its pinned toolchain; run UI/component tests; capture screenshots at supported sizes; verify 100%, 150% and 200% display scaling where supported; test keyboard-only and reduced motion; review empty/error/pending states; compare render and interaction against baseline.
 

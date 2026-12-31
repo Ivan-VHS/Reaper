@@ -36,7 +36,7 @@ The functions are authored in `.rpr`, loaded as a normal Reaper module and inclu
 The shared rules are adapted at domain boundaries:
 
 - Pytyliki: bounded native telemetry counters and queue/buffer budgets.
-- DAK: Duck OS session privacy and diagnostic export.
+- DAK: DAK OS session privacy and diagnostic export.
 - VentuSample: offline audio render quality and pack-release checks.
 - Potreby: deterministic game simulation, replay parity and aggregate match analytics.
 - OPlague: read-only device evidence quality, inspection confidence and user-requested redacted export.
