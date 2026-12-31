@@ -1,0 +1,916 @@
+{
+  "schema": "reaper.zig-feature-adoption.v1",
+  "version": "1.0.0",
+  "zig_version": "0.17.1",
+  "repository": "Ivan-VHS/Reaper",
+  "baseline_branch": "main",
+  "integration_branch": "zig/native-abi-2026-12",
+  "purpose": "Auditable adoption map for 47 high-value Zig capabilities. Feature presence in Zig or the native adapter does not imply Reaper source-language or backend support.",
+  "maturity": {
+    "reaper_status": {
+      "partial": "A bounded Reaper contract or implementation exists, but syntax, semantics, parity, targets or evidence are incomplete.",
+      "planned": "No adequate executable Reaper implementation has been demonstrated.",
+      "delegated": "A bounded target/native implementation belongs to another canonical repository owner."
+    },
+    "zig_adapter_status": {
+      "tested-slice": "The current Zig adapter has executable tests for a bounded slice; this is not complete Reaper language integration.",
+      "partial": "A related native primitive, build surface or type contract exists but is not fully exercised end-to-end.",
+      "not-started": "No executable implementation is claimed in the current adapter."
+    }
+  },
+  "aggregate": {
+    "partial": 35,
+    "planned": 9,
+    "delegated": 3
+  },
+  "features": [
+    {
+      "id": "ZIG-001",
+      "name": "Explicit allocator parameters",
+      "area": "memory",
+      "zig_feature": "std.mem.Allocator passed by the caller",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "docs/MEMORY_ARENA_V1.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Add allocator-bearing Reaper library signatures and typed ownership contracts.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-002",
+      "name": "Allocator injection",
+      "area": "memory",
+      "zig_feature": "Pass a selected allocator into allocation-owning operations",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "include/reaper/memory.h"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Connect the same allocator selection contract to reference, VM and native runtime allocation.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-003",
+      "name": "Arena allocation",
+      "area": "memory",
+      "zig_feature": "std.heap.ArenaAllocator and bounded arena lifetimes",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "src/memory.c",
+        "include/reaper/memory.h",
+        "docs/MEMORY_ARENA_V1.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "tests/test_memory.c"
+      ],
+      "next_gate": "Finish compiler/AST/IR arena adoption after lifetime mapping and parity benchmarks.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-004",
+      "name": "Fixed-buffer allocator",
+      "area": "memory",
+      "zig_feature": "std.heap.FixedBufferAllocator",
+      "reaper_status": "planned",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Add a Reaper no_alloc profile backed by caller-owned fixed storage.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-005",
+      "name": "Explicit allocation failure",
+      "area": "memory",
+      "zig_feature": "error.OutOfMemory and failing allocator behavior",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "reaper/memory.py",
+        "docs/MEMORY_ARENA_V1.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Unify allocation failure diagnostics and OOM behavior across tree-walk, VM and native paths.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-006",
+      "name": "No implicit core allocator",
+      "area": "memory",
+      "zig_feature": "No default/global allocator in deterministic core code",
+      "reaper_status": "partial",
+      "zig_adapter_status": "partial",
+      "owner": "Reaper",
+      "implementation_points": [
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md",
+        "docs/REAPER_SEMANTIC_CORE_V1.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Make hidden allocation a statically checked effect in core, freestanding and no_alloc profiles.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-007",
+      "name": "Custom allocator interface",
+      "area": "memory",
+      "zig_feature": "Allocator function table / std.mem.Allocator",
+      "reaper_status": "partial",
+      "zig_adapter_status": "partial",
+      "owner": "Pytyliki",
+      "implementation_points": [
+        "include/reaper/memory.h",
+        "src/memory.c",
+        "docs/MEMORY_ARENA_V1.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Qualify custom allocator ABI, matching deallocation and callback lifetime across targets.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-008",
+      "name": "Explicit ownership and lifetimes",
+      "area": "memory",
+      "zig_feature": "Caller-owned buffers; borrowed views; explicit deallocation",
+      "reaper_status": "partial",
+      "zig_adapter_status": "partial",
+      "owner": "Reaper",
+      "implementation_points": [
+        "include/reaper/memory.h",
+        "src/memory.c",
+        "docs/MEMORY_ARENA_V1.md",
+        "docs/VHS_IR_V2_UNIFIED_EXECUTION.md"
+      ],
+      "evidence": [
+        "tests/test_memory.c",
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Implement move/borrow/lifetime/escape checking in Typed HIR and verified IR.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-009",
+      "name": "Const and mutable pointers",
+      "area": "memory",
+      "zig_feature": "*const T, *T and optional pointer parameters",
+      "reaper_status": "partial",
+      "zig_adapter_status": "partial",
+      "owner": "Reaper",
+      "implementation_points": [
+        "reaper/platform_v2/types.py",
+        "docs/REAPER_LANGUAGE_PLATFORM_V2.md",
+        "zig/include/ivhs_reaper_zig.h"
+      ],
+      "evidence": [
+        "zig/tests/c_abi_smoke.c"
+      ],
+      "next_gate": "Complete mutability, aliasing and borrow diagnostics for Reaper reference types.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-010",
+      "name": "Pointer arithmetic and address spaces",
+      "area": "memory",
+      "zig_feature": "Pointer arithmetic, address spaces and hardware pointer contracts",
+      "reaper_status": "delegated",
+      "zig_adapter_status": "not-started",
+      "owner": "Pytyliki",
+      "implementation_points": [
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md",
+        "docs/DAK_NATIVE_TARGET_PROFILE.md"
+      ],
+      "evidence": [
+        "include/reaper/freestanding.h"
+      ],
+      "next_gate": "Implement target-checked pointer arithmetic in Pytyliki; DAK enforces privileged address-space access.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-011",
+      "name": "Bounds-checked slices",
+      "area": "memory",
+      "zig_feature": "Pointer-plus-length slices and range validation",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "src/memory.c",
+        "include/reaper/memory.h"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "zig/tests/c_abi_smoke.c",
+        "tests/test_memory.c"
+      ],
+      "next_gate": "Use one slice contract in source types, IR verifier, runtime and all native consumers.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-012",
+      "name": "Sentinel-terminated arrays and slices",
+      "area": "memory",
+      "zig_feature": "Sentinel-terminated pointer/slice forms",
+      "reaper_status": "planned",
+      "zig_adapter_status": "not-started",
+      "owner": "Reaper",
+      "implementation_points": [
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md",
+        "reaper/platform_v2/types.py"
+      ],
+      "evidence": [
+        "reaper/platform_v2/types.py"
+      ],
+      "next_gate": "Specify sentinel type identity, bounds, FFI conversion and verifier behavior.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-013",
+      "name": "Fixed-size arrays and tuples",
+      "area": "types",
+      "zig_feature": "[N]T arrays and tuple values",
+      "reaper_status": "partial",
+      "zig_adapter_status": "partial",
+      "owner": "Reaper",
+      "implementation_points": [
+        "docs/VHS_IR_V2_UNIFIED_EXECUTION.md",
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md"
+      ],
+      "evidence": [
+        "docs/VHS_IR_V2_UNIFIED_EXECUTION.md"
+      ],
+      "next_gate": "Add executable aggregate types and array layout to source grammar, Typed IR and backends.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-014",
+      "name": "First-class SIMD vectors",
+      "area": "performance",
+      "zig_feature": "@Vector(N, T), lane-wise operations and reductions",
+      "reaper_status": "delegated",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Pytyliki",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "docs/VOID_SCRIPT_REAPER_INTEGRATION_V1.md",
+        "docs/REAPER_BACKEND_FOUNDATIONS_V1.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "zig/tests/c_abi_smoke.c"
+      ],
+      "next_gate": "Move qualified ISA kernels and dispatch to Pytyliki; preserve scalar equivalence tests and target gates.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-015",
+      "name": "Structs and explicit data layout",
+      "area": "types",
+      "zig_feature": "Struct fields, size, alignment and field offsets",
+      "reaper_status": "partial",
+      "zig_adapter_status": "partial",
+      "owner": "Reaper",
+      "implementation_points": [
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md",
+        "docs/VHS_IR_V2_UNIFIED_EXECUTION.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Implement Reaper struct/record syntax and canonical layout metadata.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-016",
+      "name": "Extern structs and C layout",
+      "area": "interop",
+      "zig_feature": "extern struct with a C-compatible representation",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "zig/include/ivhs_reaper_zig.h"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "zig/tests/c_abi_smoke.c"
+      ],
+      "next_gate": "Add aggregate ABI classifier, cross-compiler layout fixtures and object-level ABI tests.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-017",
+      "name": "Packed structs and bitfields",
+      "area": "interop",
+      "zig_feature": "packed structs and explicit bit layout",
+      "reaper_status": "planned",
+      "zig_adapter_status": "not-started",
+      "owner": "Pytyliki",
+      "implementation_points": [
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md",
+        "docs/DAK_NATIVE_TARGET_PROFILE.md"
+      ],
+      "evidence": [
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md"
+      ],
+      "next_gate": "Define endianness, bit numbering, unaligned access and volatile/MMIO restrictions.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-018",
+      "name": "Enums",
+      "area": "types",
+      "zig_feature": "Enum declarations and stable tag representation",
+      "reaper_status": "planned",
+      "zig_adapter_status": "not-started",
+      "owner": "Reaper",
+      "implementation_points": [
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md",
+        "docs/VHS_IR_V2_UNIFIED_EXECUTION.md"
+      ],
+      "evidence": [
+        "docs/VHS_IR_V2_UNIFIED_EXECUTION.md"
+      ],
+      "next_gate": "Add source-level enums, type identity, tags, serialization and backend lowering.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-019",
+      "name": "Tagged unions",
+      "area": "types",
+      "zig_feature": "Tagged unions with payload-bearing variants",
+      "reaper_status": "planned",
+      "zig_adapter_status": "not-started",
+      "owner": "Reaper",
+      "implementation_points": [
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md",
+        "docs/VHS_IR_V2_UNIFIED_EXECUTION.md"
+      ],
+      "evidence": [
+        "docs/VHS_IR_V2_UNIFIED_EXECUTION.md"
+      ],
+      "next_gate": "Implement tagged-union layout, payload ownership and exhaustive matching.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-020",
+      "name": "Exhaustive switch",
+      "area": "control-flow",
+      "zig_feature": "Compile-time exhaustive switching over enum and union tags",
+      "reaper_status": "partial",
+      "zig_adapter_status": "partial",
+      "owner": "Reaper",
+      "implementation_points": [
+        "reaper/parser.py",
+        "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "docs/REAPER_LANGUAGE_PLATFORM_V2.md"
+      ],
+      "evidence": [
+        "reaper/parser.py"
+      ],
+      "next_gate": "Extend exhaustive checking from bounded Bool/Option/Result cases to declared ADTs.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-021",
+      "name": "Error sets",
+      "area": "errors",
+      "zig_feature": "Named finite error sets and error identity",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "reaper/errors.py",
+        "docs/REAPER_SEMANTIC_CORE_V1.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Unify typed error sets with stable diagnostic codes and backend error identities.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-022",
+      "name": "Error unions and Result",
+      "area": "errors",
+      "zig_feature": "Error union return types and explicit Result<T,E> mapping",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "reaper/result.py",
+        "reaper/platform_v2/types.py"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "zig/tests/c_abi_smoke.c"
+      ],
+      "next_gate": "Connect source-level error unions to Result IR without conflating expected failure and panic.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-023",
+      "name": "try error propagation",
+      "area": "errors",
+      "zig_feature": "try propagation of error unions",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Introduce syntax/semantic lowering and equivalent propagation in reference, VM and native backends.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-024",
+      "name": "catch error recovery",
+      "area": "errors",
+      "zig_feature": "catch recovery of an error-union result",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Define typed catch binding and error recovery semantics in Reaper.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-025",
+      "name": "defer cleanup",
+      "area": "resources",
+      "zig_feature": "Reverse-order scope-exit cleanup",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "reaper/runtime.py",
+        "tests/test_runtime_platform.py",
+        "docs/VHS_IR_V2_UNIFIED_EXECUTION.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "tests/test_runtime_platform.py"
+      ],
+      "next_gate": "Lower deferred actions into cleanup CFG on return, break, continue, failure and cancellation.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-026",
+      "name": "errdefer cleanup",
+      "area": "resources",
+      "zig_feature": "Cleanup registered only on error exits",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "docs/VHS_IR_V2_UNIFIED_EXECUTION.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Preserve error-only cleanup ordering through error propagation and native unwind/abort profiles.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-027",
+      "name": "Optional values",
+      "area": "types",
+      "zig_feature": "?T, null checks and explicit optional unwrapping",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "reaper/platform_v2/types.py",
+        "reaper/result.py",
+        "zig/include/ivhs_reaper_zig.h"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "zig/tests/c_abi_smoke.c"
+      ],
+      "next_gate": "Unify Option<T> and optional pointer lowering while keeping absent values distinct from errors.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-028",
+      "name": "Comptime evaluation",
+      "area": "metaprogramming",
+      "zig_feature": "Compile-time function evaluation and value specialization",
+      "reaper_status": "partial",
+      "zig_adapter_status": "partial",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Add bounded deterministic compile-time execution in Reaper with explicit fuel and memory budgets.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-029",
+      "name": "Comptime parameters and generic functions",
+      "area": "metaprogramming",
+      "zig_feature": "Comptime type parameters and compile-time generic specialization",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "reaper/platform_v2/types.py"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Implement Reaper generic parameter binding, constraint solver, specialization cache and determinism tests.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-030",
+      "name": "Generic data structures",
+      "area": "metaprogramming",
+      "zig_feature": "Type-parameterized containers and compile-time layout",
+      "reaper_status": "planned",
+      "zig_adapter_status": "partial",
+      "owner": "Reaper",
+      "implementation_points": [
+        "reaper/platform_v2/types.py",
+        "docs/REAPER_LANGUAGE_PLATFORM_V2.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Implement generic aggregate types and specialized collection layouts in Reaper.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-031",
+      "name": "Types as compile-time values",
+      "area": "metaprogramming",
+      "zig_feature": "Types accepted as compile-time values and parameters",
+      "reaper_status": "partial",
+      "zig_adapter_status": "partial",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "reaper/platform_v2/types.py"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Add canonical TypeId interning and type-value legality rules to the Reaper type core.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-032",
+      "name": "Type reflection",
+      "area": "metaprogramming",
+      "zig_feature": "@typeInfo and @TypeOf compile-time reflection",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig"
+      ],
+      "next_gate": "Expose safe static reflection through typed compiler queries rather than runtime host introspection.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-033",
+      "name": "Compile-time size queries",
+      "area": "metaprogramming",
+      "zig_feature": "@sizeOf and type bit-width introspection",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "zig/include/ivhs_reaper_zig.h"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "zig/tests/c_abi_smoke.c"
+      ],
+      "next_gate": "Add target data-layout queries to Reaper Typed IR and qualify each supported ABI.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-034",
+      "name": "Compile-time alignment queries",
+      "area": "metaprogramming",
+      "zig_feature": "@alignOf and alignment-aware layout metadata",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "zig/include/ivhs_reaper_zig.h",
+        "src/memory.c"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "zig/tests/c_abi_smoke.c"
+      ],
+      "next_gate": "Connect alignment queries to safe references, arenas, aggregate layout and ABI verification.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-035",
+      "name": "Field-offset and compile-time assertions",
+      "area": "metaprogramming",
+      "zig_feature": "@offsetOf and compile-time layout assertions",
+      "reaper_status": "planned",
+      "zig_adapter_status": "not-started",
+      "owner": "Reaper",
+      "implementation_points": [
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md",
+        "docs/VHS_IR_V2_UNIFIED_EXECUTION.md"
+      ],
+      "evidence": [
+        "docs/VHS_IR_V2_UNIFIED_EXECUTION.md"
+      ],
+      "next_gate": "Add field-offset queries and static assertions with a bounded compile-time evaluator.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-036",
+      "name": "Fixed-width integer types",
+      "area": "numeric",
+      "zig_feature": "i8/u8/i16/u16/i32/u32/i64/u64 and target-sized integers",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "reaper/platform_v2/types.py",
+        "docs/REAPER_SEMANTIC_CORE_V1.md",
+        "zig/src/root.zig"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "zig/tests/c_abi_smoke.c",
+        "tests/test_fixed_width.py"
+      ],
+      "next_gate": "Extend complete arithmetic/parity coverage through all widths and native backends.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-037",
+      "name": "Checked, wrapping and saturating arithmetic",
+      "area": "numeric",
+      "zig_feature": "Checked overflow plus explicit wrapping/saturating operations",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "docs/REAPER_SEMANTIC_CORE_V1.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "zig/tests/c_abi_smoke.c",
+        "tests/test_fixed_width.py"
+      ],
+      "next_gate": "Provide all operation forms for each integer width and prove backend-identical semantics.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-038",
+      "name": "Build safety modes",
+      "area": "safety",
+      "zig_feature": "Debug/release safety and runtime-check policy selection",
+      "reaper_status": "partial",
+      "zig_adapter_status": "partial",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/build.zig",
+        "docs/REAPER_2027_LANGUAGE_STANDARD.md"
+      ],
+      "evidence": [
+        "zig/build.zig"
+      ],
+      "next_gate": "Version build profiles and map their safety guarantees to Reaper compiler/runtime policies.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-039",
+      "name": "Target introspection",
+      "area": "targets",
+      "zig_feature": "Compile-time target properties, pointer width and target data layout",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "zig/build.zig",
+        "docs/DAK_NATIVE_TARGET_PROFILE.md"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "zig/tests/c_abi_smoke.c"
+      ],
+      "next_gate": "Add explicit target triple/ABI capability records and reject unsupported target-feature combinations.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-040",
+      "name": "C ABI exports and calling conventions",
+      "area": "interop",
+      "zig_feature": "export and callconv(.c) across a stable foreign ABI",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "zig/include/ivhs_reaper_zig.h",
+        "CMakeLists.txt"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "zig/tests/c_abi_smoke.c"
+      ],
+      "next_gate": "Qualify Windows x64, SysV64, AAPCS64 and DABI64 independently with object-level tests.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-041",
+      "name": "C header import and translation",
+      "area": "interop",
+      "zig_feature": "@cImport and C header translation",
+      "reaper_status": "planned",
+      "zig_adapter_status": "partial",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/include/ivhs_reaper_zig.h",
+        "CMakeLists.txt",
+        "docs/NATIVE_POLYGLOT_TOOLCHAIN_V1.md"
+      ],
+      "evidence": [
+        "zig/tests/c_abi_smoke.c"
+      ],
+      "next_gate": "Add pinned header-import fixtures and ABI comparison without leaking generated bindings into public contracts.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-042",
+      "name": "C variadic interop",
+      "area": "interop",
+      "zig_feature": "Calling C variadic functions with ABI-correct promotions",
+      "reaper_status": "planned",
+      "zig_adapter_status": "not-started",
+      "owner": "Reaper",
+      "implementation_points": [
+        "docs/NATIVE_POLYGLOT_TOOLCHAIN_V1.md",
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md"
+      ],
+      "evidence": [
+        "docs/NATIVE_POLYGLOT_TOOLCHAIN_V1.md"
+      ],
+      "next_gate": "Specify varargs promotion, platform support, FFI safety and explicit opt-in semantics.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-043",
+      "name": "Inline assembly and target constraints",
+      "area": "hardware",
+      "zig_feature": "Inline assembly operands, clobbers and target feature checking",
+      "reaper_status": "delegated",
+      "zig_adapter_status": "not-started",
+      "owner": "Pytyliki",
+      "implementation_points": [
+        "docs/REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md",
+        "docs/DAK_NATIVE_TARGET_PROFILE.md"
+      ],
+      "evidence": [
+        "docs/DAK_NATIVE_TARGET_PROFILE.md"
+      ],
+      "next_gate": "Keep ISA-specific assembly and constraints in Pytyliki; DAK owns privileged kernel call sites.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-044",
+      "name": "Atomic read-modify-write",
+      "area": "concurrency",
+      "zig_feature": "Atomic operations including fetch-add and compare-exchange",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Pytyliki",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "src/constructs_runtime.c",
+        "include/reaper/freestanding.h"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "zig/tests/c_abi_smoke.c"
+      ],
+      "next_gate": "Move target-qualified atomics to Pytyliki and add race/CAS tests across supported memory models.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-045",
+      "name": "Explicit atomic memory ordering",
+      "area": "concurrency",
+      "zig_feature": "Monotonic/relaxed, acquire, release, acq_rel and seq_cst ordering",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Pytyliki",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "src/constructs_runtime.c",
+        "include/reaper/freestanding.h"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        "zig/tests/c_abi_smoke.c"
+      ],
+      "next_gate": "Specify per-target availability and validate legal success/failure order pairs for compare-exchange.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-046",
+      "name": "Cross-compilation and build graph",
+      "area": "toolchain",
+      "zig_feature": "Target-selected builds, static artifacts and deterministic build graph",
+      "reaper_status": "partial",
+      "zig_adapter_status": "partial",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/build.zig",
+        "CMakeLists.txt",
+        ".github/workflows/zig-integration.yml"
+      ],
+      "evidence": [
+        "zig/build.zig",
+        ".github/workflows/zig-integration.yml"
+      ],
+      "next_gate": "Add target matrix, artifact digest/provenance and cross-runner or emulator ABI evidence.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    },
+    {
+      "id": "ZIG-047",
+      "name": "Test framework and leak detection",
+      "area": "tooling",
+      "zig_feature": "Zig test runner and std.testing allocator leak detection",
+      "reaper_status": "partial",
+      "zig_adapter_status": "tested-slice",
+      "owner": "Reaper",
+      "implementation_points": [
+        "zig/src/root.zig",
+        "zig/build.zig",
+        ".github/workflows/zig-integration.yml"
+      ],
+      "evidence": [
+        "zig/src/root.zig",
+        ".github/workflows/zig-integration.yml"
+      ],
+      "next_gate": "Integrate source-level Reaper conformance, differential runtime tests, fuzzing and native sanitizer gates.",
+      "guardrail": "A Zig helper, declaration, parser token or registry row does not establish .rpr syntax, reference-runtime execution, VM parity or native backend support."
+    }
+  ]
+}
