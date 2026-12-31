@@ -52,6 +52,19 @@ class RuntimeRepairTests(unittest.TestCase):
         self.assertEqual(result.suggested_source, "make total := 7\nemit total\nemit external()")
         self.assertIn("side effects", result.reason.lower())
 
+    def test_program_with_flow_invocation_is_never_replayed_automatically(self):
+        source = "make total := 7\nemit totla\nemit total ~> external"
+        error = ReaperRuntimeError("unknown name 'totla'")
+
+        result = repair_runtime_source(source, "flow-unsafe.rpr", error)
+
+        self.assertFalse(result.verified)
+        self.assertEqual(
+            result.suggested_source,
+            "make total := 7\nemit total\nemit total ~> external",
+        )
+        self.assertIn("side effects", result.reason.lower())
+
     def test_repair_loop_stops_when_a_followup_failure_is_not_repairable(self):
         source = "make total := 7\nemit totla\nemit 1 / 0"
         error = ReaperRuntimeError("unknown name 'totla'")
