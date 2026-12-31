@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/zig-feature-adoption.v1.schema.json",
+  "title": "Reaper Zig 47-feature adoption registry v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "zig_version",
+    "repository",
+    "baseline_branch",
+    "integration_branch",
+    "purpose",
+    "maturity",
+    "aggregate",
+    "features"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.zig-feature-adoption.v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "zig_version": {
+      "const": "0.17.1"
+    },
+    "repository": {
+      "const": "Ivan-VHS/Reaper"
+    },
+    "baseline_branch": {
+      "type": "string"
+    },
+    "integration_branch": {
+      "type": "string"
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1
+    },
+    "maturity": {
+      "type": "object"
+    },
+    "aggregate": {
+      "type": "object",
+      "required": [
+        "partial",
+        "planned",
+        "delegated"
+      ],
+      "properties": {
+        "partial": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "planned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "delegated": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "features": {
+      "type": "array",
+      "minItems": 47,
+      "maxItems": 47,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "area",
+          "zig_feature",
+          "reaper_status",
+          "zig_adapter_status",
+          "owner",
+          "implementation_points",
+          "evidence",
+          "next_gate",
+          "guardrail"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^ZIG-[0-9]{3}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "area": {
+            "type": "string"
+          },
+          "zig_feature": {
+            "type": "string"
+          },
+          "reaper_status": {
+            "enum": [
+              "partial",
+              "planned",
+              "delegated"
+            ]
+          },
+          "zig_adapter_status": {
+            "enum": [
+              "tested-slice",
+              "partial",
+              "not-started"
+            ]
+          },
+          "owner": {
+            "enum": [
+              "Reaper",
+              "Pytyliki",
+              "DAK"
+            ]
+          },
+          "implementation_points": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "next_gate": {
+            "type": "string"
+          },
+          "guardrail": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
