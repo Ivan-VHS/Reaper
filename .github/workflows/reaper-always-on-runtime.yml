@@ -8,6 +8,8 @@ on:
       - "reaper/web_runtime.py"
       - "stdlib/web.rpr"
       - "tests/test_reaper_runtime_service.py"
+      - "scripts/*reaper-studio*keepalive.ps1"
+      - "scripts/reaper-studio-watchdog.ps1"
       - ".github/workflows/reaper-always-on-runtime.yml"
   pull_request:
     paths:
@@ -15,6 +17,8 @@ on:
       - "reaper/web_runtime.py"
       - "stdlib/web.rpr"
       - "tests/test_reaper_runtime_service.py"
+      - "scripts/*reaper-studio*keepalive.ps1"
+      - "scripts/reaper-studio-watchdog.ps1"
       - ".github/workflows/reaper-always-on-runtime.yml"
   schedule:
     - cron: "*/15 * * * *"
@@ -52,3 +56,34 @@ jobs:
           bash -n deploy/reaper-runtime/install-systemd.sh
           bash -n deploy/reaper-runtime/update-systemd.sh
           bash -n deploy/reaper-runtime/healthcheck.sh
+
+  windows-startup-contract:
+    name: Validate Windows Studio keepalive scripts
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Parse startup and watchdog PowerShell scripts
+        shell: pwsh
+        run: |
+          $files = @(
+            "scripts/install-reaper-studio-keepalive.ps1",
+            "scripts/reaper-studio-watchdog.ps1",
+            "scripts/remove-reaper-studio-keepalive.ps1"
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $file),
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.Message }
+              throw "PowerShell syntax validation failed: $file"
+            }
+          }
+          Write-Host "REAPER_STUDIO_KEEPALIVE_POWERSHELL:PASS"

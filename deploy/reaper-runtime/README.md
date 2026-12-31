@@ -18,6 +18,29 @@ creating a second interpreter or a duplicate backend.
 The status and health routes are read-only. They do not accept source code for
 execution, expose a compiler endpoint, or grant host capabilities.
 
+## Keep Reaper Studio alive on Windows
+
+For the interactive desktop IDE, run this from PowerShell as your normal
+Windows user (Python 3.12 and the py launcher are required):
+
+~~~powershell
+.\scripts\install-reaper-studio-keepalive.ps1
+~~~
+
+This creates or reuses the repository's .venv, installs Reaper, registers a
+Task Scheduler task for the current user's sign-in, and starts Studio in the
+interactive desktop session. A small watchdog relaunches Studio if the window
+closes or its process crashes. It does not run on the sign-in screen, after
+sign-out, or while the PC is powered off.
+
+Remove the keepalive task without closing an already-open Studio window:
+
+~~~powershell
+.\scripts\remove-reaper-studio-keepalive.ps1
+~~~
+
+The watchdog log is stored at %LOCALAPPDATA%\Reaper\logs\studio-watchdog.log.
+
 ## Install on an Ubuntu/Debian systemd host
 
 Use a Linux VPS or dedicated machine that remains powered on. Install the
