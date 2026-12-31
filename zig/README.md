@@ -45,9 +45,10 @@ The v1 ABI currently exports:
 - atomic `i64` fetch-add with explicit memory ordering;
 - target-specific type size/alignment/bit-width queries and pointer width.
 
-The memory kernel uses the Zig size-add and size-multiply functions when the
-CMake option is enabled. The C fallback remains behaviorally equivalent and
-does not acquire a Zig build-time dependency.
+The memory kernel uses the Zig size-add and size-multiply functions, address
+alignment, and memory-view slice-range validation when the CMake option is
+enabled. The C fallback remains behaviorally equivalent and does not acquire a
+Zig build-time dependency.
 
 ## ABI rules
 
