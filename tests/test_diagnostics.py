@@ -1,7 +1,7 @@
 from __future__ import annotations
 import unittest
 from reaper.diagnostic_catalog import diagnose_exception, diagnostic_definitions, explain_diagnostic
-from reaper.errors import LexError, ParseError, ExecutionLimitError
+from reaper.errors import FAILURE_KINDS, LexError, ParseError, ExecutionLimitError, ReaperRuntimeError
 from reaper.diagnostic_contract import DiagnosticContractError, validate_diagnostic
 
 class DiagnosticCatalogTests(unittest.TestCase):
@@ -70,6 +70,32 @@ class DiagnosticCatalogTests(unittest.TestCase):
     def test_lexer_and_budget_errors_have_distinct_codes(self):
         self.assertEqual(diagnose_exception(LexError("bad token")).code, "RPR-E0001")
         self.assertEqual(diagnose_exception(ExecutionLimitError("step limit")).code, "RPR-E0101")
+
+    def test_runtime_failure_kinds_keep_their_stable_codes_and_metadata(self):
+        for kind, spec in FAILURE_KINDS.items():
+            with self.subTest(kind=kind):
+                error = ReaperRuntimeError("runtime fixture", kind=kind)
+                diagnostic = diagnose_exception(error)
+                self.assertEqual(error.code, spec["code"])
+                self.assertEqual(diagnostic.code, spec["code"])
+                self.assertEqual(error.retryable, spec["retryable"])
+                self.assertEqual(diagnostic.severity, spec["severity"])
+                self.assertEqual(error.action, spec["action"])
+                self.assertEqual(error.as_failure_context().code, spec["code"])
+
+    def test_explicit_runtime_metadata_overrides_defaults_without_changing_code(self):
+        error = ReaperRuntimeError(
+            "temporary failure",
+            kind="glitch",
+            retryable=False,
+            severity="error",
+            action="inspect",
+        )
+        self.assertEqual(error.code, FAILURE_KINDS["glitch"]["code"])
+        self.assertFalse(error.retryable)
+        self.assertEqual(error.severity, "error")
+        self.assertEqual(error.action, "inspect")
+        self.assertFalse(diagnose_exception(error).retryable)
 
 class DiagnosticSpanContractTests(unittest.TestCase):
     def test_offset_spans_require_a_complete_integer_pair(self):
