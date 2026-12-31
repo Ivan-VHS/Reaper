@@ -8,6 +8,44 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef REAPER_USE_ZIG_NATIVE_ABI
+static int slice_range_valid(size_t length, size_t start, size_t count)
+{
+    size_t end = 0u;
+    return ivhs_reaper_slice_end(length, start, count, &end) == IVHS_REAPER_ZIG_OK;
+}
+#else
+static int slice_range_valid(size_t length, size_t start, size_t count)
+{
+    return start <= length && count <= length - start;
+}
+#endif
+
+static int align_forward_address(uintptr_t current, size_t alignment, uintptr_t *out)
+{
+    if (out == NULL || alignment == 0u || (alignment & (alignment - 1u)) != 0u) {
+        return 1;
+    }
+#ifdef REAPER_USE_ZIG_NATIVE_ABI
+    size_t aligned;
+
+    if ((uintmax_t)current > (uintmax_t)SIZE_MAX ||
+        ivhs_reaper_size_align_forward((size_t)current, alignment, &aligned) != IVHS_REAPER_ZIG_OK ||
+        (uintmax_t)aligned > (uintmax_t)UINTPTR_MAX) {
+        return 1;
+    }
+    *out = (uintptr_t)aligned;
+#else
+    uintptr_t padding = ((uintptr_t)0u - current) & (uintptr_t)(alignment - 1u);
+
+    if (padding > UINTPTR_MAX - current) {
+        return 1;
+    }
+    *out = current + padding;
+#endif
+    return 0;
+}
+
 #define REAPER_ARENA_STATE UINT32_C(0x52504131)
 
 static int is_power_of_two(size_t value)
@@ -271,7 +309,7 @@ ReaperMemoryStatus reaper_memory_view_slice(
     if (out == NULL) {
         return REAPER_MEMORY_INVALID_ARGUMENT;
     }
-    if (first > source->count || count > source->count - first) {
+    if (!slice_range_valid(source->count, first, count)) {
         return REAPER_MEMORY_OUT_OF_RANGE;
     }
 
@@ -312,7 +350,7 @@ ReaperMemoryStatus reaper_memory_view_read(
     if (out == NULL || out_size != view->element_size) {
         return REAPER_MEMORY_INVALID_ARGUMENT;
     }
-    if (index >= view->count) {
+    if (!slice_range_valid(view->count, index, 1u)) {
         return REAPER_MEMORY_OUT_OF_RANGE;
     }
     if (multiply_overflow_size(index, view->stride_bytes, &offset)) {
@@ -342,7 +380,7 @@ ReaperMemoryStatus reaper_memory_view_write(
     if ((view->flags & (uint32_t)REAPER_MEMORY_VIEW_READ_ONLY) != 0u) {
         return REAPER_MEMORY_READ_ONLY;
     }
-    if (index >= view->count) {
+    if (!slice_range_valid(view->count, index, 1u)) {
         return REAPER_MEMORY_OUT_OF_RANGE;
     }
     if (multiply_overflow_size(index, view->stride_bytes, &offset)) {
@@ -430,7 +468,7 @@ ReaperMemoryStatus reaper_arena_alloc(
 {
     uintptr_t base;
     uintptr_t current;
-    uintptr_t mask;
+    uintptr_t aligned_address;
     uintptr_t padding_value;
     size_t padding;
     size_t remaining;
@@ -462,8 +500,11 @@ ReaperMemoryStatus reaper_arena_alloc(
     }
 
     current = base + (uintptr_t)arena->used;
-    mask = (uintptr_t)(alignment - 1u);
-    padding_value = ((uintptr_t)0u - current) & mask;
+    if (align_forward_address(current, alignment, &aligned_address) != 0 ||
+        aligned_address < current) {
+        return REAPER_MEMORY_OVERFLOW;
+    }
+    padding_value = aligned_address - current;
     if ((uintmax_t)padding_value > (uintmax_t)SIZE_MAX) {
         return REAPER_MEMORY_OVERFLOW;
     }
