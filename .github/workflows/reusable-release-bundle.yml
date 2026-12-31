@@ -59,6 +59,21 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Check out the exact caller source revision
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: source
+          persist-credentials: false
+
+      - name: Generate CycloneDX source SBOM
+        uses: anchore/sbom-action@f8bdd1d8ac5e901a77a92f111440fdb1b593736b # v0.20.6
+        with:
+          path: source
+          format: cyclonedx-json
+          output-file: release-assets/SBOM.cdx.json
+          upload-artifact: false
+
       - name: Fetch the canonical Reaper release verifier
         shell: bash
         run: |
