@@ -16,7 +16,7 @@
 - Base spacing: 4 px; preferred steps 4, 8, 12, 16, 24, 32 and 48 px.
 - Shared minimum interaction target: 44 px unless a platform-specific control imposes a documented exception.
 - Reduced motion must be respected; normal UI transitions are 120–180 ms and must not gate functionality.
-- The OS is named Duck in user-facing copy; the existing DAK repository slug and stable technical identifiers remain compatibility locators only.
+- The OS is named DAK in user-facing copy; the existing DAK repository slug and stable technical identifiers remain compatibility locators only.
 - Reaper retains its exact product spelling.
 - Preserve OPlague's product-local palette, KUNGEN QUIET PRISM, all product semantics, all existing tests and the ownership of audio functionality by VentuSample.
 - Do not change application behavior, dependencies, ABI, release configuration or security policy in this documentation-only pass.
@@ -26,7 +26,7 @@
 - A keyboard-only user must be able to identify active, disabled, error and pending states without color alone.
 - A narrow or high-DPI viewport must retain readable controls and non-overlapping primary navigation.
 - Measurement values, waveform levels, code syntax and proof/evidence status must not be recolored as decorative brand accents.
-- Historical OS identifiers and filesystem/API paths must remain compatible while user-facing naming changes to Duck.
+- Historical OS identifiers and filesystem/API paths must remain compatible while user-facing naming changes to DAK.
 - Existing product-local palette contracts must not be silently overridden by the shared token reference.
 
 ---
@@ -53,10 +53,10 @@
 **Files:**
 - Modify: each repository's README.md.
 - Modify: Reaper's docs/PRODUCT_NAMING_STANDARD.md and docs/IVAN_VHS_PORTFOLIO_INDEX.md.
-- Modify: Duck repository's README.md and docs/DAK_PRODUCT_IDENTITY_V1.md.
+- Modify: DAK repository's README.md and docs/DAK_PRODUCT_IDENTITY_V1.md.
 
 - [x] **Step 1:** Add clear links to the shared design authority and local experience profile near the README title.
-- [x] **Step 2:** Align user-visible OS naming with Duck while leaving technical compatibility identifiers and the repository slug intact.
+- [x] **Step 2:** Align user-visible OS naming with DAK while leaving technical compatibility identifiers and the repository slug intact.
 - [x] **Step 3:** Preserve accurate implementation and release-status statements.
 
 ### Task 4: Validate and prepare review
@@ -72,6 +72,6 @@
 - The eight repository READMEs link to both the shared design specification and their local profile.
 - All eight local profiles link to the canonical specification.
 - The contents of assets/identity/tokens.css and design-system/ivhs-concept-2027.css were compared across all eight repositories and match. All eight Control Center entry pages load the shared presentation stylesheet.
-- Main branches were inspected for overlapping paths before review. The Duck PR was recreated from a fresh main-based branch as PR #832 after the earlier stale-base PR #816 was closed. GitHub mergeability metadata fluctuated during refresh, so no PR is treated as approved to merge from this pass.
-- PRs: Pytyliki #729, Reaper #1088, OPlague #589, VentuSample #571, Duck #832, Kaskad #474, SAM #179 and Kungen #176.
+- Main branches were inspected for overlapping paths before review. The DAK PR was recreated from a fresh main-based branch as PR #832 after the earlier stale-base PR #816 was closed. GitHub mergeability metadata fluctuated during refresh, so no PR is treated as approved to merge from this pass.
+- PRs: Pytyliki #729, Reaper #1088, OPlague #589, VentuSample #571, DAK #832, Kaskad #474, SAM #179 and Kungen #176.
 - GitHub Actions had queued or pending workflows when inspected. This documentation pass does not claim application builds or test suites passed; no runtime source was changed.

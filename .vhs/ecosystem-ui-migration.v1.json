@@ -104,7 +104,7 @@
         "mora/",
         "applications/"
       ],
-      "reaper_increment": "ivhs.ui.surface-ir.v1 descriptor, typed state/event contracts and Duck/Kaskad example surfaces; semantic visual token catalog for the shared 66-swatch palette, light/dark themes, type roles and motion/spacing metrics; first Reaper web render-plan application sources for Duck/Mora and Kaskad Matrix Studio",
+      "reaper_increment": "ivhs.ui.surface-ir.v1 descriptor, typed state/event contracts and DAK/Kaskad example surfaces; semantic visual token catalog for the shared 66-swatch palette, light/dark themes, type roles and motion/spacing metrics; first Reaper web render-plan application sources for DAK/Mora and Kaskad Matrix Studio",
       "renderer_status": "not_implemented",
       "reaper_application_sources": [
         "applications/reaper/control_center.rpr"
@@ -518,7 +518,7 @@
       ],
       "status": "reaper_source_added_conformance_pending_product_integration",
       "host": "reaper_web_render_plan",
-      "note": "Duck kernel, compositor and OS services remain in DAK."
+      "note": "DAK kernel, compositor and OS services remain in DAK."
     },
     {
       "repository": "Ivan-VHS/Kaskad",

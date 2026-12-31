@@ -1474,7 +1474,7 @@
     },
     {
       "id": "matrix_exponent",
-      "name": "Matrix multiplication exponent ω = 2",
+      "name": "Matrix multiplication exponent estimate: 2",
       "problem_status": "OPEN_PROBLEM",
       "claim_boundary": "A two-size floating-point benchmark estimate is empirical and cannot prove an asymptotic exponent.",
       "functions": [

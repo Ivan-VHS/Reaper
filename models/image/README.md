@@ -58,7 +58,7 @@ Put a compatible local ControlNet model inside the selected model directory, for
 
 - Models: \`models/image/<model-id>/\`
 - Generated PNGs and provenance sidecars: \`output/image/\`
-- Duck OS default user store: \`~/.local/share/duck/models/image/\` and \`~/.local/share/duck/images/\`
+- DAK OS default user store: \`~/.local/share/duck/models/image/\` and \`~/.local/share/duck/images/\`
 
 The HTTP runtime loads models in offline-only mode and never downloads weights automatically.
 
@@ -72,7 +72,7 @@ python -m pip install -e '.[imageforge]'
 reaper-imageforge doctor
 ~~~
 
-Install both supported starter models into Duck's user-local store:
+Install both supported starter models into DAK's user-local store:
 
 ~~~sh
 reaper-imageforge --models-dir "$HOME/.local/share/duck/models/image" install --preset full
