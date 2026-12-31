@@ -180,11 +180,13 @@ def _is_replay_safe(source: str) -> tuple[bool, str]:
     return True, ""
 
 
-def _verify_candidate(source: str, filename: str) -> tuple[bool, tuple[str, ...], str]:
+def _verify_candidate(
+    source: str, filename: str
+) -> tuple[bool, tuple[str, ...], str, Exception | None]:
     """Run a fresh, capability-restricted interpreter with strict resource caps."""
     safe, reason = _is_replay_safe(source)
     if not safe:
-        return False, (), reason
+        return False, (), reason, None
 
     captured: list[str] = []
     captured_size = 0
@@ -211,8 +213,8 @@ def _verify_candidate(source: str, filename: str) -> tuple[bool, tuple[str, ...]
             max_open_resources=0,
         ).run(source, filename)
     except Exception as error:
-        return False, tuple(captured), f"candidate still fails: {error}"
-    return True, tuple(captured), "candidate passed bounded isolated execution"
+        return False, tuple(captured), f"candidate still fails: {error}", error
+    return True, tuple(captured), "candidate passed bounded isolated execution", None
 
 
 def repair_runtime_source(
@@ -246,7 +248,7 @@ def repair_runtime_source(
         candidate, step = proposal
         steps.append(step)
 
-        verified, output, verification_reason = _verify_candidate(candidate, filename)
+        verified, output, verification_reason, verification_error = _verify_candidate(candidate, filename)
         last_output = output
         if verified:
             return RepairResult(
@@ -259,39 +261,10 @@ def repair_runtime_source(
             )
 
         reason = verification_reason
-        if "automatic verification was skipped" in reason or "exceeds the replay safety limit" in reason:
-            break
-
-        # A second repair is permitted only for the actual exception raised by
-        # executing the preceding candidate, never for a guessed future issue.
-        try:
-            from .runtime import Interpreter
-
-            Interpreter(
-                output=lambda _line: None,
-                max_steps=5_000,
-                max_call_depth=32,
-                max_collection_items=1_000,
-                max_text_length=16_384,
-                allow_native_ffi=False,
-                max_heap_bytes=4 * 1024 * 1024,
-                max_open_resources=0,
-            ).run(candidate, filename)
-        except Exception as next_error:
-            if isinstance(next_error, ReaperRuntimeError):
-                current_error = next_error
-                continue
-            reason = f"candidate still fails: {next_error}"
-            break
-        else:
-            return RepairResult(
-                verified=True,
-                repaired_source=candidate,
-                suggested_source=None,
-                steps=tuple(steps),
-                output=last_output,
-                reason="candidate passed bounded isolated execution",
-            )
+        if isinstance(verification_error, ReaperRuntimeError):
+            current_error = verification_error
+            continue
+        break
 
     return RepairResult(
         verified=False,
