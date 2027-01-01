@@ -58,7 +58,7 @@ Put a compatible local ControlNet model inside the selected model directory, for
 
 - Models: \`models/image/<model-id>/\`
 - Generated PNGs and provenance sidecars: \`output/image/\`
-- DAK OS default user store: \`~/.local/share/duck/models/image/\` and \`~/.local/share/duck/images/\`
+- DAK default user store: \`~/.local/share/dak/models/image/\` and \`~/.local/share/dak/images/\`
 
 The HTTP runtime loads models in offline-only mode and never downloads weights automatically.
 
