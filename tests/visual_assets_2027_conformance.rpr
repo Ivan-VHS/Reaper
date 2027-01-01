@@ -1,0 +1,32 @@
+import "../reaper/stdlib/visual_assets_2027.rpr" as assets
+
+assert(assets["visual_asset_toolkit_contract_valid"](), "visual asset toolkit contract is invalid")
+assert(size(assets["visual_icon_catalog"]()) == 9, "icon catalogue changed")
+assert(assets["visual_component_catalog_valid"](), "component geometry catalogue is invalid")
+assert(assets["visual_icon_valid"]("waveform"), "waveform icon must exist")
+assert(not assets["visual_icon_valid"]("made-up"), "unknown icon must be rejected")
+
+make code_icon := assets["visual_icon_svg"]("code", 24, "#FFE600")
+assert(code_icon[0] == "OK" and assets["visual_svg_document_valid"](code_icon[1]), "safe code icon SVG was not emitted")
+assert(assets["visual_icon_svg"]("code", 24, "red")[0] == "ERR", "invalid SVG stroke color accepted")
+assert(assets["visual_icon_svg"]("code", 257, "#FFE600")[0] == "ERR", "unbounded icon size accepted")
+
+make sprite := assets["visual_icon_sprite_sheet"]("#00E5FF")
+assert(sprite[0] == "OK" and contains(sprite[1], "rpr-icon-waveform"), "SVG sprite sheet did not include waveform")
+assert(assets["visual_svg_document_valid"]("<svg><script>alert(1)</script></svg>") == false, "script-bearing SVG accepted")
+assert(assets["visual_svg_document_valid"]("<svg><path d='M0 0'/></svg>"), "safe inline SVG rejected")
+
+make narrow := assets["visual_responsive_profile"](390)
+make medium := assets["visual_responsive_profile"](1024)
+make wide := assets["visual_responsive_profile"](1920)
+assert(narrow[0] == "OK" and narrow[1][0] == "narrow" and narrow[1][1] == "single-column", "mobile layout profile failed")
+assert(medium[0] == "OK" and medium[1][0] == "medium" and medium[1][4] == 8, "tablet layout profile failed")
+assert(wide[0] == "OK" and wide[1][0] == "wide" and wide[1][4] == 12, "desktop layout profile failed")
+
+make reduced := assets["visual_motion_resolve"](420, true, false)
+make eco := assets["visual_motion_resolve"](420, false, true)
+assert(reduced[0] == "OK" and reduced[1][1] == 0, "reduced motion was not disabled")
+assert(eco[0] == "OK" and eco[1][1] == 80, "eco motion was not capped")
+assert(assets["visual_motion_resolve"](1001, false, false)[0] == "ERR", "unbounded motion duration accepted")
+
+emit "REAPER_VISUAL_ASSETS_2027:PASS"
