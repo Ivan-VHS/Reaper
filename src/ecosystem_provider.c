@@ -20,7 +20,6 @@ static const ReaperEcosystemPeerInfoV1 kPeers[] = {
 static const size_t kPeerCount = sizeof(kPeers) / sizeof(kPeers[0]);
 
 static int valid_repository_id(const char *repository_id) {
-    size_t index;
     size_t length = 0U;
 
     if (repository_id == NULL || repository_id[0] == '\0') return 0;
@@ -32,28 +31,11 @@ static int valid_repository_id(const char *repository_id) {
               value == (unsigned char)'-')) return 0;
         length++;
     }
-    if (length == 0U) return 0;
-    for (index = 0U; index < length; ++index) {
-        if (repository_id[index] == '/' || repository_id[index] == '\\') return 0;
-    }
-    return 1;
+    return length > 0U;
 }
 
 static const ReaperEcosystemProviderSlotV1 *find_provider(
     const ReaperEcosystemRegistryV1 *registry,
-    const char *repository_id
-) {
-    size_t index;
-    for (index = 0U; index < registry->provider_count; ++index) {
-        if (strcmp(registry->providers[index].repository_id, repository_id) == 0) {
-            return &registry->providers[index];
-        }
-    }
-    return NULL;
-}
-
-static ReaperEcosystemProviderSlotV1 *find_provider_mutable(
-    ReaperEcosystemRegistryV1 *registry,
     const char *repository_id
 ) {
     size_t index;
