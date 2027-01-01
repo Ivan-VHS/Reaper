@@ -6,6 +6,9 @@ on:
     paths:
       - "backend/portfolio_gateway.v1.rpr"
       - "tests/portfolio_gateway.v1.rpr"
+      - "reaper/cli.rpr"
+      - "reaper/portfolio_cli.rpr"
+      - "tests/portfolio_cli.v1.rpr"
       - "docs/REAPER_PORTFOLIO_GATEWAY_V1.md"
       - "portfolio-work-order.json"
       - ".portfolio/task.json"
