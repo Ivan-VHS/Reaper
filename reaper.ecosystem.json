@@ -3,7 +3,7 @@
   "repository": "Ivan-VHS/Reaper",
   "primary_language": "reaper",
   "source_extension": ".rpr",
-  "python_policy": "retired",
+  "python_policy": "TRANSITIONAL_COMPATIBILITY_ONLY",
   "toolchain": {
     "repository": "https://github.com/Ivan-VHS/Reaper",
     "branch": "main",
@@ -15,5 +15,12 @@
       "stdlib/subprocess.rpr",
       "stdlib/test_runner.rpr"
     ]
-  }
+  },
+  "tracked_python_source_files": 0,
+  "python_packaging_metadata": "PRESENT_TRANSITIONAL",
+  "python_ci_paths": "PRESENT_TRANSITIONAL",
+  "native_runtime_status": "PARTIAL",
+  "self_hosted_bootstrap_status": "PARTIAL",
+  "production_status": "DO_NOT_CLAIM_PYTHON_FREE_UNTIL_PACKAGING_AND_CI_GATES_PASS",
+  "migration_note": "The main tree contains no tracked .py source files. The legacy pyproject.toml and CI jobs still invoke Python-based compatibility commands; these are migration debt, not the target runtime. Reaper .rpr and the native C17 backend are the target architecture."
 }
