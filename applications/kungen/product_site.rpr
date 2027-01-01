@@ -1,0 +1,32 @@
+# Kungen — Reaper product-site semantic source.
+import "../../stdlib/ivhs_product_site.rpr" as site
+
+export make compiled_plan := site["build_product_site"](
+    "kungen.product-site",
+    "Kungen",
+    "Kungen — Karate Curriculum & Instructor Handbook",
+    "A karate curriculum built around clear progression.",
+    "Built around a specific job. Clear about the boundaries.",
+    "Kungen is an authored Karate-dō school and teaching framework built on a neo-modern Okinawan Shotokan foundation. It organizes technique, forms, applied study, partner practice and instructor guidance into a structured handbook.",
+    "https://github.com/Ivan-VHS/Kungen",
+    "https://github.com/Ivan-VHS/Kungen/blob/main/README.md",
+    [
+        ["kihon", "Kihon foundation", "Organize basic techniques, stances, transitions and movement principles."],
+        ["kata", "Kata and Bunkai", "Study formal sequences and their applied interpretations with clear teaching boundaries."],
+        ["kumite", "Kumite and distance", "Structure partner work, distance management and adaptive practice."],
+        ["instructors", "Instructor resources", "Use lesson design, assessment, home practice and safeguarding guidance."]
+    ],
+    [
+        ["01", "Orient", "Understand terminology, principles and the structure of the authored curriculum."],
+        ["02", "Study", "Work through technique references, forms and applied interpretations."],
+        ["03", "Apply", "Use partner practice, timing, distance management and adaptive drills."],
+        ["04", "Reflect", "Review progress, assessment, safety and the next learning stage."]
+    ],
+    [
+        ["authorship", "Authored methodology", "The curriculum is independently authored and does not claim an externally recognized lineage."],
+        ["safety", "Safety and safeguarding", "Practice guidance does not replace supervision, medical assessment or local safeguarding requirements."],
+        ["scope", "Handbook, not SaaS", "Kungen is an editorial and teaching corpus, not a dojo billing or class-scheduling platform."]
+    ]
+)
+assert(compiled_plan[0], "Kungen product-site compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Kungen product-site uses canonical render-plan schema")
