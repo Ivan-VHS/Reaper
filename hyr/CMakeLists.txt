@@ -207,7 +207,7 @@ if(HYR_ENABLE_TESTS)
     endif()
 endif()
 
-install(TARGETS hyr hyr_audio ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(TARGETS hyr hyr_audio hyr_audio_engine ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(FILES
     include/hyr/hyr.h
     include/hyr/hyr_animation.h
