@@ -181,9 +181,15 @@
         "editor/HyrEditor/MainWindow.axaml.cs",
         "editor/HyrEditor/Native/HyrNative.cs",
         "docs/HYR_EDITOR_PORTFOLIO_DELIVERY_V1.md",
-        ".github/workflows/hyr-engine.yml"
+        ".github/workflows/hyr-engine.yml",
+        "editor/HyrEditor/App.axaml",
+        "editor/HyrEditor/App.axaml.cs",
+        "editor/HyrEditor/Program.cs",
+        "docs/TECH_STACK_AND_OWNERSHIP_V1.md",
+        "docs/ARCHITECTURE_V2.md",
+        "docs/ROADMAP.md"
       ],
-      "evidence": "PR #6 branch feat/hyr-editor-avalonia currently contains C17 bridge, native conformance test and C# / Avalonia editor. Latest branch SHA before this Reaper work-order update is 90eb17f4312e854a0f415f28360f2ed33771baa7bb8af3e26a5bce03d904b2c5. Exact-commit CI and editor runtime smoke test are pending; status remains implemented, not verified.",
+      "evidence": "HopeYouRise PR #6 branch feat/hyr-editor-avalonia now includes the latest-main merge commit f336f0bd0da7204130a787d0a5ac7ff405b64044225dc28b2f3edff80377e4a8. The branch preserves the current multilingual README and Zig 0.17.1 updates; it adds editor ABI v1, native bridge tests, C# / .NET 10 / Avalonia authoring UI, and the Q16.16 rounding-overflow fix. Exact-head C17/ASan/UBSan/CTest, Zig, .NET editor and portfolio CI results remain pending; not verified.",
       "status": "implemented"
     }
   ],

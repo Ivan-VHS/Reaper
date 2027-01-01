@@ -10,6 +10,6 @@
     "applications/hope_you_rise/editor_bridge_policy.rpr",
     "docs/HYR_EDITOR_REAPER_COMMAND_CONTRACT_V1.md"
   ],
-  "evidence": "Commit 150522690b281c0c11ca3f59d984d544bebaf4b2 adds the Reaper editor policy and updates the 13-repository work order with role-specific editor artifacts and evidence. HopeYouRise PR #6 latest editor branch head at the time of work-order refresh is 90eb17f4312e854a0f415f28360f2ed33771baa7bb8af3e26a5bce03d904b2c5; current C17/Zig/editor/portfolio CI runs require exact-commit observation before verified status.",
+  "evidence": "The 13-repository work order was reconciled in commit 6716b0bf04c5e62a1abfd64e6dc1bb96d5bbc7db. HopeYouRise PR #6 branch now includes latest-main merge commit f336f0bd0da7204130a787d0a5ac7ff405b64044225dc28b2f3edff80377e4a8, preserving multilingual docs and Zig updates while adding the C17 editor ABI and C# Avalonia shell. Exact-head native, Zig, .NET and portfolio CI remains pending; not verified.",
   "status": "implemented"
 }
