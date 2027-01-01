@@ -1,0 +1,82 @@
+{
+  "schema": "reaper.portfolio-host-adapter.v1",
+  "purpose": "Typed boundary between the pure Reaper decision controller and audited host actuators.",
+  "request": {
+    "required": [
+      "task_id",
+      "step_id",
+      "repository",
+      "target_branch",
+      "base_sha",
+      "effect_class",
+      "idempotency_key",
+      "timeout_seconds",
+      "max_output_bytes",
+      "approval_reference",
+      "expected_paths"
+    ],
+    "fields": {
+      "task_id": "Stable portfolio task identifier.",
+      "step_id": "Stable roadmap stage/step identifier.",
+      "repository": "Exact owner/repository pair.",
+      "target_branch": "Feature branch only; main is never a write target.",
+      "base_sha": "Pinned source revision.",
+      "effect_class": "read | test | branch_write | artifact_write | open_pull_request.",
+      "idempotency_key": "Digest over task, repository, step, base SHA, adapter version and input manifest digest.",
+      "timeout_seconds": "Positive bounded integer, maximum 1800.",
+      "max_output_bytes": "Positive bounded integer, maximum 1048576.",
+      "approval_reference": "Required for branch_write, artifact_write and open_pull_request.",
+      "expected_paths": "Non-empty repository-relative allowlist; no absolute paths or parent traversal."
+    }
+  },
+  "response": {
+    "required": [
+      "task_id",
+      "step_id",
+      "repository",
+      "base_sha",
+      "head_sha",
+      "changed_paths",
+      "commands",
+      "exit_codes",
+      "evidence_digest",
+      "status"
+    ],
+    "status_values": [
+      "implemented",
+      "verified",
+      "blocked"
+    ],
+    "rules": [
+      "head_sha must be present for source mutation",
+      "commands and exit codes are observed, never inferred",
+      "evidence_digest binds output and test receipts",
+      "blocked results preserve failure details and do not advance dependants"
+    ]
+  },
+  "allowed_effects": [
+    "read",
+    "test",
+    "branch_write",
+    "artifact_write",
+    "open_pull_request"
+  ],
+  "forbidden_effects": [
+    "merge",
+    "production_deploy",
+    "release",
+    "publish",
+    "driver_install",
+    "firmware_flash",
+    "secret_rotation",
+    "destructive_cleanup",
+    "device_write",
+    "kernel_mutation"
+  ],
+  "adapters": {
+    "policy": "Reaper decides admissibility and state transitions.",
+    "build": "Builder-UPT discovers toolchains and executes explicitly reviewed bounded plans.",
+    "github": "SAM collects PR evidence, requests permitted delivery actions and reconciles remote state.",
+    "product_ci": "Each repository CI remains authoritative for its own implementation."
+  }
+}
