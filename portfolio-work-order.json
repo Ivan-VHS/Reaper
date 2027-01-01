@@ -53,7 +53,7 @@
         "portfolio-work-order.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Unified master roadmap committed and registered in the Reaper task record. Reaper runtime conformance and global main-branch portfolio gate remain pending.",
+      "evidence": "Unified master roadmap, programmatic projection, schema, rolling NEXT-10 view, Reaper controller, step executor, host-adapter contracts and tests are committed on the feature branch. RPR runtime conformance and global main-branch portfolio gate remain pending.",
       "status": "implemented"
     },
     {
