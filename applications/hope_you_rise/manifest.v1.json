@@ -34,8 +34,9 @@
     },
     {
       "id": "audio-runtime",
-      "owner": "hyr",
-      "path": "../../hyr"
+      "owner": "VentuSample",
+      "repository": "Ivan-VHS/VentuSample",
+      "api_schema": "ventusample.game-audio/v1"
     }
   ],
   "capabilities_required": [
