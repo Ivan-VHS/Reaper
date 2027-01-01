@@ -105,3 +105,19 @@ Import bounded local-fighting contracts with:
     emit ordered_inputs
 
 The module validates offline 1-v-1 profiles, ordered input histories, local replay records, fixed-step budgets, integer combo proration, presentation-only animation metadata and bounded stage-camera geometry. It has no host, device, filesystem, clock or network effects. Contact resolution, damage, match state and replay persistence remain owned by the native game runtime. See docs/REAPER_OFFLINE_FIGHTING_LIBRARY_V1.md.
+
+
+## Visual Authority 2027
+
+Import the deterministic, host-neutral visual-system API:
+
+```reaper
+import "reaper/stdlib/visual_authority_2027.rpr" as visual
+
+make valid := visual["brand_2027_contract_valid"]()
+make dark_tokens := visual["brand_2027_json_export"]("dark")
+make dark_css := visual["brand_2027_css_export"]("dark")
+emit valid
+```
+
+The module defines the supplied signal palette, separate dark/light semantic tokens, typography and CJK roles, 8 px geometry, motion and reduced-motion resolution, WCAG contrast calculations, documentation, imagery, performance, localization and governance policies. JSON and CSS generators return text; writing files, loading installed fonts, rendering graphics and auditing screenshots remain explicit host/CI responsibilities. Text is checked against the 7:1 AAA threshold. The specified tertiary `#606070` is retained but fails AAA on Void Black, so it is not approved for normal text.
