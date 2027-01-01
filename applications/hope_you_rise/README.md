@@ -1,15 +1,14 @@
 # HopeYouRise application composition
 
-HopeYouRise composes the HYR C17 runtime with Reaper-owned game and combat policy.
+HopeYouRise composes the HYR C17 deterministic game runtime with Reaper-owned gameplay, combat and presentation policy.
 
-- `../../hyr/` — independently buildable HYR engine runtime.
+- `../../hyr/` — independently buildable simulation, physics, scene, animation, rollback and rendering engine.
 - `combat.rpr` — versioned command, attack-profile and trusted-contact policy.
 - `presentation_policy.rpr` — bounded sprite/animation presentation policy.
-- `architecture_policy.rpr` — fail-closed owner, event-flow, fixed-tick and replay-scope policy.
-- Reaper's native mirror is `include/reaper/hope_you_rise_architecture.h` + `src/hope_you_rise_architecture.c`; tests are in `tests/test_hope_you_rise_architecture.c`.
-- [HopeYouRise Architecture Standard](../../docs/HOPE_YOU_RISE_ARCHITECTURE_STANDARD_V1.md) defines the repository, ownership, test and delivery contracts.
-- Native C17 libraries `reaper_hope_you_rise_combat` and `reaper_hope_you_rise_presentation` provide tested policy and presentation adapters.
+- `architecture_policy.rpr` — owner, event-flow, fixed-tick and replay-scope policy.
+- `audio_policy.rpr` — deterministic sound-cue intent only; it does not process samples or call a device.
+- Reaper's native mirrors expose tested combat, presentation and architecture adapters.
 
-The game audio module is separate from the fixed-step simulation. It exposes PCM clip playback, a caller-owned music stream ring, eight mix buses, priority voice allocation, smooth per-voice gain/fade controls, a master peak guard and runtime sonic profiles. VentuSample remains the offline authoring/content pipeline. DAK or another host owns physical audio-device operations, decoding workers, callback scheduling and output conversion.
+Audio ownership is deliberately external to HYR: VentuSample produces and processes all sound assets; DAK resolves immutable PCM assets and streams them to the negotiated platform output. The DAK bridge is a bounded PCM output adapter only. Audio failures degrade to silence and cannot change combat results, simulation ticks or replay state.
 
-The game remains fully playable offline. No network audio service or server dependency is introduced. No game application or engine code is executed inside the DAK kernel.
+The application contract remains foundation-stage. A complete game release still requires production assets, a packaged frontend, qualified accelerated rendering, persistent session/replay flows and platform-device verification. The game runs offline and does not execute inside the DAK kernel.
