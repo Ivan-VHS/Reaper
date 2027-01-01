@@ -1,18 +1,32 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-replay-zig-foundation",
+  "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
+  "contribution": "Strengthen the portfolio coordinator so every one of the 13 repository rows is bound to the same task ID, exact artifact commit and branch, matching deliverable paths, and named passed checks in the remote task record; add deterministic tests for omissions and receipt mismatches.",
   "deliverables": [
-    "applications/hope_you_rise/replay_policy.rpr",
-    "tests/hope_you_rise_replay_policy.rpr",
-    "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
-    "portfolio-work-order.json",
-    ".portfolio/task.json",
-    "applications/hope_you_rise/manifest.v1.json",
-    "applications/hope_you_rise/architecture_policy.rpr",
-    "tests/hope_you_rise_architecture.rpr"
+    "tools/portfolio_work_order_gate.py",
+    "tests/test_portfolio_work_order_receipts.py",
+    "docs/DUCK_ZERO_NA_PORTFOLIO_COORDINATION_V1.md",
+    "portfolio-work-order.json"
   ],
-  "evidence": "Reaper replay policy/test source and architecture/manifest integration are present on feat/hyr-replay-foundation-2027-01-01. The stale HYR audio-runtime assignment and audio output capability have been removed; the application manifest now points to Reaper replay policy, while audio implementation remains with VentuSample and file access remains with DAK. Reaper policy tests and global portfolio gate remain pending.",
+  "evidence": "Portfolio gate implementation commit 9465ee54adf665d4853479db51ac9dc646b66241; regression tests commit 2282f0cef211c970a8160ad68a4e61b218c9370f; coordination contract commit 225eb9b2268ad098da7ecdb7a69361d9cdb8b68c. Local mirrored regression suite: 9 passed; Python compilation passed. Remote-main portfolio gate remains pending until all 13 task branches are merged under their checks.",
+  "verification": {
+    "source_commit": "9465ee54adf665d4853479db51ac9dc646b66241",
+    "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+    "checks": [
+      {
+        "name": "portfolio work-order receipt regression tests",
+        "command": "python3 -m unittest discover -s tests -p 'test_portfolio_work_order_receipts.py' -v",
+        "result": "passed",
+        "observed": "9 tests passed in a local mirrored workspace"
+      },
+      {
+        "name": "portfolio gate Python compilation",
+        "command": "python3 -m py_compile tools/portfolio_work_order_gate.py tests/test_portfolio_work_order_receipts.py",
+        "result": "passed"
+      }
+    ],
+    "portfolio_gate": "pending"
+  },
   "status": "implemented"
 }
