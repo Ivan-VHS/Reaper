@@ -221,74 +221,6 @@ cleanup:
     return result_code;
 }
 
-
-static int check_native_program(
-    const ReaperTokenArray *tokens,
-    const char *source_path
-) {
-    ReaperAst ast = {0};
-    ReaperHirModule hir = {0};
-    ReaperMirModule mir = {0};
-    ReaperLirModule lir = {0};
-    ReaperParseError parse_error = {{0}, 0U, 0U};
-    ReaperHirError hir_error = {0U, {0}};
-    ReaperMirError mir_error = {0U, {0}};
-    ReaperLirError lir_error = {0U, {0}};
-    int result = 1;
-
-    if (tokens == NULL || source_path == NULL || source_path[0] == '\0') {
-        fputs("reaper-c: source tokens and a source path are required\n", stderr);
-        return 2;
-    }
-
-    if (!reaper_parse_program(tokens, &ast, &parse_error)) {
-        fprintf(stderr, "%s:%zu:%zu: native parser error: %s\n",
-            source_path, parse_error.line, parse_error.column,
-            parse_error.message);
-        goto cleanup;
-    }
-    if (!reaper_hir_build(&ast, &hir, &hir_error)) {
-        fprintf(stderr, "%s: native HIR error at node %zu: %s\n",
-            source_path, hir_error.node_index, hir_error.message);
-        goto cleanup;
-    }
-    if (!reaper_mir_build(&hir, &mir, &mir_error)) {
-        fprintf(stderr, "%s: native MIR error at node %zu: %s\n",
-            source_path, mir_error.node_index, mir_error.message);
-        goto cleanup;
-    }
-    if (!reaper_mir_verify(&mir, &mir_error)) {
-        fprintf(stderr, "%s: native MIR verification error at node %zu: %s\n",
-            source_path, mir_error.node_index, mir_error.message);
-        goto cleanup;
-    }
-    if (!reaper_lir_build(&hir, &mir, &lir, &lir_error)) {
-        fprintf(stderr, "%s: native LIR error at node %zu: %s\n",
-            source_path, lir_error.node_index, lir_error.message);
-        goto cleanup;
-    }
-    if (!reaper_lir_verify(&lir, &lir_error)) {
-        fprintf(stderr, "%s: native LIR verification error at node %zu: %s\n",
-            source_path, lir_error.node_index, lir_error.message);
-        goto cleanup;
-    }
-
-    printf(
-        "REAPER_NATIVE_PROGRAM_CHECK:PASS ast=%zu hir=%zu mir_functions=%zu "
-        "mir_blocks=%zu lir_functions=%zu lir_instructions=%zu\n",
-        ast.length, hir.node_count, mir.function_count, mir.block_count,
-        lir.function_count, lir.instruction_count
-    );
-    result = 0;
-
-cleanup:
-    reaper_lir_free(&lir);
-    reaper_mir_free(&mir);
-    reaper_hir_free(&hir);
-    reaper_ast_free(&ast);
-    return result;
-}
-
 static int emit_native_assembly(
     const ReaperTokenArray *tokens,
     const char *source_path,
@@ -351,7 +283,7 @@ cleanup:
 
 static void usage(FILE *f) {
     fprintf(f,"Reaper %s — native C17 development runtime\n"
-      "Usage: reaper-c [--version] [--evolution-status] [--tokens|--ast-json|--eval-i64|--run-dabi64|--check-program] <source.rpr>\n"
+      "Usage: reaper-c [--version] [--evolution-status] [--tokens|--ast-json|--eval-i64|--run-dabi64] <source.rpr>\n"
       "       reaper-c --emit-asm --target dak-dabi64-v1 <source.rpr> [-o output.s]\n"
       "       reaper-c [--capabilities|--capability MODULE]\n"
       "       reaper-c --compose-extension <pair-a> <pair-b>\n"
@@ -363,9 +295,8 @@ static void usage(FILE *f) {
       "  --framework NAME   Inspect one framework profile and evidence gates\n"
       "  --tokens            Print lexical tokens\n"
       "  --ast-json          Parse one expression and print deterministic AST JSON\n"
-      "  --eval-i64          Evaluate one supported integer/bitwise expression\n"\n      "  --check-program     Verify complete source through native HIR/MIR/LIR\n"
-      "  --compose-extension Compose two ordered two-letter role codes\n"
-      "  --extension-code    Extract the role-code chain from a .rpr filename\n"
+      "  --eval-i64          Evaluate one supported integer/bitwise expression\n"
+      "  --run-dabi64        Execute one integer expression through the C17 DABI64 VM\n"
       "  --capabilities      List the native capability registry\n"
       "  --capability NAME   Inspect one native capability module\n"
       "  --frameworks        List built-in framework extension profiles\n"
@@ -400,7 +331,11 @@ static void print_framework(const ReaperFrameworkManifest *manifest) {
         printf("  extension-point: %s\n",manifest->extension_points[i]);
 }
 int main(int argc,char **argv) {
-    int dump=0,ast_json=0,eval_i64=0,check_program=0,catalog_dump=0,capability_dump=0,extension_code=0; const char *compose_first=NULL; const char *compose_second=NULL; const char *catalog_lookup=NULL; const char *capability_lookup=NULL; const char *path=NULL;
+    int dump=0,ast_json=0,eval_i64=0,run_dabi64=0,catalog_dump=0,capability_dump=0;
+    int framework_dump=0,emit_assembly=0,target_selected=0;
+    const char *catalog_lookup=NULL; const char *capability_lookup=NULL;
+    const char *framework_lookup=NULL; const char *path=NULL;
+    const char *output_path=NULL; const char *target="dak-dabi64-v1";
     for(int i=1;i<argc;++i) {
         if(strcmp(argv[i],"--version")==0){puts("Reaper " REAPER_VERSION " (C17 native core)");return 0;}
         if(strcmp(argv[i],"--evolution-status")==0){reaper_evolution_print_status();return 0;}
@@ -409,9 +344,16 @@ int main(int argc,char **argv) {
         if(strcmp(argv[i],"--tokens")==0){dump=1;continue;}
         if(strcmp(argv[i],"--ast-json")==0){ast_json=1;continue;}
         if(strcmp(argv[i],"--eval-i64")==0){eval_i64=1;continue;}
-        if(strcmp(argv[i],"--check-program")==0){check_program=1;continue;}
-        if(strcmp(argv[i],"--extension-code")==0){extension_code=1;continue;}
-        if(strcmp(argv[i],"--compose-extension")==0){if(i+2>=argc){usage(stderr);return 2;}compose_first=argv[++i];compose_second=argv[++i];continue;}
+        if(strcmp(argv[i],"--run-dabi64")==0){run_dabi64=1;continue;}
+        if(strcmp(argv[i],"--emit-asm")==0){emit_assembly=1;continue;}
+        if(strcmp(argv[i],"--target")==0){
+            if(i+1>=argc){usage(stderr);return 2;}
+            target=argv[++i];target_selected=1;continue;
+        }
+        if(strcmp(argv[i],"-o")==0){
+            if(i+1>=argc||output_path!=NULL){usage(stderr);return 2;}
+            output_path=argv[++i];continue;
+        }
         if(strcmp(argv[i],"--catalog")==0){catalog_dump=1;continue;}
         if(strcmp(argv[i],"--capabilities")==0){capability_dump=1;continue;}
         if(strcmp(argv[i],"--capability")==0){if(i+1>=argc){usage(stderr);return 2;}capability_lookup=argv[++i];continue;}
@@ -453,7 +395,7 @@ int main(int argc,char **argv) {
         return 0;
     }
     if(framework_dump||framework_lookup){
-        if(path||dump||ast_json||eval_i64||check_program||run_dabi64||emit_assembly||output_path||catalog_dump||catalog_lookup||capability_dump||
+        if(path||dump||ast_json||eval_i64||run_dabi64||emit_assembly||output_path||catalog_dump||catalog_lookup||capability_dump||
            capability_lookup||(framework_dump&&framework_lookup)){usage(stderr);return 2;}
         if(!reaper_framework_catalog_validate()){
             fprintf(stderr,"reaper-c: framework catalogue integrity failure\n");return 1;
@@ -485,7 +427,7 @@ int main(int argc,char **argv) {
         return 0;
     }
     if(capability_dump||capability_lookup){
-        if(path||dump||ast_json||eval_i64||check_program||run_dabi64||emit_assembly||output_path||catalog_dump||catalog_lookup||
+        if(path||dump||ast_json||eval_i64||run_dabi64||emit_assembly||output_path||catalog_dump||catalog_lookup||
            (capability_dump&&capability_lookup)){usage(stderr);return 2;}
         if(capability_lookup){
             const ReaperCapabilityModule *module =
@@ -519,7 +461,7 @@ int main(int argc,char **argv) {
         return 0;
     }
     if(catalog_dump||catalog_lookup){
-        if(path||dump||ast_json||eval_i64||check_program||run_dabi64||emit_assembly||output_path||(catalog_dump&&catalog_lookup)){usage(stderr);return 2;}
+        if(path||dump||ast_json||eval_i64||run_dabi64||emit_assembly||output_path||(catalog_dump&&catalog_lookup)){usage(stderr);return 2;}
         if(!reaper_token_catalog_validate()){fprintf(stderr,"reaper-c: token catalogue integrity failure\\n");return 1;}
         if(catalog_lookup){
             const ReaperCatalogEntry *entry=reaper_token_catalog_lookup(catalog_lookup);
@@ -533,8 +475,7 @@ int main(int argc,char **argv) {
         }
         return 0;
     }
-    if(!path||(dump&&ast_json)||(check_program&&(dump||ast_json||eval_i64||emit_assembly||run_dabi64))||
-       (eval_i64&&(dump||ast_json||emit_assembly||run_dabi64))||
+    if(!path||(dump&&ast_json)||(eval_i64&&(dump||ast_json||emit_assembly||run_dabi64))||
        (run_dabi64&&(dump||ast_json||eval_i64||emit_assembly))||
        (emit_assembly&&(dump||ast_json||catalog_dump||catalog_lookup||capability_dump||capability_lookup||framework_dump||framework_lookup))||
        (!emit_assembly&&(output_path!=NULL||target_selected))){usage(stderr);return 2;}
