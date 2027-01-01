@@ -1,0 +1,32 @@
+# Builder-UPT — Reaper product-site semantic source.
+import "../../stdlib/ivhs_product_site.rpr" as site
+
+export make compiled_plan := site["build_product_site"](
+    "builder_upt.product-site",
+    "Builder-UPT",
+    "Builder-UPT — Local Build Orchestration & Release Packaging",
+    "Review the plan before the build runs.",
+    "Built around a specific job. Clear about the boundaries.",
+    "Builder-UPT makes local builds visible before execution. Discover a project's toolchains, validate a declarative manifest, inspect the dependency plan, approve bounded commands, capture receipts and verify the files in a portable release archive.",
+    "https://github.com/Ivan-VHS/Builder-UPT",
+    "https://github.com/Ivan-VHS/Builder-UPT/blob/main/README.md",
+    [
+        ["discovery", "Project discovery", "Detect supported CMake, Cargo, .NET, Go, Python, Node, Java and Make workflows."],
+        ["plans", "Deterministic plan", "Validate dependencies, IDs and cycles before running a command."],
+        ["execution", "Explicit execution", "Require approval, use direct argument arrays, bound output and apply timeouts."],
+        ["verification", "Artifact verification", "Check expected outputs, SHA-256 evidence and portable ZIP contents."]
+    ],
+    [
+        ["01", "Inspect", "Discover the project and the available local toolchains."],
+        ["02", "Plan", "Validate the manifest and review the dependency order."],
+        ["03", "Approve", "Review exact commands, arguments, timeouts and execution boundaries."],
+        ["04", "Verify", "Inspect the outputs, hashes and package receipt."]
+    ],
+    [
+        ["local", "Local execution", "Builder-UPT is a local workbench, not a hosted CI platform or remote agent fleet."],
+        ["approval", "Reviewed side effects", "Commands require explicit admission and are not launched from untrusted shell strings."],
+        ["receipts", "Evidence over assumptions", "A successful process exit does not replace artifact verification."]
+    ]
+)
+assert(compiled_plan[0], "Builder-UPT product-site compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Builder-UPT product-site uses canonical render-plan schema")
