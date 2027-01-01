@@ -9,6 +9,11 @@ Inspect the versioned capability map with `python -m reaper --language-capabilit
 
 Reaper is one language with one semantic core. The canonical source extension is `.rpr`; the canonical flow operator is `::`. The Russian МОСТ (`.most`) and Ukrainian КА (`.ka`) profiles supply exact aliases for the same Reaper tokens and do not create separate grammars. Both use the same pinned Unicode XID identifier rules in the Python frontend and C17 lexer; see [Unicode identifier contract](docs/UNICODE_IDENTIFIERS.md).
 
+## Editor and hosted-language recognition
+
+The VS Code package registers canonical `.rpr` and opt-in `.rpr2` sources under the dedicated `reaper` language ID. The Russian `.most` and Ukrainian `.ka` profiles retain separate editor IDs while sharing Reaper's language core. See [VS Code language support](editors/vscode/README.md).
+
+GitHub Linguist recognition is a separate upstream process. Reaper already has a TextMate grammar, but its current `.rpr` usage does not meet Linguist's published usage and distribution threshold. See [GitHub Linguist readiness](docs/GITHUB_LINGUIST_READINESS.md). Do not describe GitHub's language bar or hosted syntax highlighting as enabled until the upstream Linguist change is accepted.
 ## Core syntax
 
 | Syntax | Meaning |
