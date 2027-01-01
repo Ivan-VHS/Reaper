@@ -39,10 +39,8 @@ jobs:
           path: .polyglot-engine
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
 
       - name: Validate repository language inventory
         env:

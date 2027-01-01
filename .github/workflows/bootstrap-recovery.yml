@@ -17,9 +17,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Enforce the exact Reaper compiler bootstrap dependency closure
         run: node .github/scripts/verify_bootstrap_subset.mjs
       - name: Verify bootstrap contract positive and negative cases

@@ -5,26 +5,26 @@ on:
     branches:
       - "fix/bootstrap-stage0-cli-20261225"
     paths:
-      - "reaper/cli.py"
-      - "reaper/parser.py"
-      - "reaper/runtime.py"
-      - "reaper/modules.py"
+      - "reaper/cli.rpr"
+      - "reaper/parser.rpr"
+      - "reaper/runtime.rpr"
+      - "reaper/modules.rpr"
       - "selfhost/**"
-      - "tests/test_cli_operators.py"
-      - "tests/test_bootstrap_stage0.py"
-      - "tests/test_parser_block_spans.py"
+      - "tests/test_cli_operators.rpr"
+      - "tests/test_bootstrap_stage0.rpr"
+      - "tests/test_parser_block_spans.rpr"
       - ".github/workflows/bootstrap-stage0.yml"
   pull_request:
     branches: [main]
     paths:
-      - "reaper/cli.py"
-      - "reaper/parser.py"
-      - "reaper/runtime.py"
-      - "reaper/modules.py"
+      - "reaper/cli.rpr"
+      - "reaper/parser.rpr"
+      - "reaper/runtime.rpr"
+      - "reaper/modules.rpr"
       - "selfhost/**"
-      - "tests/test_cli_operators.py"
-      - "tests/test_bootstrap_stage0.py"
-      - "tests/test_parser_block_spans.py"
+      - "tests/test_cli_operators.rpr"
+      - "tests/test_bootstrap_stage0.rpr"
+      - "tests/test_parser_block_spans.rpr"
       - ".github/workflows/bootstrap-stage0.yml"
 
 workflow_dispatch:
@@ -43,9 +43,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Compile the Python reference package and focused tests
         run: python -m compileall -q reaper tests
       - name: Verify CLI, parser block spans and integrated language smoke

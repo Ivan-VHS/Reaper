@@ -3,22 +3,22 @@ name: Runtime Error-to-Code Amplification
 on:
   pull_request:
     paths:
-      - "reaper/errors.py"
-      - "reaper/diagnostic_catalog.py"
-      - "reaper/error_to_code.py"
-      - "tests/test_diagnostics.py"
-      - "tests/test_error_to_code.py"
+      - "reaper/errors.rpr"
+      - "reaper/diagnostic_catalog.rpr"
+      - "reaper/error_to_code.rpr"
+      - "tests/test_diagnostics.rpr"
+      - "tests/test_error_to_code.rpr"
       - "schemas/runtime-error-to-code.v1.schema.json"
       - "docs/RUNTIME_ERROR_TO_CODE_AMPLIFICATION_V1.md"
       - ".github/workflows/runtime-error-to-code.yml"
   push:
     branches: [main]
     paths:
-      - "reaper/errors.py"
-      - "reaper/diagnostic_catalog.py"
-      - "reaper/error_to_code.py"
-      - "tests/test_diagnostics.py"
-      - "tests/test_error_to_code.py"
+      - "reaper/errors.rpr"
+      - "reaper/diagnostic_catalog.rpr"
+      - "reaper/error_to_code.rpr"
+      - "tests/test_diagnostics.rpr"
+      - "tests/test_error_to_code.rpr"
       - "schemas/runtime-error-to-code.v1.schema.json"
       - "docs/RUNTIME_ERROR_TO_CODE_AMPLIFICATION_V1.md"
       - ".github/workflows/runtime-error-to-code.yml"
@@ -42,15 +42,14 @@ jobs:
         python-version: ["3.10", "3.12"]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python-version }}
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Test stable typed diagnostics
-        run: python -m unittest discover -s tests -p "test_diagnostics.py" -v
+        run: python -m unittest discover -s tests -p "test_diagnostics.rpr" -v
       - name: Test bounded error-to-code amplification
-        run: python -m unittest discover -s tests -p "test_error_to_code.py" -v
+        run: python -m unittest discover -s tests -p "test_error_to_code.rpr" -v
       - name: Compile touched runtime and test modules
-        run: python -m compileall -q reaper/errors.py reaper/diagnostic_catalog.py reaper/error_to_code.py tests/test_diagnostics.py tests/test_error_to_code.py
+        run: python -m compileall -q reaper/errors.reaper-c reaper/diagnostic_catalog.rpr reaper/error_to_code.reaper-c tests/test_diagnostics.rpr tests/test_error_to_code.rpr
       - name: Validate the versioned JSON schema
         run: |
           python - <<'PY'

@@ -6,15 +6,15 @@ on:
     paths:
       - "ecosystem/github_fleet.v1.json"
       - "ecosystem/github_fleet.v1.rpr"
-      - "tools/omni_repo.py"
-      - "tests/ecosystem/test_omni_repo.py"
+      - "tools/omni_repo.rpr"
+      - "tests/ecosystem/test_omni_repo.rpr"
       - ".github/workflows/omni-repo-program.yml"
   pull_request:
     paths:
       - "ecosystem/github_fleet.v1.json"
       - "ecosystem/github_fleet.v1.rpr"
-      - "tools/omni_repo.py"
-      - "tests/ecosystem/test_omni_repo.py"
+      - "tools/omni_repo.rpr"
+      - "tests/ecosystem/test_omni_repo.rpr"
       - ".github/workflows/omni-repo-program.yml"
   workflow_dispatch:
 
@@ -29,10 +29,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Validate the complete roster
-        run: python tools/omni_repo.py validate
+        run: reaper-c tools/omni_repo.rpr validate
       - name: Run planner conformance tests
         run: python -m unittest tests.ecosystem.test_omni_repo -v

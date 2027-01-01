@@ -24,11 +24,8 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Validate GENREFLOW domain contract
         run: python -m reaper --check domains/genreflow/conformance.rpr
       - name: Execute GENREFLOW contract on reference engine
@@ -82,9 +79,8 @@ jobs:
       - name: Configure SHA-256 Git object format
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python-version }}
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -101,19 +97,19 @@ jobs:
           python -m reaper --check reaper/stdlib/spec_to_reality_core.rpr
           python -m reaper --check tests/spec_to_reality_v1.rpr
       - name: Validate localized README links
-        run: python .github/scripts/check_readme_links.py
+        run: reaper-c .github/scripts/check_readme_links.rpr
       - name: Validate every tracked Markdown document and local anchor
-        run: python tools/validate_markdown_inventory.py
+        run: reaper-c tools/validate_markdown_inventory.rpr
       - name: Test Markdown integrity validator
-        run: python -m unittest discover -s tests -p "test_markdown_inventory.py" -v
+        run: python -m unittest discover -s tests -p "test_markdown_inventory.rpr" -v
       - name: Validate DAK Sovereign Canon palette
-        run: python tools/validate_visual_canon.py reaper/ui_theme.py
+        run: reaper-c tools/validate_visual_canon.rpr reaper/ui_theme.rpr
       - name: Validate MOST function contract registry
-        run: python tools/validate_most_functions.py
+        run: reaper-c tools/validate_most_functions.rpr
       - name: Validate Reaper 300-component language surface
-        run: python tools/validate_features.py language/features.json --summary
+        run: reaper-c tools/validate_features.rpr language/features.json --summary
       - name: Validate engineering evolution contract
-        run: python tools/validate_engineering_evolution.py
+        run: reaper-c tools/validate_engineering_evolution.rpr
 
       - name: Test Jora and HARVEST source-pack integration
         run: python -m unittest tests.test_jora -v

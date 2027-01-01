@@ -4,19 +4,19 @@ on:
   push:
     branches: [main, "feat/**", "integration/**"]
     paths:
-      - "reaper/effects.py"
-      - "reaper/typecheck.py"
-      - "reaper/semantic_pipeline.py"
-      - "reaper/semantic_obligations.py"
-      - "reaper/ownership.py"
-      - "reaper/capabilities.py"
+      - "reaper/effects.rpr"
+      - "reaper/typecheck.rpr"
+      - "reaper/semantic_pipeline.rpr"
+      - "reaper/semantic_obligations.rpr"
+      - "reaper/ownership.rpr"
+      - "reaper/capabilities.rpr"
       - "reaper/platform_v2/**"
       - "language/unified_semantic_contract.v1.json"
       - "selfhost/type_system.rpr"
       - "selfhost/effects.rpr"
       - "docs/REAPER_EFFECT_CONTRACTS_V1.md"
-      - "tests/test_typecheck.py"
-      - "tests/test_semantic_pipeline.py"
+      - "tests/test_typecheck.rpr"
+      - "tests/test_semantic_pipeline.rpr"
       - "include/reaper/effect_registry.h"
       - "src/effect_registry.c"
       - "tests/test_effect_registry.c"
@@ -26,19 +26,19 @@ on:
       - ".github/workflows/unified-semantic-layer.yml"
   pull_request:
     paths:
-      - "reaper/effects.py"
-      - "reaper/typecheck.py"
-      - "reaper/semantic_pipeline.py"
-      - "reaper/semantic_obligations.py"
-      - "reaper/ownership.py"
-      - "reaper/capabilities.py"
+      - "reaper/effects.rpr"
+      - "reaper/typecheck.rpr"
+      - "reaper/semantic_pipeline.rpr"
+      - "reaper/semantic_obligations.rpr"
+      - "reaper/ownership.rpr"
+      - "reaper/capabilities.rpr"
       - "reaper/platform_v2/**"
       - "language/unified_semantic_contract.v1.json"
       - "selfhost/type_system.rpr"
       - "selfhost/effects.rpr"
       - "docs/REAPER_EFFECT_CONTRACTS_V1.md"
-      - "tests/test_typecheck.py"
-      - "tests/test_semantic_pipeline.py"
+      - "tests/test_typecheck.rpr"
+      - "tests/test_semantic_pipeline.rpr"
       - "include/reaper/effect_registry.h"
       - "src/effect_registry.c"
       - "tests/test_effect_registry.c"
@@ -57,17 +57,16 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Verify canonical type and effect contracts
-        run: python -m unittest discover -s tests -p test_typecheck.py
+        run: python -m unittest discover -s tests -p test_typecheck.rpr
       - name: Verify unified source and target semantic report
-        run: python -m unittest discover -s tests -p test_semantic_pipeline.py
+        run: python -m unittest discover -s tests -p test_semantic_pipeline.rpr
       - name: Verify Platform v2 types and typed-AST contract
-        run: python -m unittest discover -s tests -p test_language_platform_v2.py
+        run: python -m unittest discover -s tests -p test_language_platform_v2.rpr
       - name: Verify target semantic obligations remain stable
-        run: python -m unittest discover -s tests -p test_semantic_obligations.py
+        run: python -m unittest discover -s tests -p test_semantic_obligations.rpr
 
   c17-source-effect-registry:
     runs-on: ubuntu-latest

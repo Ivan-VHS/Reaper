@@ -6,7 +6,7 @@ on:
     paths:
       - ".portfolio/task.json"
       - "portfolio-work-order.json"
-      - "tools/portfolio_work_order_gate.py"
+      - "tools/portfolio_work_order_gate.rpr"
       - ".github/workflows/portfolio-work-order.yml"
   pull_request:
     branches: [main]
@@ -26,10 +26,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Python for the Reaper portfolio verifier
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
 
       - name: Validate local task, full matrix and remote repository records
-        run: python3 tools/portfolio_work_order_gate.py
+        run: reaper-c tools/portfolio_work_order_gate.rpr

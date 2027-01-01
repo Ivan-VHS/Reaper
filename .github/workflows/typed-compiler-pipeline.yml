@@ -9,8 +9,8 @@ on:
       - "selfhost/bootstrap_stage0_smoke_helper.rpr"
       - "selfhost/bootstrap_subset_v1.rpr"
       - "selfhost/bootstrap_subset_v1_tests.rpr"
-      - "tests/test_bootstrap_stage0.py"
-      - "tests/test_bootstrap_subset_contract.py"
+      - "tests/test_bootstrap_stage0.rpr"
+      - "tests/test_bootstrap_subset_contract.rpr"
       - "selfhost/cfg_dominance.rpr"
       - "selfhost/cfg_dominance_tests.rpr"
       - "src/cfg_dominance.c"
@@ -38,37 +38,37 @@ on:
       - "selfhost/program_parser_core.rpr"
       - "selfhost/typed_ast_core.rpr"
       - "selfhost/ir_core.rpr"
-      - "tests/test_selfhost_execution_kernel_v2.py"
-      - "tests/test_self_hosting.py"
+      - "tests/test_selfhost_execution_kernel_v2.rpr"
+      - "tests/test_self_hosting.rpr"
       - "docs/COMPILER_PIPELINE_V1.md"
       - "docs/SELFHOST_EXECUTION_KERNEL_V2.md"
       - "docs/SELFHOST_EXECUTION_KERNEL_V1.md"
       - "docs/SELF_HOSTING_BOOTSTRAP.md"
       - "docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md"
       - "selfhost/compiler_c17_smoke.rpr"
-      - "tests/test_selfhost_c17_codegen.py"
-      - "tests/test_selfhost_compiler_cli.py"
+      - "tests/test_selfhost_c17_codegen.rpr"
+      - "tests/test_selfhost_compiler_cli.rpr"
       - "tests/test_compiler_runtime.c"
       - "src/compiler_runtime.c"
       - "include/reaper/compiler_runtime.h"
-      - "reaper/selfhost_compiler.py"
-      - "reaper/runtime.py"
-      - "reaper/__init__.py"
-      - "reaper/system_functions.py"
-      - "reaper/modules.py"
-      - "reaper/lexer.py"
-      - "reaper/parser.py"
-      - "reaper/ir.py"
-      - "reaper/vm.py"
-      - "reaper/memory.py"
-      - "reaper/source.py"
-      - "reaper/language_service.py"
-      - "tests/test_language_service.py"
-      - "tests/test_source_buffer.py"
-      - "tests/test_language_v2.py"
-      - "tests/test_resources.py"
-      - "tests/test_streaming_runtime.py"
-      - "tests/test_system_functions.py"
+      - "reaper/selfhost_compiler.rpr"
+      - "reaper/runtime.rpr"
+      - "reaper/__init__.rpr"
+      - "reaper/system_functions.rpr"
+      - "reaper/modules.rpr"
+      - "reaper/lexer.rpr"
+      - "reaper/parser.rpr"
+      - "reaper/ir.rpr"
+      - "reaper/vm.rpr"
+      - "reaper/memory.rpr"
+      - "reaper/source.rpr"
+      - "reaper/language_service.rpr"
+      - "tests/test_language_service.rpr"
+      - "tests/test_source_buffer.rpr"
+      - "tests/test_language_v2.rpr"
+      - "tests/test_resources.rpr"
+      - "tests/test_streaming_runtime.rpr"
+      - "tests/test_system_functions.rpr"
       - "pyproject.toml"
       - "selfhost/typed_ir.rpr"
       - "selfhost/generic_types.rpr"
@@ -118,38 +118,38 @@ on:
       - "selfhost/program_parser_core.rpr"
       - "selfhost/typed_ast_core.rpr"
       - "selfhost/ir_core.rpr"
-      - "tests/test_selfhost_execution_kernel.py"
-      - "tests/test_selfhost_execution_kernel_v2.py"
-      - "tests/test_self_hosting.py"
-      - "tests/test_bootstrap_subset_contract.py"
+      - "tests/test_selfhost_execution_kernel.rpr"
+      - "tests/test_selfhost_execution_kernel_v2.rpr"
+      - "tests/test_self_hosting.rpr"
+      - "tests/test_bootstrap_subset_contract.rpr"
       - "docs/COMPILER_PIPELINE_V1.md"
       - "docs/SELFHOST_EXECUTION_KERNEL_V1.md"
       - "docs/SELF_HOSTING_BOOTSTRAP.md"
       - "docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md"
       - "selfhost/compiler_c17_smoke.rpr"
-      - "tests/test_selfhost_c17_codegen.py"
-      - "tests/test_selfhost_compiler_cli.py"
+      - "tests/test_selfhost_c17_codegen.rpr"
+      - "tests/test_selfhost_compiler_cli.rpr"
       - "tests/test_compiler_runtime.c"
       - "src/compiler_runtime.c"
       - "include/reaper/compiler_runtime.h"
-      - "reaper/selfhost_compiler.py"
-      - "reaper/runtime.py"
-      - "reaper/__init__.py"
-      - "reaper/system_functions.py"
-      - "reaper/modules.py"
-      - "reaper/lexer.py"
-      - "reaper/parser.py"
-      - "reaper/ir.py"
-      - "reaper/vm.py"
-      - "reaper/memory.py"
-      - "reaper/source.py"
-      - "reaper/language_service.py"
-      - "tests/test_language_service.py"
-      - "tests/test_source_buffer.py"
-      - "tests/test_language_v2.py"
-      - "tests/test_resources.py"
-      - "tests/test_streaming_runtime.py"
-      - "tests/test_system_functions.py"
+      - "reaper/selfhost_compiler.rpr"
+      - "reaper/runtime.rpr"
+      - "reaper/__init__.rpr"
+      - "reaper/system_functions.rpr"
+      - "reaper/modules.rpr"
+      - "reaper/lexer.rpr"
+      - "reaper/parser.rpr"
+      - "reaper/ir.rpr"
+      - "reaper/vm.rpr"
+      - "reaper/memory.rpr"
+      - "reaper/source.rpr"
+      - "reaper/language_service.rpr"
+      - "tests/test_language_service.rpr"
+      - "tests/test_source_buffer.rpr"
+      - "tests/test_language_v2.rpr"
+      - "tests/test_resources.rpr"
+      - "tests/test_streaming_runtime.rpr"
+      - "tests/test_system_functions.rpr"
       - "pyproject.toml"
       - "selfhost/typed_ir.rpr"
       - "selfhost/generic_types.rpr"
@@ -175,9 +175,8 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Execute stage-zero functions, loops, lists, imports and output smoke
         run: |
           output="$(python -m reaper selfhost/bootstrap_stage0_smoke.rpr)"
@@ -185,7 +184,7 @@ jobs:
       - name: Execute the versioned self-host bootstrap subset contract
         run: python -m reaper selfhost/bootstrap_subset_v1_tests.rpr
       - name: Verify bootstrap source imports, parser coverage and builtin inventory
-        run: python -m unittest discover -s tests -p test_bootstrap_subset_contract.py
+        run: python -m unittest discover -s tests -p test_bootstrap_subset_contract.rpr
       - name: Execute Canonical Typed IR and SourceMap checks
         run: python -m reaper selfhost/typed_ir_tests.rpr
       - name: Execute Reaper CFG dominator analysis conformance
@@ -203,7 +202,7 @@ jobs:
       - name: Verify Reaper-only bootstrap admission and stage ordering
         run: python -m reaper selfhost/bootstrap_contract_tests.rpr
       - name: Verify the integrated Stage-0 CLI module and control-flow smoke
-        run: python -m unittest discover -s tests -p test_bootstrap_stage0.py -v
+        run: python -m unittest discover -s tests -p test_bootstrap_stage0.rpr -v
       - name: Execute Reaper-authored CFG and C17 compiler conformance
         run: python -m reaper selfhost/compiler_pipeline.rpr
       - name: Smoke-test reference functions, loops, lists, imports and output
@@ -216,23 +215,23 @@ jobs:
       - name: Verify Reaper-only bootstrap admission contract
         run: python -m reaper selfhost/bootstrap_contract_tests.rpr
       - name: Exercise the public self-host compiler CLI end to end
-        run: python -m unittest discover -s tests -p test_selfhost_compiler_cli.py
+        run: python -m unittest discover -s tests -p test_selfhost_compiler_cli.rpr
       - name: Verify reference runtime system function services
-        run: python -m unittest discover -s tests -p test_system_functions.py
+        run: python -m unittest discover -s tests -p test_system_functions.rpr
       - name: Verify strict numeric, result and timestamp builtins
-        run: python -m unittest discover -s tests -p test_streaming_runtime.py
+        run: python -m unittest discover -s tests -p test_streaming_runtime.rpr
       - name: Verify loop control-flow and bytecode parity
-        run: python -m unittest discover -s tests -p test_language_v2.py
+        run: python -m unittest discover -s tests -p test_language_v2.rpr
       - name: Verify memory regions and resource lifecycle
-        run: python -m unittest discover -s tests -p test_resources.py
+        run: python -m unittest discover -s tests -p test_resources.rpr
       - name: Verify source buffers, byte spans and UTF-16 LSP projection
-        run: python -m unittest discover -s tests -p test_source_buffer.py
+        run: python -m unittest discover -s tests -p test_source_buffer.rpr
       - name: Verify language service and LSP integration
-        run: python -m unittest discover -s tests -p test_language_service.py
+        run: python -m unittest discover -s tests -p test_language_service.rpr
       - name: Verify language service and LSP integration
-        run: python -m unittest discover -s tests -p test_language_service.py
+        run: python -m unittest discover -s tests -p test_language_service.rpr
       - name: Compile and execute the generated C17 control-flow program
-        run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.py
+        run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.rpr
       - name: Execute generic, constraint and interface checks
         run: python -m reaper selfhost/generic_types_tests.rpr
       - name: Execute HIR, MIR and LIR lowering checks
@@ -260,17 +259,16 @@ jobs:
         runner: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Install Reaper reference toolchain
         run: python -m pip install -e .
       - name: Compile and execute Reaper-authored x86-64 System V assembly
-        run: python -m unittest discover -s tests -p test_selfhost_execution_kernel.py
+        run: python -m unittest discover -s tests -p test_selfhost_execution_kernel.rpr
       - name: Compile and execute v2 each/match/defer/function assembly
-        run: python -m unittest discover -s tests -p test_selfhost_execution_kernel_v2.py
+        run: python -m unittest discover -s tests -p test_selfhost_execution_kernel_v2.rpr
       - name: Compile and execute the Reaper-authored C17 CFG artifact
-        run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.py
+        run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.rpr
       - name: Compile Reaper source with the host C toolchain
         shell: bash
         run: |
@@ -288,9 +286,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
@@ -299,7 +296,7 @@ jobs:
       - name: Install Reaper reference toolchain
         run: python -m pip install -e .
       - name: Compile and execute the Reaper-authored C17 CFG artifact
-        run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.py
+        run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.rpr
       - name: Compile Reaper source with MinGW GCC
         shell: pwsh
         run: |

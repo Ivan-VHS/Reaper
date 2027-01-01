@@ -4,17 +4,17 @@ on:
     paths:
       - 'hyr/**'
       - 'applications/hope_you_rise/**'
-      - 'tests/test_hope_you_rise_product_contract.py'
-      - 'tests/test_hope_you_rise_audio.py'
-      - 'tests/test_lexer_operator_registry.py'
+      - 'tests/test_hope_you_rise_product_contract.rpr'
+      - 'tests/test_hope_you_rise_audio.rpr'
+      - 'tests/test_lexer_operator_registry.rpr'
       - '.github/workflows/hyr.yml'
   pull_request:
     paths:
       - 'hyr/**'
       - 'applications/hope_you_rise/**'
-      - 'tests/test_hope_you_rise_product_contract.py'
-      - 'tests/test_hope_you_rise_audio.py'
-      - 'tests/test_lexer_operator_registry.py'
+      - 'tests/test_hope_you_rise_product_contract.rpr'
+      - 'tests/test_hope_you_rise_audio.rpr'
+      - 'tests/test_lexer_operator_registry.rpr'
       - '.github/workflows/hyr.yml'
 jobs:
   build-test:
@@ -22,11 +22,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate HopeYouRise product contract
-        run: python3 -m unittest discover -s tests -p 'test_hope_you_rise_product_contract.py'
+        run: python3 -m unittest discover -s tests -p 'test_hope_you_rise_product_contract.rpr'
       - name: Validate Reaper audio policy and lexer contracts
         run: |
-          python3 -m unittest discover -s tests -p 'test_hope_you_rise_audio.py'
-          python3 -m unittest discover -s tests -p 'test_lexer_operator_registry.py'
+          python3 -m unittest discover -s tests -p 'test_hope_you_rise_audio.rpr'
+          python3 -m unittest discover -s tests -p 'test_lexer_operator_registry.rpr'
       - name: Install native engine providers and image codecs
         run: |
           sudo apt-get update

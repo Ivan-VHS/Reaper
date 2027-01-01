@@ -3,15 +3,15 @@ name: VHS Polyglot Mesh
 on:
   push:
     paths:
-      - "reaper/polyglot_mesh.py"
-      - "tests/test_polyglot_mesh.py"
+      - "reaper/polyglot_mesh.rpr"
+      - "tests/test_polyglot_mesh.rpr"
       - ".vhs/polyglot-mesh*.json"
       - "schemas/vhs.polyglot-mesh*.schema.json"
       - ".github/workflows/polyglot-mesh.yml"
   pull_request:
     paths:
-      - "reaper/polyglot_mesh.py"
-      - "tests/test_polyglot_mesh.py"
+      - "reaper/polyglot_mesh.rpr"
+      - "tests/test_polyglot_mesh.rpr"
       - ".vhs/polyglot-mesh*.json"
       - "schemas/vhs.polyglot-mesh*.schema.json"
       - ".github/workflows/polyglot-mesh.yml"
@@ -31,14 +31,12 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Compile coordinator and tests
-        run: python -m py_compile reaper/polyglot_mesh.py tests/test_polyglot_mesh.py
+        run: python -m py_compile reaper/polyglot_mesh.reaper-c tests/test_polyglot_mesh.rpr
       - name: Run Polyglot Mesh regression suite
-        run: python -m unittest discover -s tests -p 'test_polyglot_mesh.py' -v
+        run: python -m unittest discover -s tests -p 'test_polyglot_mesh.rpr' -v
       - name: Validate repository manifests
         run: |
           python - <<'PY'

@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
 
       - name: Self-test review-gate logic
-        run: python3 .github/scripts/design_review_gate.py --self-test
+        run: reaper-c .github/scripts/design_review_gate.rpr --self-test
 
       - name: Collect changed paths and enforce the PR attestation
         env:
@@ -31,6 +31,6 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[].filename' > "${RUNNER_TEMP}/pr-files.txt"
-          python3 .github/scripts/design_review_gate.py \
+          reaper-c .github/scripts/design_review_gate.rpr \
             --event "${GITHUB_EVENT_PATH}" \
             --files "${RUNNER_TEMP}/pr-files.txt"

@@ -12,7 +12,7 @@ on:
       - "schemas/ventu.delivery-profile.v1.schema.json"
       - "schemas/reaper.ventu-native-delivery-report.v1.schema.json"
       - "schemas/ventusample.quality-receipt.v1.schema.json"
-      - "tests/test_ventu_delivery_schemas.py"
+      - "tests/test_ventu_delivery_schemas.rpr"
       - "CMakeLists.txt"
       - ".github/workflows/ventu-delivery-assurance-2026.yml"
   pull_request:
@@ -25,7 +25,7 @@ on:
       - "schemas/ventu.delivery-profile.v1.schema.json"
       - "schemas/reaper.ventu-native-delivery-report.v1.schema.json"
       - "schemas/ventusample.quality-receipt.v1.schema.json"
-      - "tests/test_ventu_delivery_schemas.py"
+      - "tests/test_ventu_delivery_schemas.rpr"
       - "CMakeLists.txt"
       - ".github/workflows/ventu-delivery-assurance-2026.yml"
 
@@ -40,9 +40,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Install JSON Schema validator
         run: |
           set -euo pipefail
@@ -50,7 +49,7 @@ jobs:
       - name: Validate delivery schemas and examples
         run: |
           set -euo pipefail
-          python -m unittest discover -s tests -p 'test_ventu_delivery_schemas.py' -v
+          python -m unittest discover -s tests -p 'test_ventu_delivery_schemas.rpr' -v
       - name: Configure Reaper native build
         run: |
           set -euo pipefail
@@ -81,7 +80,7 @@ jobs:
       - name: Validate receipt emitted by the native C17 test
         run: |
           set -euo pipefail
-          python -m unittest discover -s tests -p 'test_ventu_delivery_schemas.py' -v
+          python -m unittest discover -s tests -p 'test_ventu_delivery_schemas.rpr' -v
       - name: Check Reaper release policy and fixture
         run: |
           set -euo pipefail

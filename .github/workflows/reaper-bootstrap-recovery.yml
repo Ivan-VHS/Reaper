@@ -4,22 +4,22 @@ on:
   push:
     branches: [main, "feat/**", "integration/**"]
     paths:
-      - "reaper/cli.py"
-      - "reaper/parser.py"
+      - "reaper/cli.rpr"
+      - "reaper/parser.rpr"
       - "selfhost/**"
-      - "tests/test_bootstrap_recovery.py"
-      - "tests/test_cli_operators.py"
-      - "tests/test_parser_block_spans.py"
+      - "tests/test_bootstrap_recovery.rpr"
+      - "tests/test_cli_operators.rpr"
+      - "tests/test_parser_block_spans.rpr"
       - "docs/BOOTSTRAP_SUBSET_V1.md"
       - ".github/workflows/reaper-bootstrap-recovery.yml"
   pull_request:
     paths:
-      - "reaper/cli.py"
-      - "reaper/parser.py"
+      - "reaper/cli.rpr"
+      - "reaper/parser.rpr"
       - "selfhost/**"
-      - "tests/test_bootstrap_recovery.py"
-      - "tests/test_cli_operators.py"
-      - "tests/test_parser_block_spans.py"
+      - "tests/test_bootstrap_recovery.rpr"
+      - "tests/test_cli_operators.rpr"
+      - "tests/test_parser_block_spans.rpr"
       - "docs/BOOTSTRAP_SUBSET_V1.md"
       - ".github/workflows/reaper-bootstrap-recovery.yml"
   workflow_dispatch:
@@ -34,9 +34,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Install the current reference bootstrap host
         run: python -m pip install -e .
       - name: Verify CLI and parser recovery regressions

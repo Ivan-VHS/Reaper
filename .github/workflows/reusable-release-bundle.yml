@@ -113,7 +113,7 @@ jobs:
           git -C reaper-tooling remote add origin https://github.com/Ivan-VHS/Reaper.git
           git -C reaper-tooling fetch --depth=1 origin 59c5b31954fd51a5d01184234d26d4b94c58d5f8
           git -C reaper-tooling checkout --detach FETCH_HEAD
-          test -s reaper-tooling/tools/release_bundle.py
+          test -s reaper-tooling/tools/release_bundle.rpr
 
       - name: Generate and verify exact release inventory
         shell: bash
@@ -122,14 +122,14 @@ jobs:
         run: |
           set -euo pipefail
           test -d publish-assets
-          python reaper-tooling/tools/release_bundle.py create \
+          reaper-c reaper-tooling/tools/release_bundle.rpr create \
             --package-dir publish-assets \
             --repository "$GITHUB_REPOSITORY" \
             --version "$GITHUB_REF_NAME" \
             --source-ref "$GITHUB_REF" \
             --source-commit "$GITHUB_SHA" \
             --platform "$RELEASE_PLATFORM"
-          python reaper-tooling/tools/release_bundle.py verify --package-dir publish-assets
+          reaper-c reaper-tooling/tools/release_bundle.rpr verify --package-dir publish-assets
           cd publish-assets
           sha256sum --check SHA256SUMS.txt
 

@@ -7,8 +7,8 @@ on:
       - "applications/hope_you_rise/**"
       - "docs/HYR_ENGINE_V3.md"
       - ".github/workflows/hyr-engine.yml"
-      - "reaper/lexer.py"
-      - "tests/test_lexer_operator_registry.py"
+      - "reaper/lexer.rpr"
+      - "tests/test_lexer_operator_registry.rpr"
   push:
     branches: [main]
     paths:
@@ -16,8 +16,8 @@ on:
       - "applications/hope_you_rise/**"
       - "docs/HYR_ENGINE_V3.md"
       - ".github/workflows/hyr-engine.yml"
-      - "reaper/lexer.py"
-      - "tests/test_lexer_operator_registry.py"
+      - "reaper/lexer.rpr"
+      - "tests/test_lexer_operator_registry.rpr"
   workflow_dispatch:
 
 permissions:

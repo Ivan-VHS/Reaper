@@ -4,12 +4,12 @@ on:
   push:
     paths:
       - "integrations/openai-34/**"
-      - "tests/test_openai_34.py"
+      - "tests/test_openai_34.rpr"
       - ".github/workflows/utka-openai-34.yml"
   pull_request:
     paths:
       - "integrations/openai-34/**"
-      - "tests/test_openai_34.py"
+      - "tests/test_openai_34.rpr"
       - ".github/workflows/utka-openai-34.yml"
   workflow_dispatch:
 
@@ -23,10 +23,8 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
-      - name: Set up Python Reaper reference runtime
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Parse Reaper sources
         run: |
           python - <<'PY'

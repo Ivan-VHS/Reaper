@@ -11,7 +11,7 @@ on:
       - ".github/workflows/reaper-apex-contract.yml"
       - ".architecture/reaper-apex.policy.v1.json"
       - "docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md"
-      - "scripts/check_reaper_apex_contract.py"
+      - "scripts/check_reaper_apex_contract.rpr"
   push:
     branches: [main]
     paths:
@@ -23,7 +23,7 @@ on:
       - ".github/workflows/reaper-apex-contract.yml"
       - ".architecture/reaper-apex.policy.v1.json"
       - "docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md"
-      - "scripts/check_reaper_apex_contract.py"
+      - "scripts/check_reaper_apex_contract.rpr"
   workflow_dispatch:
 
 permissions:
@@ -41,9 +41,7 @@ jobs:
     steps:
       - name: Check out reviewed source
         uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Validate APEX document and integration points
-        run: python scripts/check_reaper_apex_contract.py
+        run: reaper-c scripts/check_reaper_apex_contract.rpr

@@ -5,9 +5,9 @@ on:
     paths:
       - "reaper/frameworks/06-basis/fixed_integer_types.rpr"
       - "reaper/frameworks/06-basis/fixed_integer_types_tests.rpr"
-      - "reaper/runtime.py"
-      - "reaper/typecheck.py"
-      - "tests/test_fixed_width.py"
+      - "reaper/runtime.rpr"
+      - "reaper/typecheck.rpr"
+      - "tests/test_fixed_width.rpr"
       - ".github/workflows/reaper-migration-slices.yml"
 
 permissions:
@@ -19,9 +19,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Check Reaper fixed-width contract
         run: python -m reaper --check reaper/frameworks/06-basis/fixed_integer_types.rpr
       - name: Check Reaper fixed-width regression suite

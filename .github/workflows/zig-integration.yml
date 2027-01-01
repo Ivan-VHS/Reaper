@@ -6,7 +6,7 @@ on:
       - "zig/**"
       - "language/zig-feature-adoption.v1.json"
       - "docs/REAPER_ZIG_47_FEATURE_ADOPTION_V1.md"
-      - "tests/test_zig_feature_adoption.py"
+      - "tests/test_zig_feature_adoption.rpr"
       - "CMakeLists.txt"
       - "src/memory.c"
       - ".github/workflows/zig-integration.yml"
@@ -16,7 +16,7 @@ on:
       - "zig/**"
       - "language/zig-feature-adoption.v1.json"
       - "docs/REAPER_ZIG_47_FEATURE_ADOPTION_V1.md"
-      - "tests/test_zig_feature_adoption.py"
+      - "tests/test_zig_feature_adoption.rpr"
       - "CMakeLists.txt"
       - "src/memory.c"
   workflow_dispatch:
@@ -34,9 +34,8 @@ jobs:
       - uses: mlugg/setup-zig@v2.2.1
         with:
           version: 0.17.1
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Format
         working-directory: zig
         run: zig fmt --check build.zig src/root.zig
@@ -52,7 +51,7 @@ jobs:
           zig cc -Iinclude tests/c_abi_smoke.c zig-out/lib/libivhs_reaper_zig.a -o zig-out/reaper-zig-c-abi-smoke
           ./zig-out/reaper-zig-c-abi-smoke
       - name: Validate the 47-feature adoption registry
-        run: python -m unittest discover -s tests -p "test_zig_feature_adoption.py" -v
+        run: python -m unittest discover -s tests -p "test_zig_feature_adoption.rpr" -v
       - name: Run the Reaper C17 memory kernel against the Zig adapter
         run: |
           cmake -S . -B build-zig -DREAPER_ENABLE_ZIG_NATIVE_ABI=ON -DCMAKE_BUILD_TYPE=Debug

@@ -4,13 +4,13 @@ on:
   push:
     branches: ["**"]
     paths:
-      - "tools/release_bundle.py"
-      - "tests/test_release_bundle.py"
+      - "tools/release_bundle.rpr"
+      - "tests/test_release_bundle.rpr"
       - ".github/workflows/release-bundle-contract.yml"
   pull_request:
     paths:
-      - "tools/release_bundle.py"
-      - "tests/test_release_bundle.py"
+      - "tools/release_bundle.rpr"
+      - "tests/test_release_bundle.rpr"
       - ".github/workflows/release-bundle-contract.yml"
   workflow_dispatch:
 
@@ -28,13 +28,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Compile release tooling
-        run: python -m py_compile tools/release_bundle.py tests/test_release_bundle.py
+        run: python -m py_compile tools/release_bundle.reaper-c tests/test_release_bundle.rpr
       - name: Run deterministic bundle tests
-        run: python -m unittest discover -s tests -p 'test_release_bundle.py' -v
+        run: python -m unittest discover -s tests -p 'test_release_bundle.rpr' -v
       - name: Exercise the real CLI on a staged package
         shell: bash
         run: |
@@ -42,11 +41,11 @@ jobs:
           mkdir -p build/release-smoke/bin
           printf 'release payload\n' > build/release-smoke/README.txt
           printf 'native executable fixture\n' > build/release-smoke/bin/app.exe
-          python tools/release_bundle.py create \
+          reaper-c tools/release_bundle.rpr create \
             --package-dir build/release-smoke \
             --repository "$GITHUB_REPOSITORY" \
             --version v1.0.0 \
             --source-ref "$GITHUB_REF" \
             --source-commit "$GITHUB_SHA" \
             --platform test-fixture
-          python tools/release_bundle.py verify --package-dir build/release-smoke
+          reaper-c tools/release_bundle.rpr verify --package-dir build/release-smoke
