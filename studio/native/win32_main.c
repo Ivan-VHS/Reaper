@@ -11,7 +11,6 @@
 
 #include "reaper/studio_shell.h"
 #include "reaper/lexer.h"
-#include "reaper/studio_theme.h"
 
 #include <stdint.h>
 #include <limits.h>
@@ -35,7 +34,6 @@
 #define ID_FILE_SAVE_AS 1003
 #define ID_FILE_EXIT 1004
 #define ID_PROJECT_OPEN_FOLDER 1301
-#define ID_STUDIO_COMMAND_CENTER 1401
 #define ID_EDIT_UNDO 1101
 #define ID_EDIT_REDO 1102
 #define ID_EDIT_FORMAT 1103
@@ -56,13 +54,13 @@
 #define ID_INSPECTOR 2104
 #define ID_STATUS 2105
 
-#define COLOR_BG RGB(REAPER_STUDIO_BG_R, REAPER_STUDIO_BG_G, REAPER_STUDIO_BG_B)
-#define COLOR_PANEL RGB(REAPER_STUDIO_PANEL_R, REAPER_STUDIO_PANEL_G, REAPER_STUDIO_PANEL_B)
-#define COLOR_PANEL_ELEVATED RGB(REAPER_STUDIO_RAISED_R, REAPER_STUDIO_RAISED_G, REAPER_STUDIO_RAISED_B)
-#define COLOR_BORDER RGB(REAPER_STUDIO_BORDER_R, REAPER_STUDIO_BORDER_G, REAPER_STUDIO_BORDER_B)
-#define COLOR_TEXT RGB(REAPER_STUDIO_TEXT_R, REAPER_STUDIO_TEXT_G, REAPER_STUDIO_TEXT_B)
-#define COLOR_MUTED RGB(REAPER_STUDIO_MUTED_R, REAPER_STUDIO_MUTED_G, REAPER_STUDIO_MUTED_B)
-#define COLOR_ACCENT RGB(REAPER_STUDIO_ACCENT_R, REAPER_STUDIO_ACCENT_G, REAPER_STUDIO_ACCENT_B)
+#define COLOR_BG RGB(5, 5, 5)
+#define COLOR_PANEL RGB(16, 16, 16)
+#define COLOR_PANEL_ELEVATED RGB(24, 24, 24)
+#define COLOR_BORDER RGB(52, 52, 52)
+#define COLOR_TEXT RGB(255, 255, 255)
+#define COLOR_MUTED RGB(163, 163, 163)
+#define COLOR_ACCENT RGB(255, 215, 0)
 
 static HINSTANCE g_instance;
 static HBRUSH g_background_brush;
@@ -1068,215 +1066,13 @@ static void start_engine(int check_only) {
 #define ID_SYNTAX_HIGHLIGHT_TIMER 3001u
 #define STUDIO_HIGHLIGHT_MAX_BYTES (256u * 1024u)
 
-static int syntax_word_in(const char *word, const char *const *items, size_t count) {
-    if (word == NULL) return 0;
-    for (size_t index = 0u; index < count; ++index) {
-        if (strcmp(word, items[index]) == 0) return 1;
-    }
-    return 0;
-}
-
-static COLORREF syntax_keyword_color(const char *word, DWORD *effects) {
-    static const char *const declarations[] = {
-        "make", "vary", "change", "craft", "reg", "scenario"
-    };
-    static const char *const controls[] = {
-        "yield", "emit", "when", "otherwise", "each", "in", "loop", "while",
-        "continue", "and", "or", "not", "attempt", "recover", "finally",
-        "throw", "raise", "fail", "match", "case"
-    };
-    static const char *const imports[] = {"import", "export", "as"};
-    static const char *const constants[] = {"true", "false", "nothing"};
-    static const char *const types[] = {
-        "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "isize",
-        "usize", "f32", "f64", "bool", "string", "unit", "option", "result",
-        "Int", "Float", "Number", "Text", "Bool", "Unit", "Result", "Option",
-        "List", "Map", "String"
-    };
-    if (effects != NULL) *effects = 0u;
-    if (syntax_word_in(word, declarations, sizeof declarations / sizeof declarations[0])) {
-        if (effects != NULL) *effects = CFE_BOLD;
-        return RGB(199, 146, 234);
-    }
-    if (syntax_word_in(word, controls, sizeof controls / sizeof controls[0])) {
-        if (effects != NULL) *effects = CFE_BOLD;
-        return RGB(255, 158, 100);
-    }
-    if (syntax_word_in(word, imports, sizeof imports / sizeof imports[0]))
-        return RGB(180, 160, 245);
-    if (syntax_word_in(word, constants, sizeof constants / sizeof constants[0])) {
-        if (effects != NULL) *effects = CFE_BOLD;
-        return RGB(255, 203, 107);
-    }
-    if (syntax_word_in(word, types, sizeof types / sizeof types[0]))
-        return RGB(86, 214, 201);
-    if (effects != NULL) *effects = CFE_ITALIC;
-    return RGB(183, 161, 200);
-}
-
-static int syntax_is_builtin(const char *word) {
-    static const char *const builtins[] = {
-        "app_run",
-        "ask",
-        "assert",
-        "caridean",
-        "chunk",
-        "consent_check",
-        "consent_revoke",
-        "contains",
-        "crangon",
-        "crevette",
-        "crustacean",
-        "decapod",
-        "distribute",
-        "divmod_euclidean",
-        "drop",
-        "ends_with",
-        "err",
-        "euclidean_divmod",
-        "ffi_bind",
-        "ffi_close",
-        "ffi_open",
-        "file_backend",
-        "file_close",
-        "file_format",
-        "file_format_registry",
-        "file_is_artifact",
-        "file_is_generated",
-        "file_is_secret",
-        "file_is_test",
-        "file_is_text",
-        "file_kind",
-        "file_open",
-        "file_read",
-        "file_write",
-        "filter",
-        "first",
-        "flatten",
-        "fold",
-        "freshwater",
-        "functionalitet",
-        "functionalitet_disable",
-        "functionalitet_enable",
-        "functionalitet_extend",
-        "functionalitet_get",
-        "functionalitet_kinds",
-        "functionalitet_list",
-        "functionalitet_register",
-        "functionalitet_supports",
-        "gambas",
-        "get",
-        "grass",
-        "has_key",
-        "heap_collect",
-        "heap_stats",
-        "is_divisible",
-        "join",
-        "keep",
-        "kind",
-        "king",
-        "krill",
-        "len",
-        "lower",
-        "mantis",
-        "map",
-        "map_err",
-        "map_ok",
-        "marine",
-        "maza_detach",
-        "maza_links",
-        "maza_refresh",
-        "maza_status",
-        "none",
-        "number",
-        "ok",
-        "option_is_none",
-        "option_is_some",
-        "option_or",
-        "option_value",
-        "partition",
-        "prawn",
-        "prawnlet",
-        "proportional_split",
-        "push",
-        "pytyliki_open",
-        "quotient",
-        "range",
-        "read_json",
-        "reduce",
-        "region_begin",
-        "region_end",
-        "remainder",
-        "replace",
-        "resource_stats",
-        "rest",
-        "result_error",
-        "result_is_err",
-        "result_is_ok",
-        "result_value",
-        "reverse",
-        "rock",
-        "sand",
-        "say",
-        "scampi",
-        "seafood",
-        "shellfish",
-        "size",
-        "some",
-        "sort_by",
-        "sorted",
-        "split",
-        "starts_with",
-        "sum",
-        "take",
-        "text",
-        "tiger",
-        "to_int",
-        "to_str",
-        "token_catalog",
-        "token_info",
-        "token_is_reserved",
-        "trim",
-        "unique",
-        "upper",
-        "with_file",
-        "write_json",
-        "zip_ok"
-    };
-    return syntax_word_in(word, builtins, sizeof builtins / sizeof builtins[0]);
-}
-
-static int syntax_is_upper_constant(const char *word) {
-    int has_letter = 0;
-    if (word == NULL || word[0] == 0) return 0;
-    for (const unsigned char *cursor = (const unsigned char *)word; *cursor != 0u; ++cursor) {
-        if (*cursor >= 0x80u) return 0;
-        if (*cursor >= (unsigned char)'a' && *cursor <= (unsigned char)'z') return 0;
-        if (*cursor >= (unsigned char)'A' && *cursor <= (unsigned char)'Z') has_letter = 1;
-    }
-    return has_letter;
-}
-
-static int syntax_is_pascal_type(const char *word) {
-    if (word == NULL || word[0] < 'A' || word[0] > 'Z') return 0;
-    for (const unsigned char *cursor = (const unsigned char *)word; *cursor != 0u; ++cursor) {
-        if (*cursor >= 0x80u) return 0;
-        if (*cursor >= (unsigned char)'A' && *cursor <= (unsigned char)'Z') continue;
-        if (*cursor >= (unsigned char)'a' && *cursor <= (unsigned char)'z') continue;
-        if (*cursor >= (unsigned char)'0' && *cursor <= (unsigned char)'9') continue;
-        if (*cursor == (unsigned char)'_') continue;
-        return 0;
-    }
-    return !syntax_is_upper_constant(word);
-}
-
 static void apply_syntax_format(LONG start, LONG end, COLORREF color,
                                 DWORD effects) {
     CHARFORMAT2W format;
     if (start < 0 || end <= start) return;
     ZeroMemory(&format, sizeof format);
     format.cbSize = sizeof format;
-    format.dwMask = CFM_COLOR | CFM_BOLD | CFM_ITALIC | CFM_UNDERLINE;
+    format.dwMask = CFM_COLOR | CFM_BOLD | CFM_ITALIC;
     format.dwEffects = effects;
     format.crTextColor = color;
     SendMessageW(g_studio.editor, EM_SETSEL, (WPARAM)start, (LPARAM)end);
@@ -1336,7 +1132,7 @@ static void highlight_comment_gaps(const char *source,
                 if (offsets[byte] <= (size_t)LONG_MAX &&
                     offsets[end] <= (size_t)LONG_MAX) {
                     apply_syntax_format((LONG)offsets[byte], (LONG)offsets[end],
-                                        RGB(161, 173, 184), CFE_ITALIC);
+                                        RGB(133, 133, 133), CFE_ITALIC);
                 }
                 byte = end;
             }
@@ -1404,77 +1200,36 @@ static void highlight_source_tokens(void) {
 
     for (size_t index = 0u; index < tokens.length; ++index) {
         const ReaperToken *token = &tokens.items[index];
-        const ReaperToken *previous = index > 0u ? &tokens.items[index - 1u] : NULL;
-        const ReaperToken *next = index + 1u < tokens.length ? &tokens.items[index + 1u] : NULL;
-        const char *word = token->text;
-        const char *canonical = reaper_token_canonical_text(token);
         COLORREF color = COLOR_TEXT;
         DWORD effects = 0u;
-        if (canonical != NULL && canonical[0] != 0) word = canonical;
         if (token->byte_start > source_bytes || token->byte_end > source_bytes ||
             token->byte_end < token->byte_start) continue;
-
         switch (token->kind) {
             case REAPER_TOK_KEYWORD:
-                color = syntax_keyword_color(word, &effects);
+                color = COLOR_ACCENT;
+                effects = CFE_BOLD;
                 break;
             case REAPER_TOK_STRING:
-                color = RGB(195, 232, 141);
+                color = RGB(250, 229, 143);
                 break;
             case REAPER_TOK_NUMBER:
-                color = RGB(247, 140, 108);
+                color = RGB(255, 196, 92);
                 break;
             case REAPER_TOK_CATALOG_OPERATOR:
-                color = RGB(86, 214, 201);
+                color = RGB(255, 215, 0);
                 effects = CFE_BOLD;
                 break;
             case REAPER_TOK_OPERATOR:
-                color = RGB(214, 222, 235);
+                color = RGB(212, 212, 212);
                 break;
-            case REAPER_TOK_PUNCTUATION:
-                color = RGB(174, 185, 197);
-                break;
-            case REAPER_TOK_IDENTIFIER: {
-                const char *previous_word = previous != NULL ? previous->text : NULL;
-                const int parameter_boundary = previous_word != NULL &&
-                    (strcmp(previous_word, "(") == 0 || strcmp(previous_word, ",") == 0);
-                const int next_is_type_colon = next != NULL &&
-                    next->kind == REAPER_TOK_PUNCTUATION && strcmp(next->text, ":") == 0;
-                const int after_type_marker = previous_word != NULL &&
-                    (strcmp(previous_word, ":") == 0 || strcmp(previous_word, "->") == 0);
-                const int after_type_declaration = previous_word != NULL &&
-                    (strcmp(previous_word, "struct") == 0 || strcmp(previous_word, "enum") == 0 ||
-                     strcmp(previous_word, "trait") == 0 || strcmp(previous_word, "type") == 0);
-                const int after_member_separator = previous_word != NULL &&
-                    strcmp(previous_word, ".") == 0;
-                const int after_function_declaration = previous_word != NULL &&
-                    (strcmp(previous_word, "craft") == 0 || strcmp(previous_word, "scenario") == 0);
-                const int next_is_call = next != NULL &&
-                    next->kind == REAPER_TOK_PUNCTUATION && strcmp(next->text, "(") == 0;
-
-                if (syntax_is_upper_constant(word)) {
-                    color = RGB(255, 203, 107);
-                    effects = CFE_BOLD;
-                } else if (parameter_boundary && next_is_type_colon) {
-                    color = RGB(227, 203, 165);
-                } else if (after_type_marker || after_type_declaration || syntax_is_pascal_type(word)) {
-                    color = RGB(86, 214, 201);
-                } else if (after_member_separator) {
-                    color = RGB(168, 200, 179);
-                } else if (syntax_is_builtin(word)) {
-                    color = RGB(79, 193, 255);
-                } else if (after_function_declaration || next_is_call) {
-                    color = RGB(130, 170, 255);
-                }
-                break;
-            }
             default:
                 continue;
         }
         if (offsets[token->byte_start] <= (size_t)maximum_selection &&
             offsets[token->byte_end] <= (size_t)maximum_selection) {
             apply_syntax_format((LONG)offsets[token->byte_start],
-                                (LONG)offsets[token->byte_end], color, effects);
+                                (LONG)offsets[token->byte_end],
+                                color, effects);
         }
     }
     highlight_comment_gaps(source, &tokens, offsets, source_bytes);
@@ -1515,8 +1270,8 @@ static void draw_toolbar_button(const DRAWITEMSTRUCT *draw) {
         fill = COLOR_ACCENT;
         text = RGB(7, 7, 7);
     } else if (draw->CtlID == ID_BUTTON_CHECK) {
-        fill = RGB(37, 44, 48);
-        text = RGB(203, 218, 220);
+        fill = RGB(35, 72, 112);
+        text = COLOR_TEXT;
     } else if (draw->CtlID == ID_BUTTON_STOP) {
         fill = RGB(92, 35, 39);
         text = COLOR_TEXT;
@@ -1546,7 +1301,7 @@ static void layout_children(HWND window) {
     int output_height;
     int editor_left;
     int editor_right;
-    int workspace_top = 56;
+    int workspace_top = 50;
     int workspace_bottom;
     int editor_width;
     GetClientRect(window, &client);
@@ -1580,19 +1335,19 @@ static void layout_children(HWND window) {
     MoveWindow(g_studio.output, editor_left,
                workspace_bottom - output_height,
                editor_width, output_height, TRUE);
-    MoveWindow(g_studio.status, 0, (int)height - 28, (int)width, 28, TRUE);
-    MoveWindow(g_studio.open_button, 12, 6, 80, 44, TRUE);
-    MoveWindow(g_studio.save_button, 100, 6, 80, 44, TRUE);
-    ShowWindow(g_studio.check_button, width >= 280u ? SW_SHOW : SW_HIDE);
-    ShowWindow(g_studio.run_button, width >= 370u ? SW_SHOW : SW_HIDE);
-    ShowWindow(g_studio.format_button, width >= 460u ? SW_SHOW : SW_HIDE);
-    MoveWindow(g_studio.check_button, 188, 6, 84, 44, TRUE);
-    MoveWindow(g_studio.run_button, 280, 6, 74, 44, TRUE);
-    MoveWindow(g_studio.format_button, 362, 6, 84, 44, TRUE);
-    ShowWindow(g_studio.folder_button, width >= 550u ? SW_SHOW : SW_HIDE);
-    MoveWindow(g_studio.folder_button, 454, 6, 84, 44, TRUE);
-    ShowWindow(g_studio.stop_button, width >= 640u ? SW_SHOW : SW_HIDE);
-    MoveWindow(g_studio.stop_button, 546, 6, 74, 44, TRUE);
+    MoveWindow(g_studio.status, 0, (int)height - 26, (int)width, 26, TRUE);
+    MoveWindow(g_studio.open_button, 12, 9, 74, 30, TRUE);
+    MoveWindow(g_studio.save_button, 92, 9, 74, 30, TRUE);
+    ShowWindow(g_studio.check_button, width >= 270u ? SW_SHOW : SW_HIDE);
+    ShowWindow(g_studio.run_button, width >= 350u ? SW_SHOW : SW_HIDE);
+    ShowWindow(g_studio.format_button, width >= 440u ? SW_SHOW : SW_HIDE);
+    MoveWindow(g_studio.check_button, 174, 9, 82, 30, TRUE);
+    MoveWindow(g_studio.run_button, 264, 9, 74, 30, TRUE);
+    MoveWindow(g_studio.format_button, 346, 9, 84, 30, TRUE);
+    ShowWindow(g_studio.folder_button, width >= 530u ? SW_SHOW : SW_HIDE);
+    MoveWindow(g_studio.folder_button, 438, 9, 84, 30, TRUE);
+    ShowWindow(g_studio.stop_button, width >= 620u ? SW_SHOW : SW_HIDE);
+    MoveWindow(g_studio.stop_button, 530, 9, 74, 30, TRUE);
 }
 
 static HMENU create_main_menu(void) {
@@ -1600,9 +1355,7 @@ static HMENU create_main_menu(void) {
     HMENU file_menu = CreatePopupMenu();
     HMENU edit_menu = CreatePopupMenu();
     HMENU run_menu = CreatePopupMenu();
-    HMENU studio_menu = CreatePopupMenu();
-    if (menu == NULL || file_menu == NULL || edit_menu == NULL ||
-        run_menu == NULL || studio_menu == NULL) return NULL;
+    if (menu == NULL || file_menu == NULL || edit_menu == NULL || run_menu == NULL) return NULL;
     AppendMenuW(file_menu, MF_STRING, ID_FILE_NEW, L"New source\tCtrl+N");
     AppendMenuW(file_menu, MF_STRING, ID_FILE_OPEN, L"Open Source...\tCtrl+O");
     AppendMenuW(file_menu, MF_STRING, ID_PROJECT_OPEN_FOLDER, L"Open Project Folder...\tCtrl+Shift+O");
@@ -1616,8 +1369,6 @@ static HMENU create_main_menu(void) {
     AppendMenuW(run_menu, MF_STRING, ID_RUN_CHECK, L"Check source\tShift+F5");
     AppendMenuW(run_menu, MF_STRING, ID_RUN_START, L"Run source\tF5");
     AppendMenuW(run_menu, MF_STRING, ID_RUN_STOP, L"Stop execution\tCtrl+F6");
-    AppendMenuW(studio_menu, MF_STRING, ID_STUDIO_COMMAND_CENTER, L"Command Center...\\tCtrl+K");
-    AppendMenuW(menu, MF_POPUP, (UINT_PTR)studio_menu, L"Studio");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)file_menu, L"File");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)edit_menu, L"Edit");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)run_menu, L"Run");
@@ -1650,25 +1401,25 @@ static void create_controls(HWND window) {
         0, 760, 1200, 26, window, (HMENU)(INT_PTR)ID_STATUS, g_instance, NULL);
     g_studio.open_button = CreateWindowExW(0, L"BUTTON", L"Open",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        12, 6, 80, 44, window, (HMENU)(INT_PTR)ID_BUTTON_OPEN, g_instance, NULL);
+        12, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_OPEN, g_instance, NULL);
     g_studio.save_button = CreateWindowExW(0, L"BUTTON", L"Save",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        100, 6, 80, 44, window, (HMENU)(INT_PTR)ID_BUTTON_SAVE, g_instance, NULL);
+        92, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_SAVE, g_instance, NULL);
     g_studio.check_button = CreateWindowExW(0, L"BUTTON", L"Check",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        188, 6, 84, 44, window, (HMENU)(INT_PTR)ID_BUTTON_CHECK, g_instance, NULL);
+        174, 9, 82, 30, window, (HMENU)(INT_PTR)ID_BUTTON_CHECK, g_instance, NULL);
     g_studio.run_button = CreateWindowExW(0, L"BUTTON", L"Run",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        280, 6, 74, 44, window, (HMENU)(INT_PTR)ID_BUTTON_RUN, g_instance, NULL);
+        264, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_RUN, g_instance, NULL);
     g_studio.format_button = CreateWindowExW(0, L"BUTTON", L"Format",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        362, 6, 84, 44, window, (HMENU)(INT_PTR)ID_BUTTON_FORMAT, g_instance, NULL);
+        346, 9, 84, 30, window, (HMENU)(INT_PTR)ID_BUTTON_FORMAT, g_instance, NULL);
     g_studio.folder_button = CreateWindowExW(0, L"BUTTON", L"Folder",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        454, 6, 84, 44, window, (HMENU)(INT_PTR)ID_BUTTON_FOLDER, g_instance, NULL);
+        438, 9, 84, 30, window, (HMENU)(INT_PTR)ID_BUTTON_FOLDER, g_instance, NULL);
     g_studio.stop_button = CreateWindowExW(0, L"BUTTON", L"Stop",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        546, 6, 74, 44, window, (HMENU)(INT_PTR)ID_BUTTON_STOP, g_instance, NULL);
+        530, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_STOP, g_instance, NULL);
     EnableWindow(g_studio.stop_button, FALSE);
     if (g_ui_font != NULL) {
         HWND controls[] = {g_studio.project_tree, g_studio.inspector, g_studio.status,
@@ -1694,48 +1445,8 @@ static void create_controls(HWND window) {
     update_inspector();
 }
 
-static int show_command_center(void) {
-    HMENU actions = CreatePopupMenu();
-    POINT cursor;
-    int selected;
-    if (actions == NULL) return 0;
-
-    AppendMenuW(actions, MF_STRING, ID_FILE_NEW, L"New source");
-    AppendMenuW(actions, MF_STRING, ID_FILE_OPEN, L"Open source...");
-    AppendMenuW(actions, MF_STRING, ID_PROJECT_OPEN_FOLDER, L"Open project folder...");
-    AppendMenuW(actions, MF_SEPARATOR, 0u, NULL);
-    AppendMenuW(actions, MF_STRING, ID_FILE_SAVE, L"Save source");
-    AppendMenuW(actions, MF_STRING, ID_FILE_SAVE_AS, L"Save source as...");
-    AppendMenuW(actions, MF_SEPARATOR, 0u, NULL);
-    AppendMenuW(actions, MF_STRING, ID_EDIT_UNDO, L"Undo");
-    AppendMenuW(actions, MF_STRING, ID_EDIT_REDO, L"Redo");
-    AppendMenuW(actions, MF_STRING, ID_EDIT_FORMAT, L"Format source");
-    AppendMenuW(actions, MF_SEPARATOR, 0u, NULL);
-    AppendMenuW(actions, MF_STRING, ID_RUN_CHECK, L"Check source");
-    AppendMenuW(actions, MF_STRING, ID_RUN_START, L"Run source");
-    AppendMenuW(actions, MF_STRING, ID_RUN_STOP, L"Stop execution");
-
-    if (!GetCursorPos(&cursor)) {
-        cursor.x = 24;
-        cursor.y = 72;
-        ClientToScreen(g_studio.window, &cursor);
-    }
-    selected = (int)TrackPopupMenu(
-        actions,
-        TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
-        cursor.x, cursor.y, 0, g_studio.window, NULL
-    );
-    DestroyMenu(actions);
-    return selected;
-}
-
 static void handle_command(HWND window, int command_id) {
     switch (command_id) {
-        case ID_STUDIO_COMMAND_CENTER: {
-            const int selected = show_command_center();
-            if (selected != 0) handle_command(window, selected);
-            break;
-        }
         case ID_FILE_NEW:
             if (confirm_discard_changes()) {
                 g_studio.loading = 1;
@@ -2010,7 +1721,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
     if (!RegisterClassExW(&window_class)) return 1;
     window = CreateWindowExW(0, APP_CLASS_NAME, APP_TITLE,
         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
-        CW_USEDEFAULT, CW_USEDEFAULT, 1600, 900,
+        CW_USEDEFAULT, CW_USEDEFAULT, 1480, 920,
         NULL, create_main_menu(), instance, NULL);
     if (window == NULL) return 1;
     {
@@ -2023,7 +1734,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
             {FVIRTKEY | FCONTROL, 'Z', ID_EDIT_UNDO},
             {FVIRTKEY | FCONTROL, 'Y', ID_EDIT_REDO},
             {FVIRTKEY | FCONTROL | FSHIFT, 'F', ID_EDIT_FORMAT},
-            {FVIRTKEY | FCONTROL, 'K', ID_STUDIO_COMMAND_CENTER},
             {FVIRTKEY | FCONTROL, VK_F6, ID_RUN_STOP},
             {FVIRTKEY, VK_F5, ID_RUN_START},
             {FVIRTKEY | FSHIFT, VK_F5, ID_RUN_CHECK}

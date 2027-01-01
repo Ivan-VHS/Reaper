@@ -88,7 +88,7 @@ export craft command_decision(page, action, scope, capability_granted, confirmed
     when capability_granted != true {
         yield "deny-capability"
     }
-    when (action == "create-local" or action == "compile" or action == "start" or action == "run" or action == "run-fixture" or action == "enable-approved") and confirmed != true {
+    when (action == "create-local" or action == "run" or action == "compile" or action == "start" or action == "run-fixture" or action == "enable-approved") and confirmed != true {
         yield "deny-confirmation"
     }
     yield "dispatch-studio-service"
