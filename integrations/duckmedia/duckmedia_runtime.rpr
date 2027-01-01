@@ -35,7 +35,7 @@ export craft duckmedia_request_valid(request) {
 
 export craft duckmedia_host_boundary() {
     yield {
-        "owner": "DAK",
+        "owner": "Duck",
         "implementation": "DuckMedia C11",
         "abi": "duckmedia.v1",
         "device_access": "host_capability_required",
