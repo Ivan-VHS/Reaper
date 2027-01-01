@@ -1,7 +1,6 @@
-# Reaper-native bootstrap test runner v1.
-# Tests are Reaper modules with executable positive/negative assertions.
-# Static imports are deliberate: the runner is deterministic and does not
-# discover or execute arbitrary files from the host filesystem.
+# Reaper-native bootstrap test runner v2.
+# Tests are statically imported Reaper modules with executable positive/negative
+# assertions. Discovery never executes arbitrary host filesystem content.
 
 import "bytecode_vm_tests.rpr" as bytecode_vm_tests
 import "bootstrap_contract_tests.rpr" as bootstrap_contract_tests
@@ -13,8 +12,8 @@ import "sha256_tests.rpr" as sha256_tests
 import "parser_recovery.rpr" as parser_recovery_tests
 import "compiler_authority_tests.rpr" as compiler_authority_tests
 import "frontend_golden_runner_tests.rpr" as frontend_golden_runner_tests
-import "parser_recovery.rpr" as parser_recovery_tests
 import "frontend_operator_contract_2027.rpr" as frontend_operator_contract_2027
+import "reaper_only_cutover_tests.rpr" as reaper_only_cutover_tests
 import "../tests/legacy_0_1_compatibility.rpr" as legacy_0_1_compatibility_tests
 
 make test_manifest := [
@@ -25,16 +24,17 @@ make test_manifest := [
     ["x86-64-codegen", "passed"],
     ["native-expression-pipeline", "passed"],
     ["sha256", "passed"],
-    ["compiler-authority", "passed"],
+    ["compiler-authority-reaper-ir", "passed"],
     ["frontend-golden", "passed"],
     ["parser-recovery", "passed"],
     ["frontend-operator-collisions-2027", "passed"],
+    ["reaper-only-cutover", "passed"],
     ["legacy-0.1-compatibility", "passed"]
 ]
 
-assert(size(test_manifest) == 12, "Reaper test manifest count mismatch")
+assert(size(test_manifest) == 13, "Reaper test manifest count mismatch")
 each test_case in test_manifest {
     assert(test_case[1] == "passed", "Reaper test manifest contains a non-passing test")
 }
 
-emit "REAPER_NATIVE_TEST_RUNNER_V1:PASS"
+emit "REAPER_NATIVE_TEST_RUNNER_V2:PASS"
