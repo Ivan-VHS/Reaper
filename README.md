@@ -18,7 +18,62 @@ Reaper is a programming language for expressing ordered data transformations, ty
 
 ## Reaper Studio — visual preview
 
-```sh
+![Reaper Studio IDE preview](assets/screenshots/reaper-studio.png)
+
+## Desktop application
+
+[**Download Reaper Studio — Windows x64**](https://github.com/Ivan-VHS/Reaper/releases)
+
+The release ZIP contains the standalone Reaper Studio desktop IDE. Version tags (v*) trigger the Windows build and attach Reaper-Studio-windows-x64.zip to the GitHub Release. Reaper Studio runs the existing language runtime and keeps execution, debugging and editor interactions on their documented host paths.
+
+
+## Language model
+
+- **Flow composition:** the :: operator composes transformations in an explicit order.
+- **Contracts:** supported constructs express preconditions, postconditions and state invariants.
+- **Effects:** I/O, state changes and privileged operations have explicit boundaries.
+- **Diagnostics:** stable diagnostic codes and source locations serve CLI and editor workflows.
+- **Execution:** the Python reference runtime is the behavioral reference for the supported language slice.
+- **KA profile:** Ukrainian keywords and Unicode identifiers map to the same canonical semantics.
+
+Example:
+
+~~~rpr
+craft double(value) {
+    yield value * 2
+}
+
+make values := [1, 2, 3, 4, 5]
+make doubled := values :: map(double)
+emit doubled
+~~~
+
+A construct not implemented by a particular backend must not be assumed to work merely because it parses in another tool.
+
+## Implementation status
+
+| Surface | Current role | Qualification boundary |
+|---|---|---|
+| Source language, lexer/parser, semantic contracts and diagnostics | **IMPLEMENTED** | The normative supported slice is defined by the Semantic Core and conformance data |
+| CLI, REPL, Windows Studio foundation, LSP and DAP services | **PARTIAL / AVAILABLE** | Developer surfaces exist; their feature coverage is tracked separately |
+| Native C17 compiler/runtime path | **PARTIAL** | Bounded components and prototypes; not yet feature-equivalent or fully parity-verified |
+| VOLT//15 native backend | **IMPLEMENTED SLICE** | Fifteen native handlers and an intrinsic-gated runtime ABI; general `.rpr` source lowering is not yet available |
+| Bytecode VM and typed IR pipeline | **IN PROGRESS** | Only documented and verified stages should be treated as executable guarantees |
+| Privileged hardware services and target-qualified backends | **NOT COMPLETE** | A prototype, manifest or policy declaration is not hardware execution evidence |
+| Firmware update transaction service | **IMPLEMENTED ADAPTER SLICE** | Full-image backup/write/read-back/rollback is available through an explicit trusted adapter; no production device adapter or physical-board qualification is implied |
+| Jora application scaffolding and product catalogs | **PARTIAL / SPECIFICATION** | Scaffolding and catalogs do not imply installable, complete editors |
+
+A successful native build proves only the targets and cases exercised by that build. It does not establish full .rpr compatibility or parity with the Python reference runtime.
+
+## Requirements and installation
+
+- Python 3.10 or newer for the package and reference runtime.
+- CMake 3.16 or newer and a C17-capable compiler for native targets.
+- Git.
+
+Install from the repository root:
+
+~~~sh
 python -m pip install -e .
 python -m reaper --check examples/flow.rpr
 python -m reaper --help
@@ -62,11 +117,11 @@ Verify the Reaper source and both execution engines:
 | Supported features and limitations | [Feature matrix](docs/FEATURES.md) |
 | Conformance cases and expected behavior | [Conformance corpus](conformance/README.md) |
 | Compiler/runtime stage ownership | [Architecture](docs/ARCHITECTURE.md) |
-| Reaper-authored CFG compiler and host C17 candidate profile | [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md) · [Release candidate scope](docs/REAPER_COMPILER_RELEASE_CANDIDATE_V1.md) |
 | Execution evidence and stage traces | [Execution Trace v1](docs/REAPER_EXECUTION_TRACE_V1.md) |
 | Windows developer environment | [Studio / IDE](docs/REAPER_IDE.md) |
 | Architectural decisions | [ADRs](docs/adr/README.md) |
 | VOLT//15 native runtime/backend | [Backend integration](docs/VOLT15_REAPER_INTEGRATION.md) · [Intrinsic catalogue](docs/SYSTEM_INTRINSICS_BACKEND_V1.md) |
+| Firmware domains and update backend | [Firmware Backend v1](docs/REAPER_FIRMWARE_BACKEND_V1.md) · [Domain registry](backend/firmware_domains.rpr) |
 
 Use python -m reaper --help for the complete option list. Native FFI loading is opt-in through --allow-native-ffi; load only trusted libraries.
 
