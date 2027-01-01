@@ -52,9 +52,10 @@
         "docs/superpowers/plans/2027-01-01-reaper-portfolio-gateway.md",
         "tools/portfolio_work_order_gate.rpr",
         "portfolio-work-order.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        ".github/workflows/reaper-portfolio-gateway.yml"
       ],
-      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper.",
+      "evidence": "The canonical ingress, 40-operation catalogue, plan/admission tests, reciprocal peer profiles, branch-aware work-order validation and dedicated Reaper gateway workflow are committed on the task branch. Runtime and CI execution are still pending; no peer-native operation is claimed as executed.",
       "status": "implemented",
       "verification_status": "pending",
       "integration_maturity": "reference_runtime_contract"
