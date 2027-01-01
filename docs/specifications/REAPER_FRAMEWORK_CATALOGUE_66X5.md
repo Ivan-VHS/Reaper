@@ -1,4 +1,6 @@
-# Reaper Framework Programme — 66 × 5
+> **Authority:** This is a source/module catalogue and conformance specification, not an independent delivery roadmap. Portfolio order and status are governed by RPR-008 in the [sovereign roadmap](../SOVEREIGN-ROADMAP.md). Module names or file counts do not constitute delivery.
+
+# Reaper Framework Catalogue — 66 × 5
 
 **Target:** 66 independent domains × 5 independent frameworks = **330 framework modules**.  
 **Implementation language:** Reaper `.rpr`.  

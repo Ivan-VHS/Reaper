@@ -1,4 +1,6 @@
-# Reaper / MOST — 48-point engineering architecture and acceptance roadmap
+> **Authority:** This is a subordinate architecture and acceptance catalogue. Portfolio priority and delivery status are governed only by the [sovereign roadmap](../SOVEREIGN-ROADMAP.md), especially RPR-010. Status snapshots in this catalogue must be revalidated against the exact current commit and CI.
+
+# Reaper Engineering 48-Point Acceptance Catalogue
 
 **Status:** integrated architecture contract and traceability map.  
 **Scope:** REAPER language, MOST (Мост) frontend, shared semantic core, Canonical IR, runtimes, native/WASM backends and developer tooling.  

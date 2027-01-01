@@ -1,0 +1,337 @@
+# Sovereign roadmap engine v1.
+# Pure deterministic planning and promotion policy.
+# GitHub, filesystem, process, device and deployment effects belong to a
+# separately authenticated host adapter. This module never performs I/O.
+
+export make ROADMAP_SCHEMA := "ivhs.sovereign-roadmap.v1"
+export make RECEIPT_SCHEMA := "ivhs.sovereign-receipt.v1"
+export make ROADMAP_VERSION := "2027.1"
+export make TASK_STATES := ["planned", "ready", "in_progress", "blocked", "verified", "superseded"]
+export make PROTECTED_BRANCHES := ["main", "master"]
+
+export craft status_known(status) {
+    yield contains(TASK_STATES, status)
+}
+
+export craft task_dependencies_resolved(task, resolved_ids) {
+    vary ok := true
+    each dependency in task["dependencies"] {
+        when not contains(resolved_ids, dependency) {
+            change ok := false
+        }
+    }
+    yield ok
+}
+
+export craft dependency_cycle(tasks) {
+    vary remaining := []
+    vary resolved := []
+    each task in tasks {
+        change remaining := push(remaining, task["id"])
+    }
+
+    vary progress := true
+    loop while size(remaining) > 0 and progress {
+        change progress := false
+        vary next_remaining := []
+        each task in tasks {
+            when contains(remaining, task["id"]) {
+                when task_dependencies_resolved(task, resolved) {
+                    change resolved := push(resolved, task["id"])
+                    change progress := true
+                } otherwise {
+                    change next_remaining := push(next_remaining, task["id"])
+                }
+            }
+        }
+        change remaining := next_remaining
+    }
+    yield size(remaining) > 0
+}
+
+export craft roadmap_validate(roadmap) {
+    vary issues := []
+    when kind(roadmap) != "map" {
+        yield [false, ["roadmap-must-be-map"]]
+    }
+    when roadmap["schema"] != ROADMAP_SCHEMA {
+        change issues := push(issues, "schema-mismatch")
+    }
+    when roadmap["version"] != ROADMAP_VERSION {
+        change issues := push(issues, "version-mismatch")
+    }
+    when kind(roadmap["repositories"]) != "list" or size(roadmap["repositories"]) != 13 {
+        change issues := push(issues, "repository-catalogue-must-contain-13-repositories")
+    }
+    when kind(roadmap["tasks"]) != "list" or size(roadmap["tasks"]) == 0 {
+        change issues := push(issues, "tasks-must-be-a-non-empty-list")
+    }
+
+    vary repo_ids := []
+    each repository in roadmap["repositories"] {
+        when kind(repository["id"]) != "text" or size(repository["id"]) == 0 {
+            change issues := push(issues, "repository-id-required")
+        } otherwise {
+            when contains(repo_ids, repository["id"]) {
+                change issues := push(issues, "duplicate-repository-id:" ++ repository["id"])
+            } otherwise {
+                change repo_ids := push(repo_ids, repository["id"])
+            }
+        }
+    }
+
+    vary task_ids := []
+    each task in roadmap["tasks"] {
+        when kind(task["id"]) != "text" or size(task["id"]) == 0 {
+            change issues := push(issues, "task-id-required")
+        } otherwise {
+            when contains(task_ids, task["id"]) {
+                change issues := push(issues, "duplicate-task-id:" ++ task["id"])
+            } otherwise {
+                change task_ids := push(task_ids, task["id"])
+            }
+        }
+        when not contains(repo_ids, task["owner"]) {
+            change issues := push(issues, "unknown-task-owner:" ++ text(task["id"]))
+        }
+        when not status_known(task["status"]) {
+            change issues := push(issues, "unknown-task-status:" ++ text(task["id"]))
+        }
+        when kind(task["dependencies"]) != "list" or kind(task["acceptance"]) != "text" or size(task["acceptance"]) == 0 {
+            change issues := push(issues, "task-contract-incomplete:" ++ text(task["id"]))
+        }
+    }
+
+    each task in roadmap["tasks"] {
+        each dependency in task["dependencies"] {
+            when not contains(task_ids, dependency) {
+                change issues := push(issues, "unknown-dependency:" ++ text(task["id"]) ++ ":" ++ text(dependency))
+            }
+            when dependency == task["id"] {
+                change issues := push(issues, "self-dependency:" ++ text(task["id"]))
+            }
+        }
+    }
+
+    when dependency_cycle(roadmap["tasks"]) {
+        change issues := push(issues, "dependency-cycle-detected")
+    }
+    yield [size(issues) == 0, issues]
+}
+
+export craft task_ready(task, completed_ids) {
+    when not contains(["planned", "ready"], task["status"]) {
+        yield false
+    }
+    yield task_dependencies_resolved(task, completed_ids)
+}
+
+export craft next_batch(roadmap, completed_ids, max_tasks) {
+    when kind(max_tasks) != "number" or max_tasks < 1 or max_tasks > 64 or max_tasks % 1 != 0 {
+        yield []
+    }
+    make validation := roadmap_validate(roadmap)
+    when not validation[0] {
+        yield []
+    }
+
+    vary selected := []
+    # First pass: one ready task per repository, in canonical repository order.
+    each repository in roadmap["repositories"] {
+        each task in roadmap["tasks"] {
+            when task["owner"] == repository["id"] and task_ready(task, completed_ids) and not contains(selected, task["id"]) {
+                when size(selected) < max_tasks {
+                    change selected := push(selected, task["id"])
+                }
+                break
+            }
+        }
+    }
+    # Second pass: fill remaining capacity in stable registry order.
+    each task in roadmap["tasks"] {
+        when task_ready(task, completed_ids) and not contains(selected, task["id"]) {
+            when size(selected) < max_tasks {
+                change selected := push(selected, task["id"])
+            }
+        }
+    }
+    yield selected
+}
+
+export craft receipt_validate(task, receipt, now_epoch) {
+    vary issues := []
+    when kind(receipt) != "map" {
+        yield [false, ["receipt-must-be-map"]]
+    }
+    when receipt["schema"] != RECEIPT_SCHEMA {
+        change issues := push(issues, "receipt-schema-mismatch")
+    }
+    when receipt["roadmap_version"] != ROADMAP_VERSION {
+        change issues := push(issues, "receipt-roadmap-version-mismatch")
+    }
+    when receipt["task_id"] != task["id"] {
+        change issues := push(issues, "receipt-task-mismatch")
+    }
+    when receipt["result"] != "passed" {
+        change issues := push(issues, "receipt-result-not-passed")
+    }
+    when receipt["host_signature_verified"] != true {
+        change issues := push(issues, "host-signature-not-verified")
+    }
+    when kind(receipt["commit_sha"]) != "text" or size(receipt["commit_sha"]) < 40 {
+        change issues := push(issues, "receipt-commit-sha-missing")
+    }
+    when receipt["head_sha"] != receipt["commit_sha"] {
+        change issues := push(issues, "receipt-head-does-not-match-tested-commit")
+    }
+    when kind(now_epoch) != "number" or kind(receipt["verified_at_epoch"]) != "number" {
+        change issues := push(issues, "receipt-freshness-epoch-missing")
+    } otherwise {
+        when receipt["verified_at_epoch"] > now_epoch {
+            change issues := push(issues, "receipt-timestamp-is-in-the-future")
+        }
+        when now_epoch - receipt["verified_at_epoch"] > 604800 {
+            change issues := push(issues, "receipt-is-stale")
+        }
+    }
+    when kind(receipt["checks"]) != "list" or size(receipt["checks"]) == 0 {
+        change issues := push(issues, "receipt-checks-missing")
+    } otherwise {
+        each check in receipt["checks"] {
+            when check["status"] != "passed" {
+                change issues := push(issues, "receipt-check-not-passed:" ++ text(check["id"]))
+            }
+            when check["commit_sha"] != receipt["commit_sha"] {
+                change issues := push(issues, "check-commit-mismatch:" ++ text(check["id"]))
+            }
+        }
+    }
+    when kind(receipt["artifacts"]) != "list" or size(receipt["artifacts"]) == 0 {
+        change issues := push(issues, "receipt-artifact-evidence-missing")
+    } otherwise {
+        each artifact in receipt["artifacts"] {
+            when kind(artifact["sha256"]) != "text" or size(artifact["sha256"]) != 64 {
+                change issues := push(issues, "receipt-artifact-hash-invalid")
+            }
+        }
+    }
+    yield [size(issues) == 0, issues]
+}
+
+export craft promotion_state(task, receipt, now_epoch) {
+    make validation := receipt_validate(task, receipt, now_epoch)
+    when validation[0] {
+        yield "verified"
+    }
+    yield task["status"]
+}
+
+export craft write_policy(target_branch, clean_worktree, explicit_approval, signed_capability, allowlisted_paths, bounded_patch) {
+    when contains(PROTECTED_BRANCHES, target_branch) {
+        yield [false, "protected-branch"]
+    }
+    when not clean_worktree {
+        yield [false, "worktree-not-clean"]
+    }
+    when not explicit_approval {
+        yield [false, "explicit-approval-required"]
+    }
+    when not signed_capability {
+        yield [false, "signed-capability-required"]
+    }
+    when not allowlisted_paths {
+        yield [false, "path-scope-not-allowlisted"]
+    }
+    when not bounded_patch {
+        yield [false, "patch-budget-exceeded"]
+    }
+    yield [true, "authorized-for-host-review"]
+}
+
+export craft svg_size_compliant(size_bytes) {
+    when kind(size_bytes) != "number" {
+        yield false
+    }
+    when size_bytes % 1 != 0 {
+        yield false
+    }
+    yield size_bytes >= 209920
+}
+
+export craft svg_inventory_validate(records, repository_ids) {
+    vary issues := []
+    vary seen_paths := []
+    when kind(records) != "list" {
+        yield [false, ["svg-inventory-must-be-list"]]
+    }
+    when kind(repository_ids) != "list" or size(repository_ids) != 13 {
+        yield [false, ["svg-inventory-must-cover-13-repositories"]]
+    }
+    each record in records {
+        when not contains(repository_ids, record["repository"]) {
+            change issues := push(issues, "unknown-svg-repository:" ++ text(record["repository"]))
+        }
+        when kind(record["path"]) != "text" or size(record["path"]) == 0 {
+            change issues := push(issues, "svg-path-missing")
+        } otherwise {
+            when contains(seen_paths, record["path"]) {
+                change issues := push(issues, "duplicate-svg-path:" ++ record["path"])
+            }
+            change seen_paths := push(seen_paths, record["path"])
+        }
+        when not svg_size_compliant(record["size_bytes"]) {
+            change issues := push(issues, "svg-below-205-kib:" ++ text(record["path"]))
+        }
+        when record["well_formed_xml"] != true {
+            change issues := push(issues, "svg-xml-invalid:" ++ text(record["path"]))
+        }
+        when record["render_verified"] != true {
+            change issues := push(issues, "svg-render-not-verified:" ++ text(record["path"]))
+        }
+        when record["accessibility_verified"] != true {
+            change issues := push(issues, "svg-accessibility-not-verified:" ++ text(record["path"]))
+        }
+    }
+    yield [size(issues) == 0, issues]
+}
+
+export craft self_test() {
+    make tasks := [
+        {"id": "A-001", "owner": "alpha", "status": "planned", "dependencies": [], "acceptance": "test A"},
+        {"id": "B-001", "owner": "beta", "status": "planned", "dependencies": [], "acceptance": "test B"},
+        {"id": "A-002", "owner": "alpha", "status": "planned", "dependencies": ["A-001"], "acceptance": "test A2"}
+    ]
+    make roadmap := {"schema": ROADMAP_SCHEMA, "version": ROADMAP_VERSION,
+        "repositories": [{"id": "alpha"}, {"id": "beta"}], "tasks": tasks}
+    make valid := roadmap_validate(roadmap)
+    assert(valid[0], "valid roadmap must pass")
+    assert(not dependency_cycle(tasks), "acyclic tasks must pass")
+    assert(next_batch(roadmap, [], 2) == ["A-001", "B-001"], "batch must be stable and portfolio-fair")
+    assert(next_batch(roadmap, ["A-001"], 2) == ["A-002", "B-001"], "resolved dependency must unlock next task")
+
+    make cyclic := [
+        {"id": "X-001", "owner": "alpha", "status": "planned", "dependencies": ["Y-001"], "acceptance": "x"},
+        {"id": "Y-001", "owner": "beta", "status": "planned", "dependencies": ["X-001"], "acceptance": "y"}
+    ]
+    assert(dependency_cycle(cyclic), "cycle must be rejected")
+
+    make good_receipt := {"schema": RECEIPT_SCHEMA, "roadmap_version": ROADMAP_VERSION,
+        "task_id": "A-001", "result": "passed", "host_signature_verified": true, "commit_sha": "0123456789012345678901234567890123456789",
+        "head_sha": "0123456789012345678901234567890123456789", "verified_at_epoch": 1799999990,
+        "checks": [{"id": "unit", "status": "passed", "commit_sha": "0123456789012345678901234567890123456789"}],
+        "artifacts": [{"path": "evidence.json", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],
+        "verified_at": "2027-01-01T00:00:00Z"}
+    assert(receipt_validate(tasks[0], good_receipt, 1800000000)[0], "fresh passing receipt must pass")
+    make denied := write_policy("main", true, true, true, true, true)
+    assert(svg_size_compliant(209920), "205 KiB SVG boundary must pass")
+    assert(not svg_size_compliant(209919), "undersized SVG must fail")
+    make svg_repositories := ["reaper","pytyliki","oplague","ventusample","dak","kaskad","sam","kungen","potreby","dind","noi","builder-upt","hope-you-rise"]
+    make svg_records := [{"repository":"reaper","path":"assets/logo.svg","size_bytes":209920,"well_formed_xml":true,"render_verified":true,"accessibility_verified":true}]
+    assert(svg_inventory_validate(svg_records, svg_repositories)[0], "compliant SVG evidence must pass")
+    make invalid_svg_records := [{"repository":"reaper","path":"assets/broken.svg","size_bytes":1000,"well_formed_xml":false,"render_verified":false,"accessibility_verified":false}]
+    assert(not svg_inventory_validate(invalid_svg_records, svg_repositories)[0], "invalid or undersized SVG must fail")
+    assert(not denied[0] and denied[1] == "protected-branch", "protected branch must be denied")
+    make no_grant := write_policy("feature/roadmap", true, true, false, true, true)
+    assert(not no_grant[0] and no_grant[1] == "signed-capability-required", "unsigned write must be denied")
+    yield true
+}

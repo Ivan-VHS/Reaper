@@ -1,6 +1,8 @@
-# Reaper implementation roadmap
+> **Authority:** This document preserves a time-bounded component baseline and evidence pointers. It is not a priority roadmap. Portfolio priority and current task status are governed only by the [sovereign roadmap](SOVEREIGN-ROADMAP.md); revalidate this snapshot against the current commit and CI.
 
-**Reviewed:** 2026-11-27  
+# Reaper Implementation Baseline — Evidence Snapshot
+
+**Snapshot date:** 2026-11-27 · **Revalidation required:** this table is not a live build status  
 **Authority:** source code, tests, build configuration and required CI checks.  
 **Product boundary:** Reaper is an executable Python reference language and local developer workbench with a partial native C17 track. It is not currently a complete native compiler, kernel runtime or unrestricted hardware execution environment.
 

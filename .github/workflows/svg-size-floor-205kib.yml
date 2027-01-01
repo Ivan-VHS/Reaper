@@ -1,0 +1,21 @@
+name: SVG size floor (read-only)
+on:
+  push:
+    branches: [main, "governance/**"]
+    paths: ["**/*.svg", ".github/scripts/**", ".github/workflows/svg-size-floor-205kib.yml"]
+  pull_request:
+    paths: ["**/*.svg", ".github/scripts/**", ".github/workflows/svg-size-floor-205kib.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  svg-size-floor:
+    name: SVG size and XML integrity (no mutation)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate tracked SVG files
+        run: python3 .github/scripts/check_svg_size_floor.py --check

@@ -1,4 +1,6 @@
-# Reaper Semantic Core migration roadmap
+> **Authority:** This is a subordinate technical status/evidence record. Priority and work order are controlled by RPR-001 through RPR-003 and RPR-010 in the [sovereign roadmap](../SOVEREIGN-ROADMAP.md). Revalidate every status against source and fresh CI.
+
+# Reaper Semantic Core Status and Migration Specification
 
 **Baseline:** `reaper.semantic-core/v1`  
 **Policy:** Reaper owns language semantics and compiler source; Python/C17 compatibility code is transitional. Pytyliki owns the long-term native execution counterpart and versioned host ABI.  

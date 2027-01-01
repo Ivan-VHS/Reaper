@@ -1,4 +1,6 @@
-# Reaper Game Engine Roadmap 0–100 v1
+> **Authority:** This document describes Reaper-authored game-domain policy/contracts only. HopeYouRise owns the reusable native game engine; Potreby owns the consuming game. Delivery order is governed by RPR-012 and HYR/POT tasks in the [sovereign roadmap](../SOVEREIGN-ROADMAP.md).
+
+# Reaper Game-Domain Contract Catalogue v1
 
 **Contract:** `reaper.game-engine-roadmap/100-v1`  
 **Owner:** Reaper  

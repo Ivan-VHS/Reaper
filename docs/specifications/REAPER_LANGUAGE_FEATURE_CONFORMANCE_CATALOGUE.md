@@ -1,4 +1,6 @@
-# Reaper language roadmap — editions 0.3 to 1.0
+> **Authority:** This is a language feature and compatibility specification. Delivery order and status are governed only by RPR-001 through RPR-003 and RPR-009 in the [sovereign roadmap](../SOVEREIGN-ROADMAP.md).
+
+# Reaper Language Feature Conformance Catalogue — 0.3 to 1.0
 
 This roadmap expands Reaper by **verified language slices**, not by fabricating function counts. Every item moves through the same acceptance path:
 

@@ -1,0 +1,68 @@
+# Regression tests for the sovereign roadmap planner.
+import "../evolution/sovereign_roadmap_engine.rpr" as roadmap
+
+craft test_status_and_dependencies() {
+    make task := {"id": "T-1", "status": "planned", "dependencies": ["T-0"]}
+    assert(roadmap["task_ready"](task, []) == false, "missing dependency must block a task")
+    assert(roadmap["task_ready"](task, ["T-0"]) == true, "completed dependency must unlock a task")
+    yield true
+}
+
+craft test_deterministic_fair_batch() {
+    make tasks := [
+        {"id": "R-1", "owner": "reaper", "status": "planned", "dependencies": [], "acceptance": "R"},
+        {"id": "D-1", "owner": "dak", "status": "planned", "dependencies": [], "acceptance": "D"},
+        {"id": "R-2", "owner": "reaper", "status": "planned", "dependencies": [], "acceptance": "R2"}
+    ]
+    make model := {"schema": roadmap["ROADMAP_SCHEMA"], "version": roadmap["ROADMAP_VERSION"],
+        "repositories": [{"id": "reaper"}, {"id": "dak"}], "tasks": tasks}
+    assert(roadmap["next_batch"](model, [], 2) == ["R-1", "D-1"], "first pass must cover distinct owners")
+    assert(roadmap["next_batch"](model, [], 3) == ["R-1", "D-1", "R-2"], "second pass must fill stable capacity")
+    yield true
+}
+
+craft test_invalid_receipt_never_promotes() {
+    make task := {"id": "T-1", "status": "in_progress"}
+    make receipt := {"schema": roadmap["RECEIPT_SCHEMA"], "roadmap_version": roadmap["ROADMAP_VERSION"],
+        "task_id": "T-1", "result": "passed", "host_signature_verified": true, "commit_sha": "0123456789012345678901234567890123456789",
+        "head_sha": "0123456789012345678901234567890123456789", "verified_at_epoch": 1799999990,
+        "checks": [{"id": "unit", "status": "skipped", "commit_sha": "0123456789012345678901234567890123456789"}],
+        "artifacts": [{"path": "evidence.json", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],
+        "verified_at": "2027-01-01T00:00:00Z"}
+    assert(roadmap["receipt_validate"](task, receipt, 1800000000)[0] == false, "skipped check must reject the receipt")
+    assert(roadmap["promotion_state"](task, receipt, 1800000000) == "in_progress", "invalid receipt must not promote")
+    yield true
+}
+
+craft test_svg_asset_floor() {
+    assert(roadmap["svg_size_compliant"](209920), "205 KiB must pass")
+    assert(not roadmap["svg_size_compliant"](209919), "204 KiB + 1023 bytes must fail")
+    make repositories := ["reaper","pytyliki","oplague","ventusample","dak","kaskad","sam","kungen","potreby","dind","noi","builder-upt","hope-you-rise"]
+    make good := [{"repository":"ventusample","path":"assets/cover.svg","size_bytes":209920,"well_formed_xml":true,"render_verified":true,"accessibility_verified":true}]
+    assert(roadmap["svg_inventory_validate"](good, repositories)[0], "valid SVG receipt should pass")
+    make bad := [{"repository":"dak","path":"assets/broken.svg","size_bytes":1,"well_formed_xml":false,"render_verified":false,"accessibility_verified":false}]
+    assert(not roadmap["svg_inventory_validate"](bad, repositories)[0], "invalid SVG receipt must fail")
+    yield true
+}
+
+craft test_write_policy_fails_closed() {
+    assert(roadmap["write_policy"]("main", true, true, true, true, true)[0] == false, "main must be protected")
+    assert(roadmap["write_policy"]("topic", true, true, false, true, true)[0] == false, "missing signed grant must deny writes")
+    assert(roadmap["write_policy"]("topic", true, true, true, true, true)[0] == true, "approved bounded topic write may be delegated to host")
+    yield true
+}
+
+craft self_test() {
+    assert(roadmap["self_test"](), "engine self-test must pass")
+    assert(test_status_and_dependencies(), "dependency tests must pass")
+    assert(test_deterministic_fair_batch(), "fair batch tests must pass")
+    assert(test_invalid_receipt_never_promotes(), "receipt tests must pass")
+    assert(test_write_policy_fails_closed(), "write policy tests must pass")
+    assert(test_svg_asset_floor(), "SVG asset floor tests must pass")
+    yield true
+}
+
+if (__name__ == "__main__") {
+    assert(self_test(), "sovereign roadmap regression suite failed")
+    emit "PASS sovereign roadmap regression suite"
+}

@@ -1,4 +1,6 @@
-# Roadmap
+> **Authority:** This is a component-level ABI/conformance specification, not an independent roadmap. Reaper portfolio priority and RIL delivery status are governed by RPR-013 in the [sovereign roadmap](../../../SOVEREIGN-ROADMAP.md). The embedded copy under native/embedded is not an independent authority.
+
+# Reaper Integration Layer — ABI and Conformance Specification
 
 ## 0.1 — delivered in this archive
 

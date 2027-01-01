@@ -1,0 +1,97 @@
+{
+  "schema": "ivhs.sovereign-execution-host.v1",
+  "status": "contract-defined-adapter-not-yet-implemented",
+  "authority": "Ivan-VHS/Reaper/evolution/sovereign_roadmap_engine.rpr",
+  "roadmap": "Ivan-VHS/Reaper/sovereign-roadmap.v1.json",
+  "modes": [
+    "observe",
+    "plan",
+    "apply-local",
+    "apply-remote"
+  ],
+  "defaults": {
+    "mode": "plan",
+    "dry_run": true,
+    "network_access": false,
+    "auto_merge": false,
+    "auto_release": false,
+    "destructive_cleanup": false,
+    "privileged_dak_operations": false
+  },
+  "required_capabilities": [
+    "repository.read",
+    "repository.checkout_topic_branch",
+    "workspace.read_allowlisted_paths",
+    "workspace.write_allowlisted_paths",
+    "process.run_registered_check",
+    "artifact.write_bounded",
+    "git.create_commit_on_topic_branch",
+    "github.open_pull_request"
+  ],
+  "signed_grant": {
+    "required": true,
+    "fields": [
+      "grant_id",
+      "repository_full_name",
+      "base_ref",
+      "base_sha",
+      "topic_branch",
+      "allowed_paths",
+      "allowed_check_ids",
+      "max_files",
+      "max_patch_bytes",
+      "max_runtime_seconds",
+      "expires_at",
+      "issuer",
+      "signature"
+    ],
+    "protected_refs": [
+      "main",
+      "master"
+    ],
+    "deny_if_expired": true,
+    "deny_if_repository_or_base_mismatch": true,
+    "deny_path_traversal_and_symlink_escape": true
+  },
+  "execution_receipt": {
+    "schema": "ivhs.sovereign-receipt.v1",
+    "required_fields": [
+      "roadmap_version",
+      "task_id",
+      "repository_full_name",
+      "result",
+      "commit_sha",
+      "head_sha",
+      "verified_at_epoch",
+      "host_signature_verified",
+      "checks",
+      "artifacts",
+      "rollback_reference"
+    ],
+    "check_fields": [
+      "id",
+      "status",
+      "commit_sha",
+      "run_id",
+      "completed_at"
+    ],
+    "artifact_fields": [
+      "path",
+      "sha256",
+      "media_type"
+    ],
+    "freshness_window_seconds": 604800,
+    "promote_only_when": "host signature verified, every required check passed on exact head SHA, artifact hashes present, receipt is fresh"
+  },
+  "deny_by_default": [
+    "no writes to protected branches",
+    "no unregistered command or adapter",
+    "no arbitrary shell command",
+    "no unbounded file, patch, output or runtime budget",
+    "no remote write without signed grant and explicit approval",
+    "no auto-merge or auto-release",
+    "no driver/firmware/device mutation",
+    "no DAK install, flash, partition or secure-boot action"
+  ],
+  "implementation_boundary": "The current Reaper .rpr evolution agent is local-only. Remote multi-repository writes remain blocked until a real host adapter verifies grants, enforces capabilities, journals receipts and proves rollback in tests."
+}

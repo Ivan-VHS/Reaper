@@ -1,6 +1,6 @@
 # Engineering Evolution Framework
 
-**Canonical shared specification:** [DAK — Engineering Evolution Framework](https://github.com/Ivan-VHS/DAK/blob/main/docs/ENGINEERING_EVOLUTION_FRAMEWORK.md).
+**Status:** subordinate cross-cutting quality catalogue. Portfolio priority, phase order and task status are governed only by [SOVEREIGN-ROADMAP.md](../SOVEREIGN-ROADMAP.md), especially RPR-011. This catalogue defines quality practices and checks; it is not an independent roadmap.
 
 ## Purpose and operating model
 
