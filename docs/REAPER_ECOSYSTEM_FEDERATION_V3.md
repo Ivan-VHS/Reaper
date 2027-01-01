@@ -15,7 +15,7 @@ The v3 federation supersedes the 45-system v2 integration while retaining both t
 | pytyliki | `Ivan-VHS/Pytyliki` | `ecosystem/pytyliki.rpr` | 86 |
 | oplague | `Ivan-VHS/OPlague` | `ecosystem/oplague.rpr` | 86 |
 | ventusample | `Ivan-VHS/VentuSample` | `ecosystem/ventusample.rpr` | 86 |
-| duck | `Ivan-VHS/DAK` | `ecosystem/duck.rpr` | 86 |
+| dak | `Ivan-VHS/DAK` | `ecosystem/dak.rpr` | 86 |
 | kaskad | `Ivan-VHS/Kaskad` | `ecosystem/kaskad.rpr` | 86 |
 | ynifed | `Ivan-VHS/Ynifed` | `ecosystem/ynifed.rpr` | 86 |
 | memento | `Ivan-VHS/MEMENTO` | `ecosystem/memento.rpr` | 86 |
@@ -72,7 +72,7 @@ From the Reaper checkout:
 python -m reaper --check ecosystem/pytyliki.rpr
 python -m reaper --check ecosystem/oplague.rpr
 python -m reaper --check ecosystem/ventusample.rpr
-python -m reaper --check ecosystem/duck.rpr
+python -m reaper --check ecosystem/dak.rpr
 python -m reaper --check ecosystem/kaskad.rpr
 python -m reaper --check ecosystem/ynifed.rpr
 python -m reaper --check ecosystem/memento.rpr
