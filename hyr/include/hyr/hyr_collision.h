@@ -3,6 +3,13 @@
 
 #include "hyr/hyr_scene.h"
 
+/* Fixed-point three-dimensional vector. Components use signed Q16.16. */
+typedef struct HyrVec3 {
+    int32_t x;
+    int32_t y;
+    int32_t z;
+} HyrVec3;
+
 #ifdef __cplusplus
 extern "C" {
 #endif

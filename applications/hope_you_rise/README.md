@@ -9,4 +9,6 @@ HopeYouRise composes the standalone HYR runtime with Reaper-owned game, presenta
 - Native C17 libraries `reaper_hope_you_rise_combat` and `reaper_hope_you_rise_presentation` provide tested policy and presentation adapters.
 - DAK's `dak_game_audio` C17 user-space library owns PCM mixing and the allocation-free callback renderer.
 
-Reaper validates intent and capability admission; it does not own device access, codecs, the DSP callback or the native mixer. DAK's trusted host/Pytyliki provider owns device lifecycle and PCM transport. No game application or engine code is executed inside the DAK kernel.
+The game audio module is separate from fixed-step simulation. The canonical HyrAudioEngine API provides up to 64 fixed voices, eight buses, float32 PCM playback, pitch/pan, looping, gain ramps, bounded SPSC command admission and runtime signal-character profiles. VentuSample remains the offline authoring, generation, DSP and mastering owner. Duck or another trusted host owns physical audio-device operations, decoded-asset workers, callback scheduling and device lifecycle.
+
+The simulation and game-audio runtime do not require a network service or server dependency. This composition remains an unprivileged user-space application; no game code is loaded into the Duck kernel.

@@ -81,13 +81,18 @@ static void poll_controllers(HyrSdlHost *host) {
 }
 
 static void audio_callback(void *userdata, Uint8 *stream, int length) {
-    HyrAudioMixer *mixer = (HyrAudioMixer *)userdata;
+    HyrAudioEngine *engine = (HyrAudioEngine *)userdata;
+    const size_t bytes_per_frame = 2u * sizeof(float);
     size_t frames;
+
     if (stream == NULL || length <= 0) return;
     memset(stream, 0, (size_t)length);
-    if (mixer == NULL) return;
-    frames = (size_t)length / (2u * sizeof(int16_t));
-    (void)hyr_audio_mix_i16(mixer, (int16_t *)stream, frames);
+    if (engine == NULL || (size_t)length % bytes_per_frame != 0u) return;
+
+    frames = (size_t)length / bytes_per_frame;
+    if (frames == 0u || frames > engine->config.max_frames) return;
+    (void)hyr_audio_render_f32(
+        engine, (float *)(void *)stream, frames * 2u, (uint32_t)frames);
 }
 
 static HyrSdlStatus sdl_failure(void) {
@@ -507,11 +512,19 @@ HyrSdlStatus hyr_sdl_scene_editor_present(
         editor->selected.index, editor->selected.generation);
 }
 
-HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioMixer *mixer) {
+HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioEngine *engine) {
     SDL_AudioSpec wanted;
     SDL_AudioSpec obtained;
-    if (host == NULL || mixer == NULL || host->initialized != 1u ||
-        mixer->sample_rate == 0u || mixer->sample_rate > INT32_MAX) return HYR_SDL_INVALID;
+    uint32_t callback_frames;
+
+    if (host == NULL || engine == NULL || host->initialized != 1u ||
+        engine->config.sample_rate == 0u ||
+        engine->config.sample_rate > INT32_MAX ||
+        engine->config.output_channels != 2u ||
+        engine->config.max_frames == 0u) {
+        return HYR_SDL_INVALID;
+    }
+
     if (host->audio_initialized == 0u) {
         if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) return HYR_SDL_UNAVAILABLE;
         host->audio_initialized = 1u;
@@ -521,22 +534,28 @@ HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioMixer *mixer) {
         SDL_CloseAudioDevice(host->audio_device);
         host->audio_device = 0u;
     }
+
+    callback_frames = engine->config.max_frames < 1024u
+        ? engine->config.max_frames : 1024u;
     SDL_zero(wanted);
-    wanted.freq = (int)mixer->sample_rate;
-    wanted.format = AUDIO_S16SYS;
+    wanted.freq = (int)engine->config.sample_rate;
+    wanted.format = AUDIO_F32SYS;
     wanted.channels = 2u;
-    wanted.samples = 1024u;
+    wanted.samples = (Uint16)callback_frames;
     wanted.callback = audio_callback;
-    wanted.userdata = mixer;
+    wanted.userdata = engine;
+
     host->audio_device = SDL_OpenAudioDevice(NULL, 0, &wanted, &obtained, 0);
     if (host->audio_device == 0u) return HYR_SDL_UNAVAILABLE;
-    if (obtained.freq != wanted.freq || obtained.format != wanted.format ||
-        obtained.channels != wanted.channels) {
+    if (obtained.freq != wanted.freq || obtained.format != AUDIO_F32SYS ||
+        obtained.channels != 2u || obtained.samples == 0u ||
+        (uint32_t)obtained.samples > engine->config.max_frames) {
         SDL_CloseAudioDevice(host->audio_device);
         host->audio_device = 0u;
         return HYR_SDL_FAILURE;
     }
-    host->audio_mixer = mixer;
+
+    host->audio_engine = engine;
     SDL_PauseAudioDevice(host->audio_device, 0);
     return HYR_SDL_OK;
 }

@@ -2,7 +2,16 @@
 
 HYR is a standalone, embeddable C17 game-runtime and software-rendering library. It is built independently from the Reaper language toolchain and can be hosted by Reaper, DAK or another application without granting the engine operating-system privileges.
 
-## Build
+- generation-qualified world entities and texture handles;
+- Q16.16 fixed-step simulation with an all-or-nothing catch-up frame;
+- AABB candidate pair queries and a bounded sequential AABB contact solver;
+- texture registration over borrowed immutable ARGB8888 buffers;
+- BMP BI_RGB 24/32-bit import to ARGB8888;
+- one renderer-neutral, stable-layer HyrDrawCommand list;
+- deterministic CPU reference rendering for solid/textured sprites;
+- canonical field-by-field world hash schema v3;
+- caller-owned scene serialization, an edit-command/undo model, snapshot rollback ring and per-player input timeline;
+- bounded float32 real-time audio engine with 64 voices and 8 buses;
 
 - Caller-owned fixed-capacity world storage; no heap allocation in the core.
 - World-scoped, generation-checked entity handles; stale and cross-world handles fail closed.
@@ -14,7 +23,7 @@ HYR is a standalone, embeddable C17 game-runtime and software-rendering library.
 - Bounded Carmack-era technique pack in `hyr/techniques.h`: dirty-tile invalidation, fixed-point 2.5D grid ray casting, front-to-back BSP traversal, visplane span merging, PVS bitsets, generation-aware LRU surface/page cache, triangle scan conversion, cubic Bezier tessellation, validated material-pass descriptors, Q16.16 square-root/reciprocal-square-root and trigonometric LUT, 2D software light accumulation, asset-descriptor admission and frame-budget evidence.
 - Offline execution policy: network prediction/transport/server discovery and VR timewarp/stereo are not built into the runtime. Self-modifying code is explicitly disabled. GPU stencil shadow volumes remain a future qualified backend capability.
 
-The engine library itself is native C17. Reaper's `.rpr` modules define application/game policy and validation. DAK is a host and platform provider; the engine is not a kernel module.
+The engine library itself is native C17. Reaper's `.rpr` modules define application/game policy and validation. Duck is a trusted host and platform provider; the engine is not a kernel module.
 
 ## Build HYR on its own
 
@@ -35,11 +44,11 @@ The standalone target has no Python, graphics SDK or device-driver dependency. C
 
 ## Current limitations
 
-The AABB contact module does not solve impulses, friction, constraints or rigid-body response. The animation module is a sprite/clip timeline, not a skeletal blend graph or IK system. The renderer is a CPU rectangle-color fallback, not a GPU pipeline or texture decoder. The scene graph currently composes affine matrices supplied by the caller; TRS decomposition, quaternion editing, serialization and editor tooling are separate work.
+The C17 audio module provides 64 fixed voice slots, 8 buses, fractional sample-rate conversion, looping/one-shot float32 playback, pitch and pan, gain ramps, bus mute/solo, low-pass filtering, soft saturation, bit-depth reduction and sample-rate character profiles. The callback allocates no memory and takes no blocking locks. See [Audio Engine v1](docs/AUDIO_ENGINE_V1.md) for the API, tests and qualification limits.
 
 HYR does not contain an audio mixer, DSP suite, codec stack, filesystem loader, process launcher, network client or hardware device interface. Those responsibilities stay in the consuming game and its trusted host/providers.
 
-## Integration modes
+HYR is a bounded game-runtime foundation, not a complete commercial game engine. The 3D path is a native CPU renderer and does not provide a qualified Vulkan/Direct3D/Metal/WebGPU backend, shader pipeline or GPU resource recovery. The optional SDL2 adapter supplies accelerated 2D presentation and a float32 audio device callback; the optional codec adapter decodes PNG/JPEG/WebP buffers. Full asset streaming, scene-editor UI, game-specific content and the complete release pipeline remain host/application deliverables. The AABB solver is deliberately limited and does not adjudicate combat; Reaper retains game/combat policy.
 
 1. **HYR-owned world:** HYR owns the single mutable world for the session.
 2. **External-world presentation:** a game remains authoritative and provides a generation-bound read-only snapshot to HYR.

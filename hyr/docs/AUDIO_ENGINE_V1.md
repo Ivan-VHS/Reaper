@@ -2,11 +2,11 @@
 
 **Contract:** hope-you-rise.audio/v1  
 **Implementation:** C17, hyr/include/hyr/audio.h and hyr/src/audio.c  
-**Ownership:** HYR owns realtime mixing and DSP; Reaper owns game-audio policy; DAK owns device and process services.
+**Ownership:** HYR owns realtime mixing and DSP; Reaper owns game-audio policy; Duck owns device and process services.
 
 ## Runtime
 
-HyrAudioEngine is caller-owned fixed storage. Initialization validates the device sample rate, maximum block size, active voice count and mono/stereo output mode. It performs no heap allocation. The renderer emits interleaved float32 frames; the DAK bridge may convert those frames to signed 16-bit PCM without temporary allocation.
+HyrAudioEngine is caller-owned fixed storage. Initialization validates the device sample rate, maximum block size, active voice count and mono/stereo output mode. It performs no heap allocation. The renderer emits interleaved float32 frames; the Duck bridge may convert those frames to signed 16-bit PCM without temporary allocation.
 
 The game/control thread is the single producer. The audio callback is the single consumer. Commands move through a 256-entry SPSC queue with acquire/release publication. A saturated queue returns HYR_AUDIO_QUEUE_FULL; the producer does not block or overwrite unread commands. Callback work is bounded by 64 voices, 8 buses, 256 queued commands and the configured frame budget.
 
@@ -22,7 +22,7 @@ immutable PCM clips
     -> soft saturation
     -> output bit-depth quantizer
     -> mono/stereo float32 PCM
-    -> DAK device bridge / negotiated PCM format
+    -> Duck device bridge / negotiated PCM format
 ~~~
 
 Each voice supports one-shot or looping PCM clips, pitch, gain and pan/balance. Control changes are applied at a render-block boundary. Voice starts and parameter changes use bounded gain ramps; stop supports a caller-selected fade. Bus routing separates music, ambience, dialogue and effects without requiring separate engine instances.

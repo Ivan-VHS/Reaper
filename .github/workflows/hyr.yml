@@ -1,0 +1,31 @@
+name: HYR standalone C17
+on:
+  push:
+    paths:
+      - 'hyr/**'
+      - 'applications/hope_you_rise/**'
+      - 'tests/test_hope_you_rise_product_contract.py'
+      - '.github/workflows/hyr.yml'
+  pull_request:
+    paths:
+      - 'hyr/**'
+      - 'applications/hope_you_rise/**'
+      - 'tests/test_hope_you_rise_product_contract.py'
+      - '.github/workflows/hyr.yml'
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate HopeYouRise product contract
+        run: python3 -m unittest discover -s tests -p 'test_hope_you_rise_product_contract.py'
+      - name: Install native engine providers and image codecs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libpng-dev libjpeg-dev libwebp-dev
+      - name: Configure
+        run: cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DHYR_ENABLE_SDL2_HOST=ON -DHYR_ENABLE_IMAGE_CODECS=ON
+      - name: Build
+        run: cmake --build build/hyr --parallel 2
+      - name: Test
+        run: ctest --test-dir build/hyr --output-on-failure

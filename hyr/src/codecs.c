@@ -106,7 +106,7 @@ static HyrStatus decode_jpeg(
 
     row = (*decoder.mem->alloc_sarray)(
         (j_common_ptr)&decoder, JPOOL_IMAGE,
-        decoder.output_width * decoder.output_components, 1u);
+        decoder.output_width * (JDIMENSION)decoder.output_components, 1u);
     while (decoder.output_scanline < decoder.output_height) {
         JDIMENSION y = decoder.output_scanline;
         JDIMENSION x;
