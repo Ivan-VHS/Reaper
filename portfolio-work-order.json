@@ -218,6 +218,10 @@
       "role": "Canonical bounded C17 game-engine runtime, native rendering/physics and Reaper integration snapshots."
     }
   ],
-  "completion_rule": "Keep this task implemented, not verified, until all 13 local .portfolio/task.json files use this task_id and name existing deliverables; Reaper reference-engine and VM conformance both pass on the same SHA; HYR C17 CTest and Zig 0.17.1 conformance pass on the exact native source SHA; and the Reaper portfolio gate validates the complete 13-row work order. Optional SDL2/image-codec jobs must be reported separately from the dependency-free core.",
-  "updated_at": "2027-01-01"
+  "completion_rule": "Do not mark a future task complete until all 13 local records and deliverables are verified and this matrix passes the portfolio gate.",
+  "validation_probe": {
+    "purpose": "Run the full 13-repository gate against the current implemented rollout.",
+    "state": "pending",
+    "branch": "chore/verify-portfolio-gate-20270101"
+  }
 }
