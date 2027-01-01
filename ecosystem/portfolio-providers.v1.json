@@ -8,19 +8,23 @@
     "native_dispatch_header": "include/reaper/ecosystem_provider.h",
     "native_dispatch_symbol": "rpr_ecosystem_invoke",
     "capability_dispatch_symbol": "rpr_ecosystem_invoke_capability",
-    "abi_version": 1
+    "abi_version": 1,
+    "native_module_loader_header": "include/reaper/ecosystem_module_host.h",
+    "native_module_loader_symbol": "rpr_ecosystem_provider_module_load_v1",
+    "module_integrity": "SHA-256 pin before dlopen/LoadLibrary; integrity only, not signer authentication or sandboxing"
   },
   "portfolio_repository_count": 13,
   "peer_provider_count": 12,
   "activation_policy": {
-    "registration": "explicit-at-startup",
+    "registration": "explicit-at-startup-after-module-hash-and-owner-check",
     "unregistered_behavior": "provider_unavailable",
     "effect_grants": "per-invocation-only",
     "default_effect_grants": [],
     "unknown_capabilities": "deny",
     "unknown_abi_versions": "deny",
     "native_provider_isolation": "in-process-trusted-code; this ABI is not a sandbox",
-    "source_migration": "semantic-and-evidence-driven; never rename source files mechanically"
+    "source_migration": "semantic-and-evidence-driven; never rename source files mechanically",
+    "module_loading": "explicit-absolute-path-and-pinned-sha256"
   },
   "providers": [
     {
@@ -297,16 +301,26 @@
       "imports": [
         "Reaper provider ABI, target profiles and typed game-policy contracts"
       ],
-      "native_boundary": "HopeYouRise is the reusable engine; consuming games such as Potreby own game-specific content and rules.",
+      "native_boundary": "HopeYouRise is the reusable engine; consuming games such as Potreby own game-specific content and rules. A separate C17 shared module now exports rpr_hope_you_rise_provider_v1; Reaper still needs the module host to load/register its built artifact with an approved SHA-256 pin.",
       "required_effects": [],
-      "runtime_state": "not_registered",
-      "maturity": "contract-only"
+      "runtime_state": "adapter_built_not_registered",
+      "maturity": "partial",
+      "module": {
+        "module": "hyr_reaper_provider",
+        "peer_branch": "feat/reaper-portfolio-provider-v1",
+        "source": "Ivan-VHS/HopeYouRise/src/engine/hyr/src/reaper_provider.c",
+        "initializer": "rpr_hope_you_rise_provider_v1",
+        "conformance_test": "hyr-reaper-provider",
+        "status": "implementation_available_not_registered"
+      }
     }
   ],
   "state_semantics": {
     "contract_only": "The domain contract and route are registered; no callable native provider is claimed.",
     "registered": "A provider callback matching ABI v1 has been explicitly registered; capability/effect checks still apply.",
-    "verified": "Registration plus owning-repository conformance, clean-build, target ABI and pair-level runtime tests have passed for the stated capabilities."
+    "verified": "Registration plus owning-repository conformance, clean-build, target ABI and pair-level runtime tests have passed for the stated capabilities.",
+    "implementation_available": "The peer has an executable adapter and owner-side tests in a review branch; no running Reaper registry entry is yet claimed.",
+    "partial": "Some native provider functionality is implemented, but it is not loaded/registered or end-to-end verified in Reaper."
   },
   "promotion_gates": [
     "owner-published adapter implementation",
