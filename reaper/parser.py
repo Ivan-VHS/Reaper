@@ -15,7 +15,8 @@ from .mood import build_mood_profile, is_mood_modifier
 
 # Keep recursive-descent work bounded before Python's own recursion ceiling.
 MAX_BLOCK_DEPTH = 128
-MAX_EXPRESSION_DEPTH = 256
+MAX_EXPRESSION_DEPTH = 128
+MAX_PATTERN_DEPTH = 128
 
 
 @dataclass(slots=True)
@@ -88,7 +89,6 @@ class Parser:
         self._expression_depth = 0
         self._block_depth = 0
         self._pattern_depth = 0
-        self._type_depth = 0
         self.loop_depth = 0
 
     def parse(self) -> Node:
@@ -194,11 +194,7 @@ class Parser:
 
         if self._match("EXPORT"):
             token = self._previous()
-
-            if (
-                self._check("MAKE") or self._check("VARY") or self._check("CRAFT")
-                or self._mood_modifier_declaration_start()
-            ):
+            if self._check("MAKE") or self._check("VARY") or self._check("CRAFT"):
                 declaration = self._statement()
                 if declaration.kind not in {"declare", "function"}:
                     raise self._error(token, "inline export must declare a name or craft")
@@ -209,12 +205,13 @@ class Parser:
         if self._match("MAKE", "VARY"):
             declaration = self._previous()
             name = self._consume("IDENT", "expected a name after declaration")
-            declared_type = self._type_expression() if self._match(":") else None
+            declared_type = None
+            if self._match(":"):
+                declared_type = self._type_expression()
             self._consume(":=", "expected ':=' after the name or type annotation")
             value = self._expression()
             return Node(
-                "declare",
-                declaration,
+                "declare", declaration,
                 value=(name.value, declaration.kind == "VARY", declared_type),
                 children=[value],
             )
@@ -242,6 +239,17 @@ class Parser:
             if self._check("NEWLINE") or self._check(";") or self._check("}") or self._check("EOF"):
                 raise self._error(token, "expected a value after 'throw'")
             return Node("throw", token, children=[self._expression()])
+        if self._match("LET"):
+            token = self._previous()
+            pattern = self._pattern()
+            self._consume(":=", "expected ':=' after let pattern")
+            value = self._expression()
+            if not self._match("ELSE"):
+                raise self._error(self._peek(), "let pattern binding requires an 'else' fallback block")
+            fallback = self._block()
+            return Node("let_else", token, value=pattern, children=[value, fallback])
+        if self._match("MATCH"):
+            return self._match_statement(self._previous())
         if self._match("CRAFT", "SCENARIO"):
             return self._function_declaration(self._previous())
         if self._match("BREAK"):
@@ -256,8 +264,6 @@ class Parser:
             return Node("continue", token)
         if self._match("WHEN"):
             return self._when(self._previous())
-        if self._match("MATCH"):
-            return self._match_statement(self._previous())
         if self._match("EACH"):
             return self._each(self._previous())
         if self._match("LOOP"):
@@ -503,11 +509,9 @@ class Parser:
                     break
                 self._skip_newlines()
             self._consume(">", "expected '>' after generic type arguments")
-
-        if arguments:
             type_name = f"{type_name}<{', '.join(arguments)}>"
         if borrowed:
-            type_name = ("&mut " if mutable_borrow else "&") + type_name
+            return f"&{'mut ' if mutable_borrow else ''}{type_name}"
         return type_name
 
     def _morph_error(self, token: Token, code: str, message: str) -> ParseError:
@@ -621,14 +625,24 @@ class Parser:
             self.loop_depth -= 1
         return Node("each", token, value=name.value, children=[iterable, body])
 
+    def _block(self) -> Node:
+        if self._block_depth >= MAX_BLOCK_DEPTH:
+            raise self._error(self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded")
+        self._block_depth += 1
+        try:
+            self._consume("{", "expected '{' to start a block")
+            statements = self._parse_statements("}")
+            closing = self._consume("}", "expected '}' after block")
+            return Node("block", closing, children=statements, end_token=closing)
+        finally:
+            self._block_depth -= 1
+
     def _attempt(self, token: Token) -> Node:
         body = self._block()
-        recover_name: str | None = None
-        recover_block: Node | None = None
-        final_block: Node | None = None
+        recover_name = "failure"
+        recover = None
+        final_block = None
 
-        # Clause lookahead may cross newlines, but a missing clause must leave
-        # the newline for the enclosing statement parser.
         boundary = self.current
         self._skip_newlines()
         if self._match("RECOVER"):
@@ -638,6 +652,7 @@ class Parser:
             recover_block = self._block()
             boundary = self.current
 
+        boundary = self.current
         self._skip_newlines()
         if self._match("FINALLY"):
             final_block = self._block()
@@ -661,26 +676,6 @@ class Parser:
             value=(recover_name, recover_block is not None, final_block is not None),
             children=children,
         )
-
-    def _block(self) -> Node:
-        if self._block_depth >= MAX_BLOCK_DEPTH:
-            raise self._error(self._peek(), f"block nesting limit ({MAX_BLOCK_DEPTH}) exceeded")
-        self._block_depth += 1
-        try:
-            opening = self._consume("{", "expected '{' to start a block")
-            statements = self._parse_statements("}")
-            closing = self._consume("}", "expected '}' after block")
-            # Keep the closing-brace token convention while preserving the full block range.
-            return Node(
-                "block",
-                closing,
-                children=statements,
-                end_token=closing,
-                span=SourceSpan.cover(opening.span, closing.span),
-                start_token=opening,
-            )
-        finally:
-            self._block_depth -= 1
 
     def _expression(self, minimum: int = 1) -> Node:
         if self._expression_depth >= MAX_EXPRESSION_DEPTH:

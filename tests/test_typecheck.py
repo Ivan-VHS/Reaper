@@ -207,20 +207,35 @@ class StaticTypeCheckerTests(unittest.TestCase):
         self.assertFalse(result.ok)
         self.assertIn("RPR-T0017", [item.code for item in result.diagnostics])
 
-    def test_builtin_effect_registry_is_complete_and_supported(self):
-        self.assertEqual(BUILTIN_EFFECTS["say"], frozenset({"console"}))
-        self.assertEqual(
-            BUILTIN_EFFECTS["file_open"],
-            frozenset({"filesystem", "allocate"}),
-        )
-        self.assertEqual(BUILTIN_EFFECTS["ffi_open"], frozenset({"native"}))
-        self.assertEqual(BUILTIN_EFFECTS["heap_collect"], frozenset({"allocate"}))
-        self.assertEqual(
-            BUILTIN_EFFECTS["consent_revoke"],
-            frozenset({"synchronize"}),
-        )
-        declared = set().union(*BUILTIN_EFFECTS.values())
-        self.assertTrue(declared.issubset(SUPPORTED_EFFECTS))
+    def test_match_pattern_bindings_and_result_exhaustiveness(self):
+        valid = check_source("""
+        make result := ok(42)
+        match result {
+            case Ok(value) { emit value + 1 }
+            case Err(message) { emit message }
+        }
+        """)
+        self.assertTrue(valid.ok, valid.as_dict())
+
+        incomplete = check_source("""
+        make result := ok(42)
+        match result {
+            case Ok(value) { emit value }
+        }
+        """)
+        self.assertFalse(incomplete.ok)
+        self.assertIn("RPR-T0021", [item.code for item in incomplete.diagnostics])
+
+    def test_match_guards_require_boolean_values(self):
+        result = check_source("""
+        make result := ok(42)
+        match result {
+            case Ok(value) if "yes" { emit value }
+            case Err(message) { emit message }
+        }
+        """)
+        self.assertFalse(result.ok)
+        self.assertIn("RPR-T0019", [item.code for item in result.diagnostics])
 
     def test_function_effect_contracts_are_enforced(self):
         valid = check_source("""

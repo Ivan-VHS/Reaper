@@ -438,8 +438,7 @@ _ALLOWED = {
     "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT",
-    "ATTEMPT", "THROW",
+    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "EXEC_AST",
 }
 
 
@@ -602,21 +601,11 @@ def verify(module: CanonicalIR) -> None:
                     raise IRVerificationError(f"{where}: function parameter names must be unique")
                 check(function.code, function.name)
 
-            elif op == "ATTEMPT":
-                if not isinstance(argument, tuple) or len(argument) != 4:
-                    raise IRVerificationError(f"{where}: ATTEMPT requires (recover_name, body, recover, finally)")
-                recover_name, body, recover, final = argument
-                if recover is not None:
-                    require_name(recover_name, where)
-                elif recover_name is not None:
-                    raise IRVerificationError(f"{where}: recover name requires a recover block")
-                for label, nested in (("body", body), ("recover", recover), ("finally", final)):
-                    if nested is not None:
-                        if not isinstance(nested, IRFunction) or not isinstance(nested.parameters, tuple) or nested.parameters:
-                            raise IRVerificationError(f"{where}: ATTEMPT {label} must be a parameterless IRFunction")
-                        require_name(nested.name, where)
-                        validate_span(nested.span, where)
-                        check(nested.code, f"{where}/{label}")
+            elif op == "EXEC_AST":
+                if not isinstance(argument, Node):
+                    raise IRVerificationError(f"{where}: EXEC_AST requires an AST node")
+                if argument.kind not in {"match", "let_else", "coalesce_change", "attempt", "throw"}:
+                    raise IRVerificationError(f"{where}: unsupported AST fallback node '{argument.kind}'")
 
             elif op == "IMPORT":
                 if not isinstance(argument, tuple) or len(argument) != 2:

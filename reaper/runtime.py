@@ -479,9 +479,8 @@ class Interpreter:
             name, mutable = node.value[:2]
             declared_type = node.value[2] if len(node.value) > 2 else None
             value = self._evaluate(children[0], environment)
-            if declared_type is not None:
-                value = self._fixed_integer(value, declared_type, node.token)
-            environment.define(name, value, mutable)
+            value = self._coerce_declared_value(name, declared_type, value, node.token)
+            environment.define(name, self.memory.track(value), mutable)
         elif node.kind == "register":
             value = self._evaluate(children[0], environment)
             if not _is_register_number(value):
@@ -2048,6 +2047,11 @@ class Interpreter:
         register("err", ResultValue.err, 1, 1)
         register("some", OptionValue.some, 1, 1)
         register("none", OptionValue.none, 0, 0)
+        # Capitalized constructor spellings align values with the match-pattern syntax.
+        register("Ok", ResultValue.ok, 1, 1)
+        register("Err", ResultValue.err, 1, 1)
+        register("Some", OptionValue.some, 1, 1)
+        register("None", OptionValue.none, 0, 0)
         register("result_is_ok", lambda value: require_result(value).is_ok, 1, 1)
         register("result_is_err", lambda value: not require_result(value).is_ok, 1, 1)
         register("result_value", result_value, 1, 1)

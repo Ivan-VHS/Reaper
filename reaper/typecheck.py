@@ -90,7 +90,8 @@ BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "ffi_close": (1, 1), "pytyliki_open": (1, 1),
     "maza_status": (1, 1), "maza_links": (0, 0),
     "maza_refresh": (1, 1), "maza_detach": (1, 1),
-    "map_contract": (2, 4),
+    "ok": (1, 1), "err": (1, 1), "some": (1, 1), "none": (0, 0),
+    "Ok": (1, 1), "Err": (1, 1), "Some": (1, 1), "None": (0, 0),
 }
 
 BUILTIN_RETURN: dict[str, str] = {
@@ -592,13 +593,12 @@ class TypeChecker:
             self._nested_block(children[1])
             return
         if node.kind == "attempt":
-            handler_specs, has_finally = node.value
-            self._nested_block(children[0])
+            recover_name, has_recover, has_finally = node.value
+            body = children[0]
+            self._nested_block(body)
             index = 1
-            for _kind, recover_name in handler_specs:
-                # Runtime recovery bindings are FailureContext values, not strings.
-                # Keep them at Any until the semantic core owns a dedicated Failure type.
-                recover_scope = {recover_name: Binding(ANY, False)}
+            if has_recover:
+                recover_scope = {recover_name: Binding("Text", False)}
                 self.scopes.append(recover_scope)
                 self._visit_block_contents(children[index])
                 self.scopes.pop()
