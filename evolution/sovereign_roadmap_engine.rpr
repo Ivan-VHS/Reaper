@@ -248,6 +248,53 @@ export craft write_policy(target_branch, clean_worktree, explicit_approval, sign
     yield [true, "authorized-for-host-review"]
 }
 
+export craft svg_size_compliant(size_bytes) {
+    when kind(size_bytes) != "number" {
+        yield false
+    }
+    when size_bytes % 1 != 0 {
+        yield false
+    }
+    yield size_bytes >= 209920
+}
+
+export craft svg_inventory_validate(records, repository_ids) {
+    vary issues := []
+    vary seen_paths := []
+    when kind(records) != "list" {
+        yield [false, ["svg-inventory-must-be-list"]]
+    }
+    when kind(repository_ids) != "list" or size(repository_ids) != 13 {
+        yield [false, ["svg-inventory-must-cover-13-repositories"]]
+    }
+    each record in records {
+        when not contains(repository_ids, record["repository"]) {
+            change issues := push(issues, "unknown-svg-repository:" ++ text(record["repository"]))
+        }
+        when kind(record["path"]) != "text" or size(record["path"]) == 0 {
+            change issues := push(issues, "svg-path-missing")
+        } otherwise {
+            when contains(seen_paths, record["path"]) {
+                change issues := push(issues, "duplicate-svg-path:" ++ record["path"])
+            }
+            change seen_paths := push(seen_paths, record["path"])
+        }
+        when not svg_size_compliant(record["size_bytes"]) {
+            change issues := push(issues, "svg-below-205-kib:" ++ text(record["path"]))
+        }
+        when record["well_formed_xml"] != true {
+            change issues := push(issues, "svg-xml-invalid:" ++ text(record["path"]))
+        }
+        when record["render_verified"] != true {
+            change issues := push(issues, "svg-render-not-verified:" ++ text(record["path"]))
+        }
+        when record["accessibility_verified"] != true {
+            change issues := push(issues, "svg-accessibility-not-verified:" ++ text(record["path"]))
+        }
+    }
+    yield [size(issues) == 0, issues]
+}
+
 export craft self_test() {
     make tasks := [
         {"id": "A-001", "owner": "alpha", "status": "planned", "dependencies": [], "acceptance": "test A"},
@@ -276,6 +323,13 @@ export craft self_test() {
         "verified_at": "2027-01-01T00:00:00Z"}
     assert(receipt_validate(tasks[0], good_receipt, 1800000000)[0], "fresh passing receipt must pass")
     make denied := write_policy("main", true, true, true, true, true)
+    assert(svg_size_compliant(209920), "205 KiB SVG boundary must pass")
+    assert(not svg_size_compliant(209919), "undersized SVG must fail")
+    make svg_repositories := ["reaper","pytyliki","oplague","ventusample","dak","kaskad","sam","kungen","potreby","dind","noi","builder-upt","hope-you-rise"]
+    make svg_records := [{"repository":"reaper","path":"assets/logo.svg","size_bytes":209920,"well_formed_xml":true,"render_verified":true,"accessibility_verified":true}]
+    assert(svg_inventory_validate(svg_records, svg_repositories)[0], "compliant SVG evidence must pass")
+    make invalid_svg_records := [{"repository":"reaper","path":"assets/broken.svg","size_bytes":1000,"well_formed_xml":false,"render_verified":false,"accessibility_verified":false}]
+    assert(not svg_inventory_validate(invalid_svg_records, svg_repositories)[0], "invalid or undersized SVG must fail")
     assert(not denied[0] and denied[1] == "protected-branch", "protected branch must be denied")
     make no_grant := write_policy("feature/roadmap", true, true, false, true, true)
     assert(not no_grant[0] and no_grant[1] == "signed-capability-required", "unsigned write must be denied")
