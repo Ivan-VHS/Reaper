@@ -1,0 +1,30 @@
+# Reaper Ecosystem Addon: Ivan-VHS/VentuSample
+# Layer: audio-dsp-native | Native target: x86_64
+
+make ADDON_SCHEMA := "reaper.ecosystem-addon.v1"
+make ADDON_ID := "reaper.addon.ventusample"
+make SOURCE_REPO := "Ivan-VHS/VentuSample"
+make ADDON_LAYER := "audio-dsp-native"
+make NATIVE_TARGET := "x86_64"
+make ADDON_ROLE := "Low-latency native audio DSP contracts, buffer specs, and deterministic PCM pipeline hooks"
+make CAPABILITIES := ["audio-dsp", "pcm-buffers", "realtime-contracts"]
+
+craft capabilities() {
+    yield CAPABILITIES
+}
+
+craft register_backend_extension() {
+    yield {
+        "schema": ADDON_SCHEMA,
+        "id": ADDON_ID,
+        "source_repo": SOURCE_REPO,
+        "layer": ADDON_LAYER,
+        "native_target": NATIVE_TARGET,
+        "capabilities": CAPABILITIES,
+        "parity_required": true
+    }
+}
+
+craft addon_status() {
+    yield ADDON_ID ++ " | target=" ++ NATIVE_TARGET ++ " | layer=" ++ ADDON_LAYER
+}
