@@ -1401,6 +1401,8 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-source-admission-tests)
  add_test(NAME native-source-admission COMMAND reaper-source-admission-tests)
  add_test(NAME native-source-route-opl COMMAND $<TARGET_FILE:reaper-source-route> "audit.opl")
+ add_test(NAME native-source-route-ptl COMMAND $<TARGET_FILE:reaper-source-route> "target.ptl")
+ set_tests_properties(native-source-route-ptl PROPERTIES PASS_REGULAR_EXPRESSION "adapter=pytyliki-ptl-v1")
  set_tests_properties(native-source-route-opl PROPERTIES PASS_REGULAR_EXPRESSION "adapter=oplague-opl-v1")
  add_test(NAME native-c17-admission-rejects-ka
   COMMAND $<TARGET_FILE:reaper-c> --check-program "${CMAKE_CURRENT_SOURCE_DIR}/examples/ka/hello.ka")
