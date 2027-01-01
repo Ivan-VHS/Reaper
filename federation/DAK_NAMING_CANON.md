@@ -1,9 +1,17 @@
-# Duck Naming Canon — shared product identity
+# DAK Naming Canon — shared operating-system identity
 
-Duck is the canonical user-facing name of the operating system maintained in the DAK repository. Use **Duck** in all product-facing prose. Keep `DAK` as the GitHub repository name and preserve lower-case `dak` / `dakos` identifiers only where an existing versioned contract or source interface requires them; do not introduce those legacy namespaces as product display names.
+**Canonical product name:** **DAK**  
+**Repository:** `Ivan-VHS/DAK`  
+**Normative portfolio rule:** [Ivan-VHS Product Naming Standard](../docs/PRODUCT_NAMING_STANDARD.md)
 
-Reaper, Pytyliki, OPlague, VentuSample, Kaskad, Ynifed and MEMENTO remain distinct product and repository identities with their own responsibilities. Do not prepend “Duck” to their product names, package IDs or executable names unless a specific versioned cross-system contract requires it.
+The operating system is named **DAK**. Use `DAK` in every user-facing title, interface, release note, diagram, product description and cross-repository document.
 
-Keep technical labels descriptive and accessible. A product-name correction does not authorize changes to public symbol names, file paths, package identifiers, schemas, ABI values or serialized records; those require a compatibility review and migration.
+Do not use `Duck`, `Dak`, `Dac` or other variants as the operating-system product name.
 
-The shared identity must not override accessibility, native platform behavior, security boundaries or each product's established information architecture.
+The lowercase string `dak` may remain where an established technical namespace requires it. Preserve existing file paths, branch names, ABI symbols, schema fields, package identifiers, source filenames and serialized values unless a versioned migration explicitly changes their contract. A technical identifier is not an alternate product spelling.
+
+Reaper, Pytyliki, OPlague, VentuSample, Kaskad, Ynifed, MEMENTO, SAM and KUNGEN remain independent product identities. Do not prepend DAK to their product names, package IDs or executable names unless a specific, versioned cross-system contract requires it.
+
+Optional mascot or onboarding language is presentation-only. It must not replace DAK, a technical term, a real action label, a security finding, a consent decision or an evidence field.
+
+This canon standardizes the operating-system name. It does not claim that an application, driver, service, desktop feature or hardware capability is implemented merely because it is named here.
