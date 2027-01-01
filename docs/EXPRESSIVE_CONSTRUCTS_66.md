@@ -12,8 +12,8 @@ Status labels:
 
 | # | Construct | Status | Reaper behavior |
 |---:|---|---|---|
-| 1 | Pattern matching | Implemented / reference tree-walk | `match`/`case` dispatch is wired into the parser; literal, binding, wildcard, list, map and built-in Option/Result variant patterns execute in the Python tree-walk runtime; VM/native parity is not claimed |
-| 2 | Guard clauses | Implemented / reference tree-walk | `case pattern if guard { ... }` evaluates the guard after immutable arm-local bindings and continues in source order when it is false |
+| 1 | Pattern matching | Partial | `match`/`case` dispatches literal, binding, list, map and variant patterns; Bool and `Result` / `Option` tag exhaustiveness are checked. Tree-walk and VM `EXEC_AST` bridge execute it; general ADT exhaustiveness, first-class typed-IR lowering and native C17 lowering remain unsupported |
+| 2 | Guard clauses | Partial | Optional boolean `if` guards execute in tree-walk and VM bridge paths; guarded cases do not count as unconditional coverage for exhaustiveness |
 | 3 | Ternary operator | Implemented | \`condition ? yes : no\`; branches are lazy |
 | 4 | Null coalescing | Implemented | \`value ?? fallback\`; fallback is evaluated only when value is \`nothing\` |
 | 5 | Null-coalescing assignment | Implemented | \`value ??= fallback\`; requires a mutable binding only when assignment is needed |

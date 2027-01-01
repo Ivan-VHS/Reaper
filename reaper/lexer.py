@@ -354,7 +354,11 @@ class Lexer:
     def _identifier(self) -> None:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
-        while (self._peek().isascii() and self._peek().isalnum()) or self._peek() == "_":
+        while (
+            (self._peek().isascii() and self._peek().isalnum())
+            or self._peek() == "_"
+            or (self.profile.unicode_identifiers and is_xid_continue(self._peek()))
+        ):
             self._advance()
         if self.index - start > MAX_IDENTIFIER_CHARS:
             raise LexError(

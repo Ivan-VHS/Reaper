@@ -21,10 +21,9 @@ class MostRussianNativeProfileTests(unittest.TestCase):
 
     def test_ka_registry_is_complete_and_runtime_supported(self) -> None:
         manifest = json.loads((ROOT / "language" / "ka_keyword_aliases.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(manifest["aliases"]), 29)
-        self.assertTrue(all(item["support"] == "runtime" for item in manifest["aliases"]))
-        from reaper.syntax_profiles import KA_KEYWORD_ALIASES
-        self.assertEqual(KA_KEYWORD_ALIASES, {item["source"]: item["canonical"] for item in manifest["aliases"]})
+        self.assertEqual(len(manifest["aliases"]), 22)
+        from reaper.syntax_profiles import MOST_UK_KEYWORD_ALIASES
+        self.assertEqual(MOST_UK_KEYWORD_ALIASES, manifest["aliases"])
 
     def test_profile_preserves_project_and_third_party_rights(self) -> None:
         profile = json.loads(

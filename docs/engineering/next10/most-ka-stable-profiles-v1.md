@@ -4,7 +4,7 @@
 
 ## Known / inferred / unknown
 
-- **Known:** Python already selects `.most` and `.ka`; KA has 29 exact aliases; МОСТ has 102 registry entries; C17 already stores both alias maps.
+- **Known:** Python already selects `.most` and `.ka`; KA has 22 active aliases (the historical Ukrainian lexical catalogue has 102 entries); МОСТ has 102 registry entries; C17 already stores both alias maps.
 - **Known:** the previous runtime/reserved counts conflicted with the parser keyword set and the Python alias map did not contain all manifest entries.
 - **Inferred:** legacy C lexer callers need a compatibility entry point while strict profile-aware calls select the source surface.
 - **Unknown until CI:** the full native build and every integration consumer on the proposed commit.

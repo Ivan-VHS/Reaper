@@ -282,6 +282,8 @@ class Parser:
             if self.loop_depth == 0:
                 raise self._error(token, "'continue' can only be used inside a loop")
             return Node("continue", token)
+        if self._match("MATCH"):
+            return self._match_statement(self._previous())
         if self._match("WHEN"):
             return self._when(self._previous())
         if self._match("EACH"):
