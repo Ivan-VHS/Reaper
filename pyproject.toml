@@ -1,3 +1,5 @@
+# Transitional compatibility-host packaging only.
+# Reaper (.rpr) plus the native C17 toolchain is the target production architecture.
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
@@ -5,7 +7,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "reaper-lang"
 version = "0.3.0"
-description = "Reaper: a flow-first programming language with tree-walk and verified bytecode execution"
+description = "Migration-stage compatibility host for the Reaper (.rpr) language and toolchain; not the target production runtime"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
