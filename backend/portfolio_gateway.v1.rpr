@@ -129,15 +129,12 @@ export craft validate_portfolio_v1() {
     vary repository_ids := []
     vary repository_names := []
     vary operation_keys := []
-    vary operation_counts := {}
-
     each row in repositories {
         when kind(row) != "list" or size(row) != 6 {
             yield [false, "PF-E0001", size(operations)]
         }
         change repository_ids := push(repository_ids, row[0])
         change repository_names := push(repository_names, row[1])
-        change operation_counts[row[0]] := 0
     }
 
     when size(unique(repository_ids)) != PORTFOLIO_REPOSITORY_COUNT or size(unique(repository_names)) != PORTFOLIO_REPOSITORY_COUNT {
@@ -155,15 +152,20 @@ export craft validate_portfolio_v1() {
             yield [false, "PF-E0001", size(operations)]
         }
         change operation_keys := push(operation_keys, row[0] ++ "::" ++ row[1])
-        change operation_counts[row[0]] := operation_counts[row[0]] + 1
     }
 
     when size(unique(operation_keys)) != PORTFOLIO_OPERATION_COUNT {
         yield [false, "PF-E0001", size(operations)]
     }
 
-    each row in repositories {
-        when operation_counts[row[0]] != row[5] {
+    each repository in repositories {
+        vary owned_count := 0
+        each operation in operations {
+            when operation[0] == repository[0] {
+                change owned_count := owned_count + 1
+            }
+        }
+        when owned_count != repository[5] {
             yield [false, "PF-E0001", size(operations)]
         }
     }
