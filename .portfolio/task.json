@@ -1,17 +1,11 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-all-repositories-zero-na-rollout",
+  "task_id": "2027-01-01-hyr-engine-consolidation",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Own the canonical 13-repository registry, global work-order validator, shared execution contract, and task orchestration gate for the portfolio.",
+  "contribution": "Coordinate the 13-repository HYR engine consolidation, preserve Reaper policy ownership, update the canonical work order and expose explicit local and remote verification semantics.",
   "deliverables": [
-    "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-    "SYSTEM_CONTEXT.prompt",
-    "portfolio-work-order.json",
-    "tools/portfolio_work_order_gate.py",
-    ".github/workflows/portfolio-work-order.yml",
-    "IVAN_VHS_STYLE_MANIFESTO.md",
-    "docs/IVAN_VHS_PORTFOLIO_INDEX.md"
+    "docs/HYR_ENGINE_CONSOLIDATION_PORTFOLIO_V1.md"
   ],
-  "evidence": "This repository runs the global gate on pull requests and pushes; the gate verifies the complete 13-row matrix and local deliverable paths.",
+  "evidence": "GitHub artifact commit b6da98f7da9fa650f6887a66732296b6f7141df6 created docs/HYR_ENGINE_CONSOLIDATION_PORTFOLIO_V1.md on the repository default branch; task manifest is updated separately. Local task CI and the global portfolio gate have not yet been observed.",
   "status": "implemented"
 }
