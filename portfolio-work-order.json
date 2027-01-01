@@ -33,7 +33,7 @@
     },
     {
       "repository": "Ivan-VHS/Reaper",
-      "contribution": "Own the canonical 15-module Reaper policy layer for HYR, integrate its validators into the engine adapter, add a 215-line runtime regression pack, repair the C17 target graph and provide independent reference/VM and C17/Zig CI.",
+      "contribution": "Own the canonical Reaper policy layer for HYR: 15 deterministic runtime subsystems (2,270 lines of .rpr source), a 215-line regression pack, integrated policy adapter, repaired native C17/Zig target graph, and reference/VM plus native CI workflows.",
       "deliverables": [
         "games/hope_you_rise/runtime/world_runtime.rpr",
         "games/hope_you_rise/runtime/spatial_partition.rpr",
@@ -57,10 +57,13 @@
         ".github/workflows/hope-you-rise-reaper.yml",
         ".github/workflows/hyr.yml",
         "hyr/docs/REAPER_NATIVE_RUNTIME_V3.md",
+        "hyr/README.md",
+        "README.md",
+        ".github/workflows/portfolio-work-order.yml",
         ".portfolio/task.json",
         "portfolio-work-order.json"
       ],
-      "evidence": "Runtime adapter commit f92618687cea01876ae7c50dc8b569ba6c00ed07; 215-line regression test commit 5486e07c1dc895f33583b09e14835d66474d0f93; CMake repair commit 0b2c6fafd299c00fcaad01edb11195e3a3e8980d; Reaper reference/VM workflow commit 40d9cd9516c28942642aeba345ddef3d631ddda4; native CI workflow commit 80f3816ccce8c56db242b20a7c8ed55ebab2f61a; docs commit 4741282ee9dd5decea52b81751d976ceaa736d4c; local task record commit e952dfed37c727db7447f032515e85aa9799055b. Actions were pending/queued at last observation; reference, VM, C17, Zig and optional provider passes are not claimed.",
+      "evidence": "Measured from the current GitHub main files: 2,270 lines across the 15 Reaper runtime modules and 215 lines in the regression pack. Key commits: adapter f92618687cea01876ae7c50dc8b569ba6c00ed07; regression d27610f5d743183e90a6d7e80e2c22a3ca952cb6; final input guard 6953443769306dd262dcd7586b3d3792945b840f; CMake graph repair 0b2c6fafd299c00fcaad01edb11195e3a3e8980d; Reaper reference/VM CI 40d9cd9516c28942642aeba345ddef3d631ddda4; native C17/Zig CI 80f3816ccce8c56db242b20a7c8ed55ebab2f61a; runtime documentation 4741282ee9dd5decea52b81751d976ceaa736d4c; README commits dd7d38e45967aa3bf477f8157e71756e53cd072f and f42aa9c0fafb511b256bb3665f3690fbb15b54e5; portfolio gate workflow 7ccdba56714f6d5d58d879abc3d6f1432881cb75. Workflow runs were queued/in progress at last observation; no passing reference/VM/C17/Zig result is asserted.",
       "status": "implemented",
       "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
     },
