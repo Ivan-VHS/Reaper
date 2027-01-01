@@ -63,6 +63,17 @@ from .modules import ModuleError, ModuleLoader
 from .neuro456 import Neuro456
 from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
+from .file_formats import (
+    file_backend,
+    file_format,
+    file_format_registry,
+    file_is_artifact,
+    file_is_generated,
+    file_is_secret,
+    file_is_test,
+    file_is_text,
+    file_kind,
+)
 from .source import SourceMap
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
