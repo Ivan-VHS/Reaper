@@ -30,7 +30,8 @@ The Python reference runtime is the primary executable language implementation. 
 - **RPR File Editor:** a multi-document `.rpr` source workbench integrated into Clo Reaper Studio, with canonical syntax/type diagnostics, syntax highlighting, safe saves and formatting.
 - **Hyter:** a Reaper-native framework unifier with deterministic semantic pruning, `workframe.lock`, verified `wfplan.bin`, and explicit promote/rollback snapshots. v1 compiles bounded framework descriptors into plans; it does not claim universal cross-language source fusion or native executable code generation.
 - Shared contracts and integrations across the Ivan-VHS project family.
-- **ImageForge:** offline local AI image generation, model registry, inference runtime, Clo Reaper Studio UI and loopback API for Duck, Potreby and DIND.
+- **Cognitive Compute Fabric:** portfolio-wide orchestration boundaries and optional NVIDIA/Triton provider contract ([architecture](docs/COGNITIVE_COMPUTE_FABRIC_V1.md), [Triton adapter](docs/TRITON_NVIDIA_INFERENCE_ADAPTER_V1.md)).
+- **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for Duck, Potreby and DIND.
 
 ~~~bash
 python -m reaper --version
