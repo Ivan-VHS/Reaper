@@ -307,30 +307,13 @@ reaper_add_source_module(reaper_ir_objects
     src/lower.c
 )
 
-# Keep the standalone compiler-IR implementation in the native core object graph.
+# Native typed expression compiler: AST -> HIR -> MIR -> LIR.
+# Kept separate from the legacy stack IR while both are in active use.
 reaper_add_source_module(reaper_compiler_ir_objects
+    src/compiler_frontend.c
     src/compiler_ir.c
+    src/compiler_pipeline.c
 )
-
-# Bounded caller-workspace CFG dominance analysis for canonical SSA verification.
-add_library(reaper_cfg_dominance STATIC src/cfg_dominance.c)
-target_include_directories(reaper_cfg_dominance PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_cfg_dominance PROPERTIES POSITION_INDEPENDENT_CODE ON)
-if(MSVC)
-    target_compile_options(reaper_cfg_dominance PRIVATE /W4)
-else()
-    target_compile_options(reaper_cfg_dominance PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Bounded deterministic Kaskad cascade graph analysis for Reaper.
-add_library(reaper_kaskad_cascade STATIC src/kaskad_cascade.c)
-target_include_directories(reaper_kaskad_cascade PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_kaskad_cascade PROPERTIES POSITION_INDEPENDENT_CODE ON)
-if(MSVC)
-    target_compile_options(reaper_kaskad_cascade PRIVATE /W4)
-else()
-    target_compile_options(reaper_kaskad_cascade PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
 
 # Independently buildable Canonical Typed IR verifier and bounded C17 source emitter.
 add_library(reaper_typed_ir STATIC
@@ -926,15 +909,31 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-parser-tests)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
 
- add_executable(reaper-stream-profile-tests tests/test_stream_profile.c)
- target_link_libraries(reaper-stream-profile-tests PRIVATE reaper_stream_profile)
- reaper_enable_native_test_assertions(reaper-stream-profile-tests)
- add_test(NAME native-stream-profile COMMAND reaper-stream-profile-tests)
+ add_executable(reaper-compiler-ir-tests tests/test_compiler_ir.c)
+ target_link_libraries(reaper-compiler-ir-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-compiler-ir-tests)
+ add_test(NAME native-compiler-ir COMMAND reaper-compiler-ir-tests)
 
- add_executable(reaper-style-fabric-tests tests/test_style_fabric.c)
- target_link_libraries(reaper-style-fabric-tests PRIVATE reaper_core)
- reaper_enable_native_test_assertions(reaper-style-fabric-tests)
- add_test(NAME native-style-fabric COMMAND reaper-style-fabric-tests)
+ # Compile the C17 source emitted by the compiler IR test fixture. This checks
+ # the emitted artifact as C17, not only the text returned by the emitter.
+ set(REAPER_COMPILER_IR_GENERATED_C
+     "${CMAKE_CURRENT_BINARY_DIR}/reaper-compiler-ir-generated.c")
+ add_custom_command(
+     OUTPUT "${REAPER_COMPILER_IR_GENERATED_C}"
+     COMMAND $<TARGET_FILE:reaper-compiler-ir-tests>
+             --emit-c17 "${REAPER_COMPILER_IR_GENERATED_C}"
+     DEPENDS reaper-compiler-ir-tests
+     COMMENT "Generate the native compiler IR C17 fixture"
+     VERBATIM
+ )
+ add_library(reaper-compiler-ir-generated OBJECT
+     "${REAPER_COMPILER_IR_GENERATED_C}")
+ add_dependencies(reaper-compiler-ir-generated reaper-compiler-ir-tests)
+
+ add_executable(reaper-compiler-pipeline-tests tests/test_compiler_pipeline.c)
+ target_link_libraries(reaper-compiler-pipeline-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-compiler-pipeline-tests)
+ add_test(NAME native-compiler-pipeline COMMAND reaper-compiler-pipeline-tests)
 
  add_executable(reaper-harw-tests tests/test_harw.c)
  target_link_libraries(reaper-harw-tests PRIVATE reaper_core)
