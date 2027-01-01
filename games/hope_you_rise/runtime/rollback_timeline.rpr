@@ -52,20 +52,21 @@ export craft hyrtb_input_batch_valid(inputs, player_count, maximum_records) {
         yield false
     }
     vary player_sequences := []
+    vary player_index := 0
+    loop while player_index < player_count {
+        change player_sequences := push(player_sequences, 0)
+        change player_index := player_index + 1
+    }
     vary previous_tick := 0
     each input in inputs {
         when not hyrtb_input_valid(input, player_count) or input[2] < previous_tick {
             yield false
         }
-        change previous_tick := input[2]
-        # Sequence monotonicity is per player; records may be interleaved.
-        vary previous_sequence := 0
-        each prior in inputs {
-            when prior[0] == input[0] and prior[2] < input[2] and prior[1] > previous_sequence {
-                change previous_sequence := prior[1]
-            }
+        when input[1] <= player_sequences[input[0]] {
+            yield false
         }
-        when input[1] <= previous_sequence { yield false }
+        change player_sequences[input[0]] := input[1]
+        change previous_tick := input[2]
     }
     yield true
 }
