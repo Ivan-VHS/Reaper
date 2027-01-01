@@ -75,3 +75,10 @@ ctest --test-dir build -R native-polyglot-runtime-bridge-v1 --output-on-failure
 The native tests cover the route ABI, invalid tiers and transports, L0/L3 denial, L1 verification, L2 inspect-only behavior, unsupported transports and a successful host-authorized routed call.
 
 Passing these tests proves the C17 routing/dispatch contract only. It does not prove that a third-party compiler/runtime is installed, that a language frontend exists, or that a foreign program is semantically equivalent to Reaper code.
+
+
+## Local provider framed transport addendum
+
+A bounded, synchronous request/result framing layer is now available for a host-supervised local provider channel. The additive API is `reaper/provider_transport.h`; implementation is `provider_transport.c`. It uses a four-byte big-endian payload length, capped UTF-8 JSON frames, non-blocking read/write callbacks, a readiness callback, a monotonic absolute deadline and a cancellation callback. `reaper_polyglot_provider_dispatch_v1` can be registered as an existing `ReaperPolyglotDispatchV1` callback.
+
+This does **not** change the status of `async-ipc`: the OS process supervisor, process creation/teardown, hard CPU/RAM/IO enforcement and provenance binding remain host responsibilities. No sandbox or asynchronous IPC support is claimed. The new CTest target is `native-polyglot-provider-transport-v1`; it exercises partial I/O, deadline/cancellation, frame limits and three provider runtimes routed through the existing sealed Reaper registry.
