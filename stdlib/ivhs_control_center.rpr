@@ -34,11 +34,19 @@ export craft build_control_center(product_id, product_name, product_tagline, pro
     make body_style := web["style"]([
         ["font_scale", 0.92], ["ink", "text.secondary"]
     ])
+    make primary_style := web["style"]([
+        ["surface", "action.primary"], ["ink", "text.on_action"],
+        ["corner", 8], ["padding", 10], ["font_weight", 700]
+    ])
+    make search_style := web["style"]([
+        ["layout", "flex"], ["direction", "row"], ["align", "center"],
+        ["gap", 10], ["padding", 12], ["surface", "inset"], ["corner", 10]
+    ])
     make secondary_style := web["style"]([
         ["surface", "action.secondary"], ["ink", "text.primary"],
         ["corner", 8], ["padding", 10], ["font_weight", 600]
     ])
-    when not canvas_style[0] or not panel_style[0] or not header_style[0] or not grid_style[0] or not title_style[0] or not section_style[0] or not body_style[0] or not primary_style[0] or not secondary_style[0] {
+    when not canvas_style[0] or not panel_style[0] or not header_style[0] or not grid_style[0] or not title_style[0] or not section_style[0] or not body_style[0] or not primary_style[0] or not search_style[0] or not secondary_style[0] {
         yield [false, [], "shared-style-construction-failed"]
     }
 
@@ -70,8 +78,16 @@ export craft build_control_center(product_id, product_name, product_tagline, pro
         }
         make card_button := web["node"](
             "button", product_id + "-action-button-" + action[0],
-            [["label", action[1]], ["accessible_name", action[1]], ["disabled", false]],
-            secondary_style[1], [action_event[1]], []
+            [
+                ["label", action[1]],
+                ["accessible_name", action[1]],
+                ["disabled", false],
+                ["action_id", product_id + "." + action[0]],
+                ["action_kind", "host_request"],
+                ["capability", "product." + product_id + ".dispatch"],
+                ["confirmation_required", true]
+            ],
+            primary_style[1], [action_event[1]], []
         )
         when not card_button[0] { yield [false, [], "action-button-construction-failed"] }
         make action_card := web["node"](
@@ -95,6 +111,34 @@ export craft build_control_center(product_id, product_name, product_tagline, pro
         product_id + "-status", "REAPER VIEW MODEL · PRODUCT HOST ACTIONS REQUIRE ADAPTERS",
         body_style[1]
     )
+    make search_signal_id := product_id + "-catalog-query"
+    make search_signal := web["create_signal"](search_signal_id, "", [])
+    make search_event := web["event"]("input", "search_changed")
+    make search_input := web["node"](
+        "input", product_id + "-catalog-search",
+        [
+            ["input_type", "search"],
+            ["placeholder", "Search applications, modules and tools"],
+            ["accessible_name", "Search the product catalogue"]
+        ],
+        search_style[1], [search_event[1]], []
+    )
+    make search_copy := web["text_node"](
+        product_id + "-search-hint",
+        "Search is local to this product catalogue. Host operations are never inferred from search text.",
+        body_style[1]
+    )
+    make search_panel := web["node"](
+        "stack", product_id + "-search-panel",
+        [["accessible_name", "Product catalogue search"]],
+        panel_style[1], [], [search_input[1], search_copy[1]]
+    )
+    make search_binding := web["binding"](
+        search_signal_id, product_id + "-catalog-search", "value"
+    )
+    when not search_signal[0] or not search_event[0] or not search_input[0] or not search_copy[0] or not search_panel[0] or not search_binding[0] {
+        yield [false, [], "search-control-construction-failed"]
+    }
     make header := web["node"](
         "row", product_id + "-header",
         [["accessible_name", product_name + " header"]],
@@ -126,7 +170,7 @@ export craft build_control_center(product_id, product_name, product_tagline, pro
     make home := web["node"](
         "screen", product_id + "-home",
         [["role", "main"], ["accessible_name", product_name + " control center"]],
-        canvas_style[1], [], [header[1], summary_panel[1], action_heading[1], action_grid[1], status[1]]
+        canvas_style[1], [], [header[1], summary_panel[1], search_panel[1], action_heading[1], action_grid[1], status[1]]
     )
     when not brand[0] or not tag[0] or not status[0] or not header[0] or not summary_heading[0] or not summary_copy[0] or not summary_panel[0] or not action_heading[0] or not action_grid[0] or not home[0] {
         yield [false, [], "control-center-composition-failed"]
@@ -138,8 +182,8 @@ export craft build_control_center(product_id, product_name, product_tagline, pro
         product_id,
         home[1],
         canvas_style[1][1],
-        [],
-        [],
+        [search_signal[1]],
+        [search_binding[1]],
         [route[1]]
     )
     when not app[0] { yield [false, [], app[2]] }
