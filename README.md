@@ -36,7 +36,15 @@ Build the native core with the normal CMake build. It is isolated behind the ver
 ## Desktop application
 
 
-## REAPER 456 // NEUROFABRIC
+## Reaper-native ecosystem orchestration
+
+The IVHS self-evolving kernel is implemented as Reaper source modules: a 30-profile specialist registry, deterministic task router, evidence and improvement ledgers, task lifecycle gates and typed specialist handoff envelopes. The profile registry and orchestration facade are source-authored in .rpr; they do not introduce a parallel runtime.
+
+See [IVHS Self-Evolving Ecosystem v1](docs/IVHS_SELF_EVOLVING_ECOSYSTEM_V1.md) and the Reaper-native modules under [selfhost](selfhost/). Start with the executable [IVHS orchestration example](examples/ivhs_self_evolving.rpr).
+
+The current implementation creates routes and dispatch envelopes. It does not yet invoke external model instances, provide durable persistence or perform autonomous Git/host mutations. Those require separately authorized and verified adapters.
+
+## Designed for visible semantics
 
 **456 is Reaper's cognitive execution standard** for registering, composing and governing neurofunctions and automations. Its four execution phases, five orchestration roles and six runtime guarantees are implemented in the reference runtime.
 
