@@ -6,8 +6,6 @@
 **Verification:** `tests/test_ui_builder.py`  
 **Maturity:** AST-backed design model, validated source round-trip and desktop builder surface; not a general application runtime or production UI renderer.
 
-> **Scope note:** this document covers the AST-backed component design model in `reaper/ui_builder.py`. The Reaper-native project/canvas product is the separate **UI/UX Builder** in `reaper/ui_ux_builder.py`; its 8 px mouse move/resize workflow is documented in [UI_UX_BUILDER_V1_RU.md](UI_UX_BUILDER_V1_RU.md). The two schemas are intentionally not interchangeable.
-
 ## Purpose
 
 The UI Builder is a visual editing surface for Reaper-native UI descriptions. It does not export React, HTML or a second proprietary project format. The design is stored as ordinary Reaper map/list/scalar values inside the current source file. The existing Reaper parser reads the declaration; the existing editor buffer receives validated builder changes. This keeps source control, review and compilation workflows attached to one canonical artifact.
@@ -78,12 +76,6 @@ The preview offers nominal desktop (1280 px), tablet (768 px) and mobile (375 px
 - No arbitrary code is evaluated by the preview. Controls are visual design elements; they do not yet execute application actions.
 - Invalid source, duplicate design declarations, unsupported values and invalid component trees are rejected.
 - Source changes are made in the editor buffer and remain unsaved until the user saves the file.
-
-## Built-in template gallery
-
-Reaper Studio now provides a built-in gallery of fifteen canonical Reaper UI workbench layouts. Open UI/UX Builder with Ctrl+Shift+B, then choose “Открыть галерею шаблонов”. Applying a template updates only the AST-ranged make ui declaration in the editor buffer; surrounding source remains intact and still requires Ctrl+S to save.
-
-The archive loader validates the manifest and every design before listing the template. These are design-time layouts, not connected application backends. See docs/REAPER_UI_WORKBENCH_GALLERY_V1.md for the archive contract, safety limits and verification commands.
 
 ## Deliberate gaps
 

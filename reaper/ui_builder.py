@@ -6,8 +6,6 @@ one-way code-export format is introduced.
 """
 from __future__ import annotations
 
-from .ui_theme import apply_studio_surface, fit_studio_window, studio_font
-
 from dataclasses import dataclass, field, replace
 import json
 import math
@@ -308,18 +306,12 @@ def _value_to_design(value: Any) -> UIDesign:
 def _ui_declarations(tree: Node) -> list[Node]:
     declarations = []
     for statement in tree.children or []:
-        if statement.kind != "declare" or not isinstance(statement.value, tuple):
-            continue
-        if len(statement.value) != 3:
-            raise UIBuilderError("malformed Reaper declaration in UI source")
-        name, mutable, declared_type = statement.value
-        if name != "ui":
-            continue
-        if mutable:
-            raise UIBuilderError("the UI design must use 'make ui', not 'vary ui'")
-        if declared_type is not None:
-            raise UIBuilderError("the UI design must not use a host-specific declared type")
-        declarations.append(statement)
+        if statement.kind == "declare" and isinstance(statement.value, tuple):
+            name, mutable = statement.value
+            if name == "ui":
+                if mutable:
+                    raise UIBuilderError("the UI design must use 'make ui', not 'vary ui'")
+                declarations.append(statement)
     return declarations
 
 
@@ -421,7 +413,7 @@ def _move_sibling(node: UIComponent, component_id: str, delta: int) -> UICompone
     return move(node)
 
 
-class ReaperUIBuilder(tk.Frame):
+class ReaperUIBuilder(tk.Toplevel):
     """Live visual projection of a literal Reaper UI declaration."""
 
     def __init__(
@@ -430,11 +422,8 @@ class ReaperUIBuilder(tk.Frame):
         source_provider: Callable[[], str],
         source_setter: Callable[[str], None],
         source_name_provider: Callable[[], str],
-        *,
-        host: tk.Misc | None = None,
     ) -> None:
         super().__init__(master)
-        apply_studio_surface(self)
         self.source_provider = source_provider
         self.source_setter = source_setter
         self.source_name_provider = source_name_provider
@@ -456,14 +445,15 @@ class ReaperUIBuilder(tk.Frame):
         self.disabled_var = tk.BooleanVar(value=False)
         self.status_var = tk.StringVar(value="AST-backed design · изменения синхронизируются с редактором")
         self.title("Reaper Studio // UI Builder")
-        fit_studio_window(self, preferred_width=1440, preferred_height=900,
-                          min_width=960, min_height=580, aspect_ratio=16 / 9)
+        self.geometry("1320x780")
+        self.minsize(1040, 640)
         self.transient(master)
         self._build()
         self._refresh_tree()
         self._refresh_inspector()
         self._draw_preview()
-        self.bind("<Escape>", lambda _event: self.host.show_ide())
+        self.bind("<Escape>", lambda _event: self.destroy())
+        self.protocol("WM_DELETE_WINDOW", self.destroy)
 
     def _build(self) -> None:
         root = ttk.Frame(self, padding=12)
@@ -497,11 +487,6 @@ class ReaperUIBuilder(tk.Frame):
         )
         self.component_box.pack(fill="x", pady=(0, 6))
         ttk.Button(left, text="＋ Добавить дочерний", command=self._add_component).pack(fill="x")
-        ttk.Button(
-            left,
-            text="Открыть галерею шаблонов",
-            command=self._open_workbench_gallery,
-        ).pack(fill="x", pady=(6, 0))
         self.tree = ttk.Treeview(left, show="tree", selectmode="browse", height=18)
         self.tree.pack(fill="both", expand=True, pady=8)
         self.tree.bind("<<TreeviewSelect>>", self._on_tree_select)
@@ -515,12 +500,12 @@ class ReaperUIBuilder(tk.Frame):
         preview_header = ttk.Frame(center)
         preview_header.pack(fill="x")
         ttk.Label(preview_header, text="ЖИВОЙ ПРЕДПРОСМОТР", style="PaneTitle.TLabel").pack(side="left")
-        ttk.Label(preview_header, text="белый · кобальт · нейтральный", style="Muted.TLabel").pack(side="right")
+        ttk.Label(preview_header, text="чёрный · белый · жёлтый", style="Muted.TLabel").pack(side="right")
         canvas_frame = ttk.Frame(center)
         canvas_frame.pack(fill="both", expand=True, pady=(6, 0))
         self.canvas = tk.Canvas(
-            canvas_frame, background=self._studio_palette["bg"], highlightthickness=1,
-            highlightbackground=self._studio_palette["border_strong"], width=650, height=600,
+            canvas_frame, background="#050507", highlightthickness=1,
+            highlightbackground="#303238", width=650, height=600,
         )
         scrollbar = ttk.Scrollbar(canvas_frame, orient="vertical", command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=scrollbar.set)
@@ -562,110 +547,6 @@ class ReaperUIBuilder(tk.Frame):
         footer = ttk.Frame(root)
         footer.pack(fill="x", pady=(8, 0))
         ttk.Label(footer, textvariable=self.status_var, style="Muted.TLabel").pack(anchor="w")
-
-    def _open_workbench_gallery(self) -> None:
-        from .ui_workbench_catalog import UIWorkbenchCatalogError, load_workbench_catalog
-
-        try:
-            templates = load_workbench_catalog()
-        except (UIWorkbenchCatalogError, OSError) as error:
-            messagebox.showerror("UI Builder · Gallery", str(error), parent=self)
-            return
-
-        dialog = tk.Toplevel(self)
-        dialog.title("Reaper Studio · UI Workbench Gallery")
-        dialog.geometry("660x560")
-        dialog.minsize(560, 440)
-        dialog.transient(self)
-
-        body = ttk.Frame(dialog, padding=14)
-        body.pack(fill="both", expand=True)
-        ttk.Label(body, text="15 CANONICAL REAPER WORKBENCHES", style="PaneTitle.TLabel").pack(anchor="w")
-        ttk.Label(
-            body,
-            text="Choose a starting layout. The current source file is preserved outside its make ui declaration.",
-            style="Muted.TLabel",
-            wraplength=610,
-        ).pack(anchor="w", pady=(4, 12))
-
-        content = ttk.Frame(body)
-        content.pack(fill="both", expand=True)
-        listbox = tk.Listbox(content, width=34, height=18, exportselection=False)
-        listbox.pack(side="left", fill="y")
-        scrollbar = ttk.Scrollbar(content, orient="vertical", command=listbox.yview)
-        scrollbar.pack(side="left", fill="y")
-        listbox.configure(yscrollcommand=scrollbar.set)
-
-        details = ttk.Frame(content, padding=(14, 0, 0, 0))
-        details.pack(side="left", fill="both", expand=True)
-        name_var = tk.StringVar(value=templates[0].name)
-        category_var = tk.StringVar(value=templates[0].category)
-        description_var = tk.StringVar(value=templates[0].description)
-        ttk.Label(details, textvariable=name_var, style="PaneTitle.TLabel", wraplength=330).pack(anchor="w")
-        ttk.Label(details, textvariable=category_var, style="Muted.TLabel").pack(anchor="w", pady=(4, 12))
-        ttk.Label(
-            details,
-            textvariable=description_var,
-            wraplength=330,
-            justify="left",
-        ).pack(anchor="w")
-
-        for template in templates:
-            listbox.insert("end", f"{template.name}  ·  {template.category}")
-        listbox.selection_set(0)
-
-        def show_selection(_event: tk.Event | None = None) -> None:
-            selection = listbox.curselection()
-            if not selection:
-                return
-            template = templates[selection[0]]
-            name_var.set(template.name)
-            category_var.set(template.category)
-            description_var.set(template.description)
-
-        listbox.bind("<<ListboxSelect>>", show_selection)
-
-        def apply_template() -> None:
-            selection = listbox.curselection()
-            if not selection:
-                messagebox.showinfo("UI Builder · Gallery", "Select a workbench first.", parent=dialog)
-                return
-            template = templates[selection[0]]
-            confirmed = messagebox.askyesno(
-                "Replace current UI design?",
-                f"Load {template.name}? Only the current make ui declaration will be replaced; other Reaper source is preserved. The editor buffer will become modified.",
-                parent=dialog,
-            )
-            if not confirmed:
-                return
-            try:
-                design = load_design_from_source(template.source, template.file)
-                updated_source = upsert_ui_source(
-                    self.source_provider(),
-                    design,
-                    self.source_name_provider(),
-                )
-                self.source_setter(updated_source)
-            except (UIWorkbenchCatalogError, UIBuilderError, OSError, UnicodeError) as error:
-                messagebox.showerror("UI Builder · Gallery", str(error), parent=dialog)
-                return
-
-            self.design = design
-            self.selected_id = design.root.id
-            self._refresh_tree()
-            self._refresh_inspector()
-            self._draw_preview()
-            self.status_var.set(
-                f"{template.name} loaded into the editor buffer · press Ctrl+S in Reaper Studio to save"
-            )
-            dialog.destroy()
-
-        footer = ttk.Frame(body)
-        footer.pack(fill="x", pady=(14, 0))
-        ttk.Button(footer, text="Закрыть", command=dialog.destroy).pack(side="right")
-        ttk.Button(footer, text="Применить шаблон", command=apply_template).pack(side="right", padx=(0, 8))
-        listbox.bind("<Double-Button-1>", lambda _event: apply_template())
-        listbox.focus_set()
 
     @staticmethod
     def _field(parent: ttk.Frame, label: str, variable: tk.StringVar) -> None:
@@ -903,7 +784,6 @@ class ReaperUIBuilder(tk.Frame):
             return
         canvas = self.canvas
         canvas.delete("all")
-        palette = self._studio_palette
         logical_width = self.viewport_width.get()
         canvas_width = max(360, canvas.winfo_width())
         scale = min(0.92, max(0.24, (canvas_width - 54) / logical_width))
@@ -913,11 +793,11 @@ class ReaperUIBuilder(tk.Frame):
         device_height = 820.0 * scale
         canvas.create_text(
             x0, 8, anchor="sw", text=f"PREVIEW · {logical_width} px",
-            fill=palette["muted"], font=studio_font(self, "ui", 9, "bold"),
+            fill="#A1A6B3", font=("Segoe UI", 9, "bold"),
         )
         canvas.create_rectangle(
             x0 - 8, y0, x0 + device_width + 8, y0 + device_height,
-            fill=palette["surface"], outline=palette["border_strong"], width=1,
+            fill="#101116", outline="#34363B", width=1,
         )
         content_x = x0 + 8 + 12 * scale
         content_y = y0 + 14 * scale
@@ -930,17 +810,13 @@ class ReaperUIBuilder(tk.Frame):
         height = self._measure(node, width, scale)
         selected = node.id == self.selected_id
         is_container = node.type in CONTAINER_TYPES
-        palette = self._studio_palette
         fill = {
-            "default": palette["surface"],
-            "muted": palette["bg"],
-            "accent": palette["brand_secondary"],
-            "surface": palette["surface"],
-            "raised": palette["elevated"],
-        }.get(str(node.props.get("tone", "surface")), palette["surface"])
+            "default": "#17191F", "muted": "#101116", "accent": "#FFD600",
+            "surface": "#101116", "raised": "#1D2028",
+        }.get(str(node.props.get("tone", "surface")), "#101116")
         if node.type == "card":
-            fill = palette["surface"]
-        outline = palette["focus"] if selected else palette["border_strong"]
+            fill = "#17191F"
+        outline = "#FFD600" if selected else "#34363B"
         canvas = self.canvas
 
         if is_container:
@@ -952,7 +828,7 @@ class ReaperUIBuilder(tk.Frame):
             canvas.create_text(
                 x + 8 * scale, y + 7 * scale, anchor="nw",
                 text=f"{node.type.upper()} · {node.id}",
-                fill=palette["muted"], font=studio_font(self, "ui", max(7, int(9 * scale)), "bold"),
+                fill="#A1A6B3", font=("Segoe UI", max(7, int(9 * scale)), "bold"),
                 tags=(f"component:{node.id}",),
             )
             padding = float(node.props.get("padding", 12)) * scale
@@ -973,23 +849,17 @@ class ReaperUIBuilder(tk.Frame):
         else:
             if node.type == "button":
                 variant = node.props.get("variant", "primary")
-                if variant == "primary":
-                    fill, foreground = palette["brand"], palette["on_brand"]
-                elif variant == "destructive":
-                    fill, foreground = palette["surface"], palette["error"]
-                elif variant == "ghost":
-                    fill, foreground = palette["bg"], palette["brand"]
-                else:
-                    fill, foreground = palette["elevated"], palette["fg"]
+                fill = "#FFD600" if variant == "primary" else "#242831"
+                foreground = "#050507" if variant == "primary" else "#F2F3F5"
             elif node.type == "text":
-                fill = palette["surface"]
-                foreground = palette["brand"] if node.props.get("tone") == "accent" else palette["fg"]
+                fill = "#101116"
+                foreground = "#FFD600" if node.props.get("tone") == "accent" else "#F2F3F5"
             elif node.type == "spacer":
-                fill = palette["bg"]
-                foreground = palette["muted"]
+                fill = "#101116"
+                foreground = "#A1A6B3"
             else:
-                fill = palette["elevated"]
-                foreground = palette["fg"]
+                fill = "#17191F"
+                foreground = "#F2F3F5"
             canvas.create_rectangle(
                 x, y, x + width, y + height,
                 fill=fill, outline=outline, width=2 if selected else 1,
@@ -1010,18 +880,18 @@ class ReaperUIBuilder(tk.Frame):
             canvas.create_text(
                 text_x, y + height / 2, anchor="center" if anchor == "center" else "w",
                 text=label, fill=foreground,
-                font=studio_font(self, "ui", max(8, int((13 if node.type == "text" else 11) * scale))),
+                font=("Segoe UI", max(8, int((13 if node.type == "text" else 11) * scale))),
                 width=max(20, width - 20 * scale),
                 tags=(f"component:{node.id}",),
             )
             if node.type == "slider":
                 track_y = y + height - 12 * scale
-                canvas.create_line(x + 12 * scale, track_y, x + width - 12 * scale, track_y, fill=palette["border_strong"], width=2)
+                canvas.create_line(x + 12 * scale, track_y, x + width - 12 * scale, track_y, fill="#A1A6B3", width=2)
                 value = float(node.props.get("value", 50))
                 low = float(node.props.get("minimum", 0))
                 high = float(node.props.get("maximum", 100))
                 point_x = x + 12 * scale + (width - 24 * scale) * ((value - low) / (high - low))
-                canvas.create_oval(point_x - 4 * scale, track_y - 4 * scale, point_x + 4 * scale, track_y + 4 * scale, fill=palette["brand"], outline="")
+                canvas.create_oval(point_x - 4 * scale, track_y - 4 * scale, point_x + 4 * scale, track_y + 4 * scale, fill="#FFD600", outline="")
         self.canvas.tag_bind(f"component:{node.id}", "<Button-1>", lambda _e, item=node.id: self._select_canvas(item))
         return height
 

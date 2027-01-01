@@ -39,6 +39,7 @@ from reaper.codex66_ui import Codex66Window
 from reaper.studio_native import NativeStudioWorkbench
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.ui_builder import ReaperUIBuilder
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 10
@@ -404,15 +405,83 @@ class ReaperStudio(tk.Tk):
         design_menu.add_command(label="UI/UX Manifest Preview", command=self.show_uiux_manifest_picker)
         menu.add_cascade(label="Дизайн", menu=design_menu)
 
-        workspace_menu = tk.Menu(menu, tearoff=False)
-        workspace_menu.add_command(label="IDE · Editor", command=self.show_ide)
-        workspace_menu.add_command(label="RPR File Editor", command=self.open_rpr_editor)
-        workspace_menu.add_command(label="Native Workbench", command=self.show_native_workbench)
-        workspace_menu.add_command(label="Portfolio Workspace", command=self.show_portfolio_workspace)
-        workspace_menu.add_command(label="Polyglot Studio", command=self.show_polyglot_studio)
-        workspace_menu.add_command(label="Joystick Authoring", command=self.show_joystick_studio)
-        workspace_menu.add_command(label="Reaper Retro", command=self.show_retro_studio)
-        menu.add_cascade(label="Рабочая область", menu=workspace_menu)
+        object_menu = tk.Menu(menu, tearoff=False)
+        object_menu.add_command(
+            label="Параметры встроенной сборки…",
+            command=self.embedded_inspect_project,
+        )
+        object_menu.add_command(
+            label="План C-сборки для текущего проекта…",
+            command=self.embedded_build,
+        )
+        menu.add_cascade(label="Параметры объекта", menu=object_menu)
+
+        builder_menu = tk.Menu(menu, tearoff=False)
+        builder_menu.add_command(
+            label="Открыть визуальный UI Builder…",
+            command=self.open_ui_builder,
+            accelerator="Ctrl+Shift+B",
+        )
+        builder_menu.add_command(
+            label="Инспекция AST",
+            command=self.inspect_ast,
+        )
+        menu.add_cascade(label="UI/UX Builder", menu=builder_menu)
+
+        run_menu = tk.Menu(menu, tearoff=False)
+        run_menu.add_command(label="Проверить синтаксис и типы", command=self.check_source, accelerator="Shift+F5")
+        run_menu.add_command(label="Инспекция AST", command=self.inspect_ast, accelerator="Ctrl+Shift+A")
+        run_menu.add_command(label="Запустить", command=self.run_source, accelerator="F5")
+        run_menu.add_command(label="Отладка с первого шага", command=self.debug_source)
+        run_menu.add_command(label="Точка останова", command=self.toggle_breakpoint, accelerator="F9")
+        run_menu.add_command(label="Продолжить", command=self.continue_debug)
+        run_menu.add_command(label="Шаг", command=self.step_debug)
+        run_menu.add_command(label="Остановить отладку", command=self.stop_debug)
+        run_menu.add_command(label="Очистить вывод", command=self.clear_output)
+        menu.add_cascade(label="Выполнение", menu=run_menu)
+        node_menu = tk.Menu(menu, tearoff=False)
+        node_menu.add_command(label="Запустить JavaScript", command=self.run_node_source)
+        node_menu.add_command(label="Проверить JavaScript", command=self.check_node_source)
+        node_menu.add_command(
+            label="Отладка JavaScript (Node Inspector)",
+            command=lambda: self.run_node_source(inspect=True),
+        )
+        node_menu.add_command(label="Запустить npm-команду…", command=self.run_noo_tah_npm)
+        node_menu.add_command(label="Остановить процесс Node.js", command=self.stop_node_source)
+
+        process_menu = tk.Menu(menu, tearoff=False)
+        process_menu.add_command(label="Запустить", command=self.run_source, accelerator="F5")
+        process_menu.add_command(label="Отладка с первого шага", command=self.debug_source)
+        process_menu.add_command(label="Точка останова", command=self.toggle_breakpoint, accelerator="F9")
+        process_menu.add_command(label="Продолжить", command=self.continue_debug)
+        process_menu.add_command(label="Шаг", command=self.step_debug)
+        process_menu.add_command(label="Остановить отладку", command=self.stop_debug)
+        process_menu.add_separator()
+        process_menu.add_command(
+            label="Собрать встроенный проект…",
+            command=self.embedded_build,
+        )
+        process_menu.add_cascade(label="Среда NOO TAH / Node.js", menu=node_menu)
+        menu.add_cascade(label="Процесс и выполнение", menu=process_menu)
+
+        diagnostics_menu = tk.Menu(menu, tearoff=False)
+        diagnostics_menu.add_command(
+            label="Проверить синтаксис и типы",
+            command=self.check_source,
+            accelerator="Shift+F5",
+        )
+        diagnostics_menu.add_command(
+            label="Инспекция AST",
+            command=self.inspect_ast,
+            accelerator="Ctrl+Shift+A",
+        )
+        diagnostics_menu.add_command(
+            label="Диагностика среды Node.js",
+            command=self.noo_tah_doctor,
+        )
+        diagnostics_menu.add_separator()
+        diagnostics_menu.add_command(label="Очистить вывод", command=self.clear_output)
+        menu.add_cascade(label="Диагностика и анализ", menu=diagnostics_menu)
 
         tools_menu = tk.Menu(menu, tearoff=False)
         tools_menu.add_command(
@@ -767,6 +836,7 @@ class ReaperStudio(tk.Tk):
             ("Открыть папку проекта", self.open_folder),
             ("Построить Project Atlas", self.open_project_atlas),
             ("Сохранить файл", self.save_file),
+            ("UI/UX Builder · визуальный редактор экранов", self.open_ui_builder),
             ("Проверить исходный код", self.check_source),
             ("Сформировать Project Atlas", self.open_project_atlas),
             ("Инспекция AST", self.inspect_ast),
@@ -1042,7 +1112,7 @@ class ReaperStudio(tk.Tk):
         for label, command in (
             ("Создать", self.new_file), ("Открыть", self.open_file),
             ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace),
-            ("Workbench", self.open_native_workbench), ("Сохранить", self.save_file),
+            ("Сохранить", self.save_file), ("UI Builder", self.open_ui_builder),
         ):
             ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
@@ -1266,6 +1336,7 @@ class ReaperStudio(tk.Tk):
             "<Control-Shift-I>": self.format_source,
             "<F5>": self.run_source, "<Shift-F5>": self.check_source,
             "<Control-Shift-a>": self.inspect_ast,
+            "<Control-Shift-b>": self.open_ui_builder,
             "<F9>": self.toggle_breakpoint,
             "<Control-plus>": lambda: self.adjust_editor_font(1),
             "<Control-equal>": lambda: self.adjust_editor_font(1),
@@ -2007,6 +2078,50 @@ class ReaperStudio(tk.Tk):
                 ),
             )
         return errors
+
+    def open_ui_builder(self) -> None:
+        """Open the AST-backed visual UI editor for the current Reaper buffer."""
+        existing = getattr(self, "_ui_builder", None)
+        if existing is not None:
+            try:
+                if existing.winfo_exists():
+                    existing.lift()
+                    existing.focus_force()
+                    return
+            except tk.TclError:
+                pass
+
+        try:
+            self._ui_builder = ReaperUIBuilder(
+                self,
+                source_provider=self._source,
+                source_setter=self._replace_source_from_builder,
+                source_name_provider=self._source_name,
+            )
+        except Exception as error:
+            messagebox.showerror(
+                "Reaper UI Builder",
+                f"Не удалось открыть визуальный редактор: {error}",
+                parent=self,
+            )
+            return
+        self.status.set("UI Builder открыт · AST-backed .rpr design")
+
+    def _replace_source_from_builder(self, source: str) -> None:
+        """Apply a validated Builder edit to the canonical source buffer."""
+        if not isinstance(source, str):
+            raise TypeError("Builder source must be text")
+        if source == self._source():
+            return
+        self.editor.delete("1.0", "end")
+        self.editor.insert("1.0", source)
+        self.editor.edit_modified(False)
+        self._dirty = True
+        self._refresh_title()
+        self._schedule_highlight()
+        self._redraw_line_numbers()
+        self._update_cursor_status()
+        self.status.set("UI Builder → Reaper source synchronized · Ctrl+S to save")
 
     def inspect_ast(self) -> None:
         """Render a bounded, read-only snapshot of the current Reaper syntax tree."""
