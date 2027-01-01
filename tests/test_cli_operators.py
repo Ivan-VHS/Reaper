@@ -28,6 +28,12 @@ class OperatorCatalogueCliTests(unittest.TestCase):
         self.assertIn("ID", output.getvalue())
         self.assertIn("NAME", output.getvalue())
 
+    def test_operator_modes_are_mutually_exclusive(self) -> None:
+        parser = build_parser()
+        with self.assertRaises(SystemExit) as raised:
+            parser.parse_args(["--operators", "--operators-json"])
+        self.assertEqual(raised.exception.code, 2)
+
     def test_json_catalogue_entry_point(self) -> None:
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
