@@ -123,3 +123,12 @@ The Reaper branch now contains two DAK-owned semantic modules:
 The Reaper Mora desktop descriptor now contains signals and bindings for theme, reduced motion, high contrast, dock auto-hide, zoom and economy mode, plus explicit snapshot/undo/redo controls. The `examples/dak_mora_behavior_smoke.rpr` and `examples/dak_mora_ui_smoke.rpr` fixtures exercise these rules and compile the desktop descriptor.
 
 The DAK browser JavaScript still contains additional behavior such as modal focus trapping, file-backed settings import/export, dynamic application registry rendering and actual host session integration. Those remain separately inventoried migration units; the Reaper behavior module does not claim to replace those host services yet.
+
+
+### Reaper-owned DAK visual theme conversion
+
+The DAK Mora source now imports `applications/duck/mora/theme.rpr`, which resolves dark/light semantic roles from the shared `stdlib/ecosystem_ui_tokens.rpr` contract. The desktop root carries a validated `theme` property bound to its Reaper signal; the host applies it as `data-rpr-theme`. The browser theme contract now permits only `dark` and `light` values.
+
+The generated Reaper web-host stylesheet has been aligned to the shared matte black / white / signal-yellow palette, with separate light-mode surfaces, text, borders and focus colors. Existing responsive layout, compact/medium viewport behavior, focus-visible rules and reduced-motion handling remain in the generated host stylesheet. This replaces the previous generic blue/steel default palette for Reaper-generated surfaces.
+
+This is a semantic token and renderer-default conversion, not a declaration that every selector, wallpaper, shadow, animation, icon, or per-widget CSS rule from the full DAK stylesheet stack has been reproduced. Those rules remain inventoried and must be mapped into typed Reaper component/theme contracts or host-only rendering primitives before the legacy styles are retired.
