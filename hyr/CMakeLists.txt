@@ -45,42 +45,24 @@ set_target_properties(hyr PROPERTIES
     C_EXTENSIONS OFF
 )
 
-# Keep the real-time mixer as a separate leaf library for audio-only hosts.
-add_library(hyr_audio STATIC src/audio.c)
-target_include_directories(hyr_audio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(hyr_audio PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
-    C_STANDARD 17
-    C_STANDARD_REQUIRED ON
-    C_EXTENSIONS OFF
-)
 if(UNIX)
     target_link_libraries(hyr PUBLIC m)
-    target_link_libraries(hyr_audio PUBLIC m)
 endif()
 if(MSVC)
     target_compile_options(hyr PRIVATE /W4 /sdl)
-    target_compile_options(hyr_audio PRIVATE /W4 /sdl)
-    target_compile_options(hyr_audio PUBLIC "$<$<COMPILE_LANGUAGE:C>:/experimental:c11atomics>")
 else()
     target_compile_options(hyr PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-    target_compile_options(hyr_audio PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 if(HYR_ENABLE_TESTS)
     add_executable(hyr-tests tests/test_hyr.c)
     target_link_libraries(hyr-tests PRIVATE hyr)
-    add_executable(hyr-audio-tests tests/test_audio.c)
-    target_link_libraries(hyr-audio-tests PRIVATE hyr_audio)
     if(MSVC)
         target_compile_options(hyr-tests PRIVATE /W4 /UNDEBUG)
-        target_compile_options(hyr-audio-tests PRIVATE /W4 /UNDEBUG)
     else()
         target_compile_options(hyr-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
-        target_compile_options(hyr-audio-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
     endif()
     add_test(NAME hyr-core COMMAND hyr-tests)
-    add_test(NAME hyr-audio COMMAND hyr-audio-tests)
 
     add_executable(hyr-render-plus-tests tests/test_render_plus.c)
     target_link_libraries(hyr-render-plus-tests PRIVATE hyr)
@@ -139,7 +121,7 @@ if(HYR_BUILD_SDL_HOST)
     find_package(SDL2 REQUIRED CONFIG)
     add_library(hyr_sdl_host STATIC src/sdl_host.c)
     target_include_directories(hyr_sdl_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(hyr_sdl_host PUBLIC hyr hyr_audio SDL2::SDL2)
+    target_link_libraries(hyr_sdl_host PUBLIC hyr SDL2::SDL2)
     target_compile_features(hyr_sdl_host PUBLIC c_std_17)
     if(MSVC)
         target_compile_options(hyr_sdl_host PRIVATE /W4 /sdl)
@@ -148,6 +130,8 @@ if(HYR_BUILD_SDL_HOST)
     endif()
     install(TARGETS hyr_sdl_host ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 endif()
-install(TARGETS hyr hyr_audio ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(TARGETS hyr ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(DIRECTORY include/hyr/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/hyr
-        FILES_MATCHING PATTERN "*.h")
+        FILES_MATCHING PATTERN "*.h"
+        PATTERN "audio.h" EXCLUDE
+        PATTERN "hyr_audio.h" EXCLUDE)
