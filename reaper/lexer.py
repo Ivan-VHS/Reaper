@@ -98,6 +98,12 @@ class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+", "??"}
+    # The shared scanner handles only operators valid in every grammar profile.
+    # Keep :: on its special path (inline composition vs. line continuation) and
+    # ?? on the expressive-v2-only path below.
+    _MULTI_CHAR = tuple(sorted(_TWO_CHAR - {"::", "??"}, key=lambda value: (-len(value), value)))
+    # Three-character reserved forms use token_catalog; -> is diagnosed separately.
+    _RESERVED_MULTI_CHAR = frozenset()
     _ONE_CHAR = set("+-*/%<>(){}[],:;>")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
