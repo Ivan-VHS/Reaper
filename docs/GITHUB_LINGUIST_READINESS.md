@@ -39,7 +39,7 @@ Search links: [global non-fork `.rpr`](https://github.com/search?q=extension%3Ar
 
 `language.yml` in Linguist currently has no `.rpr` mapping. However, public `.rpr` files already exist for unrelated formats. A simple `extensions: [".rpr"]` entry would risk attributing those unrelated files to Reaper. The contribution kit therefore includes a conservative Reaper source signature and negative fixtures; it does not silently claim that the extension is uniquely used by Reaper.
 
-The candidate signature uses two independent source features: a line-start `craft` function declaration and a line-start `yield` statement. This signature is tested against real Reaper sample sources and non-Reaper `.rpr` fixtures. If Linguist maintainers require an upstream heuristic, the candidate fragment is documented in [`heuristics.fragment.yml`](../integrations/github-linguist/heuristics.fragment.yml). It must be reviewed against the actual Linguist classifier before being submitted.
+The candidate signature uses two independent source features: a line-start `craft` function declaration and a `yield` token anywhere in the source. The latter is not line-anchored because the implemented Reaper grammar permits `yield` inside inline blocks. This signature is tested against real Reaper sample sources and non-Reaper `.rpr` fixtures. If Linguist maintainers require an upstream heuristic, the candidate fragment is documented in [`heuristics.fragment.yml`](../integrations/github-linguist/heuristics.fragment.yml). It must be reviewed against the actual Linguist classifier before being submitted.
 
 ## Implemented contribution package
 
