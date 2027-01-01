@@ -36,7 +36,7 @@
     {
       "repository": "Ivan-VHS/Reaper",
       "role": "Canonical language, compiler, runtime and portfolio coordinator",
-      "contribution": "Add the 13-repository registry, gateway, protocol schemas, admission module, conformance fixtures and canonical orchestration documentation.",
+      "contribution": "Add the 13-repository registry, gateway, protocol schemas, admission module, conformance fixtures and canonical orchestration documentation. Expose the portfolio gateway as the `reaper portfolio` CLI command.",
       "deliverables": [
         "ecosystem/portfolio.v1.json",
         "ecosystem/portfolio.v1.schema.json",
@@ -49,9 +49,14 @@
         "docs/REAPER_PORTFOLIO_GATEWAY_V1.md",
         "docs/REAPER_PEER_PROTOCOL_V1.md",
         ".portfolio/task.json",
-        "portfolio-work-order.json"
+        "portfolio-work-order.json",
+        "reaper/portfolio_cli.rpr",
+        "reaper/__main__.rpr",
+        "tests/portfolio_cli_v1.rpr",
+        "docs/REAPER_PORTFOLIO_CLI_V1.md",
+        "README.md"
       ],
-      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt. The package dispatcher now routes `reaper portfolio` to the portfolio CLI; README documents list, show, plan and verify commands. CLI conformance source was authored but not executed.",
       "status": "implemented"
     },
     {
