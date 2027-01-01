@@ -12,7 +12,6 @@ static void test_most_surface(void){
  ReaperTokenArray t={0};ReaperLexError e={{0},0,0};assert(reaper_lex(s,&t,&e));
  assert(has(&t,"module",REAPER_TOK_KEYWORD));assert(has(&t,"struct",REAPER_TOK_KEYWORD));assert(has(&t,"signal",REAPER_TOK_KEYWORD));assert(has(&t,"fn",REAPER_TOK_KEYWORD));assert(has(&t,"+|",REAPER_TOK_OPERATOR));assert(has(&t,"@",REAPER_TOK_OPERATOR));assert(has(&t,":",REAPER_TOK_OPERATOR));assert(has(&t,"->",REAPER_TOK_OPERATOR));assert(has(&t,".",REAPER_TOK_PUNCTUATION));reaper_tokens_free(&t);
 }
-typedef struct {const char *alias;const char *canonical;} AliasExpectation;
 static void test_source_offsets_are_utf8_bytes(void){
  const char *source="вывести \"утка\" + 1";
  const char *literal=strstr(source,"\"утка\"");
@@ -568,6 +567,7 @@ int main(void)
     test_source_size_limit_is_enforced();
     test_token_count_limit_is_enforced();
 
-    puts("native lexer tests: 17 groups passed");
+    test_source_offsets_are_utf8_bytes();
+    puts("native lexer tests: 18 groups passed");
     return 0;
 }
