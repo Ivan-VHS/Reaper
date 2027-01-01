@@ -1,45 +1,42 @@
 # Reaper — Getting Started
 
-A practical first guide to the Reaper language, reference runtime, and development tools.
+A practical first guide to Reaper source, the native toolchain and the migration-stage command interface.
 
 ## 1. What Reaper is
 
 Reaper is a flow-first programming language and compiler toolchain. Source files normally use `.rpr`; the Ukrainian KA source profile uses `.ka`. The `::` operator composes transformations in order. Contracts and effect boundaries are explicit parts of the language model.
 
-The Python reference runtime defines the supported execution semantics. The native C17 compiler is a limited, checked subset: a construct working in the reference runtime is not automatically supported by every backend.
+The Reaper Semantic Core and conformance corpus define language behavior. Reaper is the canonical language and toolchain; the native C17 backend currently executes a verified, bounded subset. The broad compatibility host is transitional and must not be treated as the target production runtime.
 
 ## 2. Requirements
 
-- Python 3.10 or newer.
 - Git.
-- CMake 3.16+ and a C17-capable compiler for native targets.
+- CMake 3.16+.
+- A C17-capable compiler for the native Reaper toolchain.
 
 ## 3. Install from the checkout
 
-Run from the repository root:
+The intended user-facing command is `reaper`. Check an installed Reaper toolchain with:
 
 ```sh
-python -m pip install -e .
+reaper --version
+reaper --help
 ```
 
-Check that the CLI is available:
-
-```sh
-python -m reaper --help
-```
+The complete native self-hosted installer is still under qualification. Do not package the migration-stage compatibility host as a production runtime.
 
 ## 4. Check and run a program
 
 Check source without executing it:
 
 ```sh
-python -m reaper --check examples/flow.rpr
+reaper --check examples/flow.rpr
 ```
 
-Run it through the Python reference runtime:
+Run it through the Reaper command interface:
 
 ```sh
-python -m reaper examples/flow.rpr
+reaper examples/flow.rpr
 ```
 
 A minimal flow-composition example:
@@ -54,14 +51,14 @@ make doubled := values :: map(double)
 emit doubled
 ```
 
-Use `python -m reaper --help` for the complete option list. Prefer `--check` before running unfamiliar code.
+Use `reaper --help` for the complete option list. Prefer `--check` before running unfamiliar code.
 
 ## 5. Open Reaper Studio
 
 Launch the desktop IDE from the checkout:
 
 ```sh
-python reaper_desktop.py
+reaper-studio
 ```
 
 If the package entry point was installed, you can also try:
