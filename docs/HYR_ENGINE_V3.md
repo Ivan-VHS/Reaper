@@ -23,7 +23,7 @@ HYR extends the existing hyr/ runtime. It does not introduce a second world mode
 | Scene binary schema and transform undo/redo command model | HYR | hyr/src/scene.c |
 | Snapshot ring and per-player ordered input timeline | HYR | hyr/src/rollback.c |
 | Attack policy, animation/game policy and .rpr orchestration | Reaper | applications/hope_you_rise/, backend/game_*.rpr |
-| File I/O, asset discovery/import UI, audio/GPU device ownership, sockets, authenticated networking and OS/window lifecycle policy | DAK or another trusted host | Platform adapter boundary |
+| File I/O, asset discovery/import UI, audio/GPU device ownership, sockets, authenticated networking and OS/window lifecycle policy | Duck or another trusted host | Platform adapter boundary |
 
 ### One render pipeline
 
