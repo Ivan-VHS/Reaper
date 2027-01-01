@@ -1,0 +1,23 @@
+# Human Agency policy v1 — the user owns state and irreversible authority.
+contract human_agency_policy_v1 {
+  invariant reversible_history_is_append_only = true
+  invariant previews_are_compare_and_swap = true
+  invariant local_state_is_exportable = true
+  invariant external_actions_require_human_confirmation = true
+  invariant extensions_are_capability_scoped = true
+  invariant privacy_receipts_are_user_inspectable = true
+  invariant memory_has_scope_and_expiry = true
+  invariant attention_budget_is_user_owned = true
+
+  require_undo_restores_any_retained_revision = true
+  require_preview_does_not_mutate_committed_state = true
+  require_stale_preview_rejected = true
+  require_export_has_schema_and_integrity_digest = true
+  require_merge_is_deterministic = true
+  require_collaboration_records_author = true
+  require_explanations_name_evidence_sources = true
+  require_urgent_notifications_are_distinguished = true
+  require_agent_mutation_has_explicit_confirmation = true
+  require_extensions_have_step_budget = true
+  require_private_context_can_be_forgotten = true
+}

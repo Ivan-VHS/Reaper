@@ -75,4 +75,9 @@ The standalone HYR export remains C17 + Zig and excludes Python artifacts. Pytho
 
 ## Search terms
 
-Reaper programming language · flow-first language · `.rpr` source editor · programming language diagnostics · Python language tooling · CLI and desktop IDE · deterministic framework planning · NEKO binary container · .NET dependency analysis
+- [Getting started](GETTING_STARTED.md) — build, run, and verify the first supported workflow.
+- [FAQ](FAQ.md) — answers to common beginner questions and project boundaries.
+
+## Human Agency
+
+[Human Agency implementation and verification](docs/HUMAN_AGENCY_V1.md)
