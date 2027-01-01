@@ -1,18 +1,23 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-replay-zig-foundation",
+  "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
+  "contribution": "Consolidate all discovered portfolio roadmaps, backlog lists, project waves, architecture catalogues, 48-point REAPER/MOST plan, 101 game-engine work items and 55 historical integration candidates into one canonical master roadmap, with a single source-of-truth hierarchy and evidence maturity rules.",
   "deliverables": [
-    "applications/hope_you_rise/replay_policy.rpr",
-    "tests/hope_you_rise_replay_policy.rpr",
-    "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
-    "portfolio-work-order.json",
+    "docs/MASTER_ROADMAP_2027.md",
+    "docs/PORTFOLIO_ROADMAP_2027.md",
+    "docs/NEXT10_PORTFOLIO_FORECAST_2027-01-01.md",
+    "portfolio-roadmap.v1.json",
+    "portfolio-roadmap.v1.schema.json",
+    "automation/portfolio/roadmap_controller.rpr",
+    "automation/portfolio/step_executor.rpr",
+    "portfolio-step-envelope.v1.schema.json",
+    "automation/portfolio/host-adapter-contract.v1.json",
+    "tests/portfolio_roadmap_controller.rpr",
+    "docs/PORTFOLIO_AUTOMATIC_STEP_EXECUTION_V1.md",
     ".portfolio/task.json",
-    "applications/hope_you_rise/manifest.v1.json",
-    "applications/hope_you_rise/architecture_policy.rpr",
-    "tests/hope_you_rise_architecture.rpr"
+    "portfolio-work-order.json"
   ],
-  "evidence": "Reaper replay policy/test source and architecture/manifest integration are present on feat/hyr-replay-foundation-2027-01-01. The stale HYR audio-runtime assignment and audio output capability have been removed; the application manifest now points to Reaper replay policy, while audio implementation remains with VentuSample and file access remains with DAK. Reaper policy tests and global portfolio gate remain pending.",
+  "evidence": "Canonical master roadmap is committed at docs/MASTER_ROADMAP_2027.md on the feature branch; the former Reaper portfolio roadmap file is now only a compatibility index. PR/CI and cross-repository main-branch reconciliation remain pending.",
   "status": "implemented"
 }

@@ -1,0 +1,81 @@
+# Reaper portfolio step executor v1.
+# Builds a typed dispatch envelope; host adapters perform the actual bounded effect.
+# Never writes files, spawns processes, accesses networks or touches devices.
+
+import "./roadmap_controller.rpr" as policy
+
+export make PORTFOLIO_EXECUTION_ENVELOPE_SCHEMA := "reaper.portfolio-execution-envelope/v1"
+
+export craft portfolio_dispatch_envelope(task_id, step_id, repository,
+    target_branch, base_sha, effect_class, idempotency_key,
+    approval_reference, expected_paths, dependency_states, root_step,
+    adapter_ready, workspace_clean, approval_granted,
+    duplicate_receipt_present, attempts, retry_limit,
+    timeout_seconds, max_output_bytes) {
+
+    when kind(task_id) != "text" or size(task_id) < 8 or
+         kind(step_id) != "text" or size(step_id) < 3 or
+         kind(repository) != "text" or size(repository) < 12 {
+        yield []
+    }
+    when kind(target_branch) != "text" or
+         not target_branch["startswith"]("feat/") {
+        yield []
+    }
+    when kind(base_sha) != "text" or size(base_sha) != 40 {
+        yield []
+    }
+    when kind(idempotency_key) != "text" or size(idempotency_key) < 16 {
+        yield []
+    }
+    when kind(expected_paths) != "list" or size(expected_paths) < 1 {
+        yield []
+    }
+    each path in expected_paths {
+        when kind(path) != "text" or size(path) < 1 or
+             path["startswith"]("/") or path["startswith"]("\\") or
+             ".." in path or ":" in path {
+            yield []
+        }
+    }
+    when (effect_class == "branch_write" or
+          effect_class == "artifact_write" or
+          effect_class == "open_pull_request") and
+         (kind(approval_reference) != "text" or size(approval_reference) < 8) {
+        yield []
+    }
+    when kind(root_step) != "boolean" or
+         kind(timeout_seconds) != "number" or
+         kind(max_output_bytes) != "number" or
+         timeout_seconds % 1 != 0 or max_output_bytes % 1 != 0 or
+         timeout_seconds < 1 or timeout_seconds > 1800 or
+         max_output_bytes < 1 or max_output_bytes > 1048576 {
+        yield []
+    }
+    make dependencies_ready := policy["portfolio_dependencies_satisfied"](
+        dependency_states, root_step
+    )
+    when not policy["portfolio_step_admissible"](
+        true, dependencies_ready, adapter_ready, true, workspace_clean,
+        approval_granted, duplicate_receipt_present, attempts, retry_limit,
+        effect_class
+    ) {
+        yield []
+    }
+    yield [
+        PORTFOLIO_EXECUTION_ENVELOPE_SCHEMA,
+        task_id,
+        step_id,
+        repository,
+        target_branch,
+        base_sha,
+        effect_class,
+        idempotency_key,
+        approval_reference,
+        expected_paths,
+        timeout_seconds,
+        max_output_bytes,
+        attempts,
+        retry_limit
+    ]
+}

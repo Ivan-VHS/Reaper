@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-replay-zig-foundation",
-  "title": "Add bounded deterministic replay envelope and native Zig build support to HopeYouRise",
+  "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
+  "title": "Adopt a 13-repository roadmap and add Reaper automatic step-realization policy",
   "state": "implemented",
   "inventory_checked_at": "2027-01-01",
   "required_repositories": [
@@ -21,173 +21,211 @@
   ],
   "repositories": [
     {
+      "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
       "repository": "Ivan-VHS/Pytyliki",
-      "role": "C11 processor diagnostics and read-only native systems inspection.",
-      "contribution": "Add independent replay-envelope C11 conformance and diagnostics requirements without duplicating the authoritative HYR codec.",
+      "role": "C11 hardware diagnostics and bounded measurement owner",
+      "contribution": "Define a C11-specific staged roadmap for read-only hardware discovery, stable diagnostics, bounded measurements, versioned ABI conformance, fuzzing and reproducible release evidence.",
       "deliverables": [
-        "docs/HYR_REPLAY_C_ABI_CONFORMANCE_V1.md",
+        "docs/MASTER_ROADMAP_2027.md",
+        "docs/PORTFOLIO_ROADMAP_2027.md",
+        "portfolio-integration-contract.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 1a9a40836b22190fe520468963df4ae401947554 on feat/hyr-replay-foundation-2027-01-01. Local task record commit d496c15f0b3759a2455c46db77da82483391d9be. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Roadmap commit ea7dbed678d52231e39c4b7af8307183bb99e0e5; local task record commit 2ec52d0faa7d60b02b0b73550008fd54f48c4737 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending. Per-repository master roadmap committed on feature branch; compatibility index/task record updated. Main-branch reconciliation and exact-head CI remain pending.",
       "status": "implemented"
     },
     {
+      "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
       "repository": "Ivan-VHS/Reaper",
-      "role": "Reaper language/toolchain, deterministic game-policy validation and canonical portfolio orchestration.",
-      "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
+      "role": "Canonical coordinator for portfolio planning, Reaper policy and global completion gate",
+      "contribution": "Consolidate all discovered portfolio roadmaps, backlog lists, project waves, architecture catalogues, 48-point REAPER/MOST plan, 101 game-engine work items and 55 historical integration candidates into one canonical master roadmap, with a single source-of-truth hierarchy and evidence maturity rules.",
       "deliverables": [
-        "applications/hope_you_rise/replay_policy.rpr",
-        "tests/hope_you_rise_replay_policy.rpr",
-        "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
+        "docs/MASTER_ROADMAP_2027.md",
+        "docs/PORTFOLIO_ROADMAP_2027.md",
+        "docs/NEXT10_PORTFOLIO_FORECAST_2027-01-01.md",
+        "portfolio-roadmap.v1.json",
+        "portfolio-roadmap.v1.schema.json",
+        "automation/portfolio/roadmap_controller.rpr",
+        "automation/portfolio/step_executor.rpr",
+        "portfolio-step-envelope.v1.schema.json",
+        "automation/portfolio/host-adapter-contract.v1.json",
+        "tests/portfolio_roadmap_controller.rpr",
+        "docs/PORTFOLIO_AUTOMATIC_STEP_EXECUTION_V1.md",
         "portfolio-work-order.json",
-        ".portfolio/task.json",
-        "applications/hope_you_rise/manifest.v1.json",
-        "applications/hope_you_rise/architecture_policy.rpr",
-        "tests/hope_you_rise_architecture.rpr"
+        ".portfolio/task.json"
       ],
-      "evidence": "Replay policy/test source and architecture integration are on feat/hyr-replay-foundation-2027-01-01. The application manifest assigns replay admission to Reaper and no longer assigns audio runtime/output to HYR; VentuSample remains the sole audio implementation owner and DAK owns explicit host file access. Reaper policy conformance and global portfolio gate remain pending.",
+      "evidence": "Unified master roadmap, programmatic projection, schema, rolling NEXT-10 view, Reaper controller, step executor, host-adapter contracts and tests are committed on the feature branch. RPR runtime conformance and global main-branch portfolio gate remain pending. Per-repository master roadmap committed on feature branch; compatibility index/task record updated. Main-branch reconciliation and exact-head CI remain pending.",
       "status": "implemented"
     },
     {
+      "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
       "repository": "Ivan-VHS/OPlague",
-      "role": "Windows device, driver, package and target evidence inspection.",
-      "contribution": "Add a strict replay target-evidence schema with compiler/driver provenance and separate decode, CRC, checkpoint and authenticity states.",
+      "role": "Windows device inventory and driver-package evidence authority",
+      "contribution": "Define an OPlague-specific roadmap for bounded package inspection, compatibility evidence graphs, Reaper policy bridging and explicit human authorization of device management.",
       "deliverables": [
-        "schemas/hyr-replay-target-evidence.v1.schema.json",
+        "docs/MASTER_ROADMAP_2027.md",
+        "docs/PORTFOLIO_ROADMAP_2027.md",
+        "portfolio-integration-contract.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit dfd73ac1515b9d08251083047965711203a28f5c on feat/hyr-replay-foundation-2027-01-01. Local task record commit 1c8e1b49f4aa66a4c8e4d6907ddfa681dfb694c9. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Roadmap commit c46c60f5a0bce1aa5f36a49e18f4c3ea80077cbb; local task record commit 275aacd883f7dddb9bd85a3f8284fe4e49f1c828 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending. Per-repository master roadmap committed on feature branch; compatibility index/task record updated. Main-branch reconciliation and exact-head CI remain pending.",
       "status": "implemented"
     },
     {
+      "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
       "repository": "Ivan-VHS/VentuSample",
-      "role": "Exclusive owner of audio creation, samples, DSP, workstation and audio-device output.",
-      "contribution": "Add a schema for optional presentation-only cues derived from confirmed replay events; keep audio buffers and runtime outside HYR.",
+      "role": "Exclusive audio production, DSP, beat generation and audio output owner",
+      "contribution": "Define a VentuSample roadmap for deterministic generation, DSP/runtime reliability, cohesive packs, audio provenance and typed media/game consumer interfaces.",
       "deliverables": [
-        "schemas/hyr-replay-audio-cue.v1.schema.json",
+        "docs/MASTER_ROADMAP_2027.md",
+        "docs/PORTFOLIO_ROADMAP_2027.md",
+        "portfolio-integration-contract.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 0e0734502b685a1b71826c6b34b918c2eb60aad4 on feat/hyr-replay-foundation-2027-01-01. Local task record commit a439b0905f65262aed4020275033cb74e97f5b78. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Roadmap commit 91d3ab698db9fea096a5a299632daed8b9ac3fe9; local task record commit 724d56fc1365df2a04d10cbd56d0951610307ac0 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending. Per-repository master roadmap committed on feature branch; compatibility index/task record updated. Main-branch reconciliation and exact-head CI remain pending.",
       "status": "implemented"
     },
     {
+      "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
       "repository": "Ivan-VHS/DAK",
-      "role": "Duck operating-system user-space host providers, platform capabilities and desktop integration.",
-      "contribution": "Specify an explicit user-space replay file-provider boundary for bounded reads, durable writes, atomic replacement and path capabilities.",
+      "role": "Operating-system kernel, DABI64, services and Mora desktop owner",
+      "contribution": "Define a DAK-specific staged path from boot/ABI evidence through memory, execution, IPC, capabilities, storage, device providers and Mora session brokerage.",
       "deliverables": [
-        "docs/HYR_REPLAY_DUCK_HOST_FILE_PROVIDER_V1.md",
+        "docs/MASTER_ROADMAP_2027.md",
+        "docs/PORTFOLIO_ROADMAP_2027.md",
+        "portfolio-integration-contract.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit f4d85382179993514b662a540a4752acc3359fed on feat/hyr-replay-foundation-2027-01-01. Local task record commit 0a80754bfcd7e9b63bd1caefb7f2114dab84822c. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Roadmap commit e1708651f45f7bc881fa14aeaf7d93541d579557; local task record commit ea72058bc45d022d81b398e9fe994b3ebe240617 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending. Per-repository master roadmap committed on feature branch; compatibility index/task record updated. Main-branch reconciliation and exact-head CI remain pending.",
       "status": "implemented"
     },
     {
+      "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
       "repository": "Ivan-VHS/Kaskad",
-      "role": "Exact mathematics, finite arithmetic, invariant catalog and reproducible property research.",
-      "contribution": "Specify exact byte layout arithmetic, signed-axis conversion, CRC32 parameters, record-order constraints and cross-implementation property vectors.",
+      "role": "Mathematical research corpus and KASKAD-UCT evidence authority",
+      "contribution": "Define a research-specific roadmap preserving canonical theory sources, local theory sovereignty, typed bridges, proof obligations, evidence classes and provenance.",
       "deliverables": [
-        "docs/HYR_REPLAY_FORMAT_ARITHMETIC_PROFILE_V1.md",
+        "docs/MASTER_ROADMAP_2027.md",
+        "docs/PORTFOLIO_ROADMAP_2027.md",
+        "portfolio-integration-contract.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit c0867241781c0735fc46be069f6996cf9033a760 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 6aa9dc3045df89dd25b7018046401f03aa6f4e38. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Roadmap commit dcea3104ac7f9bc84a5149ab654df25b14fb2870; local task record commit 52f4a2ca2c68389f57859a273e73856784aa106d on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending. Per-repository master roadmap committed on feature branch; compatibility index/task record updated. Main-branch reconciliation and exact-head CI remain pending.",
       "status": "implemented"
     },
     {
+      "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
       "repository": "Ivan-VHS/SAM",
-      "role": "Guarded delivery, GitHub automation, merge policy, audit and release evidence.",
-      "contribution": "Define a typed delivery-receipt schema binding source revision, compiler/toolchain, test results and portfolio gate outcomes.",
+      "role": "GitHub review, merge policy and remote reconciliation authority",
+      "contribution": "Define delivery-control stages for exact-head evidence collection, idempotent decision receipts, dependency-aware queues, authorized PR actions and post-action reconciliation.",
       "deliverables": [
-        "schemas/hyr-replay-delivery-receipt.v1.schema.json",
+        "docs/MASTER_ROADMAP_2027.md",
+        "docs/PORTFOLIO_ROADMAP_2027.md",
+        "portfolio-integration-contract.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 1a13da099fdca496a08de514569ed118860bbbb278f443df064c3091de127e0b on feat/hyr-replay-foundation-2027-01-01. Local task record commit a442b2ee39b35f51b9bdce8bcebfc5e88c9c87422a9b584fcdcbd03af18e79f8. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Roadmap commit 0c00fcbbf4bfe6a1bceb63a85e5bb492b9f0386da145e31ee23986d7c3d76da6; local task record commit e061f100d0168db25e43877efc74729bb76a6267bf0839c4d008382eee449099 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending. Per-repository master roadmap committed on feature branch; compatibility index/task record updated. Main-branch reconciliation and exact-head CI remain pending.",
       "status": "implemented"
     },
     {
+      "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
       "repository": "Ivan-VHS/Kungen",
-      "role": "Karate curriculum, educational materials, instructor practice and safeguarding.",
-      "contribution": "Add an instructor-led learning module on integer-frame timelines, replay reconstruction, checkpoint divergence and CRC32 limitations.",
+      "role": "Karate handbook, curriculum and safeguarding methodology owner",
+      "contribution": "Define a handbook-specific roadmap for source provenance, curriculum progression, lesson plans, safety governance, offline-reader conformance and reproducible publication.",
       "deliverables": [
-        "docs/curriculum/HYR_REPLAY_FRAME_DETERMINISM_MODULE_V1.md",
+        "docs/MASTER_ROADMAP_2027.md",
+        "docs/PORTFOLIO_ROADMAP_2027.md",
+        "portfolio-integration-contract.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 8f05cf833c75417b8037fb45b5f7cde46056b21ac97ba42207e70be3975881a3 on feat/hyr-replay-foundation-2027-01-01. Local task record commit c1b898b3adc94df17850966650c4f7e4b8559b926a504723d1d11bba55ebf57c. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Roadmap commit 43e4c8385def22379823d0a847a9fb9ade2e03706fc29a2acebf5bc6ed677031; local task record commit c83e5f995d9db2f44751f4450d12d3de141fee56ce2042f8a366acf4a78d21aa on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending. Per-repository master roadmap committed on feature branch; compatibility index/task record updated. Main-branch reconciliation and exact-head CI remain pending.",
       "status": "implemented"
     },
     {
+      "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
       "repository": "Ivan-VHS/Potreby",
-      "role": "C++20 consumer game and authority for fighters, combat semantics, match state and balance.",
-      "contribution": "Define fail-closed replay admission and checkpoint verification while preserving Potreby's ownership of game-command meaning and authoritative match state.",
+      "role": "Independent consuming fighting game and gameplay/content authority",
+      "contribution": "Reconcile the current tactical-game repository with historical Library prototypes and define separate gameplay, HopeYouRise integration, animation, persistence and release acceptance stages.",
       "deliverables": [
-        "docs/engineering/HYR_REPLAY_GAME_CONSUMER_BOUNDARY_V1.md",
+        "docs/MASTER_ROADMAP_2027.md",
+        "docs/PORTFOLIO_ROADMAP_2027.md",
+        "portfolio-integration-contract.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 94befb99bc5d255da1fb1ec559cde498612cd9f2fdbc92808999db5d9704e473 on feat/hyr-replay-foundation-2027-01-01. Local task record commit d73511e8963a641d86f462c577be4f0534e04979afcc26e6b0e2e4b3594dedb4. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Roadmap commit 2880b56e0a94c1b9939a8bdd940498c36e49aa51ec5e9ec275e887a42df00757; local task record commit 955e44a4bf7ee44074c6b7df294ffc89168eb1ce567d4c909d8cb7e5983dcdcd on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending. Per-repository master roadmap committed on feature branch; compatibility index/task record updated. Main-branch reconciliation and exact-head CI remain pending.",
       "status": "implemented"
     },
     {
+      "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
       "repository": "Ivan-VHS/DIND",
-      "role": "Video and animation planning, shot manifests, frame ranges and media handoff.",
-      "contribution": "Add a validated tick-to-shot-frame handoff schema that keeps presentation edits outside simulation state.",
+      "role": "Video/animation production planning and render-QC workflow owner",
+      "contribution": "Define a production roadmap for brief manifests, dependency graphs, typed media jobs, authorized provider execution, output QC, provenance and delivery receipts.",
       "deliverables": [
-        "schemas/hyr-replay-shot-handoff.v1.schema.json",
+        "docs/MASTER_ROADMAP_2027.md",
+        "docs/PORTFOLIO_ROADMAP_2027.md",
+        "portfolio-integration-contract.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 6cf4d85fc91dc4697e37a117e5ce8f05f01ecc84e5cfe3131f3ee5e917b68804 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 5175c46e79cb04c2e62b42bab73f1a2b4d51e9e1a008c858ffbb84dec1582cfc. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Roadmap commit c99d32df068727ab43c5a71ef933ae60bb9c3fa39ae7630e7e6c60a8ad62d1b1; local task record commit ebe939231cec237640fd9941e915a5e4ed50ef57ac02d8ba9abd910bb29cb1c5 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending. Per-repository master roadmap committed on feature branch; compatibility index/task record updated. Main-branch reconciliation and exact-head CI remain pending.",
       "status": "implemented"
     },
     {
+      "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
       "repository": "Ivan-VHS/Noi",
-      "role": "Offline media playback, visual review, look-development and raw-pixel inspection.",
-      "contribution": "Specify separate evidence for replay integrity, simulation checkpoints, raw renderer pixels and display-only grading.",
+      "role": "Offline media playback, frame inspection and look-development owner",
+      "contribution": "Define an offline-first roadmap for media inventory, playback reliability, raw-frame verification, LUT provenance, DIND/Ventu handoff and privacy-conscious release.",
       "deliverables": [
-        "docs/HYR_REPLAY_RAW_FRAME_REVIEW_PROTOCOL_V1.md",
+        "docs/MASTER_ROADMAP_2027.md",
+        "docs/PORTFOLIO_ROADMAP_2027.md",
+        "portfolio-integration-contract.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 79bf9363910190e97ef123beab434e20cb760fb7e3fe9d1458e5d78072c415c8 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 8100325c61b0ef0c267281fd439061ba9dec324e6718ff5ffdd3314710199384. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Roadmap commit b14113742b24c8a9b00f79cd6b6b30cc22d063620ce52b67631377da3e0dc9bf; local task record commit 531cb15255edb74071191a4788925b3f27eace2a3997e4d6b48d27fa6a4afee9 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending. Per-repository master roadmap committed on feature branch; compatibility index/task record updated. Main-branch reconciliation and exact-head CI remain pending.",
       "status": "implemented"
     },
     {
+      "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
       "repository": "Ivan-VHS/Builder-UPT",
-      "role": "Build orchestration, guarded toolchain discovery, deterministic test execution and release packaging.",
-      "contribution": "Add a machine-readable C17 and Zig build/test plan with explicit commands, no Python requirement and fail-closed handling for missing tools.",
+      "role": "Toolchain discovery, guarded build/test execution and artifact packaging owner",
+      "contribution": "Define the build-orchestration roadmap for project discovery, dependency-safe plans, bounded reviewed execution, reproducible receipts, artifact integrity and SAM delivery handoff.",
       "deliverables": [
-        "examples/hyr-replay-zig-build-plan.v1.json",
+        "docs/MASTER_ROADMAP_2027.md",
+        "docs/PORTFOLIO_ROADMAP_2027.md",
+        "portfolio-integration-contract.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 643d67fcf948a083bbd20b1d0cab4f05a5f732c008f0707fe9e1a216b0044e45 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 9e0e1a868602918ed93aef3c730242d28e0ec8d536766c8f88e475aa1e377b55. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Roadmap commit bb3e6dcf6a2d63dc24dbc631e85a9a404cb143497d30fc6667a4256f61eebd94; local task record commit 66d487060e245e86cac1ddd30843bce0a39c26aa823ed769a074802724502d2c on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending. Per-repository master roadmap committed on feature branch; compatibility index/task record updated. Main-branch reconciliation and exact-head CI remain pending.",
       "status": "implemented"
     },
     {
+      "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
       "repository": "Ivan-VHS/HopeYouRise",
-      "role": "Authoritative bounded C17 reusable engine runtime, deterministic simulation, reference renderer, rollback and replay foundation.",
-      "contribution": "Add HYRRP1 little-endian replay encode/decode, revision metadata, bounded input/checkpoint validation, C17 regression tests, CMake integration, Zig-native build graph and maturity documentation.",
+      "role": "Reusable standalone C17 game engine authority",
+      "contribution": "Define an engine-specific roadmap for deterministic world invariants, collision, CPU rendering, assets, animation/input, replay/rollback, consumer adapters and per-target qualification.",
       "deliverables": [
-        "engine/hyr/include/hyr/hyr_replay.h",
-        "engine/hyr/src/replay.c",
-        "engine/hyr/tests/test_hyr_replay.c",
-        "engine/hyr/CMakeLists.txt",
-        "build.zig",
-        "docs/REPLAY_ENVELOPE_V1.md",
-        "docs/IMPLEMENTATION_STATUS.md",
-        "docs/DETERMINISM_AND_REPLAY.md",
+        "docs/MASTER_ROADMAP_2027.md",
+        "docs/PORTFOLIO_ROADMAP_2027.md",
+        "portfolio-integration-contract.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Replay C17 codec/API/tests, CMake integration and Zig build graph are present with matching blob identities on main. The replay status section and merged task manifest are committed at 5b0338ffb460eca8982fdd7f706b27d913e200690c9ff99611349229114e2945 on the HopeYouRise task branch. Focused strict-C17 and ASan/UBSan tests passed; full repository CMake/CTest and Zig build/test remain pending.",
-      "status": "implemented",
-      "record_commit": "5b0338ffb460eca8982fdd7f706b27d913e200690c9ff99611349229114e2945"
+      "evidence": "Roadmap commit 41829ef8d30cd4cacaf762c293e2d87ba2f3c0251a598b9694cbf2820fbf9138; local task record commit 21290084b8377d4c5acd9c7dc76724b496302b803c3a8603d7fddaf04587e278 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending. Per-repository master roadmap committed on feature branch; compatibility index/task record updated. Main-branch reconciliation and exact-head CI remain pending.",
+      "status": "implemented"
     }
   ],
-  "verification": {
-    "focused_c17_codec_tests": "pass",
-    "focused_address_undefined_sanitizer_tests": "pass",
-    "full_cmake_ctest": "pending",
-    "zig_build": "pending",
-    "zig_test": "pending",
-    "reaper_policy_conformance": "pending",
-    "github_pull_request_checks": "pending",
-    "portfolio_gate": "pending",
-    "notes": "The focused HYR replay codec test was compiled with strict C17 warnings-as-errors and run normally and with AddressSanitizer/UndefinedBehaviorSanitizer. The full repository suite was not run. Zig is not installed in the current local execution environment, so Zig build/test remains pending."
-  },
-  "completion_rule": "Do not mark verified or merge until all 13 repository task records and listed deliverables are present on their task branches, full HopeYouRise CMake/CTest is green, Zig 0.17.1 formatting/build/test is green on CI, Reaper replay policy conformance passes, all relevant PR checks are green, and the Reaper portfolio gate confirms the exact source heads and test receipts."
+  "canonical_master": "Ivan-VHS/Reaper/docs/MASTER_ROADMAP_2027.md",
+  "master_roadmaps_by_repository": {
+    "Pytyliki": "Ivan-VHS/Pytyliki/docs/MASTER_ROADMAP_2027.md",
+    "Reaper": "Ivan-VHS/Reaper/docs/MASTER_ROADMAP_2027.md",
+    "OPlague": "Ivan-VHS/OPlague/docs/MASTER_ROADMAP_2027.md",
+    "VentuSample": "Ivan-VHS/VentuSample/docs/MASTER_ROADMAP_2027.md",
+    "DAK": "Ivan-VHS/DAK/docs/MASTER_ROADMAP_2027.md",
+    "Kaskad": "Ivan-VHS/Kaskad/docs/MASTER_ROADMAP_2027.md",
+    "SAM": "Ivan-VHS/SAM/docs/MASTER_ROADMAP_2027.md",
+    "Kungen": "Ivan-VHS/Kungen/docs/MASTER_ROADMAP_2027.md",
+    "Potreby": "Ivan-VHS/Potreby/docs/MASTER_ROADMAP_2027.md",
+    "DIND": "Ivan-VHS/DIND/docs/MASTER_ROADMAP_2027.md",
+    "Noi": "Ivan-VHS/Noi/docs/MASTER_ROADMAP_2027.md",
+    "Builder-UPT": "Ivan-VHS/Builder-UPT/docs/MASTER_ROADMAP_2027.md",
+    "HopeYouRise": "Ivan-VHS/HopeYouRise/docs/MASTER_ROADMAP_2027.md"
+  }
 }

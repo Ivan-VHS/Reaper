@@ -1,0 +1,318 @@
+{
+  "schema": "ivhs.portfolio-roadmap.v1",
+  "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
+  "title": "Cross-repository roadmap and Reaper automatic step realization",
+  "created_at": "2027-01-01",
+  "canonical_coordinator": "Ivan-VHS/Reaper",
+  "source_of_truth": {
+    "repository_inventory": "live GitHub inventory at task start",
+    "repository_roadmaps": "docs/MASTER_ROADMAP_2027.md in each repository",
+    "local_task_record": ".portfolio/task.json in each repository",
+    "central_work_order": "portfolio-work-order.json in Reaper",
+    "existing_reaper_roadmap": "automation-roadmap.v1.json (preserved; not replaced)",
+    "master_roadmap": "docs/MASTER_ROADMAP_2027.md",
+    "compatibility_index": "docs/PORTFOLIO_ROADMAP_2027.md in each repository"
+  },
+  "repositories": [
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "C11 hardware discovery, bounded measurements and diagnostics",
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
+    },
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "role": "Canonical policy, language tooling, portfolio planning and cross-repository verification",
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "role": "Windows device inventory, driver-package evidence and authorized management boundary",
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "Exclusive audio generation, DSP, sample packs and audio output",
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
+    },
+    {
+      "repository": "Ivan-VHS/DAK",
+      "role": "Experimental x86_64 OS, DABI64, services, platform integration and Mora",
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "K3 research, KASKAD-UCT, proof obligations and evidence provenance",
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "role": "GitHub review policy, guarded merge queue, delivery receipts and remote reconciliation",
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
+    },
+    {
+      "repository": "Ivan-VHS/Kungen",
+      "role": "Karate curriculum, handbook methodology and safeguarding",
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
+    },
+    {
+      "repository": "Ivan-VHS/Potreby",
+      "role": "Standalone tactical fighting game, gameplay/content, assets and acceptance",
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
+    },
+    {
+      "repository": "Ivan-VHS/DIND",
+      "role": "Video/animation production planning, shot/job graphs and render QC",
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
+    },
+    {
+      "repository": "Ivan-VHS/Noi",
+      "role": "Offline media playback, frame inspection and visual look-development",
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
+    },
+    {
+      "repository": "Ivan-VHS/Builder-UPT",
+      "role": "Toolchain discovery, guarded build/test execution, artifact verification and packaging",
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
+    },
+    {
+      "repository": "Ivan-VHS/HopeYouRise",
+      "role": "Reusable C17 game-engine runtime, deterministic simulation, CPU rendering and replay",
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
+    }
+  ],
+  "stages": [
+    {
+      "id": "P0-inventory",
+      "title": "Portfolio inventory and truth baseline",
+      "depends_on": [],
+      "owners": [
+        "Ivan-VHS/Reaper"
+      ],
+      "status": "planned",
+      "objective": "Reconcile repository trees, canonical docs, CI, dependencies, Library sources, maturity claims and active issues.",
+      "deliverables": [
+        "repository inventory",
+        "ownership map",
+        "known/inferred/unknown register"
+      ],
+      "acceptance_gate": "All 13 repositories have a source-backed role, current baseline and verification entry point."
+    },
+    {
+      "id": "P1-contracts",
+      "title": "Versioned portfolio contracts",
+      "depends_on": [
+        "P0-inventory"
+      ],
+      "owners": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Kaskad",
+        "Ivan-VHS/SAM"
+      ],
+      "status": "planned",
+      "objective": "Define step envelopes, task records, acceptance evidence, typed adapters and provenance.",
+      "deliverables": [
+        "portfolio-roadmap.v1.json",
+        "per-repository roadmaps",
+        "local task records",
+        "versioned adapter contracts"
+      ],
+      "acceptance_gate": "All 13 repositories have substantive artifacts, matching task IDs and repository-specific acceptance gates."
+    },
+    {
+      "id": "P2-native-foundations",
+      "title": "Language, OS and systems foundations",
+      "depends_on": [
+        "P1-contracts"
+      ],
+      "owners": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/DAK",
+        "Ivan-VHS/OPlague"
+      ],
+      "status": "planned",
+      "objective": "Advance Reaper compiler/runtime, Pytyliki diagnostics/ABI, DAK boot/ABI/services and OPlague evidence boundaries.",
+      "deliverables": [
+        "compiler conformance",
+        "C ABI fixtures",
+        "boot/service tests",
+        "device-evidence fixtures"
+      ],
+      "acceptance_gate": "Each claimed target lane has an actual build/test/boot receipt; unsupported lanes remain unqualified."
+    },
+    {
+      "id": "P3-engine-and-game",
+      "title": "Reusable engine and consumer-game integration",
+      "depends_on": [
+        "P1-contracts",
+        "P2-native-foundations"
+      ],
+      "owners": [
+        "Ivan-VHS/HopeYouRise",
+        "Ivan-VHS/Potreby",
+        "Ivan-VHS/DAK",
+        "Ivan-VHS/Reaper"
+      ],
+      "status": "planned",
+      "objective": "Advance HYR as a game-agnostic C17 engine, Potreby as an independent game and DAK session/input/presentation contracts.",
+      "deliverables": [
+        "engine regression suites",
+        "game-to-engine adapter",
+        "deterministic replay evidence",
+        "host session tests"
+      ],
+      "acceptance_gate": "Engine and game ownership remain separate; deterministic parity and host integration checks pass."
+    },
+    {
+      "id": "P4-audio-and-media",
+      "title": "Audio, video and visual production pipeline",
+      "depends_on": [
+        "P1-contracts"
+      ],
+      "owners": [
+        "Ivan-VHS/VentuSample",
+        "Ivan-VHS/DIND",
+        "Ivan-VHS/Noi"
+      ],
+      "status": "planned",
+      "objective": "Keep VentuSample the exclusive audio producer, DIND the media production planner and Noi the offline review surface.",
+      "deliverables": [
+        "deterministic audio fixtures",
+        "typed media job manifests",
+        "frame/media QC receipts",
+        "provenance records"
+      ],
+      "acceptance_gate": "Media outputs are verified from provider artifacts; plans and previews are not called completed renders."
+    },
+    {
+      "id": "P5-evidence-and-delivery",
+      "title": "Research evidence, learning and guarded delivery",
+      "depends_on": [
+        "P1-contracts"
+      ],
+      "owners": [
+        "Ivan-VHS/Kaskad",
+        "Ivan-VHS/Kungen",
+        "Ivan-VHS/SAM",
+        "Ivan-VHS/Builder-UPT"
+      ],
+      "status": "planned",
+      "objective": "Maintain evidence-class integrity, handbook provenance/safety, reproducible build receipts and reviewable GitHub delivery.",
+      "deliverables": [
+        "claim/evidence graph",
+        "curriculum change traceability",
+        "build receipts",
+        "PR decision receipts"
+      ],
+      "acceptance_gate": "Proof, computation, empirical evidence and implementation are distinguished; GitHub operations respect reviews and protection."
+    },
+    {
+      "id": "P6-hardening",
+      "title": "Cross-repository quality and security hardening",
+      "depends_on": [
+        "P2-native-foundations",
+        "P3-engine-and-game",
+        "P4-audio-and-media",
+        "P5-evidence-and-delivery"
+      ],
+      "owners": [
+        "Ivan-VHS/Reaper"
+      ],
+      "status": "planned",
+      "objective": "Run focused tests, fuzzing, sanitizers, accessibility, resource budgets, dependency and license review.",
+      "deliverables": [
+        "reproducible test matrix",
+        "failure-path regressions",
+        "security/provenance receipts"
+      ],
+      "acceptance_gate": "No repository is complete with missing tests, stale SHA evidence, unsupported maturity claims or untriaged blockers."
+    },
+    {
+      "id": "P7-qualified-delivery",
+      "title": "Target qualification and release",
+      "depends_on": [
+        "P6-hardening"
+      ],
+      "owners": [
+        "Ivan-VHS/SAM",
+        "Ivan-VHS/Builder-UPT",
+        "Ivan-VHS/Reaper"
+      ],
+      "status": "planned",
+      "objective": "Create reviewable PRs, reconcile remote state, build deterministic artifacts, qualify targets and document rollback.",
+      "deliverables": [
+        "revision-bound PR receipts",
+        "signed/provenance manifests",
+        "release/rollback records"
+      ],
+      "acceptance_gate": "Human/repository release gates pass; no automatic production deployment, publication, driver install, firmware write or destructive cleanup."
+    }
+  ],
+  "execution_loop": [
+    "Observe live repository state, canonical docs, Library evidence, CI and active revisions.",
+    "Generate rolling NEXT-10 forecast with Known / Inferred / Unknown, dependencies, confidence and acceptance evidence.",
+    "Select only a ready step whose prerequisites and acceptance contract are satisfied.",
+    "Evaluate admissibility and effect class in the Reaper policy controller.",
+    "Dispatch through explicitly granted host adapter on a feature branch pinned to a base SHA.",
+    "Use Builder-UPT for bounded local build/test execution and artifact checks.",
+    "Use SAM for PR evidence, delivery and remote-state reconciliation.",
+    "Record changed paths, base/head SHA, commands, exit codes and evidence digest in an idempotent receipt.",
+    "Re-run acceptance checks; never verify a step with missing or stale evidence.",
+    "Replan the next ten steps after every verified, failed or blocked stage."
+  ],
+  "safety": {
+    "default_permissions": "read",
+    "source_changes": "feature branch only; no direct writes to main",
+    "branch_base_sha_required": true,
+    "workspace_must_be_clean": true,
+    "bounded_retries": 3,
+    "duplicate_receipts_block_dispatch": true,
+    "branch_write_requires_explicit_step_approval": true,
+    "local_build_and_tests_require_bounded_adapter": true,
+    "merge_requires_separate_review_and_repository_gate": true,
+    "production_deploy": false,
+    "publication_without_release_gate": false,
+    "driver_install": false,
+    "firmware_flash": false,
+    "secret_rotation": false,
+    "destructive_cleanup": false,
+    "device_or_kernel_effects_from_reaper": false
+  },
+  "status_definitions": {
+    "predicted": "candidate in rolling forecast; not yet selected",
+    "ready": "dependencies and acceptance contract are verified",
+    "in_progress": "a bounded adapter has started execution",
+    "implemented": "intended artifact exists but evidence or global gate is incomplete",
+    "verified": "implementation and acceptance evidence pass on the exact revision",
+    "blocked": "a concrete prerequisite or check prevents safe continuation",
+    "superseded": "later evidence invalidated the forecast item"
+  },
+  "master_roadmaps": {
+    "Pytyliki": "Ivan-VHS/Pytyliki/docs/MASTER_ROADMAP_2027.md",
+    "Reaper": "Ivan-VHS/Reaper/docs/MASTER_ROADMAP_2027.md",
+    "OPlague": "Ivan-VHS/OPlague/docs/MASTER_ROADMAP_2027.md",
+    "VentuSample": "Ivan-VHS/VentuSample/docs/MASTER_ROADMAP_2027.md",
+    "DAK": "Ivan-VHS/DAK/docs/MASTER_ROADMAP_2027.md",
+    "Kaskad": "Ivan-VHS/Kaskad/docs/MASTER_ROADMAP_2027.md",
+    "SAM": "Ivan-VHS/SAM/docs/MASTER_ROADMAP_2027.md",
+    "Kungen": "Ivan-VHS/Kungen/docs/MASTER_ROADMAP_2027.md",
+    "Potreby": "Ivan-VHS/Potreby/docs/MASTER_ROADMAP_2027.md",
+    "DIND": "Ivan-VHS/DIND/docs/MASTER_ROADMAP_2027.md",
+    "Noi": "Ivan-VHS/Noi/docs/MASTER_ROADMAP_2027.md",
+    "Builder-UPT": "Ivan-VHS/Builder-UPT/docs/MASTER_ROADMAP_2027.md",
+    "HopeYouRise": "Ivan-VHS/HopeYouRise/docs/MASTER_ROADMAP_2027.md"
+  }
+}
