@@ -18,5 +18,6 @@
     "Unified BAV security gate",
     "CodeQL Security Analysis",
     "Quality, Repeatability and Native Contract"
-  ]
+  ],
+  "require_copilot_approval": true
 }
