@@ -1,0 +1,47 @@
+name: VentuSample offline pipeline federation
+
+on:
+  push:
+    branches: [main, "integration/**"]
+    paths:
+      - "backend/federation.v1.rpr"
+      - "federation/ventusample/**"
+      - "docs/VENTUSAMPLE_REAPER_FEDERATION_V1.md"
+      - ".github/workflows/ventusample-offline-pipeline.yml"
+  pull_request:
+    paths:
+      - "backend/federation.v1.rpr"
+      - "federation/ventusample/**"
+      - "docs/VENTUSAMPLE_REAPER_FEDERATION_V1.md"
+      - ".github/workflows/ventusample-offline-pipeline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reaper-ventusample-contract:
+    name: Validate VentuSample offline contract in both Reaper engines
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up the Reaper language runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Parse the canonical contract and conformance suite
+        run: |
+          set -euo pipefail
+          python -m reaper --check federation/ventusample/offline_pipeline_v1.rpr
+          python -m reaper --check federation/ventusample/offline_pipeline_tests_v1.rpr
+      - name: Execute the tree-walk reference engine
+        run: |
+          set -euo pipefail
+          python -m reaper federation/ventusample/offline_pipeline_tests_v1.rpr | tee reaper-ventusample-tree.txt
+          grep -qx "REAPER_VENTUSAMPLE_OFFLINE_PIPELINE_V1:PASS" reaper-ventusample-tree.txt
+      - name: Execute the bytecode VM
+        run: |
+          set -euo pipefail
+          python -m reaper --engine vm federation/ventusample/offline_pipeline_tests_v1.rpr | tee reaper-ventusample-vm.txt
+          grep -qx "REAPER_VENTUSAMPLE_OFFLINE_PIPELINE_V1:PASS" reaper-ventusample-vm.txt
