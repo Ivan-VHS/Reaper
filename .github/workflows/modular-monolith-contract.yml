@@ -9,7 +9,6 @@ on:
       - "REPOSITORY_COMPRESSION_STANDARD.md"
       - "docs/MODULAR_MONOLITH.md"
       - "docs/IVHS_MONOLITHIC_PLATFORM_STANDARD_V1.md"
-      - ".github/workflows/modular-monolith-contract.yml"
   pull_request:
     paths:
       - ".architecture/**"
@@ -17,7 +16,6 @@ on:
       - "REPOSITORY_COMPRESSION_STANDARD.md"
       - "docs/MODULAR_MONOLITH.md"
       - "docs/IVHS_MONOLITHIC_PLATFORM_STANDARD_V1.md"
-      - ".github/workflows/modular-monolith-contract.yml"
   workflow_dispatch:
 
 permissions:

@@ -4,22 +4,20 @@ on:
   push:
     branches: [main, "feat/**"]
     paths:
-      - "reaper/**"
       - "frameworks/qi_mastery.rpr"
       - "frameworks/qi_mastery/**"
       - "tests/qi_mastery*.rpr"
-      - "examples/qi_mastery_atlas_demo.rpr"
+      - "examples/qi_mastery*.rpr"
+      - "reaper/**"
       - "pyproject.toml"
-      - ".github/workflows/qi-mastery.yml"
   pull_request:
     paths:
-      - "reaper/**"
       - "frameworks/qi_mastery.rpr"
       - "frameworks/qi_mastery/**"
       - "tests/qi_mastery*.rpr"
-      - "examples/qi_mastery_atlas_demo.rpr"
+      - "examples/qi_mastery*.rpr"
+      - "reaper/**"
       - "pyproject.toml"
-      - ".github/workflows/qi-mastery.yml"
   workflow_dispatch:
 
 concurrency:

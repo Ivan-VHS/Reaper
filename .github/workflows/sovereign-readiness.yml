@@ -7,14 +7,12 @@ on:
       - ".ivhs/sovereign.json"
       - "tools/ivhs_sovereign.py"
       - "tests/test_ivhs_sovereign.py"
-      - ".github/workflows/sovereign-readiness.yml"
       - "AGENTS.md"
   pull_request:
     paths:
       - ".ivhs/sovereign.json"
       - "tools/ivhs_sovereign.py"
       - "tests/test_ivhs_sovereign.py"
-      - ".github/workflows/sovereign-readiness.yml"
       - "AGENTS.md"
   schedule:
     - cron: "23 06 * * 1"

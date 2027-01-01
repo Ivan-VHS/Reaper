@@ -6,12 +6,10 @@ on:
     paths:
       - "tools/clife/**"
       - "tests/test_clife*.py"
-      - ".github/workflows/clife.yml"
   pull_request:
     paths:
       - "tools/clife/**"
       - "tests/test_clife*.py"
-      - ".github/workflows/clife.yml"
   workflow_dispatch:
 
 concurrency:
@@ -33,7 +31,6 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        max-parallel: 2
         python-version: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["3.10", "3.11", "3.12", "3.13"]' || '["3.12"]') }}
     steps:
       - name: Check out repository

@@ -19,7 +19,6 @@ on:
       - "**/*.go"
       - "**/*.lua"
       - "**/*.zig"
-      - ".github/workflows/language-portfolio.yml"
   pull_request:
     paths:
       - "LANGUAGE_PORTFOLIO.json"
@@ -37,7 +36,6 @@ on:
       - "**/*.go"
       - "**/*.lua"
       - "**/*.zig"
-      - ".github/workflows/language-portfolio.yml"
   workflow_dispatch:
 
 permissions:

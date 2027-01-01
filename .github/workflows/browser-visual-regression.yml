@@ -3,6 +3,21 @@ name: Browser Visual Regression
 on:
   pull_request:
     branches: [main]
+    paths:
+      - "studio/**"
+      - "ui/**"
+      - "web/**"
+      - "frontend/**"
+      - "assets/**"
+      - "reaper/ui*.py"
+      - "**/*.html"
+      - "**/*.css"
+      - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.jsx"
+      - "**/*.tsx"
+      - "**/*.svg"
+      - ".github/scripts/browser-visual-regression.mjs"
   workflow_dispatch:
     inputs:
       base_ref:

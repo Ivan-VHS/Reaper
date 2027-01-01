@@ -8,7 +8,10 @@ on:
       - ".github/orchestration-contract.v1.json"
       - ".github/auto-merge-omega-policy.v1.json"
       - ".github/auto-merge-omega.sh"
-      - ".github/workflows/**"
+      - ".github/workflows/merge-conveyor.yml"
+      - ".github/workflows/update-behind-pr-branches.yml"
+      - ".github/workflows/verified-auto-merge.yml"
+      - ".github/workflows/orchestration-contract.yml"
   push:
     branches: [main]
     paths:
@@ -16,7 +19,10 @@ on:
       - ".github/orchestration-contract.v1.json"
       - ".github/auto-merge-omega-policy.v1.json"
       - ".github/auto-merge-omega.sh"
-      - ".github/workflows/**"
+      - ".github/workflows/merge-conveyor.yml"
+      - ".github/workflows/update-behind-pr-branches.yml"
+      - ".github/workflows/verified-auto-merge.yml"
+      - ".github/workflows/orchestration-contract.yml"
   workflow_dispatch:
 
 

@@ -36,6 +36,7 @@ on:
       - "**/*.slint"
       - "**/*.qss"
   pull_request:
+    branches: [main]
     paths:
       - ".github/language-engineering.v1.json"
       - ".github/instructions/**"

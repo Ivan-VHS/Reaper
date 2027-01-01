@@ -8,7 +8,6 @@ on:
       - ".architecture/**"
       - "docs/IVAN_VHS_SYSTEM_ARCHITECTURE_V1.md"
       - "REPOSITORY_COMPRESSION_STANDARD.md"
-      - ".github/workflows/portfolio-spine.yml"
   pull_request:
     branches: [main]
     paths:
@@ -16,7 +15,6 @@ on:
       - ".architecture/**"
       - "docs/IVAN_VHS_SYSTEM_ARCHITECTURE_V1.md"
       - "REPOSITORY_COMPRESSION_STANDARD.md"
-      - ".github/workflows/portfolio-spine.yml"
   workflow_dispatch:
 
 permissions:
