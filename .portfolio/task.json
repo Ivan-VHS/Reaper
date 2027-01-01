@@ -8,6 +8,6 @@
     "portfolio-work-order.json",
     ".portfolio/task.json"
   ],
-  "evidence": "Toolchain bridge commit 11faae758488075288e29d90ed43dd70fc0919ec and current canonical work-order commit 14b0223482c74faa43eb837f998f45a7979d6f30 are on main. The complete portfolio matrix is recorded; archive publication, C17/Zig test conclusions and the final portfolio gate remain pending.",
+  "evidence": "Toolchain bridge commit 11faae758488075288e29d90ed43dd70fc0919ec and current canonical portfolio work-order revision are on main; Reaper coordinates the same task_id across all 13 repositories. HopeYouRise's archive builder is committed but C17/Zig test conclusions, ZIP publication and the final global portfolio validation are pending.",
   "status": "implemented"
 }
