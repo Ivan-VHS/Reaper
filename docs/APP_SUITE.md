@@ -87,8 +87,8 @@ Run the Reaper front-end with `python -m reaper examples/apps/content_foundry.rp
 | Task | Built-in result |
 |---|---|
 | `catalog` | Supported tasks and resource limits |
-| `toolchain` | Local tool discovery for FontForge, Inkscape, GIMP, Krita, Blender, FFmpeg, Audacity, OBS, office/document tools and optional local neural runtimes |
-| `route` | Deterministic keyword routing to a built-in task and any discovered local editor |
+| `toolchain` | PATH-only discovery for FontForge, Inkscape, GIMP, Krita, Blender, FFmpeg, Audacity, OBS, office/document tools and optional local neural runtimes |
+| `route` | Deterministic keyword routing; audio requests identify VentuSample as owner without cross-repository dispatch |
 | `font` | CSS fallback stacks, local @font-face manifests and Unicode coverage ranges |
 | `svg` | Escaped SVG primitives for icons and simple illustrations |
 | `raster` | Deterministic procedural RGB PNG textures (solid, gradient, checker, stripes and noise) |
@@ -111,11 +111,4 @@ The scaffold is returned as JSON content with per-file SHA-256 digests. It is no
 Run `python -m reaper examples/apps/application_forge.rpr` and provide `examples/apps/fixtures/application_forge.json` when prompted. See `docs/REAPER_APPLICATION_FORGE_V1.md` for the request contract, evidence semantics, safety limits and DAK ANTHEM integration boundary.
 
 
-Application Forge's source catalog is included as package data. It contains 50 distinct tool profiles and 200 capability statements extracted from the supplied Autarky encyclopedia, distributed across `publish`, `visual`, `audio`, `motion` and `foundry`. Use `task: decompose` with a project domain to expand all profiles in that domain, or pass `source_tool_ids` to select a narrower scope. The result contains stable source-tool/feature IDs and a follow-on `analyze` request.
-
-
-## Jora neural application integration
-
-Jora catalogues Content Foundry as `content.foundry`, Kontexa as `kontexa.workspace`, and Application Forge as `application.forge`. Content Foundry routes text, image, audio/speech, video, code and multimodal generation requests through read-only local provider discovery; an installed executable does not prove that its weights or workflow are usable. Kontexa remains an independently packaged, model-assisted translation application with a user-configured OpenAI-compatible provider. Jora composes their contracts and framework dependencies but does not take over provider credentials, execute models or silently transfer documents.
-
-All three integrations bind to Odin-Odin; Content Foundry additionally binds HWGX. Application Forge uses the Content Foundry neural planning contract only; its offline requirements and scaffold workflow does not gain provider execution rights. ESTROMO owns the bounded workflow/job contract, PZERO owns the policy boundary, Kapsul resolves the component package and Zozo owns the application surface. The remaining Reaper application suite stays unchanged unless it explicitly selects a Jora capability pack.
+Application Forge's source catalog is included as package data. It contains 50 distinct tool profiles and 200 capability statements extracted from the supplied Autarky encyclopedia, distributed across `publish`, `visual`, `audio`, `motion` and `foundry`. The audio entries are requirements/reference metadata only: VentuSample owns audio implementation. Use `task: decompose` with a project domain to expand profiles for planning, or pass `source_tool_ids` to select a narrower scope. The result contains stable source-tool/feature IDs and a follow-on `analyze` request.

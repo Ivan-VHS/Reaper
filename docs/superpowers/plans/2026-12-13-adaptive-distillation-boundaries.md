@@ -18,7 +18,7 @@
 - No shared mutable databases across repository boundaries.
 - Kaskad mathematical definitions and truth-status records remain authoritative in Kaskad.
 - Audio-domain implementation remains exclusively in VentuSample.
-- DAK OS owns the MORA shell/session/compositor.
+- Duck OS owns the MORA shell/session/compositor.
 - SAM owns automated GitHub fleet auto-merge side effects.
 - The six-member YNI manifest and thirty directed non-self pairs remain unchanged.
 - All changes are documentation/governance-only; no runtime modules are moved or deleted in this adoption.
@@ -29,7 +29,7 @@
 - Repository names and local boundary docs can drift; every local row must match the canonical registry.
 - The current YNI graph may be incorrectly expanded because the ADP catalogue has ten projects.
 - Existing duplicated directories may contain live assets; this change must not delete them.
-- The DAK OS repository slug is a hosting identifier; the operating-system name in prose remains DAK.
+- The Duck OS repository slug is a hosting identifier; the operating-system name in prose remains Duck.
 
 ---
 
