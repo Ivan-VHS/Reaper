@@ -53,7 +53,7 @@ The Windows Studio editor also reuses the canonical `LanguageService` directly:
 - **Ctrl+Shift+R** renames lexical occurrences in the current document after a confirmation prompt.
 - **Ctrl+K** opens the existing command palette; **Ctrl+Alt+K** opens the VHS-66 capability browser.
 
-F12, Find references and workspace-symbol search can inspect all currently open buffers (up to 512 documents and 8 million characters). Results remain lexical: they do not provide cross-file type resolution, disk crawling, AST-safe refactoring, cloud AI generation, or an automatic code execution step. Rename remains limited to the current document. JavaScript files continue to use NOO TAH rather than the REAPER language completion service. The VHS-66 catalogue labels each feature as implemented, partial, planned or unsupported and exports a versioned JSON snapshot; exporting does not activate any feature.
+F12, Find references and workspace-symbol search can inspect all currently open buffers (up to 512 documents and 8 million characters). The LSP workspace-symbol, definition and references handlers use a shared cached open-buffer index. Results remain lexical: duplicate declarations, shadowing and overloads are not resolved semantically; unopened files are not crawled; rename is not cross-file or AST-safe. Rename remains limited to the current document. JavaScript files continue to use NOO TAH rather than the REAPER language completion service. The CODEX-66 catalogue labels each feature as implemented, partial, planned or unsupported and exports a versioned JSON snapshot; exporting does not activate any feature.
 
 ## Architecture
 

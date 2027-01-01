@@ -4,7 +4,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 import re, threading
-from .errors import ReaperError
+from .errors import LexError, ReaperError
 from .source import SourceBuffer, SourceSpan
 from .diagnostics import diagnostic_from_error
 from .diagnostic_catalog import explain_diagnostic
@@ -218,8 +218,7 @@ def _scan(snapshot):
                 (explain_diagnostic(item.code, profile.locale) or {}).get("help"),
                 item.span,
                 "typecheck",
-                getattr(item.span, "syntax_mode", buffer.syntax_mode),
-                getattr(item, "details", None) or None,
+                getattr(item, "syntax_mode", "classic"),
             ))
     except (ReaperError, ValueError) as error:
         mapped = diagnostic_from_error(error, syntax_mode=buffer.syntax_mode)
@@ -311,10 +310,20 @@ class LanguageService:
         for name in KEYWORDS | keyword_spellings(filename=result.snapshot.uri):
             names.setdefault(name,"keyword")
         for name in BUILTINS: names.setdefault(name,"function")
-        for glyph in ("+-", "--", "=+", "=$="): names.setdefault(glyph, "keyword")
-        ranked = sorted(names, key=lambda n:(not n.startswith(prefix),
-                         -SequenceMatcher(None,prefix,n).ratio(), n.casefold()))
-        return [{"label":n,"kind":names[n],"sortText":f"{i:04d}"} for i,n in enumerate(ranked[:100])]
+        scored = [
+            (score, name) for name in names
+            if (score := fuzzy_match_score(prefix, name)) is not None
+        ]
+        scored.sort(key=lambda item: (-item[0], item[1].casefold()))
+        return [
+            {"label": name, "kind": names[name], "sortText": f"{index:04d}"}
+            for index, (_, name) in enumerate(scored[:100])
+        ]
+    def snapshot(self, uri):
+        """Return the latest immutable document snapshot, or None when closed."""
+        with self._lock:
+            return self._docs.get(uri)
+
     def _analysis_for(self, snapshot):
         with self._lock:
             current = self._docs.get(snapshot.uri)

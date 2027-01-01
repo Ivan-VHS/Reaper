@@ -406,36 +406,6 @@ class LspServer:
                     result = {"contents": {"kind": "markdown", "value": f"REAPER symbol `{word}`."}}
             elif method == "textDocument/codeAction":
                 uri = params["textDocument"]["uri"]
-                snapshot = self.service._docs[uri]
-                actions = []
-                for diagnostic in (params.get("context") or {}).get("diagnostics", []):
-                    code = diagnostic.get("code")
-                    details = (diagnostic.get("data") or {}).get("details") or {}
-                    if code not in {"RPR-EFF0002", "RPR-EFF0003"}:
-                        continue
-                    edit = self._effect_contract_edit(
-                        snapshot.text,
-                        details.get("function"),
-                        details.get("missing_effects", details.get("required_effects", [])),
-                    )
-                    if edit is None:
-                        continue
-                    function_name = details.get("function", "function")
-                    title = (
-                        f"Add missing effects to '{function_name}'"
-                        if code == "RPR-EFF0002"
-                        else f"Declare effects on '{function_name}'"
-                    )
-                    actions.append({
-                        "title": title,
-                        "kind": "quickfix",
-                        "isPreferred": True,
-                        "diagnostics": [diagnostic],
-                        "edit": {"changes": {uri: [edit]}},
-                    })
-                result = actions
-            elif method in {"textDocument/definition", "textDocument/references", "textDocument/rename"}:
-                uri = params["textDocument"]["uri"]
                 snapshot = self.service.snapshot(uri)
                 if snapshot is None:
                     raise ValueError(f"document is not open: {uri}")
@@ -476,9 +446,18 @@ class LspServer:
                         {"range": self._range(snapshot.text, span), "newText": replacement}
                         for span, replacement in edits
                     ]}}
-            elif method == "textDocument/codeAction":
-                uri = params["textDocument"]["uri"]
-                result = self._code_actions(uri, params.get("context", {}))
+            elif method == "workspace/symbol":
+                query = params.get("query", "")
+                result = []
+                for snapshot, symbol in self.service.workspace_symbols(query, limit=500):
+                    result.append({
+                        "name": symbol.name,
+                        "kind": 12 if symbol.kind == "function" else 13,
+                        "location": {
+                            "uri": snapshot.uri,
+                            "range": self._range(snapshot.text, symbol.span),
+                        },
+                    })
             elif method == "textDocument/documentSymbol":
                 uri = params["textDocument"]["uri"]
                 analysis = self.service.result(uri) or self.service.analyze(uri)
