@@ -1,6 +1,8 @@
 # Reaper Web Source Migration Contract v1
 # Inventory, conversion evidence and safe legacy-source retirement gates.
 
+import "../../dom/Uu/core.rpr" as uu
+
 make REAPER_WEB_MIGRATION_SCHEMA := "reaper.web.source-record.v1"
 make REAPER_WEB_INVENTORY_SCHEMA := "reaper.web.source-inventory.v1"
 make REAPER_WEB_SOURCE_KINDS := ["html", "htm", "css", "javascript", "webmanifest"]
@@ -55,7 +57,7 @@ craft valid_source_kind(path, source_kind) {
 
 craft valid_evidence(evidence) {
     when kind(evidence) != "list" { yield false }
-    when size(evidence) != size(unique(evidence)) { yield false }
+    when not uu["all_unique"](evidence) { yield false }
     each requirement in REAPER_WEB_REQUIRED_EVIDENCE {
         when not contains(evidence, requirement) { yield false }
     }
