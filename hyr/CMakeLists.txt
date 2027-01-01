@@ -19,6 +19,8 @@ endif()
 option(HYR_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(HYR_ENABLE_IMAGE_CODECS
     "Build optional PNG, JPEG and WebP decoders (requires external codec libraries)" OFF)
+option(HYR_ENABLE_SDL2_HOST
+    "Build the optional SDL2 window, input and audio-device host" OFF)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -88,6 +90,27 @@ endfunction()
 hyr_apply_sanitizers(hyr)
 hyr_apply_sanitizers(hyr_audio)
 
+# SDL2 is a host adapter, not a dependency of the deterministic C17 runtime.
+if(HYR_ENABLE_SDL2_HOST)
+    find_package(SDL2 REQUIRED CONFIG)
+    if(TARGET SDL2::SDL2)
+        set(HYR_SDL2_TARGET SDL2::SDL2)
+    elseif(TARGET SDL2::SDL2-static)
+        set(HYR_SDL2_TARGET SDL2::SDL2-static)
+    else()
+        message(FATAL_ERROR
+            "SDL2 was found, but it did not export SDL2::SDL2 or SDL2::SDL2-static.")
+    endif()
+
+    add_library(hyr_sdl_host STATIC src/sdl_host.c)
+    target_include_directories(hyr_sdl_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(hyr_sdl_host PUBLIC hyr hyr_audio ${HYR_SDL2_TARGET})
+    set_target_properties(hyr_sdl_host PROPERTIES
+        C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    hyr_apply_warnings(hyr_sdl_host)
+    hyr_apply_sanitizers(hyr_sdl_host)
+endif()
+
 # Third-party image codecs stay opt-in. The base game runtime remains dependency-free.
 if(HYR_ENABLE_IMAGE_CODECS)
     find_package(PNG REQUIRED)
@@ -148,6 +171,9 @@ install(TARGETS hyr hyr_audio
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(TARGET hyr_codecs)
     install(TARGETS hyr_codecs ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+endif()
+if(TARGET hyr_sdl_host)
+    install(TARGETS hyr_sdl_host ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 endif()
 install(DIRECTORY include/hyr/
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/hyr
