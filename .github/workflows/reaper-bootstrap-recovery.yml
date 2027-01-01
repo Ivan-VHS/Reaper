@@ -10,6 +10,8 @@ on:
       - "tests/test_bootstrap_recovery.rpr"
       - "tests/test_cli_operators.rpr"
       - "tests/test_parser_block_spans.rpr"
+      - "tests/test_native_expression_aot.py"
+      - "docs/REAPER_SOURCE_TO_NATIVE_EXECUTION_V1.md"
       - "docs/BOOTSTRAP_SUBSET_V1.md"
       - ".github/workflows/reaper-bootstrap-recovery.yml"
   pull_request:
@@ -20,6 +22,8 @@ on:
       - "tests/test_bootstrap_recovery.rpr"
       - "tests/test_cli_operators.rpr"
       - "tests/test_parser_block_spans.rpr"
+      - "tests/test_native_expression_aot.py"
+      - "docs/REAPER_SOURCE_TO_NATIVE_EXECUTION_V1.md"
       - "docs/BOOTSTRAP_SUBSET_V1.md"
       - ".github/workflows/reaper-bootstrap-recovery.yml"
   workflow_dispatch:
@@ -34,8 +38,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: Use Reaper toolchain (Python retired)
-        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
+      - name: Label the transitional compatibility host accurately
+        run: echo 'Reaper-authored AOT is native; this bootstrap test host is still transitional.'
       - name: Install the current reference bootstrap host
         run: python -m pip install -e .
       - name: Verify CLI and parser recovery regressions
@@ -71,6 +75,10 @@ jobs:
         run: python -m reaper selfhost/module_link_plan_tests.rpr
       - name: Run compiler Stage0 corpus
         run: python -m reaper selfhost/compiler_stage_corpus.rpr
+      - name: Verify Reaper source-to-static-ELF AOT
+        run: python -m reaper selfhost/native_expression_aot_tests.rpr
+      - name: Execute the static ELF emitted by Reaper AOT
+        run: python -m unittest tests.test_native_expression_aot -v
       - name: Run the Reaper-native bootstrap test manifest
         run: python -m reaper selfhost/reaper_test_runner.rpr
       - name: Compile and execute both generated C17 smoke programs

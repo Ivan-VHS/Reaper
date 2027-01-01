@@ -80,6 +80,15 @@ packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "re
     "selfhost/runtime_core.rpr",
     "selfhost/native_backend_core.rpr",
     "selfhost/native_systems_toolchain.rpr",
+    "selfhost/parser.rpr",
+    "selfhost/integer_literal_core.rpr",
+    "selfhost/typed_ir.rpr",
+    "selfhost/typed_lowering.rpr",
+    "selfhost/type_platform.rpr",
+    "selfhost/native_aot_x86_64.rpr",
+    "selfhost/native_aot_x86_64_lir.rpr",
+    "selfhost/native_aot_elf64.rpr",
+    "selfhost/native_expression_aot.rpr",
     "selfhost/dabi64_backend_v1.rpr",
 ]
 "share/reaper/src" = ["src/compiler_runtime.c", "src/constructs_runtime.c"]
