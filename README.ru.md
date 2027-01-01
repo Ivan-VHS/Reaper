@@ -53,4 +53,54 @@ ImageForge работает только при наличии совмести�
 
 ## Поисковые темы
 
-Язык программирования Reaper · flow-first язык · редактор `.rpr` · диагностика программирования · инструменты языка на Python · CLI и desktop IDE · детерминированное планирование фреймворков · бинарный контейнер NEKO · анализ зависимостей .NET
+~~~sh
+make verify-all
+~~~
+
+Основная точка входа проверки — [scripts/verify-all.sh](scripts/verify-all.sh). Конкретный перечень проверок определяется её выводом и CI workflow текущего commit.
+
+Makefile также предоставляет стандартные цели:
+
+~~~sh
+make build
+make test
+~~~
+
+## Основные параметры CLI
+
+| Команда или опция | Назначение |
+|---|---|
+| python -m reaper FILE.rpr | Исполнение через reference runtime |
+| --check / --lint | Парсинг и статический анализ без исполнения |
+| --syntax-only | Только lexer и parser |
+| --engine treewalk / --engine vm | Выбор reference execution engine |
+| --json | Структурированный результат и диагностика |
+| --profile | Время и число шагов интерпретатора |
+| --steps N, --items N, --text-length N | Ограничения ресурсов reference runtime |
+| --emit-c PATH | Генерация поддерживаемого подмножества C17 |
+| --native PATH | Сборка поддерживаемого native subset |
+| --capsule-root PATH | Локальное хранилище Capsule |
+
+Полный список: python -m reaper --help. Загрузка native FFI включается явно через --allow-native-ffi; подключайте только доверенные библиотеки.
+
+## Архитектура и документация
+
+- [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
+- [Матрица функций](docs/FEATURES.md)
+- [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
+- [Архитектура](docs/ARCHITECTURE.md)
+- [Conformance corpus](conformance/README.md)
+- [Профиль KA](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
+- [Reaper Studio](docs/REAPER_IDE.md)
+- [Индекс документации](docs/README.md)
+- [Участие](CONTRIBUTING.md) · [Безопасность](SECURITY.md)
+
+При изменениях сохраняйте контракты синтаксиса, семантики, IR, runtime и backend. Лицензия: [Apache-2.0](LICENSE).
+
+## Материалы для новых участников
+
+- [Начало работы](GETTING_STARTED.ru.md)
+- [Частые вопросы](FAQ.ru.md)
+
+## Полнота инженерной организации репозитория
+Карта приёмки проекта по шкале 0→100: [профиль инженерной полноты](docs/REPOSITORY_ENGINEERING_COMPLETENESS_V1.md). Машинный контракт путей и workflow: [repository-completeness.v1.json](repository-completeness.v1.json). Проверка запускается командой `python tools/verify_repository_completeness.py`.

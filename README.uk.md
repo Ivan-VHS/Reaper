@@ -53,4 +53,54 @@ ImageForge працює лише за наявності сумісного ло
 
 ## Пошукові теми
 
-Мова програмування Reaper · flow-first мова · редактор `.rpr` · діагностика програмування · Python-інструменти · CLI та desktop IDE · детерміноване планування фреймворків · бінарний контейнер NEKO · аналіз залежностей .NET
+~~~sh
+make verify-all
+~~~
+
+Основна точка входу перевірки — [scripts/verify-all.sh](scripts/verify-all.sh). Перелік перевірок визначається її виводом і CI workflow поточного commit.
+
+Makefile також надає стандартні цілі:
+
+~~~sh
+make build
+make test
+~~~
+
+## Основні параметри CLI
+
+| Команда або опція | Призначення |
+|---|---|
+| python -m reaper FILE.rpr | Виконання через reference runtime |
+| --check / --lint | Парсинг і статичний аналіз без виконання |
+| --syntax-only | Лише lexer і parser |
+| --engine treewalk / --engine vm | Вибір reference execution engine |
+| --json | Структурований результат і діагностика |
+| --profile | Час і кількість кроків інтерпретатора |
+| --steps N, --items N, --text-length N | Обмеження ресурсів reference runtime |
+| --emit-c PATH | Генерація підтримуваної частини C17 |
+| --native PATH | Збирання підтримуваного native subset |
+| --capsule-root PATH | Локальне сховище Capsule |
+
+Повний список: python -m reaper --help. Завантаження native FFI вмикається явно через --allow-native-ffi; підключайте лише довірені бібліотеки.
+
+## Архітектура та документація
+
+- [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
+- [Матриця функцій](docs/FEATURES.md)
+- [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
+- [Архітектура](docs/ARCHITECTURE.md)
+- [Conformance corpus](conformance/README.md)
+- [Профіль KA](docs/KA_UKRAINIAN_CODING_PROFILE_V1.md)
+- [Reaper Studio](docs/REAPER_IDE.md)
+- [Індекс документації](docs/README.md)
+- [Участь](CONTRIBUTING.md) · [Безпека](SECURITY.md)
+
+Під час змін зберігайте контракти синтаксису, семантики, IR, runtime і backend. Ліцензія: [Apache-2.0](LICENSE).
+
+## Матеріали для нових учасників
+
+- [Початок роботи](GETTING_STARTED.uk.md)
+- [Поширені запитання](FAQ.uk.md)
+
+## Повнота інженерної організації репозиторію
+Карта приймання проєкту за шкалою 0→100: [профіль інженерної повноти](docs/REPOSITORY_ENGINEERING_COMPLETENESS_V1.md). Машинний контракт шляхів і workflow: [repository-completeness.v1.json](repository-completeness.v1.json). Перевірка запускається командою `python tools/verify_repository_completeness.py`.
