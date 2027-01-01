@@ -81,6 +81,12 @@ make range_input := web["node"](
     empty_style[1], [], []
 )
 assert(range_input[0], "semantic range inputs are accepted")
+make unsupported_input := web["node"](
+    "input", "unsupported-input",
+    [["input_type", "file-picker-from-untrusted-host"]],
+    empty_style[1], [], []
+)
+assert(not unsupported_input[0], "unsupported browser input types are rejected")
 
 make pointer_handler := web["event"]("pointer_move", "probe_pixel")
 assert(pointer_handler[0], "pointer-move events are accepted")
