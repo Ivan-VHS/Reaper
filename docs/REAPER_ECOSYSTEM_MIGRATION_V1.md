@@ -124,3 +124,12 @@ Each repository now has the same three inspectable artifacts, with a domain-spec
 - `docs/REAPER_FIRST_ARCHITECTURE_V1.md` — migration and acceptance policy.
 
 All 13 profiles intentionally report `IN_PROGRESS`. Creating an adapter or profile is not proof that every legacy implementation has been replaced. The remaining waves are source behavior migration, native Reaper bootstrap completion, Python-free CI/tooling, and release-level parity verification.
+
+
+## Shared Reaper execution entrypoint — 2027-01-01
+
+The portfolio now has a common task contract and sequential coordinator in `stdlib/portfolio_execution.rpr`. It validates the repository identity, task ID, argument count and cooperative time/memory budgets, then invokes a Reaper `craft` handler with a stable result envelope. Multi-repository stages pass the previous stage's value to the next Reaper handler and stop on rejection or budget halt.
+
+Every product repository receives a local `src/reaper/portfolio_execution_v1.rpr` adapter and `tests/portfolio_execution_v1.rpr` smoke fixture. The Reaper repository owns the reusable coordinator and cross-portfolio conformance test. The current 13-repository registry now includes HopeYouRise and reports the actual migration state rather than implying Python retirement has been completed.
+
+**Scope of this increment:** this is a real budgeted handler path in the cooperative Reaper reference runtime. It is not an OS process sandbox, does not grant privileged host effects, and does not establish native backend parity. The native compiler's currently supported subset and operation-specific host adapters remain separate gates. All 13 repositories remain `IN_PROGRESS` until production call sites, behavior parity, Python-free clean-host CI and legacy retirement are verified.
