@@ -93,6 +93,7 @@ Reaper `.rpr` is the canonical language and semantic source. The native C17 back
 - [SPIT framework](docs/SPIT_V1.md)
 - [ImageForge local workflow](docs/IMAGEFORGE_V1.md)
 - [DAK kernel artifact pipeline](docs/DAK_KERNEL_ARTIFACT_PIPELINE_V1.md)
+- [DAK kernel image CLI](docs/DAK_KERNEL_ARTIFACT_PIPELINE_V1.md#command-line-delivery-tool)
 
 - [Licensing and collaboration](LICENSING_AND_COLLABORATION.md)
 - [Release history](https://github.com/Ivan-VHS/Reaper/releases)
