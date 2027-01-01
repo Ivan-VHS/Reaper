@@ -24,37 +24,20 @@ Source → Tokens → Syntax → Resolved Model → Typed FlowIR
 
 ## Execution and target model
 
-- **Reaper owns** the language grammar, type system, standard library, IR, diagnostics, compiler, debugger protocols and language package formats.
-- **Pytyliki owns** live host characterization. Reaper may consume a validated `hardware-profile.v1` as optional compilation input; it must not duplicate processor probing or benchmark collection.
-- **DAK owns** kernel and OS policy. Reaper owns the DAK target backend and DABI64 code-generation contract, but not the kernel implementation.
-- **VentuSample owns** DSP and audio runtime. Reaper may provide an expression or automation language integration; it must not grow a second audio engine.
-- **Ynifed owns** decision/archive semantics and domain query meaning. Reaper may compile its declared language profile, but Ynifed-specific business rules stay in Ynifed.
+Use explicit compiler sessions: immutable inputs, target profile, granted capabilities, diagnostics and artifacts. Results distinguish success, diagnostics, unsupported target, denied effect and resource limit. Parsing never performs the I/O declared by source. Effects are checked at execution boundaries. Stable diagnostic codes are shared by CLI, Studio, LSP and tests.
 
 Backends consume validated target facts and use only declared ISA/ABI capabilities; runtime hardware discovery belongs to Pytyliki. AOT is the default. Any future JIT is a separate sandboxed mode with explicit policy and measurement. HopeYouRise owns game-domain content and orchestration as an application; rendering, windows, input and GPU calls are provided through explicit native backend adapters and versioned contracts.
 
 ## Ownership and product
 
-Reaper owns grammar, type system, standard library, IR, diagnostics, compiler, debugger protocols and language package formats. Pytyliki owns live host characterization; DAK owns kernel/OS policy and DABI64 implementation; VentuSample owns offline audio authoring/DSP; HopeYouRise HYR owns only its game playback mixer; DAK/platform hosts own physical audio devices; OPlague owns supported driver lifecycle; Ynifed owns decision/archive semantics. Reaper can provide their language/tooling integration without absorbing their domain engines.
+Reaper owns grammar, type system, standard library, IR, diagnostics, compiler, debugger protocols and language package formats. Pytyliki owns live host characterization; DAK owns kernel/OS policy and DABI64 implementation; VentuSample owns audio/DSP; OPlague owns supported driver lifecycle; Ynifed owns decision/archive semantics. Reaper can provide their language/tooling integration without absorbing their domain engines.
 
 ## Verification and invariants
 
 Every language feature needs grammar/API, implementation, positive and negative tests, stable diagnostics, docs and reproducible target evidence. Compile documentation examples. Fuzz malformed source and IR; test deterministic builds and effect rejection.
-
-### Shared developer-service contract
-
-The reference frontend exposes one source entrypoint, `reaper.typecheck.check_source`, and one already-parsed-AST entrypoint, `check_tree`. CLI checks, LanguageService/LSP, BackendService/Studio and module validation use these APIs rather than owning separate parse/type-check sequences. Cross-layer exception mapping uses `reaper.diagnostics.diagnostic_from_error`. The adapter contract and compatibility gates are documented in [Compiler Service Unification v1](docs/COMPILER_SERVICE_UNIFICATION_V1.md).
-
-This unifies the supported reference semantic path only. Language Platform v2, Quarry IR, the VM bytecode path, native C17 AOT and self-hosted compiler stages retain separate maturity and conformance gates.
 
 - One grammar and semantic definition per construct.
 - No backend accepts unverified IR.
 - No ambient authority; effects require explicit capabilities.
 - Target profiles are validated inputs, not hidden machine probes.
 - Exact language name: **Reaper**.
-
-This document defines the target architecture, not a claim that all paths already conform.
-
-
-## Ivan-VHS portfolio architecture
-
-This repository follows the [Ivan-VHS System Architecture v1](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_SYSTEM_ARCHITECTURE_V1.md). Its local layer and ownership map is recorded in [docs/REAPER_ARCHITECTURE_PROFILE_V1.md](docs/REAPER_ARCHITECTURE_PROFILE_V1.md), with the machine-readable profile at [.vhs/repository-architecture.v1.json](.vhs/repository-architecture.v1.json). These are architecture and path maps, not claims that every planned capability is already implemented.
