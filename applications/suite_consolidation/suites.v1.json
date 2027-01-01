@@ -3501,7 +3501,7 @@
     {
       "legacy_id": "system-tools",
       "suite_id": "dak-system",
-      "module_id": "system-tools",
+      "module_id": "dak.system-tools",
       "kind": "mora-legacy-application",
       "source": "src/mora/apps.json#built_in_apps",
       "preserve_storage_key": "system-tools",
