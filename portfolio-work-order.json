@@ -210,5 +210,10 @@
       "task_id": "2027-01-01-all-repositories-zero-na-rollout"
     }
   ],
-  "completion_rule": "Do not mark a future task complete until all 13 local records and deliverables are verified and this matrix passes the portfolio gate."
+  "completion_rule": "Do not mark a future task complete until all 13 local records and deliverables are verified and this matrix passes the portfolio gate.",
+  "validation_probe": {
+    "purpose": "Run the full 13-repository gate against the current implemented rollout.",
+    "state": "pending",
+    "branch": "chore/verify-portfolio-gate-20270101"
+  }
 }
