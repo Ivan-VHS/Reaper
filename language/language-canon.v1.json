@@ -393,56 +393,7 @@
         "native_c17_declaration_parser": false,
         "class_declarations": false
       }
-    },
-    "postfix_operators": [
-      "call: ()",
-      "index: []",
-      "member: .",
-      "safe-member: ?.",
-      "safe-index: ?.[ ]"
-    ],
-    "range_operators": {
-      "legacy_inclusive": "..",
-      "explicit_inclusive": "..=",
-      "exclusive": "..<",
-      "bounds": "whole-number only",
-      "associativity": "non-associative",
-      "collection_limit": "enforced"
-    },
-    "optional_access": {
-      "safe_member": "?.",
-      "safe_index": "?.[index]",
-      "receiver_nothing": "returns nothing",
-      "invalid_receiver": "raises a member/index access error",
-      "missing_member": "preserves normal missing-member error"
-    },
-    "null_coalescing": {
-      "lexeme": "??",
-      "associativity": "right",
-      "semantics": "Evaluate left once; evaluate fallback only when left is nothing. false, zero and empty text are preserved."
-    },
-    "contextual_tags": {
-      "meta_prefix": "::#identifier",
-      "domain_prefix": "::domain",
-      "position": "::#identifier anywhere before comment processing; ::domain only at statement start after indentation",
-      "semantics": "Lexical tags only; parser rejects them until a directive production is registered."
-    },
-    "reserved_compound_operators": [
-      "...",
-      "=>",
-      "|>>",
-      "|=>",
-      "-+",
-      "--",
-      "&&&",
-      "|||",
-      "<<<",
-      ">>>",
-      "::@",
-      "::*",
-      "::?",
-      "::!"
-    ]
+    }
   },
   "profiles": [
     {

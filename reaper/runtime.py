@@ -18,10 +18,7 @@ from . import embedded
 
 from .errors import FAILURE_KINDS, ExecutionLimitError, FailureContext, ReaperRuntimeError
 from .fixed_width import fixed_integer_bounds, fixed_integer_fits, is_fixed_integer_type
-from .functionalitet import FunctionalitetRegistry
-from .neuro456 import Neuro456
 from .mood import result_contract_expectation
-from .neuro456 import Neuro456
 
 
 class FixedInteger(int):
@@ -1020,7 +1017,9 @@ class Interpreter:
                         self._execute_block(callee.body, local, create_scope=False)
                     )
                 except _ReturnSignal as signal:
-                    return self.memory.track(signal.value)
+                    result = self.memory.track(signal.value)
+                except _BreakSignal as signal:
+                    raise self._error(token, "break cannot cross a function boundary") from signal
                 except _ContinueSignal as signal:
                     raise self._error(token, "continue cannot cross a function boundary") from signal
                 return self._enforce_mood_contract(callee.name, callee.mood, result, token)
@@ -1037,23 +1036,12 @@ class Interpreter:
                 return
             self.globals.define(name, Builtin(name, callback, minimum, maximum))
 
-        def max_or(left: Any, right: Any) -> Any:
-            if isinstance(left, bool) or isinstance(right, bool):
-                raise TypeError("max_or() expects comparable non-boolean values")
-            try:
-                return left if left >= right else right
-            except TypeError as error:
-                raise TypeError("max_or() arguments must be mutually comparable") from error
+        def mood_of(value: Any) -> dict[str, Any]:
+            if isinstance(value, UserFunction) or getattr(value, "__reaper_bytecode__", False):
+                return dict(getattr(value, "mood", {}))
+            raise TypeError("mood_of() expects a Reaper function")
 
-        def analysis_empty() -> dict[str, Any]:
-            return {
-                "total_lines": 0,
-                "valid_lines": 0,
-                "malformed_lines": 0,
-                "server_errors": 0,
-                "by_service": {},
-            }
-
+        register("mood_of", mood_of, 1, 1)
         register("maza_status", self.maza.status, 1, 1)
         register("maza_links", self.maza.links, 0, 0)
         register("maza_refresh", self.maza.refresh, 1, 1)

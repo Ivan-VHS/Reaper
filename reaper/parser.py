@@ -196,8 +196,18 @@ class Parser:
         )
 
     def _statement(self) -> Node:
-        if self._match("MORPH"):
-            return self._morph_declaration(self._previous())
+        if self._mood_modifier_declaration_start():
+            modifiers: list[str] = []
+            while True:
+                modifier = self._mood_modifier_at(self.current)
+                if modifier is None:
+                    break
+                word, next_index = modifier
+                modifiers.append(word)
+                self.current = next_index
+            declaration = self._advance()
+            return self._function_declaration(declaration, modifiers)
+
         if self._match("MAZA"):
             token = self._previous()
             specifier = self._consume("STRING", "expected a quoted .rpr foundation path after 'maza'")
@@ -214,7 +224,11 @@ class Parser:
 
         if self._match("EXPORT"):
             token = self._previous()
-            if self._check("MAKE") or self._check("VARY") or self._check("CRAFT"):
+
+            if (
+                self._check("MAKE") or self._check("VARY") or self._check("CRAFT")
+                or self._mood_modifier_declaration_start()
+            ):
                 declaration = self._statement()
                 if declaration.kind not in {"declare", "function"}:
                     raise self._error(token, "inline export must declare a name or craft")
@@ -495,6 +509,8 @@ class Parser:
             "parameter_types": tuple(parameter_types),
             "return_type": return_type,
             "effects": effects,
+            "mood_modifiers": selected_modifiers,
+            "mood_profile": mood_profile,
         }
         return Node("function", token, value=(name.value, params), children=[body], metadata=metadata)
 

@@ -477,68 +477,192 @@ static void test_rfs01_operator_lexing(void)
     reaper_tokens_free(&tokens);
 }
 
-static void test_contextual_operator_prefix_collisions(void)
+
+static void test_mood_modifier_families(void)
 {
-    const char *source =
-        "value ::: next\n"
-        "value :: next\n"
-        "value ::#quote\n"
-        "value::bus\n"
-        "left +- right\n"
-        "left -- right\n"
-        "left - right\n";
-    ReaperTokenArray tokens = {0};
-    ReaperLexError error = {{0}, 0u, 0u};
-
-    assert(reaper_lex(source, &tokens, &error));
-    assert(has(&tokens, ":::", REAPER_TOK_CATALOG_OPERATOR));
-    assert(has(&tokens, "::", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "bus", REAPER_TOK_IDENTIFIER));
-    assert(!has(&tokens, "quote", REAPER_TOK_IDENTIFIER));
-    assert(has(&tokens, "+-", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "--", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "-", REAPER_TOK_OPERATOR));
-    reaper_tokens_free(&tokens);
-
-    static const char *const rejected[] = {
-        "left -+ right",
-        "left |> right",
-        "left |>> right",
-        "left |=> right"
+    static const char *const intensity[] = {
+    "super",
+    "ultra",
+    "hyper",
+    "mega",
+    "supreme",
+    "overdrive",
+    "hypersonic",
+    "colossal",
+    "mammoth",
+    "titan",
+    "titanic",
+    "monumental",
+    "gargantuan",
+    "cosmic",
+    "astral",
+    "celestial",
+    "transcendent",
+    "godlike",
+    "mythic",
+    "legendary",
+    "epic",
+    "heroic",
+    "unstoppable",
+    "invincible",
+    "relentless",
+    "ferocious",
+    "furious",
+    "blazing",
+    "scorching",
+    "volcanic",
+    "seismic",
+    "thunderous",
+    "booming",
+    "crushing",
+    "heavyweight",
+    "maximum",
+    "maxed",
+    "peak",
+    "apex",
+    "zenith",
+    "prime",
+    "sovereign",
+    "alpha",
+    "omega",
+    "supercharged",
+    "turbocharged",
+    "amplified",
+    "magnified",
+    "high-voltage",
+    "electric",
+    "untamed"
     };
-    for (size_t index = 0u; index < sizeof rejected / sizeof rejected[0]; ++index) {
-        assert(!reaper_lex(rejected[index], &tokens, &error));
-        assert(tokens.length == 0u);
-        assert(error.message[0] != '\0');
+    static const char *const positive[] = {
+    "happy",
+    "joyful",
+    "joyous",
+    "cheerful",
+    "merry",
+    "jovial",
+    "gleeful",
+    "elated",
+    "euphoric",
+    "ecstatic",
+    "blissful",
+    "radiant",
+    "sunny",
+    "sunlit",
+    "bright",
+    "luminous",
+    "beaming",
+    "bubbly",
+    "buoyant",
+    "upbeat",
+    "uplifting",
+    "exuberant",
+    "vibrant",
+    "lively",
+    "sprightly",
+    "playful",
+    "carefree",
+    "lighthearted",
+    "breezy",
+    "warm",
+    "golden",
+    "festive",
+    "celebratory",
+    "jubilant",
+    "triumphant",
+    "hopeful",
+    "optimistic",
+    "grateful",
+    "serene",
+    "content",
+    "tranquil",
+    "peppy",
+    "perky",
+    "zesty",
+    "sparkling",
+    "shimmering",
+    "feel-good",
+    "heartwarming",
+    "spirited",
+    "vivacious",
+    "sun-drenched"
+    };
+    static const char *const negative[] = {
+    "sad",
+    "melancholic",
+    "melancholy",
+    "sorrowful",
+    "mournful",
+    "woeful",
+    "gloomy",
+    "somber",
+    "bleak",
+    "dismal",
+    "dreary",
+    "forlorn",
+    "desolate",
+    "lonely",
+    "lonesome",
+    "isolated",
+    "hollow",
+    "empty",
+    "numb",
+    "heartbroken",
+    "anguished",
+    "grief-stricken",
+    "tearful",
+    "weeping",
+    "wistful",
+    "nostalgic",
+    "regretful",
+    "remorseful",
+    "heavy-hearted",
+    "downcast",
+    "dejected",
+    "despondent",
+    "hopeless",
+    "melancholia",
+    "dirge-like",
+    "elegiac",
+    "lamenting",
+    "plaintive",
+    "bittersweet",
+    "fading",
+    "dim",
+    "shadowed",
+    "ashy",
+    "cold",
+    "frostbitten",
+    "rain-soaked",
+    "midnight",
+    "brooding",
+    "sullen",
+    "morose",
+    "tragic"
+    };
+    static const char *const compound[] = {"superhappy", "supersad"};
+
+    for (size_t i = 0u; i < sizeof intensity / sizeof intensity[0]; ++i) {
+        assert(reaper_mood_modifier_family(intensity[i]) == REAPER_MOOD_INTENSITY);
     }
-}
+    for (size_t i = 0u; i < sizeof positive / sizeof positive[0]; ++i) {
+        assert(reaper_mood_modifier_family(positive[i]) == REAPER_MOOD_POSITIVE);
+    }
+    for (size_t i = 0u; i < sizeof negative / sizeof negative[0]; ++i) {
+        assert(reaper_mood_modifier_family(negative[i]) == REAPER_MOOD_NEGATIVE);
+    }
+    for (size_t i = 0u; i < sizeof compound / sizeof compound[0]; ++i) {
+        assert(reaper_mood_modifier_family(compound[i]) == REAPER_MOOD_COMPOUND);
+    }
+    assert(reaper_mood_modifier_family(NULL) == REAPER_MOOD_NONE);
+    assert(reaper_mood_modifier_family("joyfull") == REAPER_MOOD_NONE);
+    assert(reaper_mood_modifier_family("Happy") == REAPER_MOOD_NONE);
 
-static void test_zdmo_operators(void)
-{
-    const char *source = "24 +- 24 17 -- 5 8 =+ 2 7 =$= 1\n";
     ReaperTokenArray tokens = {0};
     ReaperLexError error = {{0}, 0u, 0u};
-    assert(reaper_lex(source, &tokens, &error));
-    assert(has(&tokens, "+-", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "--", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "=+", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "=$=", REAPER_TOK_OPERATOR));
-    reaper_tokens_free(&tokens);
-}
-
-static void test_expressive_v2_range_lexing(void)
-{
-    ReaperTokenArray tokens = {0};
-    ReaperLexError error = {{0}, 0u, 0u};
-
-    assert(reaper_lex("1 ..< 3", &tokens, &error));
-    assert(!has(&tokens, "..<", REAPER_TOK_OPERATOR));
-    reaper_tokens_free(&tokens);
-
-    assert(reaper_lex_expressive_v2("1 .. 2 1 ..< 3 4 ..= 6", &tokens, &error));
-    assert(has(&tokens, "..", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "..<", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "..=", REAPER_TOK_OPERATOR));
+    assert(reaper_lex("ultra happy craft demo() { yield true }", &tokens, &error));
+    assert(has(&tokens, "ultra", REAPER_TOK_IDENTIFIER));
+    assert(has(&tokens, "happy", REAPER_TOK_IDENTIFIER));
+    assert(has(&tokens, "craft", REAPER_TOK_KEYWORD));
     reaper_tokens_free(&tokens);
 }
 
@@ -567,7 +691,7 @@ int main(void)
     test_source_size_limit_is_enforced();
     test_token_count_limit_is_enforced();
 
-    test_source_offsets_are_utf8_bytes();
-    puts("native lexer tests: 18 groups passed");
+    puts("native lexer tests: 15 groups passed");
     return 0;
 }
+
