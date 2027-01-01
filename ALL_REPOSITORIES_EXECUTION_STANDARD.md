@@ -59,7 +59,7 @@ This rule never authorizes fabricated test results, unsupported claims, unsafe b
 | [Reaper](https://github.com/Ivan-VHS/Reaper) | Canonical task orchestration, language/toolchain participation, portfolio contracts, code generation or cross-repository verification. |
 | [OPlague](https://github.com/Ivan-VHS/OPlague) | Device/driver trust boundaries, inventory evidence, compatibility contracts and safe lifecycle tests. |
 | [VentuSample](https://github.com/Ivan-VHS/VentuSample) | Audio-owned implementation, sample/DSP/render pipeline, deterministic media fixtures and workstation integration. |
-| [DAK](https://github.com/Ivan-VHS/DAK) | Duck OS contracts, kernel/platform boundary, desktop integration, native service or system-level verification. |
+| [DAK](https://github.com/Ivan-VHS/DAK) | DAK system contracts, kernel/platform boundary, Mora desktop and DAK Anthem mobile OS integration, native service or system-level verification. |
 | [Kaskad](https://github.com/Ivan-VHS/Kaskad) | Exact mathematical definitions, invariant/property tests, reproducible calculations and evidence quality. |
 | [SAM](https://github.com/Ivan-VHS/SAM) | PR/task orchestration, policy evaluation, delivery receipts, merge safety and auditability. |
 | [Kungen](https://github.com/Ivan-VHS/Kungen) | Methodology, curriculum, terminology, structured learning material, safeguards and handbook verification. |
@@ -88,7 +88,7 @@ For every task, follow this sequence:
 - Reaper is the canonical owner of the portfolio work order and global gate. SAM may provide guarded GitHub delivery/merge operations; GitHub branch protection remains authoritative.
 - Keep a repository's local architecture, API/ABI, safety, license and test contracts authoritative for its own code.
 - Audio production remains exclusively owned by VentuSample.
-- The operating-system product is named **Duck**; `DAK` is its repository slug. The programming language is named **Reaper**.
+- The operating-system family is named **DAK**. **DAK Anthem** is its standalone mobile operating system; **Mora** is the DAK desktop shell. The programming language is named **Reaper**.
 - Never claim a repository change or a check that was not actually performed.
 
 **Acceptance condition:** all 13 repositories contain their task record, a substantive local deliverable, and verifiable evidence; the central work order contains all 13 rows; both local and portfolio gates pass.

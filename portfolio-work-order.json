@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-replay-zig-foundation",
-  "title": "Add bounded deterministic replay envelope and native Zig build support to HopeYouRise",
+  "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+  "title": "Establish DAK Anthem as the standalone mobile operating system and create a 13-repository integration baseline",
   "state": "implemented",
   "inventory_checked_at": "2027-01-01",
   "required_repositories": [
@@ -22,172 +22,204 @@
   "repositories": [
     {
       "repository": "Ivan-VHS/Pytyliki",
-      "role": "C11 processor diagnostics and read-only native systems inspection.",
-      "contribution": "Add independent replay-envelope C11 conformance and diagnostics requirements without duplicating the authoritative HYR codec.",
+      "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+      "role": "C11 processor diagnostics and read-only hardware discovery and measurement evidence.",
+      "contribution": "Provide a privacy-safe hardware qualification evidence contract for exact DAK Anthem device profiles, separating measurements from driver certification.",
       "deliverables": [
-        "docs/HYR_REPLAY_C_ABI_CONFORMANCE_V1.md",
+        "docs/DAK_ANTHEM_HARDWARE_QUALIFICATION_V1.md",
+        "docs/DAK_ANTHEM_HARDWARE_QUALIFICATION_V1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 1a9a40836b22190fe520468963df4ae401947554 on feat/hyr-replay-foundation-2027-01-01. Local task record commit d496c15f0b3759a2455c46db77da82483391d9be. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifacts on main: 3b71c0e3bbe11198cfb3dae0047b2157d4d58316 and 3c0e829b6d2665146bab8d79f52b4621fc728401. Task record is committed; no physical device measurement was run.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Reaper",
-      "role": "Reaper language/toolchain, deterministic game-policy validation and canonical portfolio orchestration.",
-      "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
+      "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+      "role": "Canonical Reaper language/toolchain integration, reviewed build orchestration, target admission and portfolio coordination.",
+      "contribution": "Add a DAK Anthem build-plan contract and schema, separate CPU architecture/device-class selection, exact profile admission, bounded no-shell build steps, and coordinate all thirteen role-specific contributions.",
       "deliverables": [
-        "applications/hope_you_rise/replay_policy.rpr",
-        "tests/hope_you_rise_replay_policy.rpr",
-        "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
+        "docs/DAK_ANTHEM_BUILD_ORCHESTRATION_V1.md",
+        "docs/DAK_ANTHEM_BUILD_PLAN_V1.schema.json",
+        "tests/test_dak_anthem_build_plan.rpr",
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
         "portfolio-work-order.json",
         ".portfolio/task.json",
-        "applications/hope_you_rise/manifest.v1.json",
-        "applications/hope_you_rise/architecture_policy.rpr",
-        "tests/hope_you_rise_architecture.rpr"
+        ".portfolio/history/2027-01-01-hyr-replay-zig-foundation.json",
+        "portfolio-work-orders/2027-01-01-hyr-replay-zig-foundation.json"
       ],
-      "evidence": "Replay policy/test source and architecture integration are on feat/hyr-replay-foundation-2027-01-01. The application manifest assigns replay admission to Reaper and no longer assigns audio runtime/output to HYR; VentuSample remains the sole audio implementation owner and DAK owns explicit host file access. Reaper policy conformance and global portfolio gate remain pending.",
+      "evidence": "Branch artifacts created on feat/dak-anthem-mobile-os-platform-2027-01-01. The protected main branch requires a PR and reaper-8-gates; no CI pass or merge is claimed.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/OPlague",
-      "role": "Windows device, driver, package and target evidence inspection.",
-      "contribution": "Add a strict replay target-evidence schema with compiler/driver provenance and separate decode, CRC, checkpoint and authenticity states.",
+      "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+      "role": "Windows device/driver/package inventory, publisher trust and target compatibility evidence.",
+      "contribution": "Define signed driver and device-package evidence for DAK Anthem binding payload hashes, publisher trust, ABI, capabilities and exact target profile without authorizing firmware writes.",
       "deliverables": [
-        "schemas/hyr-replay-target-evidence.v1.schema.json",
+        "docs/DAK_ANTHEM_DRIVER_TRUST_V1.md",
+        "docs/DAK_ANTHEM_DRIVER_EVIDENCE_V1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit dfd73ac1515b9d08251083047965711203a28f5c on feat/hyr-replay-foundation-2027-01-01. Local task record commit 1c8e1b49f4aa66a4c8e4d6907ddfa681dfb694c9. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifacts on main: 33a26cc11217957cda25147b702482af198e39c9 and 5a6baa6efb92481e6f3f51f424b41df706fea0c4. No driver package was signed, installed or qualified.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/VentuSample",
-      "role": "Exclusive owner of audio creation, samples, DSP, workstation and audio-device output.",
-      "contribution": "Add a schema for optional presentation-only cues derived from confirmed replay events; keep audio buffers and runtime outside HYR.",
+      "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+      "role": "Exclusive audio/DSP engine, endpoint behavior, buffer handling and creative media implementation.",
+      "contribution": "Define the DAK Anthem audio-endpoint consumer contract while keeping DSP, real-time buffers, routing implementation and media generation inside VentuSample.",
       "deliverables": [
-        "schemas/hyr-replay-audio-cue.v1.schema.json",
+        "docs/DAK_ANTHEM_AUDIO_ENDPOINT_V1.md",
+        "docs/DAK_ANTHEM_AUDIO_ENDPOINT_V1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 0e0734502b685a1b71826c6b34b918c2eb60aad4 on feat/hyr-replay-foundation-2027-01-01. Local task record commit a439b0905f65262aed4020275033cb74e97f5b78. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifacts on main: 5e9de2f1b9371d267cb2bfcfb9109ca33e2201c9 and e5476867118b44ed2a71f79962be774f7b37a8d9. No physical audio endpoint was exercised.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/DAK",
-      "role": "Duck operating-system user-space host providers, platform capabilities and desktop integration.",
-      "contribution": "Specify an explicit user-space replay file-provider boundary for bounded reads, durable writes, atomic replacement and path capabilities.",
+      "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+      "role": "DAK operating-system kernel/platform contracts, Mora desktop integration and DAK Anthem mobile OS ownership.",
+      "contribution": "Define DAK Anthem as the standalone mobile OS, establish architecture and device-profile rules, modernize mobile scenes and add fail-closed profile admission plus integration governance.",
       "deliverables": [
-        "docs/HYR_REPLAY_DUCK_HOST_FILE_PROVIDER_V1.md",
+        "docs/DAK_ANTHEM_MOBILE_OS_V1.md",
+        "docs/ARCHITECTURE_2.md",
+        "docs/IMPLEMENTATION_STATUS.md",
+        "src/mobile/DAK_ANTHEM_VISUAL_SYSTEM_V1.md",
+        "src/mobile/COMMAND_DECK.md",
+        "src/mobile/anthem.tokens.css",
+        "src/mobile/bringup/README.md",
+        "src/mobile/bringup/device_profiles.schema.json",
+        "src/mobile/bringup/bringup.rpr",
+        "src/mobile/bringup/tests/test_bringup.rpr",
+        "src/web-surfaces/mobile-dak-index.rpr",
+        "src/web-surfaces/mobile-dak-blackline.rpr",
+        "src/web-surfaces/mobile-dak-downloads.rpr",
+        "tests/dak-anthem-mobile-os.test.rpr",
+        "tests/mobile-catalog.test.rpr",
+        "tests/mobile-ecosystem.test.rpr",
+        "docs/ALL_REPOSITORIES_EXECUTION_STANDARD.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit f4d85382179993514b662a540a4752acc3359fed on feat/hyr-replay-foundation-2027-01-01. Local task record commit 0a80754bfcd7e9b63bd1caefb7f2114dab84822c. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifacts and local task record are on main. Static source inspection confirmed identity, shell separation, schema/profile guards and semantic scene validator declarations. Relevant GitHub workflows were queued or showed general suite failures at last inspection; no local full test or physical-device boot was performed.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Kaskad",
-      "role": "Exact mathematics, finite arithmetic, invariant catalog and reproducible property research.",
-      "contribution": "Specify exact byte layout arithmetic, signed-axis conversion, CRC32 parameters, record-order constraints and cross-implementation property vectors.",
+      "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+      "role": "Exact mathematics, formal invariants, counterexamples and reproducible research evidence.",
+      "contribution": "Formalize exact-device identity, architecture/class independence, qualification monotonicity, image/profile binding, signed-update rollback and counterexamples for DAK Anthem support admission.",
       "deliverables": [
-        "docs/HYR_REPLAY_FORMAT_ARITHMETIC_PROFILE_V1.md",
+        "docs/DAK_ANTHEM_DEVICE_PROFILE_INVARIANTS_V1.md",
+        "docs/DAK_ANTHEM_PROFILE_INVARIANTS_V1.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit c0867241781c0735fc46be069f6996cf9033a760 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 6aa9dc3045df89dd25b7018046401f03aa6f4e38. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifacts on main: 506267f8a7835d1f4679f3e349b54d770b39e8b4 and f9a6ee145ef9fd0c170fe31ce6db0dbef995a2dd. Formal/proof execution was not run.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/SAM",
-      "role": "Guarded delivery, GitHub automation, merge policy, audit and release evidence.",
-      "contribution": "Define a typed delivery-receipt schema binding source revision, compiler/toolchain, test results and portfolio gate outcomes.",
+      "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+      "role": "Guarded GitHub delivery, release decision policy, immutable receipts and merge auditability.",
+      "contribution": "Specify the DAK Anthem release evidence gate and receipt schema binding target profile, signed image, SBOM, source revision, required tests and recovery evidence.",
       "deliverables": [
-        "schemas/hyr-replay-delivery-receipt.v1.schema.json",
+        "docs/DAK_ANTHEM_RELEASE_GATE_V1.md",
+        "docs/DAK_ANTHEM_RELEASE_RECEIPT_V1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 1a13da099fdca496a08de514569ed118860bbbb278f443df064c3091de127e0b on feat/hyr-replay-foundation-2027-01-01. Local task record commit a442b2ee39b35f51b9bdce8bcebfc5e88c9c87422a9b584fcdcbd03af18e79f8. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifacts on main: a8882f9627b4e998f0f8a7a736f131e1d4d0a893e265066286526d29dcbaaf8b and 189abffd25c9acee2e4b2cdb6cf72e2c8ffc609008a64438405ff81a6d014c15. No mobile release was approved.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Kungen",
-      "role": "Karate curriculum, educational materials, instructor practice and safeguarding.",
-      "contribution": "Add an instructor-led learning module on integer-frame timelines, replay reconstruction, checkpoint divergence and CRC32 limitations.",
+      "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+      "role": "Structured curriculum, qualification education, reviewer methodology and safe learning material.",
+      "contribution": "Create a learning module and quiz that teach DAK Anthem mobile form factors, exact hardware qualification, security, device profiles and update/recovery evidence.",
       "deliverables": [
-        "docs/curriculum/HYR_REPLAY_FRAME_DETERMINISM_MODULE_V1.md",
+        "docs/DAK_ANTHEM_DEVICE_QUALIFICATION_V1.md",
+        "docs/DAK_ANTHEM_DEVICE_QUALIFICATION_QUIZ_V1.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 8f05cf833c75417b8037fb45b5f7cde46056b21ac97ba42207e70be3975881a3 on feat/hyr-replay-foundation-2027-01-01. Local task record commit c1b898b3adc94df17850966650c4f7e4b8559b926a504723d1d11bba55ebf57c. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifacts on main: b95b86f019ef6024981573ffbc90642e3926c0d133d8b48bd5317458780a4862 and 19cd8fcc4a6d41c2e6554a45bc7ed11d9ed8f67713b7f87281eb7839448a07ef. No learner assessment was run.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Potreby",
-      "role": "C++20 consumer game and authority for fighters, combat semantics, match state and balance.",
-      "contribution": "Define fail-closed replay admission and checkpoint verification while preserving Potreby's ownership of game-command meaning and authoritative match state.",
+      "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+      "role": "Native C++20 consumer game, gamepad/touch input behavior and deterministic acceptance scenarios.",
+      "contribution": "Specify mobile game input and lifecycle integration for DAK Anthem, including touch/gamepad/viewport/posture events and safe interruption without moving OS privileges into the game.",
       "deliverables": [
-        "docs/engineering/HYR_REPLAY_GAME_CONSUMER_BOUNDARY_V1.md",
+        "docs/DAK_ANTHEM_GAME_INPUT_LIFECYCLE_V1.md",
+        "docs/DAK_ANTHEM_GAME_HOST_EVENTS_V1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 94befb99bc5d255da1fb1ec559cde498612cd9f2fdbc92808999db5d9704e473 on feat/hyr-replay-foundation-2027-01-01. Local task record commit d73511e8963a641d86f462c577be4f0534e04979afcc26e6b0e2e4b3594dedb4. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifacts on main: eadc3caaf275fedf6eb0acd3e76a8a66d815d91bd533b67e3d51c56c69a988ef and 1969b608ccf74f1c557f2c44d3d1aefd80714ce05d5464e7493a5542dbea544f. No running mobile game adapter is claimed.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/DIND",
-      "role": "Video and animation planning, shot manifests, frame ranges and media handoff.",
-      "contribution": "Add a validated tick-to-shot-frame handoff schema that keeps presentation edits outside simulation state.",
+      "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+      "role": "Creative planning, storyboards, shots, media dependency graphs and delivery manifests.",
+      "contribution": "Define adaptive media delivery for Anthem with viewport, density, posture, safe-area and source/derivative provenance fields for phones and tablets.",
       "deliverables": [
-        "schemas/hyr-replay-shot-handoff.v1.schema.json",
+        "docs/DAK_ANTHEM_ADAPTIVE_MEDIA_DELIVERY_V1.md",
+        "docs/DAK_ANTHEM_MEDIA_DELIVERY_V1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 6cf4d85fc91dc4697e37a117e5ce8f05f01ecc84e5cfe3131f3ee5e917b68804 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 5175c46e79cb04c2e62b42bab73f1a2b4d51e9e1a008c858ffbb84dec1582cfc. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifacts on main: d948d1c8eed82bad22ee3cbab141db51431ea2bffd34e5413e7165bff6adb744 and 3699c240aa72d60fe4a7d24a3c365f1262480f61d47956c69c98bb3a11ee9010. No device media package was rendered.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Noi",
-      "role": "Offline media playback, visual review, look-development and raw-pixel inspection.",
-      "contribution": "Specify separate evidence for replay integrity, simulation checkpoints, raw renderer pixels and display-only grading.",
+      "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+      "role": "Offline media playback, screen review, look-development and provenance-aware visual checks.",
+      "contribution": "Define capture provenance and offline review requirements that distinguish Anthem concepts, host previews and verified physical-device screenshots.",
       "deliverables": [
-        "docs/HYR_REPLAY_RAW_FRAME_REVIEW_PROTOCOL_V1.md",
+        "docs/DAK_ANTHEM_CAPTURE_REVIEW_PROVENANCE_V1.md",
+        "docs/DAK_ANTHEM_CAPTURE_PROVENANCE_V1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 79bf9363910190e97ef123beab434e20cb760fb7e3fe9d1458e5d78072c415c8 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 8100325c61b0ef0c267281fd439061ba9dec324e6718ff5ffdd3314710199384. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifacts on main: f37bf594d29c96ed3b7b71219f3c44fbcd3e6c7e01b1d0ccb3667ac18ee1dccd and 97161c113b5f76a7e27c65c59afd3418cbbff775c4ccdd3f80a76952c46d7c5c. No physical Anthem runtime capture exists.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Builder-UPT",
-      "role": "Build orchestration, guarded toolchain discovery, deterministic test execution and release packaging.",
-      "contribution": "Add a machine-readable C17 and Zig build/test plan with explicit commands, no Python requirement and fail-closed handling for missing tools.",
+      "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+      "role": "Local build/release orchestration, toolchain discovery, bounded execution, package hashes and receipts.",
+      "contribution": "Add a reproducible Anthem build profile and receipt contract binding toolchain versions, target architecture/class, exact profile qualification, output hashes and test evidence.",
       "deliverables": [
-        "examples/hyr-replay-zig-build-plan.v1.json",
+        "docs/DAK_ANTHEM_REPRODUCIBLE_BUILD_PROFILE_V1.md",
+        "docs/DAK_ANTHEM_BUILD_RECEIPT_V1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 643d67fcf948a083bbd20b1d0cab4f05a5f732c008f0707fe9e1a216b0044e45 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 9e0e1a868602918ed93aef3c730242d28e0ec8d536766c8f88e475aa1e377b55. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifacts on main: 42ac759da7e67feb3609f3b304dfe634fe6229d90182dbb2cfc9fc8c3737f26c and bea811a994774ec6710f496ea9e9cedee8dfbb5fb6cb6a877c18ea7908b64661. No Anthem image was built.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/HopeYouRise",
-      "role": "Authoritative bounded C17 reusable engine runtime, deterministic simulation, reference renderer, rollback and replay foundation.",
-      "contribution": "Add HYRRP1 little-endian replay encode/decode, revision metadata, bounded input/checkpoint validation, C17 regression tests, CMake integration, Zig-native build graph and maturity documentation.",
+      "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+      "role": "Reusable bounded C17 game-engine runtime, deterministic simulation, rendering and host abstraction contracts.",
+      "contribution": "Specify a mobile host bridge so games can consume Anthem surfaces, normalized input, monotonic time, audio endpoints and lifecycle events without transferring OS driver or permission ownership to HYR.",
       "deliverables": [
-        "engine/hyr/include/hyr/hyr_replay.h",
-        "engine/hyr/src/replay.c",
-        "engine/hyr/tests/test_hyr_replay.c",
-        "engine/hyr/CMakeLists.txt",
-        "build.zig",
-        "docs/REPLAY_ENVELOPE_V1.md",
-        "docs/IMPLEMENTATION_STATUS.md",
-        "docs/DETERMINISM_AND_REPLAY.md",
+        "docs/DAK_ANTHEM_ENGINE_HOST_BRIDGE_V1.md",
+        "docs/DAK_ANTHEM_ENGINE_HOST_BRIDGE_V1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Replay C17 codec/API/tests, CMake integration and Zig build graph are present with matching blob identities on main. The replay status section and merged task manifest are committed at 5b0338ffb460eca8982fdd7f706b27d913e200690c9ff99611349229114e2945 on the HopeYouRise task branch. Focused strict-C17 and ASan/UBSan tests passed; full repository CMake/CTest and Zig build/test remain pending.",
-      "status": "implemented",
-      "record_commit": "5b0338ffb460eca8982fdd7f706b27d913e200690c9ff99611349229114e2945"
+      "evidence": "Artifacts on main: 5f9f6b92f7b434ab7302013ceb3c7e526abc949c017e2081fc39175cddfe5678 and 1a82f176be902c38900e32ea0f0bd622a63f6a6f3c12c7e77c8817be22e24e4a. No running mobile backend was added to HYR.",
+      "status": "implemented"
     }
   ],
   "verification": {
-    "focused_c17_codec_tests": "pass",
-    "focused_address_undefined_sanitizer_tests": "pass",
-    "full_cmake_ctest": "pending",
-    "zig_build": "pending",
-    "zig_test": "pending",
-    "reaper_policy_conformance": "pending",
-    "github_pull_request_checks": "pending",
-    "portfolio_gate": "pending",
-    "notes": "The focused HYR replay codec test was compiled with strict C17 warnings-as-errors and run normally and with AddressSanitizer/UndefinedBehaviorSanitizer. The full repository suite was not run. Zig is not installed in the current local execution environment, so Zig build/test remains pending."
+    "local_task_records": "created on main for the 12 non-Reaper repositories; Reaper task record is on the protected-branch PR",
+    "artifact_existence": "committed main artifacts were created; Reaper branch artifacts are included in this PR",
+    "schema_validation": "pending",
+    "reaper_policy_tests": "pending",
+    "local_full_test_suites": "not-run",
+    "github_required_checks": "pending",
+    "physical_device_boot_qualification": "not-performed",
+    "universal_device_compatibility": "not-claimed",
+    "portfolio_gate": "pending"
   },
-  "completion_rule": "Do not mark verified or merge until all 13 repository task records and listed deliverables are present on their task branches, full HopeYouRise CMake/CTest is green, Zig 0.17.1 formatting/build/test is green on CI, Reaper replay policy conformance passes, all relevant PR checks are green, and the Reaper portfolio gate confirms the exact source heads and test receipts."
+  "completion_rule": "Do not mark verified or merge until the Reaper reaper-8-gates check validates all thirteen main-branch task records and deliverable paths, schemas and Reaper tests pass, required CI checks are green, and the DAK device profile is qualified on actual target hardware. Product ambition does not imply that every mobile device is already supported."
 }

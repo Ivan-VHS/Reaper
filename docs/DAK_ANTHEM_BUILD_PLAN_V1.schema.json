@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/docs/DAK_ANTHEM_BUILD_PLAN_V1.schema.json",
+  "title": "DAK Anthem Reproducible Build Plan v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "plan_id",
+    "state",
+    "source_revision",
+    "target",
+    "pipeline",
+    "expected_outputs",
+    "verification"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "plan_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{7,95}$"
+    },
+    "state": {
+      "enum": [
+        "plan-only",
+        "built",
+        "verified"
+      ]
+    },
+    "source_revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "architecture",
+        "device_class",
+        "profile_id",
+        "profile_state"
+      ],
+      "properties": {
+        "architecture": {
+          "enum": [
+            "arm64",
+            "x86_64",
+            "riscv64",
+            "other"
+          ]
+        },
+        "device_class": {
+          "enum": [
+            "smartphone",
+            "tablet",
+            "foldable",
+            "rugged_handheld",
+            "mobile_pc",
+            "other_mobile"
+          ]
+        },
+        "profile_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$"
+        },
+        "profile_state": {
+          "enum": [
+            "unqualified",
+            "test-only",
+            "supported"
+          ]
+        }
+      }
+    },
+    "pipeline": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "step_id",
+          "stage",
+          "executable",
+          "arguments",
+          "timeout_seconds",
+          "shell"
+        ],
+        "properties": {
+          "step_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$"
+          },
+          "stage": {
+            "enum": [
+              "configure",
+              "compile",
+              "link",
+              "package",
+              "test",
+              "sign",
+              "verify"
+            ]
+          },
+          "executable": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7200
+          },
+          "shell": {
+            "const": false
+          }
+        }
+      }
+    },
+    "expected_outputs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "kind"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "kernel",
+              "system-image",
+              "package",
+              "symbols",
+              "manifest",
+              "test-report",
+              "sbom"
+            ]
+          }
+        }
+      }
+    },
+    "verification": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "installable_claim": {
+      "const": false
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "enum": [
+              "built",
+              "verified"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "target": {
+            "properties": {
+              "profile_id": {
+                "type": "string"
+              },
+              "profile_state": {
+                "const": "supported"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
