@@ -13,7 +13,8 @@ The standard governs authored language syntax and configuration DSLs. It does no
 ## 2. Canonical source alphabet
 
 - Canonical keywords are lower-case English ASCII words.
-- Identifiers match `[A-Za-z_][A-Za-z0-9_]*` in the canonical profile; lower-case `snake_case` is preferred for new identifiers.
+- Identifiers match `[A-Za-z_][A-Za-z0-9_]*` in the canonical `.rpr` profile; lower-case `snake_case` is preferred for new identifiers.
+- The explicit `.rpru` Reaper profile is an opt-in exception for Unicode identifiers using the pinned `XID_Start` / `XID_Continue` tables. Keywords and operators remain canonical ASCII; no normalization or spelling inference is performed. This does not widen `.rpr`.
 - Numbers use ASCII digits and a dot for decimal fractions.
 - Whitespace is ordinary space, tab or newline.
 - UTF-8 is permitted inside quoted strings, comments, documentation and localized UI labels.

@@ -29,6 +29,7 @@ Architecture, hardware, IDE, marketing and roadmap documents are subordinate to 
 
 - The language name is **Reaper**.
 - The canonical source extension is **`.rpr`**.
+- The opt-in Unicode identifier profile uses **`.rpru`**; it keeps canonical Reaper keywords and enables pinned Unicode XID identifiers without changing grammar or runtime semantics.
 - The Ukrainian KA profile uses **`.ka`** and defaults diagnostic messages to Ukrainian; it maps exact aliases to the same canonical grammar and runtime.
 - Source text is UTF-8. Line and column information is retained for diagnostics.
 - Canonical keyword spellings are lowercase English words.
@@ -137,13 +138,16 @@ A profile MUST be selected explicitly through a registered profile, file extensi
 
 | Profile | Status | Contract |
 |---|---|---|
-| Reaper canonical | Current | The `.rpr` language and canonical English keyword set |
+| Reaper canonical | Current | The `.rpr` language and canonical English keyword set; identifiers remain ASCII-first |
+| Reaper Unicode identifiers | Partial | Explicit `.rpru` profile; pinned Unicode XID identifiers, same canonical keywords/parser/runtime; native C17 parity not yet claimed |
 | МОСТ Russian | Partial | Exact Russian aliases normalized to canonical Reaper tokens |
 | KA Ukrainian | Partial | Versioned `.ka` profile; exact Ukrainian aliases and Ukrainian default diagnostics normalize to canonical Reaper tokens; reference-runtime conformance is tested |
 | Classic aliases, alternate flow grammars | Not promoted in the current mainline contract | Require a versioned profile, explicit selection and full conformance evidence before becoming supported profiles |
 
 МОСТ currently records 54 exact aliases: 21 have reference-runtime support and 33 are lexically reserved. Reserved aliases do not imply parser, type-checker, IR, VM or native-backend support. No stemming, inflection guessing, transliteration or synonym inference is permitted.
 KA currently enables 22 exact Ukrainian aliases for the implemented reference grammar. They are selected by the `.ka` extension, default diagnostics to Ukrainian, and normalize into the same canonical syntax and semantics. The profile does not claim native C parser parity; its C17 helper only exposes exact keyword normalization.
+
+The `.rpru` profile is an explicit opt-in for Unicode identifiers, not a replacement for the ASCII-first `.rpr` default. It preserves exact source spelling and uses the pinned XID tables; unsupported Unicode symbols remain invalid identifier characters. Native C17 and native AOT support is not implied.
 
 A foreign language frontend such as QCS, or a polyglot adapter for another language, is a separate frontend/tool integration. It is not automatically a Reaper dialect. Embedded languages require explicit delimiters, a pinned adapter and a canonical interchange boundary.
 
