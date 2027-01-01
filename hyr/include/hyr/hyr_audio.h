@@ -3,10 +3,8 @@
 
 /*
  * Compatibility include retained for existing source trees.
- *
- * The supported runtime is HyrAudioEngine in audio.h. The former
- * HyrAudioMixer/PCM16 declarations never had a matching implementation;
- * keeping them here would advertise linkable symbols that do not exist.
+ * The supported runtime is HyrAudioEngine in audio.h.
+ * This header intentionally exposes no separate PCM16 mixer ABI.
  */
 #include "hyr/audio.h"
 
