@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/neka27-polyglot-registry.v1.schema.json",
-  "title": "Reaper NEKA-27 Polyglot Registry v1",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/neko-profile-registry.v1.schema.json",
+  "title": "Reaper NEKO Profile Registry v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,16 +10,17 @@
     "abi_template", "modules"
   ],
   "properties": {
-    "schema": { "const": "reaper.neka27-polyglot-registry.v1" },
+    "schema": { "const": "reaper.neko-profile-registry.v1" },
     "version": { "const": "2027.4" },
     "source": {
       "type": "object",
       "required": [
-        "filename", "sha256", "worksheet_count", "module_worksheet_count",
+        "filename", "catalog_identity", "sha256", "worksheet_count", "module_worksheet_count",
         "records_per_module", "normalized_record_count", "dashboard_worksheet", "note"
       ],
       "properties": {
         "filename": { "const": "NEKA27_Polyglot_Spec_64x128.xlsx" },
+        "catalog_identity": { "const": "NEKO profile catalog" },
         "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "worksheet_count": { "const": 64 },
         "module_worksheet_count": { "const": 63 },
@@ -41,7 +42,7 @@
       "properties": {
         "canonical": { "const": "Reaper" },
         "source_extension": { "const": ".rpr" },
-        "multi_file_example": { "const": "code.neka.rpr" },
+        "multi_file_example": { "const": "code.neko.rpr" },
         "grammar_id": { "const": "reaper-core-v1" },
         "canonical_flow_operator": { "const": "::" },
         "spreadsheet_flow_marker": { "const": "~>" },
@@ -86,7 +87,7 @@
       "type": "object",
       "required": ["namespace", "status"],
       "properties": {
-        "namespace": { "const": "neka27_abi" },
+        "namespace": { "const": "neko_profile_abi" },
         "status": { "type": "string", "minLength": 20 }
       },
       "additionalProperties": false
