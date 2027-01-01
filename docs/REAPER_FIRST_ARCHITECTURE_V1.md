@@ -1,57 +1,56 @@
-# Reaper-first architecture — Reaper
+# Reaper-only architecture — Reaper
 
 **Status:** MIGRATION_IN_PROGRESS  
-**Canonical language:** Reaper (`.rpr`)  
-**Machine-readable contract:** [`reaper/portfolio_adoption_v1.rpr`](../reaper/portfolio_adoption_v1.rpr)  
-**Executable contract test:** [`reaper/tests/portfolio_adoption_v1_tests.rpr`](../reaper/tests/portfolio_adoption_v1_tests.rpr)
+**Canonical implementation language:** Reaper (.rpr)  
+**Executable adoption contract:** [reaper/portfolio_adoption_v1.rpr](../reaper/portfolio_adoption_v1.rpr)  
+**Executable profile test:** [reaper/tests/portfolio_adoption_v1_tests.rpr](../reaper/tests/portfolio_adoption_v1_tests.rpr)
 
-## Ownership
+## Project responsibility
 
-Reaper is the source of truth for the language, compiler, standard library, CLI, Studio, debugger, package tooling and self-host bootstrap. Product behavior, domain rules, workflow orchestration, application policy, validation, first-party tests, generators and repository automation must be authored in Reaper and exposed through stable `.rpr` modules.
+Canonical language, grammar, semantic core, compiler, typed IR, VM, standard library, native binary code generation, Studio and developer tooling.
 
-Current Reaper-owned surfaces include:
+All product behavior, domain rules, application policy, validators, orchestration, generators, developer tools, tests and release logic must be implemented in Reaper. Reaper is the only implementation language for this repository.
 
-- `selfhost/*.rpr`
+## Legacy implementation blockers
+
+The migration inventory identifies the following existing implementation surfaces for replacement:
+
+- C17 compiler/runtime libraries
+- CMake root build and CTest graph
+- C-derived generated source and host-language translation markers
+- Python package metadata, Python-labelled workflows and compatibility host
+
+These are migration blockers, not permitted target architecture. Do not remove a legacy component until its Reaper replacement is executable and differential conformance evidence passes.
+
+## Permitted external contracts
+
+The only non-Reaper boundaries are documented platform or interoperability contracts:
+
+- CPU ISA and calling conventions
+- OS process/syscall and executable-loading ABI
+- ELF/PE/Mach-O binary format specifications
+- firmware and device-register interfaces
+
+The interface description may be external; all adapter logic, validation, effect policy, resource bounds, error mapping, retries, lifecycle and product decisions remain Reaper-authored. No native-language shim is permitted.
+
+## Reaper implementation surfaces
+
+- `selfhost/**/*.rpr`
 - `reaper/**/*.rpr`
+- `stdlib/**/*.rpr`
 - `tests/**/*.rpr`
 - `tools/**/*.rpr`
 
-## Native boundary
+The repository must expose one authoritative Reaper API for its domain. Applications and tools are consumers of those modules; they must not introduce parallel parsers, runtimes, validators or hidden host-language execution paths.
 
-The following native components remain legitimate implementation boundaries:
+## Migration acceptance
 
-- C17 ABI and bounded native execution backend
-- DABI64 / ELF target adapters
+1. Inventory every tracked implementation, workflow, generated source, package entry point and test.
+2. Reimplement actual behavior in Reaper; preserve domain-specific ordering, numeric, concurrency, failure and recovery semantics.
+3. Connect required OS or device functions only through versioned binary/protocol contracts and Reaper-authored adapters.
+4. Add positive, negative, boundary, malformed-input, deterministic-replay and resource-limit fixtures.
+5. Compare observable results against the existing implementation before retiring it.
+6. Replace build, test, packaging, installation and release logic with Reaper-owned tooling; remove CMake and foreign-language dependencies.
+7. Verify a clean checkout using the signed Reaper stage-0 bootstrap and deterministic self-rebuild.
 
-The native C17 backend and self-host bootstrap are not yet feature-complete. The broad compatibility host is transitional; no native or self-hosting completion claim is made until the Python-absent acceptance gates pass.
-
-Native code must not become a parallel source of product policy. Each native provider must expose an explicit, versioned interface; Reaper owns admission, orchestration and observable behavior contracts. No implicit native library loading or unreviewed side effects are permitted.
-
-## Python retirement policy
-
-Python is not an accepted target dependency for the production runtime, first-party developer tools, repository automation, tests, installers or release path. Existing Python-labelled code, metadata, CI steps and generated files are legacy migration surfaces, not a second architecture.
-
-Migrate behavior rather than mechanically translating syntax. Keep an old implementation only as a temporary differential oracle while the Reaper/native replacement is tested. Remove it only when positive, negative, boundary, failure-recovery and compatibility fixtures pass on the replacement.
-
-**Important runtime qualification:** this policy is the target architecture, not a false completion claim. The Reaper project itself still has a transitional compatibility host and a partially implemented native/self-hosted backend. A Python-absent production claim is allowed only after the complete native bootstrap and all dependent toolchain gates pass on a clean host.
-
-## Required acceptance gates
-
-1. Every product feature has a canonical Reaper source module and an explicit owning repository path.
-2. Every native boundary has a versioned ABI, capability contract and Reaper adapter.
-3. Golden fixtures compare Reaper behavior with every retained native provider.
-4. First-party tools, validators, generators and tests are Reaper programs, not Python launch wrappers.
-5. Clean build, install, execution, test and release paths succeed without Python.
-6. The Reaper bootstrap builds and verifies itself without a Python interpreter.
-7. Legacy files and metadata are retired only after all callers have migrated and parity evidence is recorded.
-
-## Local contract check
-
-Run with an installed Reaper CLI/runtime:
-
-```sh
-reaper --check reaper/portfolio_adoption_v1.rpr
-reaper reaper/tests/portfolio_adoption_v1_tests.rpr
-```
-
-A passing profile test proves the repository's Reaper-first policy is present and internally consistent. It does not, by itself, prove that every legacy implementation or host dependency has already been removed.
+A profile, wrapper or renamed source file is not proof of migration. This repository remains **MIGRATION_IN_PROGRESS** until all target paths and acceptance gates have executable evidence.
