@@ -53,7 +53,27 @@
     "os_identity": "DAK",
     "language_identity": "Reaper",
     "game_engine_owner": "HopeYouRise",
-    "consuming_game_owner": "Potreby"
+    "consuming_game_owner": "Potreby",
+    "assets": {
+      "svg_min_bytes": 209920,
+      "svg_min_kib": 205,
+      "enforce_all_repositories": true,
+      "preserve_validity": true,
+      "preserve_rendering_and_accessibility": true,
+      "contentful_expansion_only": true,
+      "forbidden_methods": [
+        "meaningless_padding",
+        "invalid_xml",
+        "hidden_content_injection",
+        "visual_or_functional_regression"
+      ],
+      "required_checks": [
+        "minimum_byte_size",
+        "xml_well_formedness",
+        "render_regression",
+        "accessibility_and_metadata_integrity"
+      ]
+    }
   },
   "repositories": [
     {
@@ -75,7 +95,8 @@
         "RPR-010",
         "RPR-011",
         "RPR-012",
-        "RPR-013"
+        "RPR-013",
+        "RPR-014"
       ]
     },
     {
@@ -1829,6 +1850,23 @@
         "artifact_or_test_evidence"
       ],
       "risk": "high"
+    },
+    {
+      "id": "RPR-014",
+      "owner": "reaper",
+      "phase": "S2",
+      "title": "Implement portfolio-wide SVG content, validity and 205 KiB compliance gate",
+      "dependencies": [
+        "RPR-004"
+      ],
+      "acceptance": "every SVG in all 13 repositories is scanned; file size is at least 209920 bytes (205 × 1024); XML/SVG remains well-formed and rendering/accessibility are preserved; size is achieved only by meaningful metadata, reusable symbols, documented variants or real vector content, never padding; the gate reports exact offending paths and blocks regressions in every repository CI",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
     }
   ]
 }
