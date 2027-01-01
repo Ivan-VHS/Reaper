@@ -1,0 +1,59 @@
+# Reaper checks for the ecosystem-wide suite consolidation contract.
+import "domain.rpr" as consolidation
+
+make result := consolidation["validate_registry"]()
+when result["ok"] {
+    emit "PASS suite.registry"
+} otherwise {
+    # py-stmt: raise AssertionError("suite registry did not validate")
+}
+
+when consolidation["suite_for"]("cockos") == "ventusample-workstation" {
+    emit "PASS alias.cockos_to_ventusample"
+} otherwise {
+    # py-stmt: raise AssertionError("Cockos must route into VentuSample")
+}
+
+when consolidation["suite_for"]("poi") == "mora-office" {
+    emit "PASS alias.poi_to_mora_office"
+} otherwise {
+    # py-stmt: raise AssertionError("Poi must route into Mora Office")
+}
+
+when consolidation["suite_for"]("abriganza") == "dak-files" {
+    emit "PASS alias.abriganza_to_files"
+} otherwise {
+    # py-stmt: raise AssertionError("Abriganza must route into DAK Files")
+}
+
+when consolidation["suite_for"]("belle:wardrobe") == "mora-belle" {
+    emit "PASS alias.belle_to_mora_belle"
+} otherwise {
+    # py-stmt: raise AssertionError("Mora Belle module route missing")
+}
+
+when consolidation["suite_for"]("repo:hope-you-rise") == "dak-play" {
+    emit "PASS engine.hope_you_rise_hosted_by_dak_play"
+} otherwise {
+    # py-stmt: raise AssertionError("HopeYouRise must be mapped as an engine module")
+}
+
+when consolidation["suite_for"]("repo:potreby") == "dak-play" {
+    emit "PASS game.potreby_stays_consumer"
+} otherwise {
+    # py-stmt: raise AssertionError("Potreby must remain a separate game consumer")
+}
+
+when consolidation["suite_for"]("reaper:latency_probe") == "reaper-studio" {
+    emit "PASS reaper.utility_grouping"
+} otherwise {
+    # py-stmt: raise AssertionError("Reaper app tools must be nested in Reaper Studio")
+}
+
+when consolidation["suite_for"]("repo:ventusample") == "ventusample-workstation" {
+    emit "PASS owner.audio_dsp_single_authority"
+} otherwise {
+    # py-stmt: raise AssertionError("VentuSample must own the audio/DSP suite")
+}
+
+emit "PASS suite.consolidation.contract"
