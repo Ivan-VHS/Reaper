@@ -1,8 +1,9 @@
 # Reaper documentation
 
-## Controlled architecture
+## GitHub automation and engineering assistants
 
-- [Controlled Implosion Standard v1](CONTROLLED_IMPLOSION_V1.md) — semantic-core convergence, explicit effects and backend conformance.
+- [GitHub Auto-Mentor & Forge v3.1](github_mentor_forge.rpr) — declarative Reaper policy for repository bootstrap, repair, CI/CD, review, issues, API safety, untrusted-content handling and release readiness. It requires a separate permission-scoped host adapter and does not execute GitHub operations itself.
+- [Code Mentor v2](../CodeMentor_v2.rpr) — general Reaper-native engineering reference module; the Forge profile adds the specialized GitHub repository-automation policy.
 
 ## Documentation governance
 
