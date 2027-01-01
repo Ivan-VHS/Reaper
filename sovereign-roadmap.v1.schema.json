@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/sovereign-roadmap.v1.schema.json",
+  "title": "IVHS Sovereign Roadmap v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "roadmap_id",
+    "version",
+    "effective_date",
+    "authority",
+    "rules",
+    "repositories",
+    "phases",
+    "tasks"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ivhs.sovereign-roadmap.v1"
+    },
+    "roadmap_id": {
+      "const": "ivhs.sovereign-roadmap"
+    },
+    "version": {
+      "type": "string"
+    },
+    "effective_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "authority": {
+      "type": "object",
+      "required": [
+        "repository",
+        "markdown",
+        "machine_contract"
+      ],
+      "properties": {
+        "repository": {
+          "const": "Ivan-VHS/Reaper"
+        },
+        "markdown": {
+          "const": "SOVEREIGN-ROADMAP.md"
+        },
+        "machine_contract": {
+          "const": "sovereign-roadmap.v1.json"
+        }
+      }
+    },
+    "rules": {
+      "type": "object"
+    },
+    "repositories": {
+      "type": "array",
+      "minItems": 13,
+      "maxItems": 13,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "full_name",
+          "role",
+          "first_work",
+          "task_ids"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "first_work": {
+            "type": "string"
+          },
+          "task_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "phases": {
+      "type": "array",
+      "minItems": 7,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "gate"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "gate": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "owner",
+          "phase",
+          "title",
+          "dependencies",
+          "acceptance",
+          "status",
+          "required_receipts",
+          "risk"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Z]+-[0-9]{3}$"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string",
+            "pattern": "^S[0-6]$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 4
+          },
+          "dependencies": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "acceptance": {
+            "type": "string",
+            "minLength": 8
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "ready",
+              "in_progress",
+              "blocked",
+              "verified",
+              "superseded"
+            ]
+          },
+          "required_receipts": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "risk": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
