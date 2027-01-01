@@ -37,19 +37,19 @@ ctest --test-dir build/hyr -C Release --output-on-failure --no-tests=error
 cmake --install build/hyr --prefix build/hyr-install
 ~~~
 
-The same library is available as a subdirectory of the Reaper build. The core APIs are in `hyr/include/hyr/hyr.h`, `hyr/include/hyr/hyr_scene.h`, `hyr/include/hyr/hyr_collision.h`, `hyr/include/hyr/audio.h` and `hyr/include/hyr/hyr_render_plus.h`. The compatibility header `hyr/hyr_audio.h` forwards to the canonical float32 audio API. The standard build includes simulation, transforms, physics, collision, animation, rollback, scene serialization, texture registry and render-technique catalog. Optional integrations can be enabled with `-DHYR_BUILD_SDL_HOST=ON` (SDL2 required) and `-DHYR_BUILD_IMAGE_CODECS=ON` (JPEG, PNG, pkg-config and libwebp required).
+The same library is available as a subdirectory of the Reaper build. The core APIs are in `hyr/include/hyr/hyr.h`, `hyr/include/hyr/hyr_scene.h`, `hyr/include/hyr/hyr_collision.h`, `hyr/include/hyr/hyr_render_plus.h`. The standard build includes simulation, transforms, physics, collision, animation, rollback, scene serialization, texture registry and render-technique catalog. Optional integrations can be enabled with `-DHYR_BUILD_SDL_HOST=ON` for the SDL2 window/input/presentation adapter and `-DHYR_BUILD_IMAGE_CODECS=ON` for JPEG/PNG/WebP decoding (external dependencies required).
 
 ## Ownership
 
 **HYR owns:** world state, entity lifecycle, fixed ticks, engine-level collision queries and CPU software rendering primitives.
 
-## Audio runtime
+## Audio ownership
 
-The canonical C17 audio module (`audio.h`) provides 64 fixed voice slots, 8 buses, a bounded single-producer command queue, fractional sample-rate conversion, looping/one-shot playback, pitch and pan, gain ramps, bus mute/solo, low-pass filtering, soft saturation, bit-depth reduction and sample-rate character profiles. `hyr_audio_render_f32` allocates no memory and takes no blocking locks. The optional SDL2 host adapter consumes this same float32 API; the retired duplicate PCM16 mixer declarations are no longer presented as an implemented backend. See the Audio Engine v1 document under `hyr/docs` for API and qualification limits.
+HopeYouRise does not ship an audio mixer, DSP chain, device callback or audio policy module. VentuSample is the sole audio-production and DSP workspace; HopeYouRise receives only exported, pre-authored content through host-owned asset delivery. No audio code is linked into the HYR runtime.
 
 ## Current scope
 
-HYR is a bounded engine foundation, not a complete commercial game or a drop-in engine with production GPU support. The standard renderer is a deterministic CPU reference renderer; the optional SDL2 adapter provides accelerated-window presentation when the host supplies a compatible SDL renderer, but this is not a Vulkan/Direct3D/Metal/WebGPU backend or a complete GPU resource pipeline. Image codecs are optional and require external libraries. The scene graph supplies transforms and hierarchy, not a visual scene editor. Physics remains a bounded fixed-step/AABB contact foundation rather than a full character controller, rigid-body solver or gameplay system. This repository does not yet contain a finished HopeYouRise game executable, authored levels/content, asset-streaming pipeline or complete game UX. Reaper's combat policy and trusted physics/contact provider remain separate.
+HYR is a bounded engine foundation, not a complete commercial game or a drop-in engine with production GPU support. The standard renderer is a deterministic CPU reference renderer; the optional SDL2 adapter provides accelerated-window presentation and input when the host supplies a compatible SDL renderer, but this is not a Vulkan/Direct3D/Metal/WebGPU backend or a complete GPU resource pipeline. Image codecs are optional and require external libraries. The scene graph supplies transforms and hierarchy, not a visual scene editor. Physics remains a bounded fixed-step/AABB contact foundation rather than a full character controller, rigid-body solver or gameplay system. This repository does not yet contain a finished HopeYouRise game executable, authored levels/content, asset-streaming pipeline or complete game UX. Reaper's combat policy and trusted physics/contact provider remain separate.
 
 ## Determinism contract
 
