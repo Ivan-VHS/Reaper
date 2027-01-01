@@ -234,7 +234,7 @@ ReaperProviderStatus reaper_provider_transport_call_v1(
     status = host->exchange(request_frame, request_frame_size, response_frame,
         response_frame_capacity, &response_frame_size, deadline_ns, host->host_context);
     finished_ns = host->monotonic_now_ns(host->host_context);
-    if (finished_ns > deadline_ns) return (result->status = REAPER_PROVIDER_TIMEOUT);
+    if (finished_ns >= deadline_ns) return (result->status = REAPER_PROVIDER_TIMEOUT);
     if (status != REAPER_PROVIDER_OK)
         return (result->status = status == REAPER_PROVIDER_TIMEOUT ?
             REAPER_PROVIDER_TIMEOUT : REAPER_PROVIDER_TRANSPORT_FAILURE);
