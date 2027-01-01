@@ -520,7 +520,6 @@ static int append_token(
 {
     (void)start_offset;
     (void)end_offset;
-
     if (tokens->length >= REAPER_MAX_TOKENS) {
         if (limit_exceeded != NULL) {
             *limit_exceeded = 1;

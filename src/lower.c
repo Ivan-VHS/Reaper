@@ -30,11 +30,8 @@ static int source_position(
     return 1;
 }
 
-static int source_span(const ReaperAstNode *node, uint64_t *start, uint64_t *end) {
-    if (node->byte_end < node->byte_start) return 0;
-    *start = (uint64_t)node->byte_start;
-    *end = (uint64_t)node->byte_end;
-    return 1;
+static int source_span_valid(const ReaperAstNode *node) {
+    return node != NULL && node->byte_end >= node->byte_start;
 }
 
 static int parse_i64_literal(
@@ -43,20 +40,25 @@ static int parse_i64_literal(
     ReaperIrError *error,
     size_t ast_index
 ) {
+    char *end = NULL;
+    intmax_t parsed;
+
     if (node == NULL || node->text == NULL || node->text[0] == '\0' ||
         value == NULL) {
-        return lower_fail(error, ast_index, "integer literal text and output are required");
+        return lower_fail(error, ast_index, "integer literal is missing");
     }
+
     errno = 0;
-    char *end = NULL;
-    const intmax_t parsed = strtoimax(node->text, &end, 10);
+    parsed = strtoimax(node->text, &end, 10);
     if (errno == ERANGE || end == node->text || end == NULL || *end != '\0' ||
         parsed < INT64_MIN || parsed > INT64_MAX) {
         return lower_fail(error, ast_index, "integer literal is outside signed i64 range");
     }
+
     *value = (int64_t)parsed;
     return 1;
 }
+
 
 static int append_node(
     ReaperIrNode *output,
@@ -101,9 +103,8 @@ static int lower_node(
 
     const ReaperAstNode *node = &ast->items[ast_index];
     uint32_t line = 0, column = 0;
-    uint64_t source_start = 0u, source_end = 0u;
     if (!source_position(node, &line, &column) ||
-        !source_span(node, &source_start, &source_end)) {
+        !source_span_valid(node)) {
         return lower_fail(error, ast_index, "source location exceeds canonical IR range");
     }
 
@@ -116,9 +117,18 @@ static int lower_node(
         ReaperIrNode constant = {
             REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64,
             REAPER_IR_NO_VALUE, REAPER_IR_NO_VALUE, value,
-            line, column, source_start, source_end
+            line, column, node->byte_start, node->byte_end
         };
         return append_node(output, capacity, length, constant, result, error, ast_index);
+    }
+
+    if (node->kind == REAPER_AST_UNARY && node->text != NULL &&
+        strcmp(node->text, "+") == 0) {
+        if (node->left >= ast_index || node->left >= ast->length) {
+            return lower_fail(error, ast_index, "unary operand must precede its parent");
+        }
+        return lower_node(ast, node->left, output, capacity, length,
+                          result, depth + 1u, error);
     }
 
     if (node->kind == REAPER_AST_UNARY && node->text != NULL &&
@@ -139,7 +149,7 @@ static int lower_node(
             ReaperIrNode constant = {
                 REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64,
                 REAPER_IR_NO_VALUE, REAPER_IR_NO_VALUE, value,
-                line, column, source_start, source_end
+                line, column, node->byte_start, node->byte_end
             };
             return append_node(output, capacity, length, constant,
                                result, error, ast_index);
@@ -147,7 +157,7 @@ static int lower_node(
         ReaperIrNode zero = {
             REAPER_IR_OP_CONST_I64, REAPER_IR_TYPE_I64,
             REAPER_IR_NO_VALUE, REAPER_IR_NO_VALUE, 0,
-            line, column, source_start, source_end
+            line, column, node->byte_start, node->byte_end
         };
         uint32_t zero_index = 0u, operand_index = 0u;
         if (!append_node(output, capacity, length, zero,
@@ -158,7 +168,7 @@ static int lower_node(
         ReaperIrNode negate = {
             REAPER_IR_OP_SUB_I64, REAPER_IR_TYPE_I64,
             zero_index, operand_index, 0,
-            line, column, source_start, source_end
+            line, column, node->byte_start, node->byte_end
         };
         return append_node(output, capacity, length, negate,
                            result, error, ast_index);
@@ -178,7 +188,7 @@ static int lower_node(
         }
         ReaperIrNode binary = {
             opcode, REAPER_IR_TYPE_I64, lhs, rhs, 0,
-            line, column, source_start, source_end
+            line, column, node->byte_start, node->byte_end
         };
         return append_node(output, capacity, length, binary, result, error, ast_index);
     }
@@ -193,9 +203,7 @@ int reaper_lower_ast_to_ir(
     size_t *output_length,
     ReaperIrError *error
 ) {
-    if (output_length != NULL) {
-        *output_length = 0U;
-    }
+    if (output_length != NULL) *output_length = 0U;
     if (error != NULL) {
         error->node_index = 0U;
         error->message[0] = '\0';
@@ -209,24 +217,28 @@ int reaper_lower_ast_to_ir(
         return lower_fail(error, ast->root, "AST is too large for bounded IR lowering");
     }
 
-    size_t required_capacity = ast->length * 2U + 1U;
+    const size_t required_capacity = ast->length * 2U + 1U;
     if (output_capacity < required_capacity) {
         return lower_fail(error, ast->root, "output capacity must hold twice the AST size plus RETURN");
     }
 
+    ReaperIrNode *staged = calloc(required_capacity, sizeof(*staged));
+    if (staged == NULL) {
+        return lower_fail(error, ast->root, "unable to allocate bounded IR staging buffer");
+    }
+
     size_t length = 0U;
     uint32_t value = 0U;
-    if (!lower_node(
-            ast, ast->root, output, output_capacity,
-            &length, &value, 0U, error)) {
+    if (!lower_node(ast, ast->root, staged, required_capacity,
+                    &length, &value, 0U, error)) {
+        free(staged);
         return 0;
     }
 
     const ReaperAstNode *root = &ast->items[ast->root];
-    uint32_t line = 0, column = 0;
-    uint64_t source_start = 0u, source_end = 0u;
-    if (!source_position(root, &line, &column) ||
-        !source_span(root, &source_start, &source_end)) {
+    uint32_t line = 0U, column = 0U;
+    if (!source_position(root, &line, &column) || !source_span_valid(root)) {
+        free(staged);
         return lower_fail(error, ast->root, "source location exceeds canonical IR range");
     }
 
@@ -235,12 +247,20 @@ int reaper_lower_ast_to_ir(
         REAPER_IR_NO_VALUE, 0, line, column, root->byte_start, root->byte_end
     };
     uint32_t ignored = 0U;
-    if (!append_node(output, output_capacity, &length, ret, &ignored, error, ast->root)) {
+    if (!append_node(staged, required_capacity, &length, ret,
+                     &ignored, error, ast->root)) {
+        free(staged);
         return 0;
     }
 
-    ReaperIrModule module = { output, length, ast->source_bytes };
-    if (!reaper_ir_verify(&module, error)) return 0;
+    ReaperIrModule module = { staged, length, ast->source_bytes };
+    if (!reaper_ir_verify(&module, error)) {
+        free(staged);
+        return 0;
+    }
+
+    memcpy(output, staged, length * sizeof(*output));
     *output_length = length;
+    free(staged);
     return 1;
 }
