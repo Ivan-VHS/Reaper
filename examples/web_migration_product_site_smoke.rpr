@@ -1,0 +1,29 @@
+# Reaper product-site source conformance.
+import "../applications/pytyliki/product_site.rpr" as pytyliki
+import "../applications/oplague/product_site.rpr" as oplague
+import "../applications/ventusample/product_site.rpr" as ventusample
+import "../applications/duck/product_site.rpr" as dak
+import "../applications/kaskad/product_site.rpr" as kaskad
+import "../applications/sam/product_site.rpr" as sam
+import "../applications/kungen/product_site.rpr" as kungen
+import "../applications/potreby/product_site.rpr" as potreby
+import "../applications/dind/product_site.rpr" as dind
+import "../applications/noi/product_site.rpr" as noi
+import "../applications/builder_upt/product_site.rpr" as builder_upt
+import "../applications/reaper/product_site.rpr" as reaper
+
+make plans := [
+    pytyliki["compiled_plan"], oplague["compiled_plan"],
+    ventusample["compiled_plan"], dak["compiled_plan"],
+    kaskad["compiled_plan"], sam["compiled_plan"],
+    kungen["compiled_plan"], potreby["compiled_plan"],
+    dind["compiled_plan"], noi["compiled_plan"],
+    builder_upt["compiled_plan"], reaper["compiled_plan"]
+]
+
+each plan in plans {
+    assert(plan[0], "product-site Reaper source must compile")
+    assert(plan[1][0] == "reaper.web.render-plan.v1", "product-site source uses canonical render-plan schema")
+}
+
+emit "Reaper product-site source conformance passed"
