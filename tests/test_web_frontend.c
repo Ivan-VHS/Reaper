@@ -62,6 +62,17 @@ int main(void) {
     assert(memcmp(received.payload, "hello", 5u) == 0);
     assert(reaper_web_event_queue_pop(&queue, &received));
     assert(received.sequence == 3u && received.node_id == 12u);
+
+    pointer.event_kind = REAPER_WEB_EVENT_POINTER_MOVE;
+    pointer.payload_kind = REAPER_WEB_PAYLOAD_NONE;
+    pointer.payload_size = 0u;
+    pointer.payload_handle = 0u;
+    memset(pointer.payload, 0, sizeof(pointer.payload));
+    assert(reaper_web_event_queue_push(&queue, &pointer, &sequence));
+    assert(sequence == 4u);
+    assert(reaper_web_event_queue_pop(&queue, &received));
+    assert(received.event_kind == REAPER_WEB_EVENT_POINTER_MOVE);
+    assert(received.sequence == 4u && received.handler_id == 103u);
     assert(!reaper_web_event_queue_pop(&queue, &received));
     assert(reaper_web_event_queue_count(&queue) == 0u);
 
