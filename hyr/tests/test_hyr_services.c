@@ -373,6 +373,25 @@ static void test_audio_rate_conversion_loop_and_stereo(void) {
     assert(output[6] >= 16383 && output[6] <= 16384 && output[7] == output[6]);
 }
 
+static void test_audio_long_running_extreme_rate_loop_does_not_wrap(void) {
+    HyrAudioMixer mixer;
+    const int16_t samples[] = {1000, 2000, 3000, 4000, 5000, 6000, 7000};
+    const HyrAudioClip clip = {samples, 7u, 192000u, 1u};
+    HyrAudioVoiceHandle voice;
+    int16_t output[25000u * 2u];
+    size_t frame;
+
+    assert(hyr_audio_mixer_init(&mixer, 1u) == HYR_AUDIO_OK);
+    assert(hyr_audio_play(&mixer, &clip, INT16_MAX, 0, 1u, &voice) == HYR_AUDIO_OK);
+    assert(hyr_audio_mix_i16(&mixer, output, 25000u) == HYR_AUDIO_OK);
+
+    for (frame = 0u; frame < 25000u; ++frame) {
+        const size_t source_index = (frame * 4u) % 7u;
+        assert(output[frame * 2u] == samples[source_index]);
+        assert(output[frame * 2u + 1u] == samples[source_index]);
+    }
+}
+
 int main(void) {
     test_aabb_impulse_and_position_correction();
     test_physics_advance_solves_after_each_fixed_tick();
@@ -380,6 +399,7 @@ int main(void) {
     test_audio_mixer_and_voice_generations();
     test_audio_capacity_pan_and_saturation();
     test_audio_rate_conversion_loop_and_stereo();
+    test_audio_long_running_extreme_rate_loop_does_not_wrap();
     test_scene_save_load_and_editor_history();
     test_rollback_snapshots_and_network_input_timeline();
     test_network_packet_round_trip_and_rejection();
