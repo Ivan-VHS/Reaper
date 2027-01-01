@@ -52,7 +52,7 @@ The authoritative ecosystem language contract is [VHS Language Fabric](https://g
 - Pytyliki is the canonical language for bounded native mechanisms, target-specific operations, native host supervision and low-level execution services.
 - Reaper owns language semantics, compiler policy, typed IR, application/domain logic and orchestration. Delegate bounded native mechanisms and target-specific host services to Pytyliki through explicit versioned contracts.
 - Existing bootstrap and compatibility sources may remain only under the repository's declared migration boundary. Do not add new third-language product logic or retire existing implementations without parity evidence.
-- Inspection and ingestion never auto-run imported source. An operator may separately launch user-mode foreign-language code as a child process through an explicitly selected, locally installed matching toolchain and a qualified supervisor with resource limits; this external-process path does not require a Reaper language adapter. A versioned adapter, semantic/source-map bridge and conformance evidence remain required for semantic import, IR lowering, cross-language calls or in-process execution.
+- Inspection and ingestion never auto-run imported source. Any execution of foreign-language source, plugin code or child programs requires Reaper to admit and dispatch the request through a registered, versioned runtime adapter, with explicit capabilities, operator approval and resource limits. Direct execution through a locally installed interpreter, shell, foreign CLI or child-process API outside Reaper is denied; the external-process path is not an exemption. If the Reaper dispatcher or adapter is not implemented and qualified, keep the request blocked rather than falling back to the foreign runtime. Build tools needed for native target production may run only as bounded, explicitly admitted Reaper tool adapters; this does not authorize execution of foreign application code.
 - A language catalogue entry, syntax parser, installed compiler or metadata validation does not by itself establish Reaper-native or integrated execution support. External-process execution, semantic integration and native Reaper execution are reported as separate capabilities with separate evidence.
 - Preserve public interfaces, ABI, file formats, numeric semantics, resource bounds, provenance and existing evidence. Any migration must be incremental and independently verifiable.
 
@@ -168,3 +168,11 @@ node tools/validate_continuity_doctrine.mjs --self-test
 node tools/validate_continuity_doctrine.mjs
 ```
 
+
+
+## Reaper-mandated execution authority v1 (mandatory)
+
+- Reaper is the only admission, policy and dispatch authority for executable foreign-language layers in every repository. Direct foreign-language launch outside a verified Reaper dispatch path is denied.
+- Foreign adapters default to disabled. Require a qualified frontend, semantic bridge, typed IR verifier, backend, source maps, differential conformance, Reaper capability, operator approval and bounded resources before enabling one.
+- Preserve the explicit C17/DABI64/ELF native boundary. Native tools and target artifacts are mechanisms, not alternate owners of application policy.
+- See [Reaper-mandated execution authority v1](docs/REAPER_MANDATORY_EXECUTION_V1.md) and its executable positive/negative tests.
