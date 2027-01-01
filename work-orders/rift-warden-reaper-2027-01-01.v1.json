@@ -24,12 +24,14 @@
     {
       "repository": "Ivan-VHS/Pytyliki",
       "role": "Read-only hardware timing, processor/frame-budget diagnostics and qualification evidence.",
-      "contribution": "Add a Reaper timing-profile validator and evidence contract that distinguishes not-measured from measured host timing.",
+      "contribution": "Add a Reaper timing-profile validator and evidence contract that distinguishes not-measured from measured host timing. Also repair the Reaper submodule mapping and the no-Python workflow's CMake package/command.",
       "deliverables": [
         "policy/rift_warden/frame_budget.rpr",
         "tests/rift_warden_frame_budget.rpr",
         "docs/RIFT_WARDEN_TIMING_EVIDENCE_V1.md",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        ".gitmodules",
+        ".github/workflows/reaper-toolchain.yml"
       ],
       "status": "implemented-source-pending-runtime-verification",
       "pull_request": {
@@ -63,12 +65,14 @@
     {
       "repository": "Ivan-VHS/OPlague",
       "role": "Driver/package trust, signing provenance and security evidence.",
-      "contribution": "Add fail-closed asset-package evidence admission bound to publisher, digest, signature state and exact target profile.",
+      "contribution": "Add fail-closed asset-package evidence admission bound to publisher, digest, signature state and exact target profile. Also restore the canonical Reaper gitlink mapping required for checkout.",
       "deliverables": [
         "policy/rift_warden/package_trust.rpr",
         "tests/rift_warden_package_trust.rpr",
         "docs/RIFT_WARDEN_ASSET_TRUST_V1.md",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        ".gitmodules",
+        "docs/RIFT_WARDEN_SUBMODULE_CHECKOUT_FIX_V1.md"
       ],
       "status": "implemented-source-pending-runtime-verification",
       "pull_request": {
@@ -82,12 +86,13 @@
     {
       "repository": "Ivan-VHS/VentuSample",
       "role": "Exclusive audio/DSP/samples/device-output implementation owner.",
-      "contribution": "Add a Reaper-only audio cue event envelope for parry, phase, boss, overheat and victory events; no DSP/backend duplication.",
+      "contribution": "Add a Reaper-only audio cue event envelope for parry, phase, boss, overheat and victory events; no DSP/backend duplication. Also restore the canonical existing Reaper submodule URL mapping for checkout.",
       "deliverables": [
         "policy/rift_warden/audio_cues.rpr",
         "tests/rift_warden_audio_cues.rpr",
         "docs/RIFT_WARDEN_AUDIO_HANDOFF_V1.md",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        ".gitmodules"
       ],
       "status": "implemented-source-pending-runtime-verification",
       "pull_request": {
@@ -101,7 +106,7 @@
     {
       "repository": "Ivan-VHS/DAK",
       "role": "Target OS, Illidia game catalogue, host simulation and application integration.",
-      "contribution": "Author the Rift Warden gameplay rules and tests only in Reaper; add manifest, documentation and a non-launchable Illidia catalogue entry.",
+      "contribution": "Author the Rift Warden gameplay rules and tests only in Reaper; add manifest, documentation and a non-launchable Illidia catalogue entry. Also restore the canonical existing Reaper submodule URL mapping for checkout.",
       "deliverables": [
         "src/applications/illidia/games/rift_warden.rpr",
         "tests/rift_warden_game.rpr",
@@ -109,7 +114,8 @@
         "docs/DAK_RIFT_WARDEN_REAPER_ONLY_V1.md",
         "config/catalogs/games.v1.json",
         "src/applications/illidia/games/README.md",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        ".gitmodules"
       ],
       "status": "implemented-source-pending-runtime-verification",
       "pull_request": {
@@ -123,12 +129,13 @@
     {
       "repository": "Ivan-VHS/Kaskad",
       "role": "Exact integer arithmetic and invariant research.",
-      "contribution": "Add independent six-strike damage, phase-boundary and parry-window invariants.",
+      "contribution": "Add independent six-strike damage, phase-boundary and parry-window invariants. Also restore the canonical existing Reaper submodule URL mapping for checkout.",
       "deliverables": [
         "reaper/rift_warden/invariants.rpr",
         "tests/rift_warden_invariants.rpr",
         "docs/RIFT_WARDEN_COMBAT_ARITHMETIC_V1.md",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        ".gitmodules"
       ],
       "status": "implemented-source-pending-runtime-verification",
       "pull_request": {
@@ -282,8 +289,8 @@
     "device_qualification": "pending",
     "screenshot_visual_review": "pending",
     "release_authorization": "blocked",
-    "ci_status": "pending-or-mixed",
-    "ci_note": "Some workflows are queued. A Pytyliki Reaper-toolchain job failed before checkout/build because the workflow attempted to install a non-existent 'scripts/cmake' package; that workflow was corrected to install and invoke cmake. An OPlague regression scan failed during actions/checkout because the root .gitmodules mapping for src/ecosystem/Reaper was missing; the canonical mapping was restored. New branch heads require fresh workflow runs. Other pre-existing workflow failures remain visible and must not be treated as passing."
+    "ci_status": "pending-after-checkout-repairs",
+    "ci_note": "Earlier GitHub Actions runs exposed repository checkout metadata defects: Pytyliki's Reaper toolchain workflow used a nonexistent 'scripts/cmake' apt package/command; Pytyliki, OPlague, VentuSample, DAK and Kaskad had existing Reaper/Kaskad gitlinks without corresponding root .gitmodules mappings. The CMake workflow command and missing submodule mappings were corrected on this branch; submodule target commit IDs were verified in their canonical repositories. Fresh checks for the latest branch heads are queued/pending. Other repository workflows previously showed native desktop/DSP, style/layout, research-site startup and release failures; these remain unverified or unresolved. Do not interpret queued, skipped, cancelled, startup-failure or empty status lists as green."
   },
   "completion_rule": "Do not mark the game launchable or merge the portfolio until every repository task record and source artifact is present on the task branch, all Reaper fixtures pass on the pinned Reaper runtime, host presentation and asset package checks pass, capture provenance is reviewed, exact target qualification and rollback evidence exist, and the aggregate PR checks are green."
 }
