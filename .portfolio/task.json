@@ -2,17 +2,18 @@
   "schema_version": 1,
   "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Add the canonical 13-repository portfolio roadmap, dependency stages, pure Reaper step-admission/state controller, guarded host-adapter contract, policy conformance tests and operating guide.",
+  "contribution": "Add the canonical 13-repository portfolio roadmap, dependency stages, pure Reaper step-admission/state controller, typed dispatch-envelope generator, guarded host-adapter contract, policy conformance tests and operating guide.",
   "deliverables": [
     "docs/PORTFOLIO_ROADMAP_2027.md",
     "portfolio-roadmap.v1.json",
     "portfolio-roadmap.v1.schema.json",
     "automation/portfolio/roadmap_controller.rpr",
+    "automation/portfolio/step_executor.rpr",
     "automation/portfolio/host-adapter-contract.v1.json",
     "tests/portfolio_roadmap_controller.rpr",
     "docs/PORTFOLIO_AUTOMATIC_STEP_EXECUTION_V1.md",
     ".portfolio/task.json"
   ],
-  "evidence": "All listed artifacts are committed on feat/portfolio-roadmap-auto-realization-2027-01-01. The RPR conformance suite and Reaper runtime have not yet been executed in this environment; remote main/global portfolio verification remains pending until repository PRs are merged.",
+  "evidence": "All listed artifacts are committed on feat/portfolio-roadmap-auto-realization-2027-01-01. The Reaper runtime conformance suite has not yet been executed in this environment; remote main/global portfolio verification remains pending until the repository PRs are merged.",
   "status": "implemented"
 }
