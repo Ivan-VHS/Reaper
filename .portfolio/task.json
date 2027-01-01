@@ -2,8 +2,9 @@
   "schema_version": 1,
   "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Add the canonical 13-repository portfolio roadmap, dependency stages, pure Reaper step-admission/state controller, typed dispatch-envelope generator, guarded host-adapter contract, policy conformance tests and operating guide.",
+  "contribution": "Consolidate all discovered portfolio roadmaps, backlog lists, project waves, architecture catalogues, 48-point REAPER/MOST plan, 101 game-engine work items and 55 historical integration candidates into one canonical master roadmap, with a single source-of-truth hierarchy and evidence maturity rules.",
   "deliverables": [
+    "docs/MASTER_ROADMAP_2027.md",
     "docs/PORTFOLIO_ROADMAP_2027.md",
     "docs/NEXT10_PORTFOLIO_FORECAST_2027-01-01.md",
     "portfolio-roadmap.v1.json",
@@ -16,6 +17,6 @@
     "docs/PORTFOLIO_AUTOMATIC_STEP_EXECUTION_V1.md",
     ".portfolio/task.json"
   ],
-  "evidence": "All listed artifacts are committed on feat/portfolio-roadmap-auto-realization-2027-01-01. The Reaper runtime conformance suite has not yet been executed in this environment; remote main/global portfolio verification remains pending until the repository PRs are merged.",
+  "evidence": "Canonical master roadmap is committed at docs/MASTER_ROADMAP_2027.md on the feature branch; the former Reaper portfolio roadmap file is now only a compatibility index. PR/CI and cross-repository main-branch reconciliation remain pending.",
   "status": "implemented"
 }
