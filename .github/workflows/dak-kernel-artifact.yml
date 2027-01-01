@@ -12,6 +12,8 @@ on:
       - "src/elf64_loader.c"
       - "src/codegen_dak_dabi64.c"
       - "src/codegen_dak_lir.c"
+      - "tests/test_dak_codegen.c"
+      - "tests/test_codegen_dak_lir.c"
       - "tests/test_dak_kernel_artifact.c"
       - "CMakeLists.txt"
       - ".github/workflows/dak-kernel-artifact.yml"
