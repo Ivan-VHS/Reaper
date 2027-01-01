@@ -158,7 +158,7 @@ export craft next_batch(roadmap, completed_ids, max_tasks) {
     yield selected
 }
 
-export craft receipt_validate(task, receipt) {
+export craft receipt_validate(task, receipt, now_epoch) {
     vary issues := []
     when kind(receipt) != "map" {
         yield [false, ["receipt-must-be-map"]]
@@ -175,8 +175,24 @@ export craft receipt_validate(task, receipt) {
     when receipt["result"] != "passed" {
         change issues := push(issues, "receipt-result-not-passed")
     }
+    when receipt["host_signature_verified"] != true {
+        change issues := push(issues, "host-signature-not-verified")
+    }
     when kind(receipt["commit_sha"]) != "text" or size(receipt["commit_sha"]) < 40 {
         change issues := push(issues, "receipt-commit-sha-missing")
+    }
+    when receipt["head_sha"] != receipt["commit_sha"] {
+        change issues := push(issues, "receipt-head-does-not-match-tested-commit")
+    }
+    when kind(now_epoch) != "number" or kind(receipt["verified_at_epoch"]) != "number" {
+        change issues := push(issues, "receipt-freshness-epoch-missing")
+    } otherwise {
+        when receipt["verified_at_epoch"] > now_epoch {
+            change issues := push(issues, "receipt-timestamp-is-in-the-future")
+        }
+        when now_epoch - receipt["verified_at_epoch"] > 604800 {
+            change issues := push(issues, "receipt-is-stale")
+        }
     }
     when kind(receipt["checks"]) != "list" or size(receipt["checks"]) == 0 {
         change issues := push(issues, "receipt-checks-missing")
@@ -184,6 +200,9 @@ export craft receipt_validate(task, receipt) {
         each check in receipt["checks"] {
             when check["status"] != "passed" {
                 change issues := push(issues, "receipt-check-not-passed:" ++ text(check["id"]))
+            }
+            when check["commit_sha"] != receipt["commit_sha"] {
+                change issues := push(issues, "check-commit-mismatch:" ++ text(check["id"]))
             }
         }
     }
@@ -196,14 +215,11 @@ export craft receipt_validate(task, receipt) {
             }
         }
     }
-    when kind(receipt["verified_at"]) != "text" or size(receipt["verified_at"]) < 10 {
-        change issues := push(issues, "receipt-verification-time-missing")
-    }
     yield [size(issues) == 0, issues]
 }
 
-export craft promotion_state(task, receipt) {
-    make validation := receipt_validate(task, receipt)
+export craft promotion_state(task, receipt, now_epoch) {
+    make validation := receipt_validate(task, receipt, now_epoch)
     when validation[0] {
         yield "verified"
     }
@@ -253,11 +269,12 @@ export craft self_test() {
     assert(dependency_cycle(cyclic), "cycle must be rejected")
 
     make good_receipt := {"schema": RECEIPT_SCHEMA, "roadmap_version": ROADMAP_VERSION,
-        "task_id": "A-001", "result": "passed", "commit_sha": "0123456789012345678901234567890123456789",
-        "checks": [{"id": "unit", "status": "passed"}],
+        "task_id": "A-001", "result": "passed", "host_signature_verified": true, "commit_sha": "0123456789012345678901234567890123456789",
+        "head_sha": "0123456789012345678901234567890123456789", "verified_at_epoch": 1799999990,
+        "checks": [{"id": "unit", "status": "passed", "commit_sha": "0123456789012345678901234567890123456789"}],
         "artifacts": [{"path": "evidence.json", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],
         "verified_at": "2027-01-01T00:00:00Z"}
-    assert(receipt_validate(tasks[0], good_receipt)[0], "fresh passing receipt must pass")
+    assert(receipt_validate(tasks[0], good_receipt, 1800000000)[0], "fresh passing receipt must pass")
     make denied := write_policy("main", true, true, true, true, true)
     assert(not denied[0] and denied[1] == "protected-branch", "protected branch must be denied")
     make no_grant := write_policy("feature/roadmap", true, true, false, true, true)
