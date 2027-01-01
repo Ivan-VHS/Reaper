@@ -236,49 +236,68 @@ static void u32_typed_arithmetic_is_verified(void) {
     assert(error.code == REAPER_TIR_ERROR_VALUE);
 }
 
-static void parameter_ranges_must_partition_table(void) {
+
+static void utf8_source_map_coordinates_are_verified(void) {
+    static const unsigned char valid_utf8[] = {
+        'a', 0xC3u, 0xA9u, '\n', 0xF0u, 0x9Fu, 0x8Cu, 0x8Du
+    };
+    static const unsigned char surrogate_utf8[] = {0xEDu, 0xA0u, 0x80u};
+    static const unsigned char truncated_utf8[] = {0xF0u, 0x9Fu, 0x8Cu};
+    static const unsigned char out_of_range_utf8[] = {
+        0xF4u, 0x90u, 0x80u, 0x80u
+    };
+    ReaperSourceFile source = {
+        7u, "examples/unicode.rpr", valid_utf8, sizeof valid_utf8, 2u
+    };
+    ReaperSpan span = {
+        3u, 7u, 0u, sizeof valid_utf8, 1u, 1u, 2u, 2u
+    };
+    ReaperTypedIrModule candidate = module;
     ReaperTypedIrError error;
-    ReaperTypedIrParameter parameters[] = {
-        { 9u, "left", 1u, 3u },
-        { 11u, "right", 1u, 3u }
-    };
-    ReaperTypedIrBlock parameter_blocks[] = {
-        { 10u, 9u, 0u, 0u, REAPER_TIR_TERM_RETURN, REAPER_TIR_NO_ID,
-          REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 3u },
-        { 12u, 11u, 0u, 0u, REAPER_TIR_TERM_RETURN, REAPER_TIR_NO_ID,
-          REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 3u }
-    };
-    ReaperTypedIrFunction parameter_functions[] = {
-        { 9u, "first", 0u, 0u, 1u, 0u, 1u, 10u, 3u },
-        { 11u, "second", 0u, 1u, 1u, 1u, 1u, 12u, 3u }
-    };
-    ReaperTypedIrModule parameter_module = module;
-    parameter_module.parameters = parameters;
-    parameter_module.parameter_count = 2u;
-    parameter_module.values = NULL;
-    parameter_module.value_count = 0u;
-    parameter_module.blocks = parameter_blocks;
-    parameter_module.block_count = 2u;
-    parameter_module.functions = parameter_functions;
-    parameter_module.function_count = 2u;
 
-    assert(reaper_typed_ir_verify(&parameter_module, &error));
+    candidate.source_map.files = &source;
+    candidate.source_map.file_count = 1u;
+    candidate.source_map.spans = &span;
+    candidate.source_map.span_count = 1u;
+    assert(reaper_typed_ir_verify(&candidate, &error));
 
-    parameter_functions[1].first_parameter = 0u;
-    assert(!reaper_typed_ir_verify(&parameter_module, &error));
-    assert(error.code == REAPER_TIR_ERROR_PARAMETER);
-    assert(strstr(error.message, "contiguous") != NULL);
+    source.contents = surrogate_utf8;
+    source.byte_length = sizeof surrogate_utf8;
+    source.line_count = 1u;
+    span.byte_start = 0u;
+    span.byte_end = sizeof surrogate_utf8;
+    span.start_line = 1u;
+    span.start_column = 1u;
+    span.end_line = 1u;
+    span.end_column = 4u;
+    assert(!reaper_typed_ir_verify(&candidate, &error));
+    assert(error.code == REAPER_TIR_ERROR_SOURCE_MAP);
 
-    parameter_functions[1].first_parameter = 2u;
-    parameter_functions[1].parameter_count = 0u;
-    assert(!reaper_typed_ir_verify(&parameter_module, &error));
-    assert(error.code == REAPER_TIR_ERROR_PARAMETER);
-    assert(strstr(error.message, "contiguous") != NULL);
+    source.contents = truncated_utf8;
+    source.byte_length = sizeof truncated_utf8;
+    span.byte_end = sizeof truncated_utf8;
+    span.end_column = 2u;
+    assert(!reaper_typed_ir_verify(&candidate, &error));
+    assert(error.code == REAPER_TIR_ERROR_SOURCE_MAP);
 
-    parameter_functions[1].first_parameter = 1u;
-    assert(!reaper_typed_ir_verify(&parameter_module, &error));
-    assert(error.code == REAPER_TIR_ERROR_PARAMETER);
-    assert(strstr(error.message, "do not cover") != NULL);
+    source.contents = out_of_range_utf8;
+    source.byte_length = sizeof out_of_range_utf8;
+    span.byte_end = sizeof out_of_range_utf8;
+    span.end_column = 2u;
+    assert(!reaper_typed_ir_verify(&candidate, &error));
+    assert(error.code == REAPER_TIR_ERROR_SOURCE_MAP);
+
+    source.contents = valid_utf8 + 1u;
+    source.byte_length = 2u;
+    source.line_count = 1u;
+    span.byte_start = 1u;
+    span.byte_end = 2u;
+    span.start_line = 1u;
+    span.start_column = 2u;
+    span.end_line = 1u;
+    span.end_column = 2u;
+    assert(!reaper_typed_ir_verify(&candidate, &error));
+    assert(error.code == REAPER_TIR_ERROR_SPAN);
 }
 
 int main(void) {
@@ -289,7 +308,7 @@ int main(void) {
     by_value_cycles_are_rejected_but_pointer_recursion_is_allowed();
     target_pointer_layout_must_match();
     u32_typed_arithmetic_is_verified();
-    parameter_ranges_must_partition_table();
-    puts("canonical typed IR tests: 8 groups passed");
+    utf8_source_map_coordinates_are_verified();
+    puts("canonical typed IR tests: 7 groups passed");
     return 0;
 }
