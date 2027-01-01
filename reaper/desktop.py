@@ -34,12 +34,9 @@ from reaper.products import list_products
 from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_entries, normalize_diagnostics
 from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
-from reaper.ui_motion import MotionController, MotionPreferences
-from reaper.sovereign_tk import apply_sovereign_ttk
-from reaper.ui_ux_builder import UIUXBuilderWindow
-from reaper.ui_theme import apply_theme, apply_ui_theme, apply_studio_surface, fit_studio_window, set_dpi_awareness, toggle_theme
-from reaper.ui_materials import HardwareButton
-from reaper.studio_visual import studio_layout_for_viewport, studio_palette_for
+from reaper.codex66_ui import Codex66Window
+from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences, fade_in_window
+from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, syntax_palette_for, toggle_theme
 
 APP_TITLE = "Reaper Studio 2027 · Ivan-VHS"
 EDITOR_FONT_MIN = 10
@@ -142,57 +139,21 @@ class ReaperStudio(tk.Tk):
             style.theme_use("clam")
         except tk.TclError:
             pass
-        p = self._studio_palette
-        surface, elevated, background = p.get("surface", "#FFFFFF"), p.get("elevated", "#F4F6FA"), p.get("bg", "#F2F5FA")
-        foreground, secondary, muted = p.get("fg", "#17243A"), p.get("secondary", "#35445D"), p.get("muted", "#5F6F85")
-        border, border_strong, accent = p.get("border", "#D9E2EF"), p.get("border_strong", "#7C94B4"), p.get("brand", "#175FE8")
-        on_accent, selection, selection_text = p.get("on_brand", "#FFFFFF"), p.get("selection", "#E6EFFF"), p.get("selection_fg", foreground)
-        fonts = getattr(self, "_studio_fonts", {})
-        ui_font = fonts.get("ui", "TkDefaultFont")
-        heading_font = fonts.get("heading", ui_font)
-        mono_font = fonts.get("mono", "TkFixedFont")
-        style.configure(".", font=(ui_font, 10), background=background, foreground=foreground)
-        for name, color in (("Studio.Header.TFrame", surface), ("Studio.Command.TFrame", elevated),
-                            ("Studio.Pane.TFrame", surface), ("Studio.PaneHeader.TFrame", surface),
-                            ("Studio.EditorHeader.TFrame", elevated), ("Studio.Status.TFrame", elevated)):
-            style.configure(name, background=color)
-        style.configure("Studio.PaneTitle.TLabel", background=surface, foreground=foreground, font=(heading_font, 10), padding=(0, 2))
-        style.configure("Studio.Brand.TLabel", background=surface, foreground=foreground, font=(heading_font, 17))
-        style.configure("Studio.Subtitle.TLabel", background=surface, foreground=muted, font=(ui_font, 9))
-        style.configure("Studio.Meta.TLabel", background=surface, foreground=muted, font=(ui_font, 9))
-        style.configure("Studio.Status.TLabel", background=elevated, foreground=secondary, font=(ui_font, 9))
-        style.configure("Studio.FileTab.TLabel", background=surface, foreground=foreground, font=(heading_font, 10), padding=(12, 7))
-        style.configure("Studio.Badge.TLabel", background=selection, foreground=selection_text, font=(heading_font, 8), padding=(7, 3))
-        style.configure("Studio.Nav.TButton", background=surface, foreground=secondary, borderwidth=0, relief="flat", padding=(12, 10), font=(heading_font, 9))
-        style.map("Studio.Nav.TButton", background=[("pressed", selection), ("active", elevated)], foreground=[("active", accent), ("pressed", accent)])
-        style.configure("Studio.NavActive.TButton", background=selection, foreground=accent, borderwidth=0, relief="flat", padding=(12, 10), font=(heading_font, 9, "bold"))
-        style.configure("Studio.Toolbar.TButton", background=elevated, foreground=foreground, bordercolor=border_strong, lightcolor=elevated, darkcolor=border, borderwidth=1, relief="flat", padding=(11, 8), font=(heading_font, 9), focusthickness=2, focuscolor=accent)
-        style.map("Studio.Toolbar.TButton", background=[("disabled", elevated), ("pressed", selection), ("active", surface)], foreground=[("disabled", muted), ("active", foreground)], bordercolor=[("focus", accent), ("active", border_strong)])
-        style.configure("Studio.Primary.TButton", background=accent, foreground=on_accent, bordercolor=accent, lightcolor=accent, darkcolor=accent, borderwidth=1, relief="flat", padding=(12, 8), font=(heading_font, 9), focusthickness=2, focuscolor=accent)
-        style.map("Studio.Primary.TButton", background=[("disabled", elevated), ("pressed", accent), ("active", p.get("brand_hover", accent))], foreground=[("disabled", muted), ("!disabled", on_accent)])
-        style.configure("Studio.Rail.TButton", background=surface, foreground=secondary, borderwidth=0, relief="flat", padding=(5, 10), font=(ui_font, 8))
-        style.map("Studio.Rail.TButton", background=[("pressed", selection), ("active", elevated)], foreground=[("active", accent), ("pressed", accent)])
-        style.configure("Treeview", background=surface, fieldbackground=surface, foreground=foreground, bordercolor=border, relief="flat", rowheight=31, font=(ui_font, 9))
-        style.map("Treeview", background=[("selected", selection)], foreground=[("selected", selection_text)])
-        style.configure("Treeview.Heading", background=elevated, foreground=secondary, bordercolor=border, relief="flat", padding=(9, 7), font=(heading_font, 8))
-        style.map("Treeview.Heading", background=[("active", selection)], foreground=[("active", foreground)])
-        style.configure("TNotebook", background=surface, borderwidth=0, tabmargins=(0, 3, 0, 0))
-        style.configure("TNotebook.Tab", background=elevated, foreground=secondary, padding=(12, 8), font=(heading_font, 9))
-        style.map("TNotebook.Tab", background=[("selected", surface), ("active", selection)], foreground=[("selected", accent), ("active", foreground)])
-        style.configure("TEntry", fieldbackground=surface, foreground=foreground, insertcolor=foreground, bordercolor=border_strong, padding=(9, 7))
-        style.map("TEntry", bordercolor=[("focus", accent)], fieldbackground=[("focus", surface)])
-        style.configure("TCombobox", fieldbackground=surface, background=elevated, foreground=foreground, arrowcolor=accent, bordercolor=border_strong, padding=(8, 6))
-        style.map("TCombobox", fieldbackground=[("readonly", surface), ("focus", surface)], foreground=[("readonly", foreground)], bordercolor=[("focus", accent)])
-        style.configure("TLabelFrame", background=surface, foreground=foreground, bordercolor=border, padding=(10, 9))
-        style.configure("TLabelFrame.Label", background=surface, foreground=secondary, font=(heading_font, 9))
-        style.configure("Horizontal.TProgressbar", background=accent, troughcolor=elevated, bordercolor=border, thickness=6)
-        style.configure("TSeparator", background=border)
-        # Legacy popup windows still share the native Studio style registry.
-        style.configure("PaneTitle.TLabel", background=surface, foreground=foreground, font=(heading_font, 10), padding=(0, 4))
-        style.configure("Muted.TLabel", background=surface, foreground=muted, font=(ui_font, 9))
-        style.configure("Toolbar.TButton", background=elevated, foreground=foreground, bordercolor=border, padding=(11, 8), focusthickness=2, focuscolor=accent)
-        style.configure("Primary.TButton", background=accent, foreground=on_accent, bordercolor=accent, padding=(12, 8), focusthickness=2, focuscolor=accent)
-        style.map("Primary.TButton", background=[("disabled", elevated), ("pressed", accent), ("active", p.get("brand_hover", accent))], foreground=[("disabled", muted), ("!disabled", on_accent)])
+        style.configure("Treeview", rowheight=42)
+        try:
+            installed = {family.casefold(): family for family in tkfont.families(self)}
+        except tk.TclError:
+            installed = {}
+        heading_font = next(
+            (installed[name.casefold()] for name in ("Caveat", "Marck Script", "Lobster") if name.casefold() in installed),
+            "Segoe UI Semibold",
+        )
+        palette = getattr(self, "_dak_palette", {})
+        style.configure(
+            "PaneTitle.TLabel", font=(heading_font, 24),
+            foreground=palette.get("persona_accent", palette.get("heading", "#A78BFA")),
+        )
+        style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
 
         palette = getattr(self, "_dak_palette", {})
         surface = palette.get("surface", "#101010")
@@ -1436,25 +1397,20 @@ class ReaperStudio(tk.Tk):
             highlightthickness=1,
         )
 
-        syntax = {
-            "keyword": palette.get("syntax_keyword", "#D7C17A"),
-            "string": palette.get("syntax_string", "#9FBEA4"),
-            "number": palette.get("syntax_number", "#D2A27A"),
-            "comment": palette.get("syntax_comment", "#81908F"),
-        }
-        if not dark:
-            syntax = {
-                "keyword": "#725A20",
-                "string": "#326D49",
-                "number": "#96551F",
-                "comment": "#596663",
-            }
+        syntax = syntax_palette_for(theme_name)
         for token, color in syntax.items():
-            self.editor.tag_configure(token, foreground=color)
-        self.editor.tag_configure("comment", foreground=syntax["comment"], font=(mono_font, 10, "italic"))
-        self.editor.tag_configure("reference", background=selection, foreground=selection_fg)
-        if hasattr(self, "output"):
-            self.output.configure(background=editor_bg, foreground=editor_fg, insertbackground=focus)
+            self.editor.tag_configure(f"syntax_{token}", foreground=color)
+        self.editor.tag_configure(
+            "syntax_comment", foreground=syntax["comment"],
+            font=("Cascadia Code", 10, "italic")
+        )
+        self.editor.tag_configure(
+            "syntax_reserved", foreground=syntax["reserved"],
+            font=("Cascadia Code", 10, "italic")
+        )
+        self.editor.tag_configure(
+            "reference", background=selection, foreground=selection_fg
+        )
         self._redraw_line_numbers()
 
     def toggle_ui_theme(self) -> None:
@@ -2447,20 +2403,30 @@ class ReaperStudio(tk.Tk):
 
     def _highlight_source(self) -> None:
         self._highlight_job = None
-        syntax = syntax_palette_for(getattr(self, "_theme_name", "dark"))
-        for tag in (*syntax.keys(), "keyword"):
+        role_tags = (
+            "declaration", "control", "import", "reserved", "type",
+            "function", "builtin", "string", "escape", "number", "constant",
+            "operator", "pipeline", "punctuation", "comment", "identifier",
+            "property", "parameter", "invalid",
+        )
+        for tag in (
+            "keyword", "string", "number", "comment", "operator",
+            "punctuation", "function", "type", "builtin", "constant",
+            "identifier", "parameter", "property", "pipeline", "escape",
+            "invalid",
+        ):
             self.editor.tag_remove(tag, "1.0", "end")
+        for role in role_tags:
+            self.editor.tag_remove(f"syntax_{role}", "1.0", "end")
         source = self._source()
         filename = str(self.current_file) if self.current_file else "untitled.rpr"
         for span in highlight_spans(source, filename=filename):
-            role = span.role or span.kind
-            if role not in syntax and role != "keyword":
-                role = "identifier"
-            self.editor.tag_add(
-                role,
-                f"1.0+{span.start}c",
-                f"1.0+{span.end}c",
-            )
+            start = f"1.0+{span.start}c"
+            end = f"1.0+{span.end}c"
+            if span.role:
+                self.editor.tag_add(f"syntax_{span.role}", start, end)
+            else:
+                self.editor.tag_add(span.kind, start, end)
         self._redraw_line_numbers()
 
     def _redraw_line_numbers(self, _event: tk.Event | None = None) -> None:

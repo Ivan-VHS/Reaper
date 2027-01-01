@@ -25,7 +25,7 @@ Neither period is copied literally. Fixed 240px layouts, tiny type, low hit targ
 | Ging Freecss | Forest, pine, moss, khaki, parchment and sky | Exploration, knowledge, collections and discovery |
 | Shanks | Oxblood, wine, crimson, linen and gold | Rare emphasis, critical decisions and destructive actions |
 
-Use one persona accent per surface or user-selected preference. Reaper Studio exposes the MORA base, Cable, Jack Harper / Призрак, Ging Freecss and Shanks accents under **View → Акцентное семейство MORA** and persists that choice beside the theme. Keep danger, warning, success and information colors reserved for their actual semantic states. Never indicate status by color alone.
+Use one persona accent per surface or user-selected preference. Keep danger, warning, success and information colors reserved for their actual semantic states. Never indicate status by color alone.
 
 ## Theme architecture
 
@@ -69,7 +69,7 @@ A component contract must define its default, hover, focus-visible, pressed, sel
 
 ## Syntax highlighting
 
-Reaper syntax colors are owned by **Reaper Spectrum** and remain stable across native Studio, TextMate-compatible editors, VS Code, terminal renderers, LSP clients and browser adapters. The canonical role palettes are in `reaper/syntax_spectrum.py` and are mirrored in the `syntax` object of `tokens.v1.json`; MORA shell accents must never recolor source tokens.
+Reaper syntax colors are semantic and stable across native Studio, TextMate-compatible editors, VS Code, terminal renderers and browser adapters. The canonical token keys are in the `syntax` object of `tokens.v1.json`.
 
 Implemented declarations, flow control, imports, literals, types, functions, operators and punctuation each have distinct colors. Catalog/reserved syntax is intentionally muted so an editor does not imply that a reserved word has an executable parser production. Lexical coloring never validates or executes code.
 

@@ -58,11 +58,6 @@
         "path": "./syntaxes/reaper.tmLanguage.json"
       },
       {
-        "language": "ka",
-        "scopeName": "source.ka",
-        "path": "./syntaxes/ka.tmLanguage.json"
-      },
-      {
         "language": "genreflow",
         "scopeName": "source.genreflow",
         "path": "./syntaxes/genreflow.tmLanguage.json"
@@ -80,19 +75,9 @@
         "path": "./themes/reaper-mora-light-color-theme.json"
       },
       {
-        "label": "Reaper Spectrum Dark",
-        "uiTheme": "vs-dark",
-        "path": "./themes/reaper-spectrum-dark-color-theme.json"
-      },
-      {
-        "label": "Reaper Spectrum Light",
+        "label": "MOST White Red Blue",
         "uiTheme": "vs",
-        "path": "./themes/reaper-spectrum-light-color-theme.json"
-      },
-      {
-        "label": "Reaper Spectrum High Contrast",
-        "uiTheme": "hc-black",
-        "path": "./themes/reaper-spectrum-high-contrast-color-theme.json"
+        "path": "./themes/most-white-red-blue-color-theme.json"
       }
     ]
   }

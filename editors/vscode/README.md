@@ -2,17 +2,21 @@
 
 # Підтримка мов Reaper у Visual Studio Code
 
-Ця тека містить синтаксичну підтримку VS Code для `.ka`, `.rpr`, `.most` і `.gen`: реєстрацію мов, дужки, коментарі, рядки, відступи та граматики TextMate.
+This folder contains syntax-only VS Code language support for `.rpr`, `.most` and `.gen` files: language registration, bracket matching, comments, strings, indentation and TextMate syntax grammars. Reaper uses the shared `source.reaper` scope and the MORA Dark / MORA Light themes.
 
 **KA (Код українською)** має окремий ідентифікатор `ka`, розширення `.ka`, українські ключові слова й власну граматику TextMate. KA використовує спільний парсер і семантику Reaper.
 
-GENREFLOW має окремий ідентифікатор `genreflow`, розширення `.gen` та граматику для музичних структур. Реєстрація Reaper/MOST продовжує обслуговувати `.rpr` і `.most`.
+[MORA visual system](../../design-system/mora/README.md) · [Reaper semantic syntax guide](../../docs/REAPER_MORA_SYNTAX.md) · [Reaper README](../../README.md) · [Studio and IDE contract](../../docs/REAPER_IDE.md) · [Feature and maturity matrix](../../docs/FEATURES.md) · [GENREFLOW domain](../../domains/genreflow/README.md)
 
 [Головний README Reaper](../../README.md) · [Контракт Studio та IDE](../../docs/REAPER_IDE.md) · [Матриця можливостей](../../docs/FEATURES.md) · [Профіль KA](../../docs/KA_UKRAINIAN_CODING_PROFILE_V1.md) · [GENREFLOW](../../domains/genreflow/README.md)
 
 ## Підтримка KA
 
-Файли `.ka` підсвічуються як україномовний профіль Reaper. Граматика розпізнає коментарі, рядки, числа, типи, оператори та українські ключові слова. Підтримка редактора відповідає за підсвічування й редагування; вона не є окремим компілятором і не запускає код автоматично.
+## MORA editor themes
+
+Choose **MORA Dark** or **MORA Light** from **Preferences: Color Theme**. Both use the same Reaper semantic scopes and editor chrome palette. The existing MOST White Red Blue theme remains available. The `.rpr` and `.most` extensions remain registered to the existing `most` language ID for compatibility.
+
+## Install and develop
 
 ## Підтримка GENREFLOW
 
