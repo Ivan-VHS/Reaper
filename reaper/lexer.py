@@ -19,7 +19,6 @@ from .syntax_profiles import (
     CLASSIC_KEYWORD_ALIASES,
     KA_KEYWORD_ALIASES,
     MOST_UK_KEYWORD_ALIASES,
-    MOST_RU_KEYWORD_ALIASES as KEYWORD_ALIASES,
     resolve_syntax_profile,
 )
 
