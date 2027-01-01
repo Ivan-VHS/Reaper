@@ -5,6 +5,7 @@ import "../backend/game_input_service.rpr" as input
 import "../backend/game_network_stack.rpr" as network
 import "../backend/game_crypto_auth.rpr" as crypto
 import "../backend/game_durable_store.rpr" as store
+import "../backend/software_gpu_fallback.rpr" as softgpu
 
 make Q := 65536
 make moving := [1, 1, 0, 0, 131072, 0, 0, 0, 0, 0, Q, Q, Q, 32768, Q, 0, 0, 16384, 0]
@@ -96,5 +97,19 @@ assert(store["game_store_commit_admissible"](transaction, "committed", true, tru
 assert(not store["game_store_commit_admissible"](transaction, "committed", true, true, false), "directory sync is required before durable publication")
 assert(store["game_store_recovery_decision"](transaction, 5, 5, 0) == "accept_committed", "durable target generation is recovered")
 assert(store["game_store_recovery_decision"](transaction, 4, 4, 5) == "resume_or_discard_staging", "staged replacement must not overwrite the previous durable generation")
+
+
+make software_device := ["reaper.software-gpu/v1", [3, 1], "ready", "pytyliki-softgpu", 4096, 4096, 268435456, ["f32_vector", "f32_matrix", "rgba8_raster"], false]
+make software_request := ["reaper.software-gpu-request/v1", 3, 1, 1, "vector_add_f32", 1024, 64, 64, 64]
+assert(softgpu["software_gpu_device_valid"](software_device), "Pytyliki CPU software device must validate without claiming hardware acceleration")
+assert(softgpu["software_gpu_request_valid"](software_request, software_device), "bounded software compute request must pass")
+make software_route := softgpu["software_gpu_fallback_decision"]([], software_device, software_request)
+assert(software_route[1] == "software" and software_route[2] == [3, 1], "software backend must be selected when native GPU is unavailable")
+make hardware_route := softgpu["software_gpu_fallback_decision"](gpu_device, software_device, software_request)
+assert(hardware_route[1] == "hardware", "valid native GPU must remain preferred over the CPU fallback")
+make over_budget_request := ["reaper.software-gpu-request/v1", 3, 1, 2, "vector_add_f32", 268435457, 64, 64, 64]
+assert(not softgpu["software_gpu_request_valid"](over_budget_request, software_device), "software request above the caller budget must fail")
+make false_hardware_claim := ["reaper.software-gpu/v1", [3, 2], "ready", "pytyliki-softgpu", 4096, 4096, 268435456, ["f32_vector", "f32_matrix", "rgba8_raster"], true]
+assert(not softgpu["software_gpu_device_valid"](false_hardware_claim), "software backend must not claim hardware acceleration")
 
 emit "game-native-mechanisms-v1:PASS"
