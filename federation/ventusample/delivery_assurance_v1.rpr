@@ -1,0 +1,282 @@
+# Reaper-owned VentuSample delivery assurance admission contract v1.
+# VentuSample owns WAV parsing, file hashing, decoding and signal measurements.
+# Reaper validates the versioned receipt and the release policy only.
+# This module performs no file I/O, audio decoding, DSP or export mutation.
+
+import "offline_pipeline_v1.rpr" as pipeline
+
+export make DELIVERY_RECEIPT_SCHEMA := "ventusample.delivery-assurance.v1"
+export make DELIVERY_PROFILE_ID := "ventusample.production-sample-pack.2026"
+export make DELIVERY_POLICY_FIELDS := 23
+export make DELIVERY_MAX_ASSETS := 10000
+export make DELIVERY_ALLOWED_SAMPLE_RATES := [44100, 48000, 88200, 96000, 176400, 192000]
+export make DELIVERY_ALLOWED_CHANNELS := [1, 2]
+export make DELIVERY_ALLOWED_PCM_DEPTHS := [24]
+
+export craft delivery_text_bounded(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+export craft delivery_integer_bounded(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+export craft delivery_number_bounded(value, minimum, maximum) {
+    yield kind(value) == "number" and value == value and
+        value >= minimum and value <= maximum
+}
+
+export craft delivery_sample_rate_valid(rate) {
+    yield contains(DELIVERY_ALLOWED_SAMPLE_RATES, rate)
+}
+
+export craft delivery_pack_valid(pack) {
+    when kind(pack) != "map" or size(pack) != 4 { yield false }
+    when not (
+        ("pack_id" in pack) and
+        ("version" in pack) and
+        ("sample_rate" in pack) and
+        ("seed" in pack)
+    ) { yield false }
+    when not delivery_text_bounded(pack.pack_id, 128) or
+         not delivery_text_bounded(pack.version, 48) { yield false }
+    when not delivery_sample_rate_valid(pack.sample_rate) { yield false }
+    when not delivery_integer_bounded(pack.seed, 0, 2147483647) { yield false }
+    yield true
+}
+
+# The complete policy snapshot is intentionally exact for this profile ID.
+# A changed threshold or format set must receive a new Reaper-owned profile.
+export craft delivery_policy_valid(policy) {
+    when kind(policy) != "map" or size(policy) != DELIVERY_POLICY_FIELDS { yield false }
+    when not (
+        ("sample_rates" in policy) and
+        ("channels" in policy) and
+        ("pcm_bit_depths" in policy) and
+        ("allow_float32" in policy) and
+        ("require_pack_rate_match" in policy) and
+        ("require_resolved_rights" in policy) and
+        ("require_redistribution_permission" in policy) and
+        ("maximum_file_bytes" in policy) and
+        ("maximum_frames" in policy) and
+        ("maximum_decoded_bytes" in policy) and
+        ("maximum_true_peak_dbtp" in policy) and
+        ("minimum_quality_score" in policy) and
+        ("quality_warning_true_peak_dbtp" in policy) and
+        ("maximum_dc_offset" in policy) and
+        ("clipping_threshold" in policy) and
+        ("minimum_rms_dbfs" in policy) and
+        ("minimum_duration_seconds" in policy) and
+        ("maximum_duration_seconds" in policy) and
+        ("mono_correlation_floor" in policy) and
+        ("loudness_tolerance_db" in policy) and
+        ("target_integrated_lufs" in policy) and
+        ("maximum_quality_rounds" in policy) and
+        ("stable_quality_rounds" in policy)
+    ) { yield false }
+
+    when policy.sample_rates != DELIVERY_ALLOWED_SAMPLE_RATES or
+         policy.channels != DELIVERY_ALLOWED_CHANNELS or
+         policy.pcm_bit_depths != DELIVERY_ALLOWED_PCM_DEPTHS { yield false }
+    when policy.allow_float32 != false or
+         policy.require_pack_rate_match != true or
+         policy.require_resolved_rights != true or
+         policy.require_redistribution_permission != true { yield false }
+    when policy.maximum_file_bytes != 536870912 or
+         policy.maximum_frames != 20000000 or
+         policy.maximum_decoded_bytes != 268435456 { yield false }
+    when policy.maximum_true_peak_dbtp != 0.0 or
+         policy.minimum_quality_score != 75 or
+         policy.quality_warning_true_peak_dbtp != -1.0 { yield false }
+    when policy.maximum_dc_offset != 0.005 or
+         policy.clipping_threshold != 0.999 or
+         policy.minimum_rms_dbfs != -60.0 { yield false }
+    when policy.minimum_duration_seconds != 0.01 or
+         policy.maximum_duration_seconds != 600.0 or
+         policy.mono_correlation_floor != -0.25 or
+         policy.loudness_tolerance_db != 4.0 { yield false }
+    when policy.target_integrated_lufs != nothing or
+         policy.maximum_quality_rounds != 654 or
+         policy.stable_quality_rounds != 3 { yield false }
+    yield true
+}
+
+export craft delivery_rights_valid(rights) {
+    when kind(rights) != "map" or size(rights) != 4 { yield false }
+    when not (
+        ("status" in rights) and
+        ("license_id" in rights) and
+        ("provenance_ref" in rights) and
+        ("redistribution_allowed" in rights)
+    ) { yield false }
+    when kind(rights.redistribution_allowed) != "boolean" or
+         rights.redistribution_allowed != true { yield false }
+    when rights.status == "unknown" or rights.status == "restricted" { yield false }
+    when not contains(["original", "licensed", "public_domain", "user_confirmed"], rights.status) {
+        yield false
+    }
+    when rights.status == "licensed" and
+         not delivery_text_bounded(rights.license_id, 256) { yield false }
+    when rights.status == "public_domain" and
+         not delivery_text_bounded(rights.provenance_ref, 2048) { yield false }
+    yield true
+}
+
+# Advisory findings are allowed, but every finding must be structured and no
+# item may claim blocks_release=true in a receipt marked release-ready.
+export craft delivery_findings_clear(findings) {
+    when kind(findings) != "list" { yield false }
+    each finding in findings {
+        when kind(finding) != "map" { yield false }
+        when not (
+            ("code" in finding) and
+            ("message" in finding) and
+            ("blocks_release" in finding)
+        ) { yield false }
+        when not delivery_text_bounded(finding.code, 128) or
+             not delivery_text_bounded(finding.message, 2048) { yield false }
+        when kind(finding.blocks_release) != "boolean" or
+             finding.blocks_release != false { yield false }
+    }
+    yield true
+}
+
+export craft delivery_wav_valid(wav, pack) {
+    when kind(wav) != "map" or size(wav) != 6 { yield false }
+    when not (
+        ("encoding" in wav) and
+        ("sample_rate" in wav) and
+        ("channels" in wav) and
+        ("bit_depth" in wav) and
+        ("frames" in wav) and
+        ("duration_seconds" in wav)
+    ) { yield false }
+    when wav.encoding != "pcm_integer" or wav.bit_depth != 24 { yield false }
+    when not delivery_sample_rate_valid(wav.sample_rate) or
+         wav.sample_rate != pack.sample_rate { yield false }
+    when not contains(DELIVERY_ALLOWED_CHANNELS, wav.channels) { yield false }
+    when not delivery_integer_bounded(wav.frames, 1, 20000000) { yield false }
+    when not delivery_number_bounded(wav.duration_seconds, 0.0, 600.0) or
+         wav.duration_seconds <= 0.0 { yield false }
+    yield true
+}
+
+export craft delivery_signal_quality_valid(quality) {
+    when kind(quality) != "map" or size(quality) != 11 { yield false }
+    when not (
+        ("valid" in quality) and
+        ("passed" in quality) and
+        ("converged" in quality) and
+        ("technical_score" in quality) and
+        ("grade" in quality) and
+        ("sample_peak_dbfs" in quality) and
+        ("true_peak_dbtp" in quality) and
+        ("rms_dbfs" in quality) and
+        ("dc_offset" in quality) and
+        ("clipping_ratio" in quality) and
+        ("integrated_lufs" in quality)
+    ) { yield false }
+    when quality.valid != true or quality.passed != true or quality.converged != true {
+        yield false
+    }
+    when not delivery_integer_bounded(quality.technical_score, 75, 100) { yield false }
+    when not contains(["Usable", "Strong", "Excellent"], quality.grade) { yield false }
+    when not delivery_number_bounded(quality.sample_peak_dbfs, -120.0, 0.0) or
+         not delivery_number_bounded(quality.true_peak_dbtp, -240.0, 0.0) or
+         not delivery_number_bounded(quality.rms_dbfs, -120.0, 0.0) { yield false }
+    when not delivery_number_bounded(quality.dc_offset, 0.0, 0.005) or
+         not delivery_number_bounded(quality.clipping_ratio, 0.0, 0.001) { yield false }
+    when quality.integrated_lufs != nothing and
+         not delivery_number_bounded(quality.integrated_lufs, -70.0, 0.0) { yield false }
+    yield true
+}
+
+export craft delivery_asset_valid(asset, pack) {
+    when kind(asset) != "map" { yield false }
+    when not (
+        ("asset_id" in asset) and
+        ("path" in asset) and
+        ("rights" in asset) and
+        ("audio_asset" in asset) and
+        ("passed" in asset) and
+        ("actual_bytes" in asset) and
+        ("actual_sha256" in asset) and
+        ("findings" in asset)
+    ) { yield false }
+    when not delivery_text_bounded(asset.asset_id, 128) or
+         not pipeline["local_relative_path_valid"](asset.path) { yield false }
+    when asset.passed != true or
+         not delivery_integer_bounded(asset.actual_bytes, 1, 536870912) { yield false }
+    when not delivery_text_bounded(asset.actual_sha256, 64) or
+         size(asset.actual_sha256) != 64 { yield false }
+    when not delivery_rights_valid(asset.rights) or
+         not delivery_findings_clear(asset.findings) { yield false }
+    when kind(asset.audio_asset) != "boolean" { yield false }
+
+    when asset.audio_asset {
+        when size(asset) != 10 or
+             not (("wav" in asset) and ("signal_quality" in asset)) { yield false }
+        when not delivery_wav_valid(asset.wav, pack) or
+             not delivery_signal_quality_valid(asset.signal_quality) { yield false }
+    }
+    when not asset.audio_asset and size(asset) != 8 { yield false }
+    yield true
+}
+
+export craft delivery_receipt_valid(receipt) {
+    when kind(receipt) != "map" or size(receipt) != 8 { yield false }
+    when not (
+        ("schema" in receipt) and
+        ("profile_id" in receipt) and
+        ("pack" in receipt) and
+        ("policy" in receipt) and
+        ("passed" in receipt) and
+        ("asset_count" in receipt) and
+        ("findings" in receipt) and
+        ("assets" in receipt)
+    ) { yield false }
+    when receipt.schema != DELIVERY_RECEIPT_SCHEMA or
+         receipt.profile_id != DELIVERY_PROFILE_ID { yield false }
+    when receipt.passed != true or
+         not delivery_pack_valid(receipt.pack) or
+         not delivery_policy_valid(receipt.policy) { yield false }
+    when kind(receipt.assets) != "list" or
+         not delivery_integer_bounded(receipt.asset_count, 1, DELIVERY_MAX_ASSETS) or
+         receipt.asset_count != size(receipt.assets) { yield false }
+    when not delivery_findings_clear(receipt.findings) { yield false }
+    each asset in receipt.assets {
+        when not delivery_asset_valid(asset, receipt.pack) { yield false }
+    }
+    yield true
+}
+
+# Stable diagnostics form the Reaper-side release decision.
+export craft delivery_receipt_admission(receipt) {
+    when kind(receipt) != "map" or size(receipt) != 8 {
+        yield ["REJECT", "RPR-VS-1101", "Delivery receipt must contain the v1 eight-field envelope."]
+    }
+    when receipt.schema != DELIVERY_RECEIPT_SCHEMA or
+         receipt.profile_id != DELIVERY_PROFILE_ID {
+        yield ["REJECT", "RPR-VS-1102", "Receipt schema or release profile is not the pinned 2026 contract."]
+    }
+    when not delivery_policy_valid(receipt.policy) {
+        yield ["REJECT", "RPR-VS-1103", "Effective delivery policy differs from the versioned Reaper profile."]
+    }
+    when not delivery_pack_valid(receipt.pack) {
+        yield ["REJECT", "RPR-VS-1104", "Pack identity or declared sample rate is invalid."]
+    }
+    when receipt.passed != true or
+         not delivery_findings_clear(receipt.findings) {
+        yield ["REJECT", "RPR-VS-1105", "Native audit failed or contains a blocking finding."]
+    }
+    when kind(receipt.assets) != "list" or
+         size(receipt.assets) == 0 or
+         receipt.asset_count != size(receipt.assets) {
+        yield ["REJECT", "RPR-VS-1106", "Asset count does not match the receipt."]
+    }
+    when not delivery_receipt_valid(receipt) {
+        yield ["REJECT", "RPR-VS-1107", "An asset, rights record, digest or signal measurement is invalid."]
+    }
+    yield ["ADMIT_RELEASE", "RPR-VS-1100", "Native delivery evidence matches the pinned Reaper policy.", receipt.asset_count]
+}
