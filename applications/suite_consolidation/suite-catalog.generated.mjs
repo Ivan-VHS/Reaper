@@ -82,6 +82,66 @@ export const SUITE_GROUPS = [
         "repo:dak",
         "DAK",
         "D"
+      ],
+      [
+        "reaper-app:chrono_synapse",
+        "Chrono Synapse",
+        "C"
+      ],
+      [
+        "reaper-app:duck",
+        "Duck",
+        "D"
+      ],
+      [
+        "reaper-app:native_ui_cutover",
+        "Native Ui Cutover",
+        "N"
+      ],
+      [
+        "vm-center",
+        "Virtual Machine Center",
+        "V"
+      ],
+      [
+        "service:capability-broker",
+        "Capability Broker",
+        "C"
+      ],
+      [
+        "service:atomic-updater",
+        "Atomic Updater",
+        "A"
+      ],
+      [
+        "service:resource-scheduler",
+        "Resource Scheduler",
+        "R"
+      ],
+      [
+        "service:pwa-shell",
+        "Mora PWA Shell",
+        "M"
+      ],
+      [
+        "service:theme-adapter",
+        "Theme Adapter",
+        "T"
+      ],
+      [
+        "service:setup-preferences",
+        "Setup Preferences",
+        "S"
+      ],
+      [
+        "service:desktop-optimizer",
+        "Desktop Optimizer",
+        "D"
+      ],
+      [
+        "service:settings-center",
+        "Settings Center",
+        "S"
       ]
     ]
   },
@@ -128,6 +188,21 @@ export const SUITE_GROUPS = [
         "trash",
         "trash",
         "T"
+      ],
+      [
+        "service:compat-runtime",
+        "Compatibility Inspector",
+        "C"
+      ],
+      [
+        "service:provenance-verifier",
+        "Provenance Verifier",
+        "P"
+      ],
+      [
+        "service:browser-file-inspector",
+        "Browser File Inspector",
+        "B"
       ]
     ]
   },
@@ -214,6 +289,16 @@ export const SUITE_GROUPS = [
         "mora-workspaces",
         "mora-workspaces",
         "M"
+      ],
+      [
+        "reaper-app:document_forge",
+        "Document Forge",
+        "D"
+      ],
+      [
+        "service:extension-local-store",
+        "Extension Local Store",
+        "E"
       ]
     ]
   },
@@ -260,6 +345,26 @@ export const SUITE_GROUPS = [
         "git",
         "git",
         "G"
+      ],
+      [
+        "reaper-app:lolo",
+        "Lolo",
+        "L"
+      ],
+      [
+        "service:intent-planner",
+        "Intent Planner",
+        "I"
+      ],
+      [
+        "service:lco-digital-necropolis-api",
+        "LCO Local API",
+        "L"
+      ],
+      [
+        "widget:unify.device_status",
+        "Unify · Device Status",
+        "U"
       ]
     ]
   },
@@ -378,6 +483,21 @@ export const SUITE_GROUPS = [
         "repo:ventusample",
         "VentuSample",
         "♫"
+      ],
+      [
+        "reaper-app:ventu_audio_assist",
+        "Ventu Audio Assist",
+        "V"
+      ],
+      [
+        "service:rhythm-profile-store",
+        "Rhythm Profile Store",
+        "R"
+      ],
+      [
+        "provider:audio-endpoint-routing",
+        "Audio Endpoint Routing",
+        "A"
       ]
     ]
   },
@@ -429,6 +549,21 @@ export const SUITE_GROUPS = [
         "internal:entropy-relay",
         "ENTROPY RELAY",
         "E"
+      ],
+      [
+        "reaper-app:hyper_kinetic_charge",
+        "Hyper Kinetic Charge",
+        "H"
+      ],
+      [
+        "gamepad-hardware",
+        "Gamepad Hardware",
+        "G"
+      ],
+      [
+        "provider:gamepad-provider",
+        "Gamepad Provider",
+        "G"
       ]
     ]
   },
@@ -465,6 +600,11 @@ export const SUITE_GROUPS = [
         "driver-manager",
         "driver-manager",
         "D"
+      ],
+      [
+        "reaper-app:judo",
+        "Judo",
+        "J"
       ]
     ]
   },
@@ -537,6 +677,21 @@ export const SUITE_GROUPS = [
         "application-forge",
         "application-forge",
         "A"
+      ],
+      [
+        "reaper-app:generative",
+        "Generative",
+        "G"
+      ],
+      [
+        "provider:local-ai-inference",
+        "Local AI Inference Provider",
+        "L"
+      ],
+      [
+        "kontexa",
+        "Kontexa",
+        "K"
       ]
     ]
   },
@@ -558,6 +713,11 @@ export const SUITE_GROUPS = [
         "finance",
         "finance",
         "F"
+      ],
+      [
+        "widget:kabon.expenses_today",
+        "Ka-bon · Today's Expenses",
+        "K"
       ]
     ]
   },
@@ -765,6 +925,56 @@ export const SUITE_GROUPS = [
         "repo:reaper",
         "Reaper",
         "R"
+      ],
+      [
+        "reaper-app:china_developer_experience",
+        "China Developer Experience",
+        "C"
+      ],
+      [
+        "reaper-app:global_native_builder_neuro",
+        "Global Native Builder Neuro",
+        "G"
+      ],
+      [
+        "reaper-app:repo_forge",
+        "Repo Forge",
+        "R"
+      ],
+      [
+        "reaper-app:repository_gui_shell",
+        "Repository Gui Shell",
+        "R"
+      ],
+      [
+        "reaper-app:shells",
+        "Shells",
+        "S"
+      ],
+      [
+        "reaper-app:studio_experience",
+        "Studio Experience",
+        "S"
+      ],
+      [
+        "reaper-app:ui_ux_builder",
+        "Ui Ux Builder",
+        "U"
+      ],
+      [
+        "reaper-app:vhs_agent_code_helper",
+        "Vhs Agent Code Helper",
+        "V"
+      ],
+      [
+        "reaper-app:vhs_foundry",
+        "Vhs Foundry",
+        "V"
+      ],
+      [
+        "reaper-app:web_surface_migration",
+        "Web Surface Migration",
+        "W"
       ]
     ]
   },
@@ -811,6 +1021,16 @@ export const SUITE_GROUPS = [
         "repo:pytyliki",
         "Pytyliki",
         "P"
+      ],
+      [
+        "hardware-monitor",
+        "Hardware Monitor",
+        "H"
+      ],
+      [
+        "provider:gpu-npu-observability",
+        "GPU/NPU Observability",
+        "G"
       ]
     ]
   },
@@ -857,6 +1077,11 @@ export const SUITE_GROUPS = [
         "repo:oplague",
         "OPlague",
         "O"
+      ],
+      [
+        "provider:driver-device-control",
+        "Driver Device Control",
+        "D"
       ]
     ]
   },
@@ -954,6 +1179,11 @@ export const SUITE_GROUPS = [
         "repo:sam",
         "SAM",
         "S"
+      ],
+      [
+        "reaper-app:ecosystem_delivery",
+        "Ecosystem Delivery",
+        "E"
       ]
     ]
   },
@@ -1036,6 +1266,11 @@ export const SUITE_GROUPS = [
         "repo:builder-upt",
         "Builder-UPT",
         "B"
+      ],
+      [
+        "reaper-app:toolforge",
+        "Toolforge",
+        "T"
       ]
     ]
   }
@@ -1056,7 +1291,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.clock",
@@ -1074,7 +1311,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "sestem",
@@ -1091,7 +1330,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "setupup",
@@ -1108,7 +1349,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "updates",
@@ -1125,7 +1368,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "workspace",
@@ -1142,7 +1387,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "desktop",
@@ -1160,7 +1407,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "provenance",
@@ -1177,7 +1426,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "mora-commons",
@@ -1194,7 +1445,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.system-tools",
@@ -1213,7 +1466,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.software-center",
@@ -1232,7 +1487,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "settings",
@@ -1246,7 +1503,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak-system",
@@ -1260,7 +1519,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.calculator",
@@ -1276,7 +1537,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "runtime",
@@ -1293,7 +1556,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "repo:dak",
@@ -1307,7 +1572,207 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK System Center",
-    "suite_id": "dak-system"
+    "suite_id": "dak-system",
+    "source_revision": "dadc4d0411353619b3a8781ffff28a0014d485d9",
+    "additional_sources": []
+  },
+  {
+    "id": "reaper-app:chrono_synapse",
+    "name": "Chrono Synapse",
+    "glyph": "C",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/chrono_synapse",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Consent-gated, local-only timing metadata and bounded graph contract; mobile sensor adapter and target verification remain pending.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK System Center",
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/chrono_synapse"
+    ]
+  },
+  {
+    "id": "reaper-app:duck",
+    "name": "Duck",
+    "glyph": "D",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/duck",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK System Center",
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/duck"
+    ]
+  },
+  {
+    "id": "reaper-app:native_ui_cutover",
+    "name": "Native Ui Cutover",
+    "glyph": "N",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/native_ui_cutover",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK System Center",
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/native_ui_cutover"
+    ]
+  },
+  {
+    "id": "vm-center",
+    "name": "Virtual Machine Center",
+    "glyph": "V",
+    "kind": "mora-native-host-app",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#native_host_apps",
+    "status": "native-host-surface",
+    "runtime_boundary": "Host-side QEMU/Android Emulator AVD management; requires user-installed tools and user-supplied images.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK System Center",
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "service:capability-broker",
+    "name": "Capability Broker",
+    "glyph": "C",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "UI preferences only; no kernel/process enforcement is implied.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK System Center",
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "service:atomic-updater",
+    "name": "Atomic Updater",
+    "glyph": "A",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "Planned update surface; no native updater or OS image writer is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK System Center",
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "service:resource-scheduler",
+    "name": "Resource Scheduler",
+    "glyph": "R",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "Planned resource profile; no kernel scheduler integration.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK System Center",
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "service:pwa-shell",
+    "name": "Mora PWA Shell",
+    "glyph": "M",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "Offline browser cache for Mora assets; not OS installation.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK System Center",
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "service:theme-adapter",
+    "name": "Theme Adapter",
+    "glyph": "T",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "Implemented semantic dark/light tokens in Mora.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK System Center",
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "service:setup-preferences",
+    "name": "Setup Preferences",
+    "glyph": "S",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "Mora first-run preferences; not an OS boot/installer service.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK System Center",
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "service:desktop-optimizer",
+    "name": "Desktop Optimizer",
+    "glyph": "D",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "Partial host-userland audit and reversible current-user maintenance; no compositor/kernel enforcement.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK System Center",
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "service:settings-center",
+    "name": "Settings Center",
+    "glyph": "S",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "Native local-profile settings dialog and C11 scope resolution; no privileged host/kernel/driver writes.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK System Center",
+    "suite_id": "dak-system",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.files",
@@ -1325,7 +1790,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Files & Archive",
-    "suite_id": "dak-files"
+    "suite_id": "dak-files",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "abriganza",
@@ -1342,7 +1809,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Files & Archive",
-    "suite_id": "dak-files"
+    "suite_id": "dak-files",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "exedotexe",
@@ -1359,7 +1828,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Files & Archive",
-    "suite_id": "dak-files"
+    "suite_id": "dak-files",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "pepe",
@@ -1369,11 +1840,15 @@ export const SUITE_MODULES = [
     "owner_repository": "Ivan-VHS/DAK",
     "source": "src/mora/app.rpr",
     "status": "module-provider-required",
-    "runtime_boundary": "",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
     "capabilities": [],
     "summary": "",
     "group": "DAK Files & Archive",
-    "suite_id": "dak-files"
+    "suite_id": "dak-files",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/pepe"
+    ]
   },
   {
     "id": "files",
@@ -1387,7 +1862,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK Files & Archive",
-    "suite_id": "dak-files"
+    "suite_id": "dak-files",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "downloads",
@@ -1401,7 +1878,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK Files & Archive",
-    "suite_id": "dak-files"
+    "suite_id": "dak-files",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "disk",
@@ -1415,7 +1894,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK Files & Archive",
-    "suite_id": "dak-files"
+    "suite_id": "dak-files",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "trash",
@@ -1429,7 +1910,57 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK Files & Archive",
-    "suite_id": "dak-files"
+    "suite_id": "dak-files",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "service:compat-runtime",
+    "name": "Compatibility Inspector",
+    "glyph": "C",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "PE/ELF metadata and compatibility inspection; no process execution.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK Files & Archive",
+    "suite_id": "dak-files",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "service:provenance-verifier",
+    "name": "Provenance Verifier",
+    "glyph": "P",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "Local SHA-256 fixity; not publisher signature or C2PA verification.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK Files & Archive",
+    "suite_id": "dak-files",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "service:browser-file-inspector",
+    "name": "Browser File Inspector",
+    "glyph": "B",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "User-selected archive/PE/ELF metadata; no extraction or execution.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK Files & Archive",
+    "suite_id": "dak-files",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.calendar",
@@ -1447,7 +1978,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.notes",
@@ -1464,7 +1997,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.tasks",
@@ -1482,7 +2017,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.contacts",
@@ -1499,7 +2036,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.editor",
@@ -1518,7 +2057,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "orriganize",
@@ -1535,7 +2076,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "love-il",
@@ -1552,7 +2095,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "poi",
@@ -1569,7 +2114,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "poi-2",
@@ -1586,7 +2133,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "seamvault",
@@ -1605,7 +2154,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "mora-office",
@@ -1623,7 +2174,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "pomni",
@@ -1633,11 +2186,15 @@ export const SUITE_MODULES = [
     "owner_repository": "Ivan-VHS/DAK",
     "source": "src/mora/app.rpr",
     "status": "module-provider-required",
-    "runtime_boundary": "",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
     "capabilities": [],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/pomni"
+    ]
   },
   {
     "id": "memento",
@@ -1647,11 +2204,15 @@ export const SUITE_MODULES = [
     "owner_repository": "Ivan-VHS/DAK",
     "source": "src/mora/app.rpr",
     "status": "module-provider-required",
-    "runtime_boundary": "",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
     "capabilities": [],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/memento"
+    ]
   },
   {
     "id": "projects",
@@ -1665,7 +2226,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "documents",
@@ -1679,7 +2242,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "mora-workspaces",
@@ -1693,7 +2258,43 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Mora Office & Workspace",
-    "suite_id": "mora-office"
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "reaper-app:document_forge",
+    "name": "Document Forge",
+    "glyph": "D",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/document_forge",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Mora Office & Workspace",
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/document_forge"
+    ]
+  },
+  {
+    "id": "service:extension-local-store",
+    "name": "Extension Local Store",
+    "glyph": "E",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "Namespaced browser profile collections; no system VFS or cross-device sync.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Mora Office & Workspace",
+    "suite_id": "mora-office",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.browser",
@@ -1711,7 +2312,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Connect",
-    "suite_id": "dak-connect"
+    "suite_id": "dak-connect",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.mail",
@@ -1731,7 +2334,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Connect",
-    "suite_id": "dak-connect"
+    "suite_id": "dak-connect",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.news",
@@ -1749,7 +2354,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Connect",
-    "suite_id": "dak-connect"
+    "suite_id": "dak-connect",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "gloverty",
@@ -1767,7 +2374,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Connect",
-    "suite_id": "dak-connect"
+    "suite_id": "dak-connect",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "unify",
@@ -1785,7 +2394,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Connect",
-    "suite_id": "dak-connect"
+    "suite_id": "dak-connect",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "seu-beu",
@@ -1802,7 +2413,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Connect",
-    "suite_id": "dak-connect"
+    "suite_id": "dak-connect",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "news",
@@ -1816,7 +2429,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK Connect",
-    "suite_id": "dak-connect"
+    "suite_id": "dak-connect",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "git",
@@ -1830,7 +2445,75 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK Connect",
-    "suite_id": "dak-connect"
+    "suite_id": "dak-connect",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "reaper-app:lolo",
+    "name": "Lolo",
+    "glyph": "L",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/lolo",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Local contacts, conversation drafts and sharing records; persistent transport adapter remains pending.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK Connect",
+    "suite_id": "dak-connect",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/lolo"
+    ]
+  },
+  {
+    "id": "service:intent-planner",
+    "name": "Intent Planner",
+    "glyph": "I",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "Whitelisted local actions only; user approval required.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK Connect",
+    "suite_id": "dak-connect",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "service:lco-digital-necropolis-api",
+    "name": "LCO Local API",
+    "glyph": "L",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "Authenticated read-only loopback observations and evidence listing.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK Connect",
+    "suite_id": "dak-connect",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "widget:unify.device_status",
+    "name": "Unify · Device Status",
+    "glyph": "U",
+    "kind": "mora-widget",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#widgets",
+    "status": "local-widget",
+    "runtime_boundary": "Manual device-register status widget.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK Connect",
+    "suite_id": "dak-connect",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "po",
@@ -1848,7 +2531,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Navigator",
-    "suite_id": "mora-navigator"
+    "suite_id": "mora-navigator",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "po-2",
@@ -1865,7 +2550,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Navigator",
-    "suite_id": "mora-navigator"
+    "suite_id": "mora-navigator",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "expedition",
@@ -1879,7 +2566,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Mora Navigator",
-    "suite_id": "mora-navigator"
+    "suite_id": "mora-navigator",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "kavun",
@@ -1896,7 +2585,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Kavun Media",
-    "suite_id": "kavun-media"
+    "suite_id": "kavun-media",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.gallery",
@@ -1914,7 +2605,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Kavun Media",
-    "suite_id": "kavun-media"
+    "suite_id": "kavun-media",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "media-studio",
@@ -1928,7 +2621,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kavun Media",
-    "suite_id": "kavun-media"
+    "suite_id": "kavun-media",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "olaab",
@@ -1945,7 +2640,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Kavun Media",
-    "suite_id": "kavun-media"
+    "suite_id": "kavun-media",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "vhs-visual-studio",
@@ -1959,7 +2656,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kavun Media",
-    "suite_id": "kavun-media"
+    "suite_id": "kavun-media",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "cockos",
@@ -1977,7 +2676,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "VentuSample Workstation",
-    "suite_id": "ventusample-workstation"
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "concrete-thump",
@@ -1994,21 +2695,27 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "VentuSample Workstation",
-    "suite_id": "ventusample-workstation"
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "audio-routing",
     "name": "audio-routing",
     "glyph": "A",
     "kind": "suite-module",
-    "owner_repository": "Ivan-VHS/VentuSample",
+    "owner_repository": "Ivan-VHS/DAK",
     "source": "Ivan-VHS/VentuSample",
     "status": "ventusample-backed-module",
-    "runtime_boundary": "No independent audio/DSP engine is shipped in the DAK shell. Audio production, synthesis and rendering must use the VentuSample implementation.",
+    "runtime_boundary": "DAK-owned PCM endpoint routing only; no DSP engine or synthesis. Audio/DSP production remains VentuSample.",
     "capabilities": [],
     "summary": "",
     "group": "VentuSample Workstation",
-    "suite_id": "ventusample-workstation"
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": [
+      "src/mora/apps.json#native_host_apps"
+    ]
   },
   {
     "id": "audio",
@@ -2022,7 +2729,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "VentuSample Workstation",
-    "suite_id": "ventusample-workstation"
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dak.media",
@@ -2040,7 +2749,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "VentuSample Workstation",
-    "suite_id": "ventusample-workstation"
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "tone-lab",
@@ -2054,7 +2765,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "VentuSample Workstation",
-    "suite_id": "ventusample-workstation"
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "chop-desk",
@@ -2068,7 +2781,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "VentuSample Workstation",
-    "suite_id": "ventusample-workstation"
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "pocket-engine",
@@ -2082,7 +2797,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "VentuSample Workstation",
-    "suite_id": "ventusample-workstation"
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "crate",
@@ -2096,7 +2813,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "VentuSample Workstation",
-    "suite_id": "ventusample-workstation"
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "route-graph",
@@ -2110,7 +2829,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "VentuSample Workstation",
-    "suite_id": "ventusample-workstation"
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "print-meter-receipt",
@@ -2124,7 +2845,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "VentuSample Workstation",
-    "suite_id": "ventusample-workstation"
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "repo:ventusample",
@@ -2138,7 +2861,61 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "VentuSample Workstation",
-    "suite_id": "ventusample-workstation"
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/ventusample"
+    ]
+  },
+  {
+    "id": "reaper-app:ventu_audio_assist",
+    "name": "Ventu Audio Assist",
+    "glyph": "V",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/ventu_audio_assist",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "VentuSample Workstation",
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/ventu_audio_assist"
+    ]
+  },
+  {
+    "id": "service:rhythm-profile-store",
+    "name": "Rhythm Profile Store",
+    "glyph": "R",
+    "kind": "mora-system-service",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#system_services",
+    "status": "catalogued-service",
+    "runtime_boundary": "BPM/swing metadata only; audio production remains VentuSample.",
+    "capabilities": [],
+    "summary": "",
+    "group": "VentuSample Workstation",
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "provider:audio-endpoint-routing",
+    "name": "Audio Endpoint Routing",
+    "glyph": "A",
+    "kind": "native-host-provider",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#native_host_services",
+    "status": "native-provider-boundary",
+    "runtime_boundary": "MMDevice discovery and DAK-owned WASAPI PCM routing; no DSP generation.",
+    "capabilities": [],
+    "summary": "",
+    "group": "VentuSample Workstation",
+    "suite_id": "ventusample-workstation",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "illidia",
@@ -2156,7 +2933,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Play",
-    "suite_id": "dak-play"
+    "suite_id": "dak-play",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "gamecharager",
@@ -2174,7 +2953,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Play",
-    "suite_id": "dak-play"
+    "suite_id": "dak-play",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "mora-boost",
@@ -2191,7 +2972,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Play",
-    "suite_id": "dak-play"
+    "suite_id": "dak-play",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "potreby",
@@ -2210,7 +2993,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Play",
-    "suite_id": "dak-play"
+    "suite_id": "dak-play",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "duckbridge",
@@ -2224,7 +3009,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK Play",
-    "suite_id": "dak-play"
+    "suite_id": "dak-play",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "hope-you-rise",
@@ -2238,7 +3025,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK Play",
-    "suite_id": "dak-play"
+    "suite_id": "dak-play",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "repo:potreby",
@@ -2252,7 +3041,11 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK Play",
-    "suite_id": "dak-play"
+    "suite_id": "dak-play",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/potreby"
+    ]
   },
   {
     "id": "repo:hope-you-rise",
@@ -2266,7 +3059,11 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK Play",
-    "suite_id": "dak-play"
+    "suite_id": "dak-play",
+    "source_revision": "3a66ce6fe97b7a393c1bc4d063dd30db9b7eb17caa0ca326ea5c68cd053174c0",
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/hope_you_rise"
+    ]
   },
   {
     "id": "internal:entropy-relay",
@@ -2280,7 +3077,59 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK Play",
-    "suite_id": "dak-play"
+    "suite_id": "dak-play",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "reaper-app:hyper_kinetic_charge",
+    "name": "Hyper Kinetic Charge",
+    "glyph": "H",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/hyper_kinetic_charge",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Telemetry interpretation and guarded power/performance profiles; no hardware writes or device tuning.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK Play",
+    "suite_id": "dak-play",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/hyper_kinetic_charge"
+    ]
+  },
+  {
+    "id": "gamepad-hardware",
+    "name": "Gamepad Hardware",
+    "glyph": "G",
+    "kind": "mora-native-host-app",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#native_host_apps",
+    "status": "native-host-surface",
+    "runtime_boundary": "XInput/DirectInput state and user-consented XInput vibration.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK Play",
+    "suite_id": "dak-play",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "provider:gamepad-provider",
+    "name": "Gamepad Provider",
+    "glyph": "G",
+    "kind": "native-host-provider",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#native_host_services",
+    "status": "native-provider-boundary",
+    "runtime_boundary": "XInput/DirectInput state; opt-in XInput vibration.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK Play",
+    "suite_id": "dak-play",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "security",
@@ -2297,7 +3146,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Security Center",
-    "suite_id": "dak-security"
+    "suite_id": "dak-security",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "beelzebub-av",
@@ -2315,7 +3166,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "DAK Security Center",
-    "suite_id": "dak-security"
+    "suite_id": "dak-security",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "klipot",
@@ -2329,7 +3182,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK Security Center",
-    "suite_id": "dak-security"
+    "suite_id": "dak-security",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "secret-patrol",
@@ -2343,7 +3198,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK Security Center",
-    "suite_id": "dak-security"
+    "suite_id": "dak-security",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "text-shield",
@@ -2357,7 +3214,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "DAK Security Center",
-    "suite_id": "dak-security"
+    "suite_id": "dak-security",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "driver-manager",
@@ -2367,11 +3226,33 @@ export const SUITE_MODULES = [
     "owner_repository": "Ivan-VHS/DAK",
     "source": "src/mora/app.rpr",
     "status": "module-provider-required",
-    "runtime_boundary": "",
+    "runtime_boundary": "Read-only SetupAPI inventory; narrow enable/disable requires explicit confirmation; no package installation.",
     "capabilities": [],
     "summary": "",
     "group": "DAK Security Center",
-    "suite_id": "dak-security"
+    "suite_id": "dak-security",
+    "source_revision": null,
+    "additional_sources": [
+      "src/mora/apps.json#native_host_apps"
+    ]
+  },
+  {
+    "id": "reaper-app:judo",
+    "name": "Judo",
+    "glyph": "J",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/judo",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Permission/trust review and remediation planning; no ambient privilege changes or device mutation.",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK Security Center",
+    "suite_id": "dak-security",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/judo"
+    ]
   },
   {
     "id": "red-sparrow",
@@ -2389,7 +3270,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Creative Studio",
-    "suite_id": "mora-creative"
+    "suite_id": "mora-creative",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dind",
@@ -2403,7 +3286,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Mora Creative Studio",
-    "suite_id": "mora-creative"
+    "suite_id": "mora-creative",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "noi",
@@ -2417,7 +3302,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Mora Creative Studio",
-    "suite_id": "mora-creative"
+    "suite_id": "mora-creative",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "frameforge-studio",
@@ -2427,11 +3314,16 @@ export const SUITE_MODULES = [
     "owner_repository": "Ivan-VHS/DAK",
     "source": "src/mora/app.rpr",
     "status": "module-provider-required",
-    "runtime_boundary": "",
+    "runtime_boundary": "Native frame-by-frame animation editor; renderer and codecs remain host-owned.",
     "capabilities": [],
     "summary": "",
     "group": "Mora Creative Studio",
-    "suite_id": "mora-creative"
+    "suite_id": "mora-creative",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/frameforge",
+      "src/mora/apps.json#native_host_apps"
+    ]
   },
   {
     "id": "motion-studio",
@@ -2445,7 +3337,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Mora Creative Studio",
-    "suite_id": "mora-creative"
+    "suite_id": "mora-creative",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "repo:dind",
@@ -2459,7 +3353,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Mora Creative Studio",
-    "suite_id": "mora-creative"
+    "suite_id": "mora-creative",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "repo:noi",
@@ -2473,7 +3369,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Mora Creative Studio",
-    "suite_id": "mora-creative"
+    "suite_id": "mora-creative",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "mora-ai",
@@ -2491,7 +3389,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora AI Studio",
-    "suite_id": "mora-ai-studio"
+    "suite_id": "mora-ai-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "jora",
@@ -2509,7 +3409,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora AI Studio",
-    "suite_id": "mora-ai-studio"
+    "suite_id": "mora-ai-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "ai-inference",
@@ -2519,11 +3421,15 @@ export const SUITE_MODULES = [
     "owner_repository": "Ivan-VHS/DAK",
     "source": "src/mora/app.rpr",
     "status": "module-provider-required",
-    "runtime_boundary": "",
+    "runtime_boundary": "Optional ONNX Runtime CPU/DirectML/plugin providers with explicit trust and CPU fallback.",
     "capabilities": [],
     "summary": "",
     "group": "Mora AI Studio",
-    "suite_id": "mora-ai-studio"
+    "suite_id": "mora-ai-studio",
+    "source_revision": null,
+    "additional_sources": [
+      "src/mora/apps.json#native_host_apps"
+    ]
   },
   {
     "id": "content-foundry",
@@ -2537,7 +3443,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Mora AI Studio",
-    "suite_id": "mora-ai-studio"
+    "suite_id": "mora-ai-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "application-forge",
@@ -2551,7 +3459,59 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Mora AI Studio",
-    "suite_id": "mora-ai-studio"
+    "suite_id": "mora-ai-studio",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "reaper-app:generative",
+    "name": "Generative",
+    "glyph": "G",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/generative",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Mora AI Studio",
+    "suite_id": "mora-ai-studio",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/generative"
+    ]
+  },
+  {
+    "id": "provider:local-ai-inference",
+    "name": "Local AI Inference Provider",
+    "glyph": "L",
+    "kind": "native-host-provider",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#native_host_services",
+    "status": "native-provider-boundary",
+    "runtime_boundary": "Optional ONNX Runtime providers; trust confirmation and CPU fallback.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Mora AI Studio",
+    "suite_id": "mora-ai-studio",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "kontexa",
+    "name": "Kontexa",
+    "glyph": "K",
+    "kind": "mora-ai-application",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps/kontexa/kontexa",
+    "status": "local-ai-workbench",
+    "runtime_boundary": "Mora AI cognition, workflow, provider, server and web modules. Individual implementation remains in DAK.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Mora AI Studio",
+    "suite_id": "mora-ai-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "kabon",
@@ -2569,7 +3529,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Ka-bon Finance",
-    "suite_id": "kabon-finance"
+    "suite_id": "kabon-finance",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "ledger-reconcile",
@@ -2583,7 +3545,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Ka-bon Finance",
-    "suite_id": "kabon-finance"
+    "suite_id": "kabon-finance",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "finance",
@@ -2597,7 +3561,25 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Ka-bon Finance",
-    "suite_id": "kabon-finance"
+    "suite_id": "kabon-finance",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "widget:kabon.expenses_today",
+    "name": "Ka-bon · Today's Expenses",
+    "glyph": "K",
+    "kind": "mora-widget",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#widgets",
+    "status": "local-widget",
+    "runtime_boundary": "Manual expense journal entry widget.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Ka-bon Finance",
+    "suite_id": "kabon-finance",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "moi",
@@ -2611,7 +3593,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:wardrobe",
@@ -2628,7 +3612,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:beauty",
@@ -2645,7 +3631,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:fit",
@@ -2661,7 +3649,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:shopping",
@@ -2678,7 +3668,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:routine",
@@ -2695,7 +3687,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:cycle",
@@ -2712,7 +3706,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:reset",
@@ -2729,7 +3725,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:move",
@@ -2745,7 +3743,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:checkups",
@@ -2762,7 +3762,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:chores",
@@ -2778,7 +3780,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:packing",
@@ -2794,7 +3798,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:places",
@@ -2810,7 +3816,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:circles",
@@ -2826,7 +3834,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:career",
@@ -2842,7 +3852,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "belle:projects",
@@ -2859,7 +3871,9 @@ export const SUITE_MODULES = [
     ],
     "summary": "",
     "group": "Mora Belle",
-    "suite_id": "mora-belle"
+    "suite_id": "mora-belle",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper-workbench",
@@ -2869,11 +3883,15 @@ export const SUITE_MODULES = [
     "owner_repository": "Ivan-VHS/DAK",
     "source": "src/mora/app.rpr",
     "status": "module-provider-required",
-    "runtime_boundary": "",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/reaper"
+    ]
   },
   {
     "id": "omni",
@@ -2883,11 +3901,15 @@ export const SUITE_MODULES = [
     "owner_repository": "Ivan-VHS/DAK",
     "source": "src/mora/app.rpr",
     "status": "module-provider-required",
-    "runtime_boundary": "",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/omni"
+    ]
   },
   {
     "id": "reaper:telemetry_guard",
@@ -2901,7 +3923,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:log_sieve",
@@ -2915,7 +3939,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:game_tuner",
@@ -2929,7 +3955,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:table_cleaner",
@@ -2943,7 +3971,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:api_gateway",
@@ -2957,7 +3987,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:secret_patrol",
@@ -2971,7 +4003,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:latency_probe",
@@ -2985,7 +4019,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:dag_runner",
@@ -2999,7 +4035,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:span_indexer",
@@ -3013,7 +4051,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:ledger_reconcile",
@@ -3027,7 +4067,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:driver_manifest",
@@ -3041,7 +4083,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:most_build",
@@ -3055,7 +4099,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:text_shield",
@@ -3069,7 +4115,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:physics_bench",
@@ -3083,7 +4131,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:bf_vm",
@@ -3097,7 +4147,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:content_foundry",
@@ -3111,7 +4163,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:application_forge",
@@ -3125,7 +4179,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:workspace_apply",
@@ -3139,7 +4195,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:workspace_verify",
@@ -3153,7 +4211,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "reaper:motion_studio",
@@ -3167,7 +4227,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "repo:reaper",
@@ -3181,7 +4243,189 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Reaper Studio",
-    "suite_id": "reaper-studio"
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "reaper-app:china_developer_experience",
+    "name": "China Developer Experience",
+    "glyph": "C",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/china_developer_experience",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Reaper Studio",
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/china_developer_experience"
+    ]
+  },
+  {
+    "id": "reaper-app:global_native_builder_neuro",
+    "name": "Global Native Builder Neuro",
+    "glyph": "G",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/global_native_builder_neuro",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Reaper Studio",
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/global_native_builder_neuro"
+    ]
+  },
+  {
+    "id": "reaper-app:repo_forge",
+    "name": "Repo Forge",
+    "glyph": "R",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/repo_forge",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Reaper Studio",
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/repo_forge"
+    ]
+  },
+  {
+    "id": "reaper-app:repository_gui_shell",
+    "name": "Repository Gui Shell",
+    "glyph": "R",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/repository_gui_shell",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Reaper Studio",
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/repository_gui_shell"
+    ]
+  },
+  {
+    "id": "reaper-app:shells",
+    "name": "Shells",
+    "glyph": "S",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/shells",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Reaper Studio",
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/shells"
+    ]
+  },
+  {
+    "id": "reaper-app:studio_experience",
+    "name": "Studio Experience",
+    "glyph": "S",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/studio_experience",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Reaper Studio",
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/studio_experience"
+    ]
+  },
+  {
+    "id": "reaper-app:ui_ux_builder",
+    "name": "Ui Ux Builder",
+    "glyph": "U",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/ui_ux_builder",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Reaper Studio",
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/ui_ux_builder"
+    ]
+  },
+  {
+    "id": "reaper-app:vhs_agent_code_helper",
+    "name": "Vhs Agent Code Helper",
+    "glyph": "V",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/vhs_agent_code_helper",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Reaper Studio",
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/vhs_agent_code_helper"
+    ]
+  },
+  {
+    "id": "reaper-app:vhs_foundry",
+    "name": "Vhs Foundry",
+    "glyph": "V",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/vhs_foundry",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Reaper Studio",
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/vhs_foundry"
+    ]
+  },
+  {
+    "id": "reaper-app:web_surface_migration",
+    "name": "Web Surface Migration",
+    "glyph": "W",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/web_surface_migration",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Reaper Studio",
+    "suite_id": "reaper-studio",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/web_surface_migration"
+    ]
   },
   {
     "id": "pytyliki-workbench",
@@ -3195,7 +4439,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Pytyliki Workbench",
-    "suite_id": "pytyliki-workbench"
+    "suite_id": "pytyliki-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "host-atlas",
@@ -3209,7 +4455,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Pytyliki Workbench",
-    "suite_id": "pytyliki-workbench"
+    "suite_id": "pytyliki-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "probe",
@@ -3223,7 +4471,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Pytyliki Workbench",
-    "suite_id": "pytyliki-workbench"
+    "suite_id": "pytyliki-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "gauge",
@@ -3237,7 +4487,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Pytyliki Workbench",
-    "suite_id": "pytyliki-workbench"
+    "suite_id": "pytyliki-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "runbook",
@@ -3251,7 +4503,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Pytyliki Workbench",
-    "suite_id": "pytyliki-workbench"
+    "suite_id": "pytyliki-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "receipt",
@@ -3265,7 +4519,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Pytyliki Workbench",
-    "suite_id": "pytyliki-workbench"
+    "suite_id": "pytyliki-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "compare",
@@ -3279,7 +4535,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Pytyliki Workbench",
-    "suite_id": "pytyliki-workbench"
+    "suite_id": "pytyliki-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "repo:pytyliki",
@@ -3293,7 +4551,43 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Pytyliki Workbench",
-    "suite_id": "pytyliki-workbench"
+    "suite_id": "pytyliki-workbench",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/pytyliki"
+    ]
+  },
+  {
+    "id": "hardware-monitor",
+    "name": "Hardware Monitor",
+    "glyph": "H",
+    "kind": "mora-native-host-app",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#native_host_apps",
+    "status": "native-host-surface",
+    "runtime_boundary": "DXGI/PDH host telemetry; unknown sensors remain unknown.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Pytyliki Workbench",
+    "suite_id": "pytyliki-workbench",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "provider:gpu-npu-observability",
+    "name": "GPU/NPU Observability",
+    "glyph": "G",
+    "kind": "native-host-provider",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#native_host_services",
+    "status": "native-provider-boundary",
+    "runtime_boundary": "DXGI/PDH host telemetry; absent sensors remain unknown.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Pytyliki Workbench",
+    "suite_id": "pytyliki-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "oplague-workbench",
@@ -3307,7 +4601,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "OPlague Workbench",
-    "suite_id": "oplague-workbench"
+    "suite_id": "oplague-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "device-graph",
@@ -3321,7 +4617,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "OPlague Workbench",
-    "suite_id": "oplague-workbench"
+    "suite_id": "oplague-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "package-lens",
@@ -3335,7 +4633,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "OPlague Workbench",
-    "suite_id": "oplague-workbench"
+    "suite_id": "oplague-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "match-desk",
@@ -3349,7 +4649,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "OPlague Workbench",
-    "suite_id": "oplague-workbench"
+    "suite_id": "oplague-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "driver-plan",
@@ -3363,7 +4665,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "OPlague Workbench",
-    "suite_id": "oplague-workbench"
+    "suite_id": "oplague-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "privilege-broker",
@@ -3377,7 +4681,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "OPlague Workbench",
-    "suite_id": "oplague-workbench"
+    "suite_id": "oplague-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "recovery-receipt",
@@ -3391,7 +4697,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "OPlague Workbench",
-    "suite_id": "oplague-workbench"
+    "suite_id": "oplague-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "repo:oplague",
@@ -3405,7 +4713,27 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "OPlague Workbench",
-    "suite_id": "oplague-workbench"
+    "suite_id": "oplague-workbench",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/oplague"
+    ]
+  },
+  {
+    "id": "provider:driver-device-control",
+    "name": "Driver Device Control",
+    "glyph": "D",
+    "kind": "native-host-provider",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "src/mora/apps.json#native_host_services",
+    "status": "native-provider-boundary",
+    "runtime_boundary": "SetupAPI inventory and narrow confirmed enable/disable; no package install/update/remove.",
+    "capabilities": [],
+    "summary": "",
+    "group": "OPlague Workbench",
+    "suite_id": "oplague-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "kaskad-k3-workbench",
@@ -3419,7 +4747,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kaskad Workbench",
-    "suite_id": "kaskad-workbench"
+    "suite_id": "kaskad-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "kaskad-research-workbench",
@@ -3433,7 +4763,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kaskad Workbench",
-    "suite_id": "kaskad-workbench"
+    "suite_id": "kaskad-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "foundation-book",
@@ -3447,7 +4779,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kaskad Workbench",
-    "suite_id": "kaskad-workbench"
+    "suite_id": "kaskad-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "claim-ledger",
@@ -3461,7 +4795,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kaskad Workbench",
-    "suite_id": "kaskad-workbench"
+    "suite_id": "kaskad-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "proof-desk",
@@ -3475,7 +4811,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kaskad Workbench",
-    "suite_id": "kaskad-workbench"
+    "suite_id": "kaskad-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "finite-lab",
@@ -3489,7 +4827,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kaskad Workbench",
-    "suite_id": "kaskad-workbench"
+    "suite_id": "kaskad-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "counterexample-atlas",
@@ -3503,7 +4843,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kaskad Workbench",
-    "suite_id": "kaskad-workbench"
+    "suite_id": "kaskad-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "publication-press",
@@ -3517,7 +4859,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kaskad Workbench",
-    "suite_id": "kaskad-workbench"
+    "suite_id": "kaskad-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "repo:kaskad",
@@ -3531,7 +4875,11 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kaskad Workbench",
-    "suite_id": "kaskad-workbench"
+    "suite_id": "kaskad-workbench",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/kaskad"
+    ]
   },
   {
     "id": "sam-workbench",
@@ -3545,7 +4893,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "SAM Gatehouse",
-    "suite_id": "sam-gatehouse"
+    "suite_id": "sam-gatehouse",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "intake",
@@ -3559,7 +4909,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "SAM Gatehouse",
-    "suite_id": "sam-gatehouse"
+    "suite_id": "sam-gatehouse",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "merge-gate",
@@ -3573,7 +4925,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "SAM Gatehouse",
-    "suite_id": "sam-gatehouse"
+    "suite_id": "sam-gatehouse",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "change-graph",
@@ -3587,7 +4941,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "SAM Gatehouse",
-    "suite_id": "sam-gatehouse"
+    "suite_id": "sam-gatehouse",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "queue-planner",
@@ -3601,7 +4957,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "SAM Gatehouse",
-    "suite_id": "sam-gatehouse"
+    "suite_id": "sam-gatehouse",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "github-actuator",
@@ -3615,7 +4973,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "SAM Gatehouse",
-    "suite_id": "sam-gatehouse"
+    "suite_id": "sam-gatehouse",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "decision-receipt",
@@ -3629,7 +4989,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "SAM Gatehouse",
-    "suite_id": "sam-gatehouse"
+    "suite_id": "sam-gatehouse",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "repo:sam",
@@ -3643,7 +5005,29 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "SAM Gatehouse",
-    "suite_id": "sam-gatehouse"
+    "suite_id": "sam-gatehouse",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/sam"
+    ]
+  },
+  {
+    "id": "reaper-app:ecosystem_delivery",
+    "name": "Ecosystem Delivery",
+    "glyph": "E",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/ecosystem_delivery",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "SAM Gatehouse",
+    "suite_id": "sam-gatehouse",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/ecosystem_delivery"
+    ]
   },
   {
     "id": "kungen-workbench",
@@ -3657,7 +5041,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kungen Handbook",
-    "suite_id": "kungen-handbook"
+    "suite_id": "kungen-handbook",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "kihon-atlas",
@@ -3671,7 +5057,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kungen Handbook",
-    "suite_id": "kungen-handbook"
+    "suite_id": "kungen-handbook",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "kata-library",
@@ -3685,7 +5073,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kungen Handbook",
-    "suite_id": "kungen-handbook"
+    "suite_id": "kungen-handbook",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "bunkai-study",
@@ -3699,7 +5089,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kungen Handbook",
-    "suite_id": "kungen-handbook"
+    "suite_id": "kungen-handbook",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "renkei-grammar",
@@ -3713,7 +5105,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kungen Handbook",
-    "suite_id": "kungen-handbook"
+    "suite_id": "kungen-handbook",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "practice-safety",
@@ -3727,7 +5121,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kungen Handbook",
-    "suite_id": "kungen-handbook"
+    "suite_id": "kungen-handbook",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "shinsa-governance",
@@ -3741,7 +5137,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kungen Handbook",
-    "suite_id": "kungen-handbook"
+    "suite_id": "kungen-handbook",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "repo:kungen",
@@ -3755,7 +5153,11 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Kungen Handbook",
-    "suite_id": "kungen-handbook"
+    "suite_id": "kungen-handbook",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/kungen"
+    ]
   },
   {
     "id": "builder-upt-workbench",
@@ -3769,7 +5171,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Builder-UPT",
-    "suite_id": "builder-upt-workbench"
+    "suite_id": "builder-upt-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "manifest-inspector",
@@ -3783,7 +5187,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Builder-UPT",
-    "suite_id": "builder-upt-workbench"
+    "suite_id": "builder-upt-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "build-plan",
@@ -3797,7 +5203,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Builder-UPT",
-    "suite_id": "builder-upt-workbench"
+    "suite_id": "builder-upt-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "dependency-report",
@@ -3811,7 +5219,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Builder-UPT",
-    "suite_id": "builder-upt-workbench"
+    "suite_id": "builder-upt-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "package-receipt",
@@ -3825,7 +5235,9 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Builder-UPT",
-    "suite_id": "builder-upt-workbench"
+    "suite_id": "builder-upt-workbench",
+    "source_revision": null,
+    "additional_sources": []
   },
   {
     "id": "repo:builder-upt",
@@ -3839,6 +5251,26 @@ export const SUITE_MODULES = [
     "capabilities": [],
     "summary": "",
     "group": "Builder-UPT",
-    "suite_id": "builder-upt-workbench"
+    "suite_id": "builder-upt-workbench",
+    "source_revision": null,
+    "additional_sources": []
+  },
+  {
+    "id": "reaper-app:toolforge",
+    "name": "Toolforge",
+    "glyph": "T",
+    "kind": "reaper-project-application",
+    "owner_repository": "Ivan-VHS/Reaper",
+    "source": "Ivan-VHS/Reaper/applications/toolforge",
+    "status": "reaper-project-module",
+    "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+    "capabilities": [],
+    "summary": "",
+    "group": "Builder-UPT",
+    "suite_id": "builder-upt-workbench",
+    "source_revision": null,
+    "additional_sources": [
+      "Ivan-VHS/Reaper/applications/toolforge"
+    ]
   }
 ];
