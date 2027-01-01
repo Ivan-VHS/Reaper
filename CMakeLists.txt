@@ -345,15 +345,13 @@ else()
     target_compile_options(reaper_strict_types_v1 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-# Application Foundation 2026: host-fed identity admission, budgets and resilience.
-add_library(reaper_application_foundation STATIC src/application_foundation.c)
-target_include_directories(reaper_application_foundation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_application_foundation PUBLIC reaper_strict_types_v1)
-set_target_properties(reaper_application_foundation PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# Bounded language grammar, variance, effects and ownership analysis.
+add_library(reaper_language_foundations STATIC src/language_foundations.c)
+target_include_directories(reaper_language_foundations PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
-    target_compile_options(reaper_application_foundation PRIVATE /W4)
+    target_compile_options(reaper_language_foundations PRIVATE /W4)
 else()
-    target_compile_options(reaper_application_foundation PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_language_foundations PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 reaper_add_source_module(reaper_data_objects
@@ -808,6 +806,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-application-foundation-tests PRIVATE reaper_application_foundation)
  reaper_enable_native_test_assertions(reaper-application-foundation-tests)
  add_test(NAME native-application-foundation-2026 COMMAND reaper-application-foundation-tests)
+
+ add_executable(reaper-language-foundations-tests tests/test_language_foundations.c)
+ target_link_libraries(reaper-language-foundations-tests PRIVATE reaper_language_foundations)
+ reaper_enable_native_test_assertions(reaper-language-foundations-tests)
+ add_test(NAME native-language-foundations-v1 COMMAND reaper-language-foundations-tests)
 
  add_executable(reaper-lexer-tests tests/test_lexer.c)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
