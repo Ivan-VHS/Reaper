@@ -19,7 +19,6 @@ from tkinter.scrolledtext import ScrolledText
 from typing import Any
 
 from reaper import Interpreter
-from .ui_theme import apply_studio_surface, fit_studio_window, studio_font
 
 PACKAGE_DIR = Path(__file__).resolve().with_name("ui_ux_builder")
 DOMAIN_PATH = PACKAGE_DIR / "domain.rpr"
@@ -27,52 +26,6 @@ REGISTRY_PATH = PACKAGE_DIR / "registry.rpr"
 PROJECT_SCHEMA = "reaper.uiux.project.v1"
 GRID_SIZE = 8
 MAX_HISTORY = 64
-
-def snap_to_grid(value: float, grid_size: int = GRID_SIZE) -> int:
-    """Round a logical-pixel coordinate to the nearest grid intersection."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
-        raise ValueError("coordinate must be a finite number")
-    if isinstance(grid_size, bool) or not isinstance(grid_size, int) or not 1 <= grid_size <= 256:
-        raise ValueError("grid size must be an integer between 1 and 256")
-    return int(round(float(value) / grid_size) * grid_size)
-
-
-def resize_node_geometry(
-    node: dict[str, Any],
-    delta_x: float,
-    delta_y: float,
-    *,
-    snap: bool = True,
-    grid_size: int = GRID_SIZE,
-) -> tuple[int, int]:
-    """Return safe component dimensions after a drag-resize gesture."""
-    if not isinstance(node, dict):
-        raise TypeError("node must be a component dictionary")
-    width, height = node.get("width"), node.get("height")
-    if any(isinstance(value, bool) or not isinstance(value, int) for value in (width, height)):
-        raise ValueError("component dimensions must be integers")
-    if any(
-        isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value))
-        for value in (delta_x, delta_y)
-    ):
-        raise ValueError("resize delta must contain finite numbers")
-    if type(snap) is not bool:
-        raise ValueError("snap must be boolean")
-
-    component_type = node.get("type")
-    minimums = {
-        "button": (48, 48), "input": (48, 48),
-        "toggle": (48, 48), "slider": (48, 48),
-        "badge": (32, 24), "divider": (24, 2),
-    }
-    minimum_width, minimum_height = minimums.get(component_type, (24, 16))
-
-    def resolve(value: float, minimum: int) -> int:
-        bounded = max(minimum, min(8192, value))
-        rounded = snap_to_grid(bounded, grid_size) if snap else int(round(bounded))
-        return max(minimum, min(8192, rounded))
-
-    return resolve(width + float(delta_x), minimum_width), resolve(height + float(delta_y), minimum_height)
 
 COMPONENTS: tuple[tuple[str, str, int, int], ...] = (
     ("container", "Container", 480, 280),
@@ -96,13 +49,13 @@ PALETTES: dict[str, dict[str, str]] = {
         "border": "#354355", "danger": "#E77B78", "on_accent": "#17202A",
     },
     "light": {
-        "canvas": "#F2F5FA", "surface": "#FFFFFF", "elevated": "#F7F9FD",
-        "text": "#17243A", "muted": "#5F6F85", "accent": "#175FE8",
-        "border": "#7C94B4", "danger": "#B42318", "on_accent": "#FFFFFF",
+        "canvas": "#F2F5F8", "surface": "#FFFFFF", "elevated": "#E6EDF3",
+        "text": "#172536", "muted": "#607286", "accent": "#315F89",
+        "border": "#CBD5DF", "danger": "#A83B46", "on_accent": "#FFFFFF",
     },
     "mora": {
         "canvas": "#050505", "surface": "#111111", "elevated": "#1B1B1B",
-        "text": "#FFFFFF", "muted": "#B6B6B6", "accent": "#FFE600",
+        "text": "#FFFFFF", "muted": "#B6B6B6", "accent": "#FFD700",
         "border": "#3A3A3A", "danger": "#FF7777", "on_accent": "#090909",
     },
 }
@@ -158,8 +111,8 @@ def _default_document(project_id: str = "interface.main", title: str = "Untitled
         "width": 1280,
         "height": 800,
         "revision": 1,
-        "theme": "light",
-        "tokens": dict(PALETTES["light"]),
+        "theme": "dark",
+        "tokens": dict(PALETTES["dark"]),
         "nodes": [
             {
                 "id": "root", "parent": "", "type": "canvas", "label": title,
@@ -204,7 +157,7 @@ def _validate_with_reaper(document: dict[str, Any]) -> tuple[bool, str]:
             'assert(builder["uiux_builder_contract_valid"](), "UI/UX module registry rejected")\n'
             f"make project := {wire}\n"
             'assert(builder["uiux_document_valid"](project), "invalid UI/UX project")\n'
-            f'make layout := builder["uiux_layout_plan"](project, {width}, {height}, 1, {GRID_SIZE})\n'
+            f"make layout := builder[\\"uiux_layout_plan\\"](project, {width}, {height}, 1, {GRID_SIZE})\n"
             'assert(layout[0] == "OK", "layout plan failed")\n'
             'make accessibility := builder["uiux_accessibility_lint"](project)\n'
             'assert(accessibility[0] == "OK", "accessibility analysis failed")\n'
@@ -239,7 +192,7 @@ def _generate_reaper_source(document: dict[str, Any], target_path: Path) -> str:
         'assert(builder["uiux_builder_contract_valid"](), "UI/UX module registry rejected")\n'
         f"make ui_project := {wire}\n"
         'assert(builder["uiux_document_valid"](ui_project), "UI project schema rejected")\n'
-        f'make layout_plan := builder["uiux_layout_plan"](ui_project, {width}, {height}, 1, {GRID_SIZE})\n'
+        f"make layout_plan := builder[\\"uiux_layout_plan\\"](ui_project, {width}, {height}, 1, {GRID_SIZE})\n"
         'assert(layout_plan[0] == "OK", "UI layout plan rejected")\n'
         'make a11y_report := builder["uiux_accessibility_lint"](ui_project)\n'
         'assert(a11y_report[0] == "OK", "UI accessibility report unavailable")\n'
@@ -251,29 +204,24 @@ def _generate_reaper_source(document: dict[str, Any], target_path: Path) -> str:
     )
 
 
-class UIUXBuilderWindow(tk.Frame):
+class UIUXBuilderWindow(tk.Toplevel):
     """Canvas, component tree and inspector backed by the Reaper UI/UX domain."""
 
-    def __init__(self, master: tk.Misc, *, host: tk.Misc | None = None) -> None:
+    def __init__(self, master: tk.Misc) -> None:
         super().__init__(master)
-        apply_studio_surface(self)
         self.master = master
         self.document = _default_document()
-        self._saved_document = copy.deepcopy(self.document)
         self.current_path: Path | None = None
         self.selected_id = "root"
         self.zoom = 1.0
-        self.grid_visible = tk.BooleanVar(self, value=True)
-        self.snap_enabled = tk.BooleanVar(self, value=True)
         self._undo: list[dict[str, Any]] = []
         self._redo: list[dict[str, Any]] = []
         self._drag_id: str | None = None
-        self._drag_mode: str | None = None
         self._drag_origin: tuple[float, float, dict[str, Any]] | None = None
         self._inspector_after: str | None = None
-        inherited = dict(getattr(master, "_studio_palette", getattr(master, "_dak_palette", {})))
-        selected_theme = getattr(master, "_dak_theme", "light")
-        self.palette = dict(PALETTES.get(selected_theme, PALETTES["light"]))
+        inherited = dict(getattr(master, "_dak_palette", {}))
+        selected_theme = getattr(master, "_dak_theme", "dark")
+        self.palette = dict(PALETTES.get(selected_theme, PALETTES["dark"]))
         self.palette.update({
             "canvas": inherited.get("bg", self.palette["canvas"]),
             "surface": inherited.get("surface", self.palette["surface"]),
@@ -288,20 +236,21 @@ class UIUXBuilderWindow(tk.Frame):
         self._module_rows = _read_module_catalog()
 
         self.title("Reaper UI/UX Builder")
-        fit_studio_window(self, preferred_width=1600, preferred_height=1000,
-                          min_width=980, min_height=620, aspect_ratio=16 / 9)
+        self.geometry("1440x920")
+        self.minsize(1080, 700)
         self.configure(background=self.palette.get("bg", self.palette["canvas"]))
         self._build_styles()
         self._build_toolbar()
         self._build_workspace()
         self._build_statusbar()
         self._refresh_everything()
+        self.protocol("WM_DELETE_WINDOW", self._close)
 
     def _build_styles(self) -> None:
         style = ttk.Style(self)
         style.configure("UIUX.TButton", padding=(9, 6))
-        style.configure("UIUX.TLabel", font=studio_font(self, "ui", 9))
-        style.configure("UIUX.Heading.TLabel", font=studio_font(self, "heading", 10))
+        style.configure("UIUX.TLabel", font=("Segoe UI", 9))
+        style.configure("UIUX.Heading.TLabel", font=("Segoe UI Semibold", 10))
         style.configure("UIUX.Treeview", rowheight=25)
         try:
             style.configure("UIUX.TNotebook", tabmargins=(3, 3, 3, 0))
@@ -332,12 +281,6 @@ class UIUXBuilderWindow(tk.Frame):
         zoom.pack(side="left")
         self.zoom_label = ttk.Label(bar, text="100%")
         self.zoom_label.pack(side="left", padx=(5, 0))
-        ttk.Checkbutton(
-            bar, text="Grid", variable=self.grid_visible, command=self._draw_canvas,
-        ).pack(side="left", padx=(14, 4))
-        ttk.Checkbutton(
-            bar, text="Snap 8 px", variable=self.snap_enabled,
-        ).pack(side="left", padx=(4, 0))
 
     def _build_workspace(self) -> None:
         panes = ttk.Panedwindow(self, orient="horizontal")
@@ -406,18 +349,12 @@ class UIUXBuilderWindow(tk.Frame):
             wraplength=190,
         ).pack(anchor="w", pady=(6, 0))
 
-        canvas_header = ttk.Frame(center)
-        canvas_header.pack(fill="x", pady=(0, 5))
-        ttk.Label(canvas_header, text="Canvas · logical pixels", style="UIUX.Heading.TLabel").pack(side="left")
-        ttk.Label(
-            canvas_header,
-            text="Drag to move · lower-right handle to resize · arrows to nudge",
-        ).pack(side="right")
+        ttk.Label(center, text="Canvas · logical pixels", style="UIUX.Heading.TLabel").pack(anchor="w", pady=(0, 5))
         canvas_frame = ttk.Frame(center)
         canvas_frame.pack(fill="both", expand=True)
         self.canvas = tk.Canvas(
             canvas_frame, background=self.palette["canvas"], highlightthickness=1,
-            highlightbackground=self.palette["border"], relief="flat", takefocus=True, cursor="crosshair",
+            highlightbackground=self.palette["border"], relief="flat",
         )
         x_scroll = ttk.Scrollbar(canvas_frame, orient="horizontal", command=self.canvas.xview)
         y_scroll = ttk.Scrollbar(canvas_frame, orient="vertical", command=self.canvas.yview)
@@ -431,14 +368,6 @@ class UIUXBuilderWindow(tk.Frame):
         self.canvas.bind("<B1-Motion>", self._canvas_drag)
         self.canvas.bind("<ButtonRelease-1>", self._canvas_release)
         self.canvas.bind("<MouseWheel>", self._canvas_wheel)
-        self.canvas.bind("<Delete>", self._canvas_delete)
-        self.canvas.bind("<Control-z>", self._canvas_undo)
-        self.canvas.bind("<Control-y>", self._canvas_redo)
-        self.canvas.bind("<Left>", lambda event: self._canvas_nudge(event, -1, 0))
-        self.canvas.bind("<Right>", lambda event: self._canvas_nudge(event, 1, 0))
-        self.canvas.bind("<Up>", lambda event: self._canvas_nudge(event, 0, -1))
-        self.canvas.bind("<Down>", lambda event: self._canvas_nudge(event, 0, 1))
-        self.canvas.bind("<Escape>", self._canvas_cancel_drag)
 
         self.right_tabs = ttk.Notebook(right, style="UIUX.TNotebook")
         self.right_tabs.pack(fill="both", expand=True)
@@ -472,10 +401,10 @@ class UIUXBuilderWindow(tk.Frame):
         ).pack(anchor="w", pady=(12, 0))
         ttk.Button(inspector_page, text="Apply properties", command=self._apply_inspector).pack(fill="x", pady=(12, 0))
 
-        self.source_view = ScrolledText(source_page, wrap="none", height=24, font=studio_font(self, "mono", 9))
+        self.source_view = ScrolledText(source_page, wrap="none", height=24, font=("Cascadia Code", 9))
         self.source_view.pack(fill="both", expand=True)
         self.source_view.configure(state="disabled")
-        self.validation_view = ScrolledText(validation_page, wrap="word", height=24, font=studio_font(self, "mono", 9))
+        self.validation_view = ScrolledText(validation_page, wrap="word", height=24, font=("Cascadia Code", 9))
         self.validation_view.pack(fill="both", expand=True)
         self.validation_view.configure(state="disabled")
         for view in (self.source_view, self.validation_view):
@@ -525,6 +454,7 @@ class UIUXBuilderWindow(tk.Frame):
         self._refresh_source()
         self.theme_var.set(self.document["theme"])
         self.revision_var.set(f"Revision {self.document['revision']}")
+        self.title(f"Reaper UI/UX Builder — {self.document['title']}")
 
     def _refresh_layers(self) -> None:
         for item in self.layers_tree.get_children(""):
@@ -570,7 +500,7 @@ class UIUXBuilderWindow(tk.Frame):
             fill=self.palette["surface"], outline=self.palette["border"], width=1, tags=("artboard",),
         )
         grid_step = max(4, int(GRID_SIZE * scale))
-        if self.grid_visible.get() and grid_step >= 4:
+        if grid_step >= 4:
             for x in range(padding, padding + canvas_width + 1, grid_step):
                 self.canvas.create_line(x, padding, x, padding + canvas_height, fill=self.palette["border"], stipple="gray25", tags=("grid",))
             for y in range(padding, padding + canvas_height + 1, grid_step):
@@ -618,28 +548,11 @@ class UIUXBuilderWindow(tk.Frame):
                     yy = y1 + (y2-y1)*row/4
                     self.canvas.create_line(x1, yy, x2, yy, fill=self.palette["border"], tags=tags)
             if kind == "image":
-                self.canvas.create_text((x1+x2)/2, (y1+y2)/2, text="IMAGE", fill=self.palette["muted"], font=studio_font(self, "ui", 9, "bold"), tags=tags)
+                self.canvas.create_text((x1+x2)/2, (y1+y2)/2, text="IMAGE", fill=self.palette["muted"], font=("Segoe UI", 9, "bold"), tags=tags)
             self.canvas.create_text(
                 x1 + 10, y1 + min(20, max(13, 18*scale)), anchor="w",
                 text=node["label"], fill=text_color, width=max(30, x2-x1-20),
-                font=studio_font(self, "ui", max(8, int(9*scale))), tags=tags,
-            )
-
-        if selected:
-            grip_size = 14
-            grip_tags = tags + ("resize-grip",)
-            self.canvas.create_rectangle(
-                max(x1, x2 - grip_size), max(y1, y2 - grip_size), x2, y2,
-                fill=self.palette["accent"], outline=self.palette["on_accent"],
-                width=1, tags=grip_tags,
-            )
-            self.canvas.create_line(
-                x2 - 10, y2 - 3, x2 - 3, y2 - 10,
-                fill=self.palette["on_accent"], width=1, tags=grip_tags,
-            )
-            self.canvas.create_line(
-                x2 - 7, y2 - 3, x2 - 3, y2 - 7,
-                fill=self.palette["on_accent"], width=1, tags=grip_tags,
+                font=("Segoe UI", max(8, int(9*scale))), tags=tags,
             )
 
     def _select_node(self, node_id: str) -> None:
@@ -669,19 +582,14 @@ class UIUXBuilderWindow(tk.Frame):
         node_id = self._canvas_node_at(event)
         if node_id is None:
             return
-        self.canvas.focus_set()
         self._select_node(node_id)
         if node_id == "root":
             return
         node = self._selected_node()
         px = self.canvas.canvasx(event.x)
         py = self.canvas.canvasy(event.y)
-        right = 32 + (node["x"] + node["width"]) * self.zoom
-        bottom = 32 + (node["y"] + node["height"]) * self.zoom
-        self._drag_mode = "resize" if px >= right - 16 and py >= bottom - 16 else "move"
         self._drag_id = node_id
         self._drag_origin = (px, py, deepcopy(self.document))
-        self.canvas.configure(cursor="sizing" if self._drag_mode == "resize" else "fleur")
 
     def _canvas_drag(self, event: tk.Event) -> None:
         if not self._drag_id or not self._drag_origin:
@@ -693,85 +601,21 @@ class UIUXBuilderWindow(tk.Frame):
         delta_x = (self.canvas.canvasx(event.x) - start_x) / self.zoom
         delta_y = (self.canvas.canvasy(event.y) - start_y) / self.zoom
         origin_node = next(item for item in original["nodes"] if item["id"] == self._drag_id)
-        if self._drag_mode == "resize":
-            node["width"], node["height"] = resize_node_geometry(
-                origin_node, delta_x, delta_y,
-                snap=self.snap_enabled.get(), grid_size=GRID_SIZE,
-            )
-        else:
-            target_x = origin_node["x"] + delta_x
-            target_y = origin_node["y"] + delta_y
-            if self.snap_enabled.get():
-                node["x"] = max(0, min(100000, snap_to_grid(target_x)))
-                node["y"] = max(0, min(100000, snap_to_grid(target_y)))
-            else:
-                node["x"] = max(0, min(100000, int(round(target_x))))
-                node["y"] = max(0, min(100000, int(round(target_y))))
+        node["x"] = max(0, int(round((origin_node["x"] + delta_x) / GRID_SIZE) * GRID_SIZE))
+        node["y"] = max(0, int(round((origin_node["y"] + delta_y) / GRID_SIZE) * GRID_SIZE))
         self._draw_canvas()
 
     def _canvas_release(self, _event: tk.Event) -> None:
         if not self._drag_id or not self._drag_origin:
             return
         before = self._drag_origin[2]
-        drag_mode = self._drag_mode or "move"
         self._drag_id = None
-        self._drag_mode = None
         self._drag_origin = None
-        self.canvas.configure(cursor="crosshair")
         candidate = deepcopy(self.document)
         if candidate["nodes"] == before["nodes"]:
             return
         candidate["revision"] = before["revision"] + 1
-        action = "Resized component" if drag_mode == "resize" else "Moved component"
-        self._commit_candidate(before, candidate, action)
-
-    def _canvas_delete(self, _event: tk.Event) -> str:
-        self.delete_component()
-        return "break"
-
-    def _canvas_undo(self, _event: tk.Event) -> str:
-        self.undo()
-        return "break"
-
-    def _canvas_redo(self, _event: tk.Event) -> str:
-        self.redo()
-        return "break"
-
-    def _canvas_nudge(self, event: tk.Event, delta_x: int, delta_y: int) -> str:
-        if self.selected_id == "root":
-            return "break"
-        before = deepcopy(self.document)
-        candidate = deepcopy(self.document)
-        node = next((item for item in candidate["nodes"] if item["id"] == self.selected_id), None)
-        if node is None:
-            return "break"
-        step = GRID_SIZE if self.snap_enabled.get() else 1
-        if event.state & 0x0001:
-            step *= 4
-        target_x = node["x"] + delta_x * step
-        target_y = node["y"] + delta_y * step
-        if self.snap_enabled.get():
-            node["x"] = max(0, min(100000, snap_to_grid(target_x)))
-            node["y"] = max(0, min(100000, snap_to_grid(target_y)))
-        else:
-            node["x"] = max(0, min(100000, target_x))
-            node["y"] = max(0, min(100000, target_y))
-        if node["x"] == self._selected_node()["x"] and node["y"] == self._selected_node()["y"]:
-            return "break"
-        candidate["revision"] = before["revision"] + 1
-        self._commit_candidate(before, candidate, "Nudged component")
-        return "break"
-
-    def _canvas_cancel_drag(self, _event: tk.Event) -> str:
-        if self._drag_origin is not None:
-            self.document = deepcopy(self._drag_origin[2])
-        self._drag_id = None
-        self._drag_mode = None
-        self._drag_origin = None
-        self.canvas.configure(cursor="crosshair")
-        self._refresh_everything()
-        self.status_var.set("Mouse edit cancelled")
-        return "break"
+        self._commit_candidate(before, candidate, "Moved component")
 
     def _canvas_wheel(self, event: tk.Event) -> str:
         if event.state & 0x0004:
@@ -959,7 +803,6 @@ class UIUXBuilderWindow(tk.Frame):
         if self._undo and not messagebox.askyesno("New project", "Create a new project and discard the current unsaved history?", parent=self):
             return
         self.document = _default_document()
-        self._saved_document = copy.deepcopy(self.document)
         self.current_path = None
         self.selected_id = "root"
         self._undo.clear()
@@ -991,7 +834,6 @@ class UIUXBuilderWindow(tk.Frame):
             messagebox.showerror("Cannot open project", str(error), parent=self)
             return
         self.document = candidate
-        self._saved_document = copy.deepcopy(candidate)
         self.current_path = path
         self.selected_id = "root"
         self._undo.clear()
@@ -1001,19 +843,19 @@ class UIUXBuilderWindow(tk.Frame):
         self._show_validation(report)
         self.status_var.set(f"Opened {path.name} · Reaper validated")
 
-    def save_project(self) -> bool:
+    def save_project(self) -> None:
         if self.current_path is None:
             filename = filedialog.asksaveasfilename(
                 parent=self, title="Save UI/UX project", defaultextension=".uix.json",
                 filetypes=(("Reaper UI project", "*.uix.json"), ("JSON files", "*.json")),
             )
             if not filename:
-                return False
+                return
             self.current_path = Path(filename)
         valid, report = _validate_with_reaper(self.document)
         if not valid:
             messagebox.showerror("Project rejected by Reaper", report, parent=self)
-            return False
+            return
         target = self.current_path
         payload = json.dumps(self.document, ensure_ascii=False, indent=2) + "\n"
         temporary: Path | None = None
@@ -1030,11 +872,9 @@ class UIUXBuilderWindow(tk.Frame):
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
             messagebox.showerror("Cannot save project", str(error), parent=self)
-            return False
-        self._saved_document = copy.deepcopy(self.document)
+            return
         self.status_var.set(f"Saved {target.name} · Reaper validated")
         self._show_validation(report)
-        return True
 
     def export_reaper(self) -> None:
         filename = filedialog.asksaveasfilename(
@@ -1088,21 +928,5 @@ class UIUXBuilderWindow(tk.Frame):
         self.validation_view.insert("1.0", ("FAILED\n" if failed else "PASSED\n") + report)
         self.validation_view.configure(state="disabled")
 
-    def confirm_close(self) -> bool:
-        if self.document == self._saved_document:
-            return True
-        choice = messagebox.askyesnocancel(
-            "Unsaved UI/UX project",
-            "Save changes before closing Reaper Studio?",
-            parent=self,
-        )
-        if choice is None:
-            return False
-        if choice:
-            return self.save_project()
-        return True
-
     def _close(self) -> None:
-        callback = getattr(self.host, "show_ide", None)
-        if callable(callback):
-            callback()
+        self.destroy()

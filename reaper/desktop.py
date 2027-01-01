@@ -35,6 +35,7 @@ from reaper.language_service import LanguageService
 from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
+from reaper.ui_ux_builder import UIUXBuilderWindow
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
@@ -182,6 +183,7 @@ class ReaperStudio(tk.Tk):
 
         product_menu = tk.Menu(menu, tearoff=False)
         product_menu.add_command(label="Показать зарегистрированные плагины…", command=self.show_plugins)
+        product_menu.add_command(label="UI/UX Builder…", command=self.show_uiux_builder)
         menu.add_cascade(label="Внутренние продукты", menu=product_menu)
 
         research_menu = tk.Menu(menu, tearoff=False)
@@ -516,6 +518,7 @@ class ReaperStudio(tk.Tk):
             ("Профили встроенной C", self.embedded_show_targets),
             ("Проверить профиль MCU", self.embedded_inspect_project),
             ("Менеджер плагинов", self.show_plugins),
+            ("UI/UX Builder", self.show_uiux_builder),
             ("Настройки движения", self.show_motion_settings),
             ("Переключить атмосферу", self.toggle_ui_theme),
         ]
@@ -666,65 +669,14 @@ class ReaperStudio(tk.Tk):
         window.update_idletasks()
         window.geometry(f"+{self.winfo_rootx() + 120}+{self.winfo_rooty() + 100}")
 
-    def open_chat_assistant(self) -> None:
-        """Open the local-only Reaper Chat code assistant."""
-        existing = getattr(self, "_chat_window", None)
-        if existing is not None:
-            try:
-                if existing.window.winfo_exists():
-                    existing.window.lift()
-                    existing.window.focus_force()
-                    return
-            except tk.TclError:
-                self._chat_window = None
-        try:
-            from reaper.chat_assistant_ui import ReaperChatWindow
-            self._chat_window = ReaperChatWindow(self)
-        except (ImportError, tk.TclError) as error:
-            messagebox.showerror(
-                "Reaper Chat",
-                f"Не удалось открыть ИИ-помощник: {error}",
-                parent=self,
-            )
-
-    def open_gui_builder(self) -> None:
-        """Open the visual RGUI designer without interrupting the code editor."""
-        existing = getattr(self, "_gui_builder_window", None)
-        if existing is not None:
-            try:
-                if existing.winfo_exists():
-                    existing.lift()
-                    existing.focus_force()
-                    return
-            except tk.TclError:
-                self._gui_builder_window = None
-        try:
-            from reaper.gui_builder_studio import RguiDesignerWindow
-            self._gui_builder_window = RguiDesignerWindow(self)
-        except (ImportError, tk.TclError) as error:
-            messagebox.showerror(
-                "RGUI Studio",
-                f"Cannot open the visual GUI Builder: {error}",
-                parent=self,
-            )
-
     def show_uiux_builder(self) -> None:
-        """Open the UI/UX Builder as a reusable, non-modal Studio window."""
-        existing = getattr(self, "_uiux_builder_window", None)
-        if existing is not None:
-            try:
-                if existing.winfo_exists():
-                    existing.lift()
-                    existing.focus_force()
-                    return
-            except tk.TclError:
-                self._uiux_builder_window = None
+        """Open the Reaper-authored visual UI/UX project builder."""
         try:
-            self._uiux_builder_window = UIUXBuilderWindow(self)
-        except (ImportError, tk.TclError) as error:
+            UIUXBuilderWindow(self)
+        except Exception as error:
             messagebox.showerror(
-                "UI/UX Builder",
-                f"Cannot open the UI/UX Builder: {error}",
+                "Reaper UI/UX Builder",
+                f"The builder could not be opened: {error}",
                 parent=self,
             )
 

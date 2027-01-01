@@ -17,7 +17,21 @@ Reaper is intended for developers who need inspectable control and data flow, ex
 
 ### Minimal `.rpr` example
 
-```rpr
+The desktop IDE also includes **Reaper UI/UX Builder**: create a component tree on a visual canvas, edit accessible properties in the inspector, validate the project with Reaper, save portable .uix.json documents and export declarative .rpr source. Open it from **Внутренние продукты → UI/UX Builder** or the Ctrl+K command palette.
+
+
+## Language model
+
+- **Flow composition:** the :: operator composes transformations in an explicit order.
+- **Contracts:** supported constructs express preconditions, postconditions and state invariants.
+- **Effects:** I/O, state changes and privileged operations have explicit boundaries.
+- **Diagnostics:** stable diagnostic codes and source locations serve CLI and editor workflows.
+- **Execution:** the Python reference runtime is the behavioral reference for the supported language slice.
+- **KA profile:** Ukrainian keywords and Unicode identifiers map to the same canonical semantics.
+
+Example:
+
+~~~rpr
 craft double(value) {
     yield value * 2
 }
