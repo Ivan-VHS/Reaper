@@ -1,0 +1,149 @@
+# HopeYouRise bounded scene-chunk residency policy v2.
+# This module decides admission/eviction; a host performs physical file and memory operations.
+
+export make HYRSC_SCHEMA := "hope-you-rise.scene-streaming/v2"
+export make HYRSC_MAX_CHUNKS := 4096
+export make HYRSC_MAX_CHUNK_BYTES := 1073741824
+export make HYRSC_STATES := ["unloaded", "queued", "loading", "resident", "evict_pending", "failed"]
+
+export craft hyrsc_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Chunk: [id, generation, byte_size, state, last_used_tick, pin_count, dependencies].
+export craft hyrsc_chunk_valid(chunk) {
+    when kind(chunk) != "list" or size(chunk) != 7 or
+         not hyrsc_integer_between(chunk[0], 1, 9007199254740991) or
+         not hyrsc_integer_between(chunk[1], 1, 4294967295) or
+         not hyrsc_integer_between(chunk[2], 1, HYRSC_MAX_CHUNK_BYTES) or
+         not contains(HYRSC_STATES, chunk[3]) or
+         not hyrsc_integer_between(chunk[4], 0, 9007199254740991) or
+         not hyrsc_integer_between(chunk[5], 0, 65535) or
+         kind(chunk[6]) != "list" or
+         size(unique(chunk[6])) != size(chunk[6]) {
+        yield false
+    }
+    each dependency in chunk[6] {
+        when not hyrsc_integer_between(dependency, 1, 9007199254740991) or
+             dependency == chunk[0] {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft hyrsc_chunk_index(chunks, chunk_id) {
+    vary index := 0
+    each chunk in chunks {
+        when chunk[0] == chunk_id { yield index }
+        change index := index + 1
+    }
+    yield -1
+}
+
+export craft hyrsc_catalog_valid(chunks) {
+    when kind(chunks) != "list" or size(chunks) == 0 or size(chunks) > HYRSC_MAX_CHUNKS {
+        yield false
+    }
+    vary ids := []
+    each chunk in chunks {
+        when not hyrsc_chunk_valid(chunk) or contains(ids, chunk[0]) { yield false }
+        change ids := push(ids, chunk[0])
+    }
+    each chunk in chunks {
+        each dependency in chunk[6] {
+            when hyrsc_chunk_index(chunks, dependency) < 0 { yield false }
+        }
+    }
+    yield true
+}
+
+export craft hyrsc_transition_allowed(from_state, to_state) {
+    when from_state == "unloaded" { yield to_state == "queued" }
+    when from_state == "queued" { yield to_state == "loading" or to_state == "unloaded" }
+    when from_state == "loading" { yield to_state == "resident" or to_state == "failed" or to_state == "queued" }
+    when from_state == "resident" { yield to_state == "evict_pending" or to_state == "failed" }
+    when from_state == "evict_pending" { yield to_state == "unloaded" or to_state == "resident" }
+    when from_state == "failed" { yield to_state == "queued" or to_state == "unloaded" }
+    yield false
+}
+
+export craft hyrsc_resident_bytes(chunks) {
+    when not hyrsc_catalog_valid(chunks) { yield -1 }
+    vary total := 0
+    each chunk in chunks {
+        when chunk[3] == "resident" or chunk[3] == "evict_pending" {
+            when total > 9007199254740991 - chunk[2] { yield -1 }
+            change total := total + chunk[2]
+        }
+    }
+    yield total
+}
+
+export craft hyrsc_transition(chunks, chunk_id, next_state) {
+    when not hyrsc_catalog_valid(chunks) or not contains(HYRSC_STATES, next_state) {
+        yield ["ERR", "HYRSC-E0001"]
+    }
+    make index := hyrsc_chunk_index(chunks, chunk_id)
+    when index < 0 or not hyrsc_transition_allowed(chunks[index][3], next_state) {
+        yield ["ERR", "HYRSC-E0002"]
+    }
+    vary updated := []
+    vary position := 0
+    each chunk in chunks {
+        when position == index {
+            change updated := push(updated, [chunk[0], chunk[1], chunk[2], next_state, chunk[4], chunk[5], chunk[6]])
+        } otherwise {
+            change updated := push(updated, chunk)
+        }
+        change position := position + 1
+    }
+    yield ["OK", updated]
+}
+
+export craft hyrsc_load_admissible(chunks, chunk_id, memory_budget) {
+    when not hyrsc_catalog_valid(chunks) or
+         not hyrsc_integer_between(memory_budget, 1, 9007199254740991) {
+        yield false
+    }
+    make index := hyrsc_chunk_index(chunks, chunk_id)
+    when index < 0 or chunks[index][3] != "queued" { yield false }
+    make resident := hyrsc_resident_bytes(chunks)
+    when resident < 0 or resident > memory_budget - chunks[index][2] { yield false }
+    each dependency in chunks[index][6] {
+        make dep_index := hyrsc_chunk_index(chunks, dependency)
+        when chunks[dep_index][3] != "resident" { yield false }
+    }
+    yield true
+}
+
+# Eviction candidate is least-recently-used, then lowest stable chunk ID.
+export craft hyrsc_eviction_candidate(chunks) {
+    when not hyrsc_catalog_valid(chunks) { yield -1 }
+    vary selected := -1
+    vary selected_tick := 9007199254740991
+    vary selected_id := 9007199254740991
+    each chunk in chunks {
+        when chunk[3] == "resident" and chunk[5] == 0 and
+             (chunk[4] < selected_tick or chunk[4] == selected_tick and chunk[0] < selected_id) {
+            change selected := chunk[0]
+            change selected_tick := chunk[4]
+            change selected_id := chunk[0]
+        }
+    }
+    yield selected
+}
+
+export craft hyrsc_contract_valid() {
+    make chunks := [
+        [1, 1, 1024, "resident", 100, 1, []],
+        [2, 1, 2048, "resident", 50, 0, []],
+        [3, 1, 4096, "queued", 0, 0, [1, 2]]
+    ]
+    when not hyrsc_catalog_valid(chunks) or hyrsc_resident_bytes(chunks) != 3072 { yield false }
+    when not hyrsc_load_admissible(chunks, 3, 8192) { yield false }
+    when hyrsc_eviction_candidate(chunks) != 2 { yield false }
+    make moved := hyrsc_transition(chunks, 3, "loading")
+    yield moved[0] == "ERR" or not hyrsc_transition_allowed("queued", "loading")
+}
