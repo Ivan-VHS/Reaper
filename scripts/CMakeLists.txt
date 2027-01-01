@@ -153,7 +153,7 @@ if(REAPER_ENABLE_ZIG_NATIVE_ABI)
     add_custom_command(
         OUTPUT "${REAPER_ZIG_ARCHIVE}"
         COMMAND "${REAPER_ZIG_EXECUTABLE}" build ${REAPER_ZIG_BUILD_ARGUMENTS} --summary all
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/zig"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/src/zig"
         DEPENDS
             "${CMAKE_CURRENT_SOURCE_DIR}/src/zig/build.zig"
             "${CMAKE_CURRENT_SOURCE_DIR}/src/zig/src/root.zig"
@@ -2033,23 +2033,23 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 install(TARGETS reaper_ventu_delivery ARCHIVE DESTINATION lib)
-install(FILES src/src/include/reaper/ventu_delivery.h DESTINATION include/reaper)
+install(FILES src/include/reaper/ventu_delivery.h DESTINATION include/reaper)
 install(TARGETS reaper_fundamental_atoms ARCHIVE DESTINATION lib)
 install(TARGETS reaper_win32_fabric ARCHIVE DESTINATION lib)
-install(FILES src/src/include/reaper/win32_fabric.h DESTINATION include/reaper)
-install(FILES src/src/include/reaper/fundamental_atoms.h DESTINATION include/reaper)
+install(FILES src/include/reaper/win32_fabric.h DESTINATION include/reaper)
+install(FILES src/include/reaper/fundamental_atoms.h DESTINATION include/reaper)
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_hyter ARCHIVE DESTINATION lib)
-install(FILES src/src/include/reaper/hyter.h DESTINATION include/reaper)
+install(FILES src/include/reaper/hyter.h DESTINATION include/reaper)
 install(TARGETS reaper_most_text reaper_markdown reaper_volt15 reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
 install(TARGETS reaper_markdown_ffi LIBRARY DESTINATION lib RUNTIME DESTINATION bin ARCHIVE DESTINATION lib)
-install(FILES src/src/include/reaper/markdown.h DESTINATION include/reaper)
+install(FILES src/include/reaper/markdown.h DESTINATION include/reaper)
 install(TARGETS reaper_kaskad_cascade ARCHIVE DESTINATION lib)
-install(FILES src/src/include/reaper/kaskad_cascade.h DESTINATION include/reaper)
+install(FILES src/include/reaper/kaskad_cascade.h DESTINATION include/reaper)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_compiler_runtime ARCHIVE DESTINATION lib)
-install(FILES src/src/include/reaper/compiler_runtime.h DESTINATION include/reaper)
+install(FILES src/include/reaper/compiler_runtime.h DESTINATION include/reaper)
 
 # Bounded C17 stdlib host bindings: file I/O, JSON, subprocess, test runner.
 add_library(reaper_stdlib_host STATIC src/stdlib_host.c)
@@ -2100,17 +2100,17 @@ if(REAPER_BUILD_TESTS)
 endif()
 install(TARGETS reaper_self_exec ARCHIVE DESTINATION lib)
 install(TARGETS reaper-exec RUNTIME DESTINATION bin)
-install(FILES src/src/include/reaper/self_exec.h DESTINATION include/reaper)
+install(FILES src/include/reaper/self_exec.h DESTINATION include/reaper)
 
-install(FILES src/src/include/reaper/stdlib_host.h DESTINATION include/reaper)
+install(FILES src/include/reaper/stdlib_host.h DESTINATION include/reaper)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_runtime ARCHIVE DESTINATION lib)
 install(TARGETS reaper_native_backend ARCHIVE DESTINATION lib)
 install(FILES
-    src/src/include/reaper/dabi64_runtime.h
-    src/src/include/reaper/dabi64_program.h
-    src/src/include/reaper/dabi64_lir.h
+    src/include/reaper/dabi64_runtime.h
+    src/include/reaper/dabi64_program.h
+    src/include/reaper/dabi64_lir.h
     DESTINATION include/reaper
 )
 install(TARGETS reaper_ffi_shared
@@ -2119,22 +2119,22 @@ install(TARGETS reaper_ffi_shared
  ARCHIVE DESTINATION lib
 )
 install(TARGETS reaper_hope_you_rise_combat ARCHIVE DESTINATION lib)
-install(FILES src/src/include/reaper/hope_you_rise_combat.h DESTINATION include/reaper)
+install(FILES src/include/reaper/hope_you_rise_combat.h DESTINATION include/reaper)
 install(TARGETS reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
-install(FILES src/src/include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
+install(FILES src/include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
 install(TARGETS reaper_hope_you_rise_architecture ARCHIVE DESTINATION lib)
-install(FILES src/src/include/reaper/hope_you_rise_architecture.h DESTINATION include/reaper)
+install(FILES src/include/reaper/hope_you_rise_architecture.h DESTINATION include/reaper)
 install(TARGETS reaper_dabi64_runtime ARCHIVE DESTINATION lib)
-install(FILES src/src/include/reaper/dabi64_runtime.h src/include/reaper/dabi64_program.h
+install(FILES src/include/reaper/dabi64_runtime.h src/include/reaper/dabi64_program.h
     DESTINATION include/reaper
 )
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent reaper_ui_spatial ARCHIVE DESTINATION lib)
-install(FILES src/src/include/reaper/ui_spatial.h src/include/reaper/studio_spatial_renderer.h DESTINATION include/reaper)
+install(FILES src/include/reaper/ui_spatial.h src/include/reaper/studio_spatial_renderer.h DESTINATION include/reaper)
 install(TARGETS reaper_ui_runtime reaper_vector_canvas reaper_creative_bridge ARCHIVE DESTINATION lib)
-install(FILES src/src/include/reaper/ui_runtime.h src/include/reaper/vector_canvas.h src/include/reaper/creative_bridge.h DESTINATION include/reaper)
+install(FILES src/include/reaper/ui_runtime.h src/include/reaper/vector_canvas.h src/include/reaper/creative_bridge.h DESTINATION include/reaper)
 install(TARGETS reaper_web_frontend ARCHIVE DESTINATION lib)
-install(FILES src/src/include/reaper/web_frontend.h src/include/reaper/web_render_plan.h src/include/reaper/web_wasm.h DESTINATION include/reaper)
-install(FILES src/src/include/reaper/most_text.h src/include/reaper/ffi.h src/include/reaper/system.h src/include/reaper/intrinsics.h src/include/reaper/dabi64_desktop.h src/include/reaper/architecture.h src/include/reaper/snapshot_audit.h src/include/reaper/system_features.h src/include/reaper/godra.h src/include/reaper/locale_tag.h src/include/reaper/linguistic_system.h src/include/reaper/harw.h src/include/reaper/harw_value.h src/include/reaper/harw_context.h src/include/reaper/volt15.h src/include/reaper/constructs_runtime.h src/include/reaper/strict_types_v1.h src/include/reaper/ui_extent.h src/include/reaper/hope_you_rise_combat.h src/include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
+install(FILES src/include/reaper/web_frontend.h src/include/reaper/web_render_plan.h src/include/reaper/web_wasm.h DESTINATION include/reaper)
+install(FILES src/include/reaper/most_text.h src/include/reaper/ffi.h src/include/reaper/system.h src/include/reaper/intrinsics.h src/include/reaper/dabi64_desktop.h src/include/reaper/architecture.h src/include/reaper/snapshot_audit.h src/include/reaper/system_features.h src/include/reaper/godra.h src/include/reaper/locale_tag.h src/include/reaper/linguistic_system.h src/include/reaper/harw.h src/include/reaper/harw_value.h src/include/reaper/harw_context.h src/include/reaper/volt15.h src/include/reaper/constructs_runtime.h src/include/reaper/strict_types_v1.h src/include/reaper/ui_extent.h src/include/reaper/hope_you_rise_combat.h src/include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
