@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .debugger import DebuggerStopped
-from .errors import ExecutionLimitError, ReaperRuntimeError
+from .errors import ExecutionLimitError, FailureContext, ReaperRuntimeError
 from .ir import CanonicalIR, IRFunction, IRInstruction, verify
 from .runtime import Builtin, Environment, _ReturnSignal, _is_register_number
 from .lexer import Token
@@ -19,8 +19,8 @@ _OPCODES = {
     name: index for index, name in enumerate((
         "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
         "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
-        "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "BUILD_MAP", "INDEX", "UNARY",
-        "CALL", "PIPE_CALL", "BINARY", "MEMBER", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA",
+        "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
+        "CALL", "PIPE_CALL", "BINARY", "BUILD_MAP", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA", "ATTEMPT", "THROW",
     ), start=1)
 }
 _OPCODE_NAMES = {value: key for key, value in _OPCODES.items()}
@@ -75,9 +75,13 @@ def assemble(module: CanonicalIR) -> BytecodeProgram:
             argument = instruction.argument
             if instruction.op == "MAKE_FUNCTION":
                 function = argument
+                argument = (function.name, function.parameters, encode(function.code))
+            elif instruction.op == "ATTEMPT":
+                body_code, handlers, final_code = argument
                 argument = (
-                    function.name, function.parameters, encode(function.code),
-                    function.mood_modifiers,
+                    encode(body_code.code),
+                    tuple((kind, name, encode(handler.code)) for kind, name, handler in handlers),
+                    encode(final_code.code) if final_code is not None else None,
                 )
             result.append(BytecodeInstruction(
                 _OPCODES[instruction.op], argument, instruction.token, instruction.span

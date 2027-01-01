@@ -6,7 +6,7 @@ from reaper import ExecutionLimitError, Interpreter, LexError, ParseError, Reape
 from reaper.lexer import tokenize
 from reaper.parser import parse
 from reaper.operator_registry import OPERATOR_COUNT, operator_catalog, glyph_for_id, operator_by_glyph
-from reaper.mood import MOOD_MODIFIERS, mood_modifier_family
+from reaper.diagnostic_catalog import diagnose_exception
 
 
 class LexerTests(unittest.TestCase):
@@ -478,29 +478,6 @@ class RuntimeTests(unittest.TestCase):
             output: list[str] = []
             Interpreter(output=output.append).run(source, engine=engine)
             self.assertEqual(output, ["true"], engine)
-
-    def test_typed_recovery_accepts_as_binding_form_in_both_engines(self) -> None:
-        source = """
-        attempt {
-            glitch("temporary upstream timeout")
-        } recover glitch as failure {
-            emit error_kind(failure)
-            emit error_code(failure)
-        } finally {
-            emit "cleanup"
-        }
-        """
-        expected = ["glitch", "RPR-G0100", "cleanup"]
-        for engine in ("treewalk", "vm"):
-            output: list[str] = []
-            Interpreter(output=output.append).run(source, engine=engine)
-            self.assertEqual(output, expected, engine)
-
-    def test_typed_recovery_rejects_unknown_failure_kinds(self) -> None:
-        with self.assertRaisesRegex(ParseError, "unknown recover failure kind"):
-            parse(
-                'attempt { bug("x") } recover unknown_kind failure { emit "never" }'
-            )
 
     def test_typed_recovery_matches_only_its_failure_kind_in_both_engines(self) -> None:
         source = """

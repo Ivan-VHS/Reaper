@@ -15,8 +15,7 @@ from typing import Any, Callable
 from . import algebra
 from . import embedded
 
-from .errors import ExecutionLimitError, ReaperRuntimeError
-from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
+from .errors import FAILURE_KINDS, ExecutionLimitError, FailureContext, ReaperRuntimeError
 from .fixed_width import fixed_integer_bounds, fixed_integer_fits, is_fixed_integer_type
 from .mood import result_contract_expectation
 
@@ -1110,39 +1109,46 @@ class Interpreter:
         register("maza_refresh", self.maza.refresh, 1, 1)
         register("maza_detach", self.maza.detach, 1, 1)
 
-        register(
-            "ommatidator",
-            lambda value, facets: diptera_runtime.ommatidator(
-                value, facets, self.max_collection_items
-            ),
-            2,
-            2,
-        )
-        register(
-            "saccadator",
-            lambda current, candidate, reason: diptera_runtime.saccadator(
-                current, candidate, reason, self.max_text_length
-            ),
-            3,
-            3,
-        )
-        register(
-            "tarsator",
-            lambda value: diptera_runtime.tarsator(value, self.max_text_length),
-            1,
-            1,
-        )
-        register("halterator", diptera_runtime.halterator, 3, 3)
-        register("proboscidator", diptera_runtime.proboscidator, 2, 3)
-        register("refluxator", diptera_runtime.refluxator, 3, 3)
-        register(
-            "dipteral_pool",
-            lambda values, workers: diptera_runtime.dipteral_pool(
-                values, workers, self.max_collection_items
-            ),
-            2,
-            2,
-        )
+        def require_failure_context(value: Any) -> FailureContext:
+            if not isinstance(value, FailureContext):
+                raise TypeError("expected a failure value bound by a recover clause")
+            return value
+
+        def raise_failure(kind: str, message: Any) -> Any:
+            spec = FAILURE_KINDS[kind]
+            token = self._active_token or Token("BUILTIN", kind, 1, 1)
+            raise self._error(
+                token,
+                f"{kind}: {self._display(message)}",
+                kind=kind,
+                code=spec["code"],
+                retryable=spec["retryable"],
+                severity=spec["severity"],
+                action=spec["action"],
+            )
+
+        for failure_kind in FAILURE_KINDS:
+            register(
+                failure_kind,
+                lambda message, selected=failure_kind: raise_failure(selected, message),
+                1,
+                1,
+            )
+
+        register("error_kind", lambda value: require_failure_context(value).kind, 1, 1)
+        register("error_code", lambda value: require_failure_context(value).code, 1, 1)
+        register("error_retryable", lambda value: require_failure_context(value).retryable, 1, 1)
+        register("error_severity", lambda value: require_failure_context(value).severity, 1, 1)
+        register("error_action", lambda value: require_failure_context(value).action, 1, 1)
+
+        def make_stream(value: Any) -> StreamValue:
+            source = sequence(value)
+            token = self._active_token or Token("BUILTIN", "stream", 1, 1)
+            return StreamValue(
+                source,
+                max_items=self.max_collection_items,
+                on_step=lambda: self._tick(token),
+            )
 
         def sequence(value: Any) -> Any:
             if not isinstance(value, (list, tuple, str, range)):
