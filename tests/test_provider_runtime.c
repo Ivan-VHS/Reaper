@@ -40,6 +40,7 @@ static ReaperTypedValue i64_value(int64_t value) {
 int main(int argc, char **argv) {
     static const char *consumers[] = {"Ivan-VHS/Pytyliki", "Ivan-VHS/OPlague"};
     ReaperProviderRuntime runtime;
+    ReaperProviderClientV1 client = {0};
     ReaperProviderManifestEntryV1 entry = {0};
     ReaperSaturationBinding binding;
     ReaperTypedValue args[2] = {i64_value(19), i64_value(23)};
@@ -65,8 +66,11 @@ int main(int argc, char **argv) {
     assert(reaper_provider_runtime_load(&runtime, &entry, error, sizeof(error)) ==
         REAPER_SATURATION_OK);
     assert(reaper_provider_runtime_module_count(&runtime) == 1U);
+    assert(reaper_provider_runtime_get_client(&runtime, &client) == REAPER_SATURATION_OK);
+    assert(client.abi_version == REAPER_PROVIDER_CLIENT_ABI_VERSION);
+    assert(client.bind != NULL && client.invoke != NULL);
     assert(reaper_provider_runtime_export_count(&runtime) == 2U);
-    assert(reaper_provider_runtime_bind(
+    assert(client.bind(client.context,
         &runtime, "ProviderFixture.math.add.Pytyliki.v1",
         "Ivan-VHS/ProviderFixture", "Ivan-VHS/Pytyliki",
         1U, 0U, 0U, 0U, 0U, &binding) == REAPER_SATURATION_NOT_SEALED);
@@ -76,7 +80,7 @@ int main(int argc, char **argv) {
         &runtime, "ProviderFixture.math.add.Pytyliki.v1",
         "Ivan-VHS/ProviderFixture", "Ivan-VHS/Pytyliki",
         1U, 0U, 0U, 0U, 0U, &binding) == REAPER_SATURATION_OK);
-    assert(reaper_provider_runtime_invoke(&runtime, &binding, args, 2U, &result) == REAPER_TYPED_OK);
+    assert(client.invoke(client.context, &binding, args, 2U, &result) == REAPER_TYPED_OK);
     assert(result.kind == REAPER_TYPED_I64 && result.as.i64 == 42);
 
     assert(reaper_provider_runtime_bind(
