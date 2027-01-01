@@ -31,7 +31,7 @@ The additional 81 contracts in each module are separated by the peer's problem d
 - **Pytyliki:** CPU/ISA, topology, memory, benchmarks, embedded target metadata, native ABI and measurement evidence.
 - **OPlague:** PnP facts, normalized IDs, INF/UDRV package metadata, signature evidence, bounded inspection and evidence cases.
 - **VentuSample:** deterministic sessions, tempo/meter maps, PCM/WAV sources, chopping, effects, rhythm, phrases, loudness analysis and export metadata.
-- **DAK / DAK:** boot stages, memory, DABI64, ELF/VFS, processes, scheduler, drivers, package/update lifecycle and Mora desktop metadata.
+- **Duck / DAK:** boot stages, memory, DABI64, ELF/VFS, processes, scheduler, drivers, package/update lifecycle and Mora desktop metadata.
 - **Kaskad:** finite K3 representation, arithmetic, exact rational values, sequences, claims, proof obligations, counterexamples, experiments and publications.
 - **Ynifed:** decision archive, YNI graphs, YNQ schemas, NQL plans, proof modules, revisions, relationships, integration contracts and evidence.
 - **MEMENTO:** stickers, tasks, memos, alerts, lifecycle, graph links, workspace, Capsule snapshot and outbox contracts.
