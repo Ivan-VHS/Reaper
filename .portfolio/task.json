@@ -27,6 +27,6 @@
     ".github/workflows/hyr.yml",
     "hyr/docs/REAPER_NATIVE_RUNTIME_V3.md"
   ],
-  "evidence": "All listed source/artifact files are committed on main. Notable commits: adapter f92618687cea01876ae7c50dc8b569ba6c00ed07; regression pack 5486e07c1dc895f33583b09e14835d66474d0f93; CMake 0b2c6fafd299c00fcaad01edb11195e3a3e8980d; Reaper runtime workflow 40d9cd9516c28942642aeba345ddef3d631ddda4; HYR native workflow 80f3816ccce8c56db242b20a7c8ed55ebab2f61a; documentation 4741282ee9dd5decea52b81751d976ceaa736d4c. GitHub Actions runs were queued at last observation; reference/VM/C17/Zig passing results are not yet claimed.",
+  "evidence": "All 15 Reaper runtime modules, 215-line regression pack, adapter, CMake repair, native and reference/VM CI workflows and runtime-v3 documentation are committed. Canonical 13-repository work-order commit 3cbc97c60cae18bf577f293ae5103e7c4d6d0cdc; local task-record revision is aligned to task_id 2027-01-01-hyr-reaper-runtime-expansion-v2. GitHub Actions run state is pending/queued at last observation; no reference/VM or native C17/Zig green result is claimed.",
   "status": "implemented"
 }
