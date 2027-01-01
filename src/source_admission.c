@@ -13,7 +13,7 @@ static const ReaperSourceAdmissionInfo formats[] = {
     {".rpr2", "reaper-expressive-v2", "Reaper", "reaper-expressive-v2", "Reaper reference frontend / VM", REAPER_SOURCE_ROUTE_REAPER_PROFILE, 1u, 0u, 1u},
     {".gdr", "god-ra-source", "Reaper", "reaper-godra", "reaper-godra FILE.gdr", REAPER_SOURCE_ROUTE_STATIC_VALIDATOR, 1u, 1u, 0u},
     {".gdx", "god-ra-exchange", "Reaper", "reaper-godra-gdx", "reaper-godra --check-exchange FILE.gdx", REAPER_SOURCE_ROUTE_STATIC_VALIDATOR, 1u, 1u, 0u},
-    {".ptl", "pytyliki-target-contract", "Pytyliki", "pytyliki-target-profile-v1", "Pytyliki target-contract validator", REAPER_SOURCE_ROUTE_CONTRACT_VALIDATOR, 1u, 1u, 0u},
+    {".ptl", "pytyliki-source-v1", "Pytyliki", "pytyliki-ptl-v1", "KREMNIY v1 semantic subset or hardware-syntax structural frontend (domain/version selected)", REAPER_SOURCE_ROUTE_CONTRACT_VALIDATOR, 1u, 1u, 0u},
     {".opl", "oplague-inspection-v1", "OPlague", "oplague-opl-v1", "python -m oplague.lang check|run FILE.opl", REAPER_SOURCE_ROUTE_DELEGATED_READ_ONLY, 1u, 1u, 0u}
 };
 
