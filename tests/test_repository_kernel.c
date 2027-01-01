@@ -138,6 +138,18 @@ int main(void) {
     assert(provider_context.calls == 1U);
 
     request = request_for("pytyliki", "hardware.profile.read",
+        REAPER_REPOSITORY_EFFECT_STATE_READ);
+    response = response_for(NULL, 1U);
+    assert(reaper_repository_call_v1(&kernel, &request, &response) ==
+        REAPER_REPOSITORY_RESPONSE_LIMIT);
+    assert(provider_context.calls == 1U);
+
+    response = response_for(output, REAPER_REPOSITORY_PAYLOAD_MAX_BYTES + 1U);
+    assert(reaper_repository_call_v1(&kernel, &request, &response) ==
+        REAPER_REPOSITORY_RESPONSE_LIMIT);
+    assert(provider_context.calls == 1U);
+
+    request = request_for("pytyliki", "hardware.profile.read",
         REAPER_REPOSITORY_EFFECT_HARDWARE_READ);
     response = response_for(output, sizeof output);
     assert(reaper_repository_call_v1(&kernel, &request, &response) ==
