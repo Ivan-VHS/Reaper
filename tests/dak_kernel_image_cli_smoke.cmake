@@ -1,5 +1,6 @@
-if(NOT DEFINED ARTIFACT_TEST OR NOT DEFINED CLI OR NOT DEFINED WORK_DIR)
-    message(FATAL_ERROR "ARTIFACT_TEST, CLI and WORK_DIR are required")
+if(NOT DEFINED ARTIFACT_TEST OR NOT DEFINED CLI OR
+   NOT DEFINED OSABI_MARKER OR NOT DEFINED WORK_DIR)
+    message(FATAL_ERROR "ARTIFACT_TEST, CLI, OSABI_MARKER and WORK_DIR are required")
 endif()
 
 file(MAKE_DIRECTORY "${WORK_DIR}")
@@ -15,6 +16,19 @@ execute_process(
 )
 if(NOT fixture_result EQUAL 0)
     message(FATAL_ERROR "Could not create DAK ET_REL fixture: ${fixture_stdout}${fixture_stderr}")
+endif()
+
+execute_process(
+    COMMAND "${OSABI_MARKER}" "${object_path}"
+    RESULT_VARIABLE object_mark_result
+    OUTPUT_VARIABLE object_mark_stdout
+    ERROR_VARIABLE object_mark_stderr
+)
+if(NOT object_mark_result EQUAL 0)
+    message(FATAL_ERROR "DAK ET_REL OSABI validation failed: ${object_mark_stdout}${object_mark_stderr}")
+endif()
+if(NOT object_mark_stdout MATCHES "EI_OSABI=0xd5")
+    message(FATAL_ERROR "DAK ET_REL OSABI marker did not confirm 0xd5: ${object_mark_stdout}")
 endif()
 
 execute_process(
@@ -47,4 +61,17 @@ if(NOT verify_stdout MATCHES "DAK ELF64 ET_EXEC verified")
     message(FATAL_ERROR "DAK image CLI verify output did not contain the success contract: ${verify_stdout}")
 endif()
 
-message(STATUS "DAK CLI round-trip passed")
+execute_process(
+    COMMAND "${OSABI_MARKER}" "${image_path}"
+    RESULT_VARIABLE image_mark_result
+    OUTPUT_VARIABLE image_mark_stdout
+    ERROR_VARIABLE image_mark_stderr
+)
+if(NOT image_mark_result EQUAL 0)
+    message(FATAL_ERROR "DAK ET_EXEC OSABI/PT_NOTE validation failed: ${image_mark_stdout}${image_mark_stderr}")
+endif()
+if(NOT image_mark_stdout MATCHES "EI_OSABI=0xd5")
+    message(FATAL_ERROR "DAK ET_EXEC OSABI marker did not confirm 0xd5: ${image_mark_stdout}")
+endif()
+
+message(STATUS "DAK CLI and OSABI round-trip passed")
