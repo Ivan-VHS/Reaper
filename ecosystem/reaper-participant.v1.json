@@ -1,0 +1,62 @@
+{
+  "schema": "ivan-vhs.reaper-participant.v1",
+  "version": 1,
+  "repository": "Ivan-VHS/Reaper",
+  "repository_id": "reaper",
+  "coordinator": "Ivan-VHS/Reaper",
+  "coordinator_entrypoint": "reaper/portfolio_gateway.rpr",
+  "portfolio_registry": "ecosystem/portfolio.v1.json",
+  "protocol": "ivan-vhs.reaper-peer.v1",
+  "adapter_entrypoint": "reaper/portfolio_gateway.rpr",
+  "conformance_entrypoint": "tests/portfolio_gateway_v1.rpr",
+  "role": "Canonical Reaper language, compiler, runtime, standard library, developer tools and 13-repository portfolio coordinator",
+  "domain_authority": "Reaper is authoritative for language semantics, compiler/runtime behavior, portfolio discovery, routing policy, request admission and receipt reconciliation. Peer repositories remain authoritative for their domain engines.",
+  "state": "canonical",
+  "discovery_mode": "local-registry",
+  "execution_enabled": true,
+  "default_effects": "deny",
+  "capabilities": [
+    {
+      "operation": "language.parse",
+      "summary": "Parse Reaper source with source spans.",
+      "provider": "reaper-native",
+      "required_effects": []
+    },
+    {
+      "operation": "language.check",
+      "summary": "Run type, effect and semantic checks.",
+      "provider": "reaper-native",
+      "required_effects": []
+    },
+    {
+      "operation": "language.compile",
+      "summary": "Compile to a qualified target.",
+      "provider": "reaper-native",
+      "required_effects": [
+        "artifact.write"
+      ]
+    },
+    {
+      "operation": "language.run",
+      "summary": "Run a program under declared effects and resource limits.",
+      "provider": "reaper-native",
+      "required_effects": [
+        "process.execute"
+      ]
+    },
+    {
+      "operation": "language.debug",
+      "summary": "Inspect execution through shared debugger protocols.",
+      "provider": "reaper-native",
+      "required_effects": []
+    },
+    {
+      "operation": "portfolio.discover",
+      "summary": "Discover repository participants and report qualification state.",
+      "provider": "reaper-native",
+      "required_effects": [
+        "filesystem.read"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+# Reaper Portfolio Gateway v1 conformance fixture
+# Run with: reaper tests/portfolio_gateway_v1.rpr
+
+import reaper.portfolio_gateway
+
+make repositories := reaper.portfolio_gateway["portfolio_repository_catalog"]()
+make check := reaper.portfolio_gateway["portfolio_validate_registry"]()
+
+assert(check == true, "the complete portfolio must validate")
+assert(size(repositories) == 13, "all 13 peers must be discoverable")
+
+make required := [
+    "Ivan-VHS/Pytyliki", "Ivan-VHS/Reaper", "Ivan-VHS/OPlague",
+    "Ivan-VHS/VentuSample", "Ivan-VHS/DAK", "Ivan-VHS/Kaskad",
+    "Ivan-VHS/SAM", "Ivan-VHS/Kungen", "Ivan-VHS/Potreby",
+    "Ivan-VHS/DIND", "Ivan-VHS/Noi", "Ivan-VHS/Builder-UPT",
+    "Ivan-VHS/HopeYouRise"
+]
+each repository in required {
+    assert(reaper.portfolio_gateway["portfolio_repository_find"](repository) != nothing, "missing portfolio repository: " ++ repository)
+}
+
+assert(reaper.portfolio_gateway["portfolio_capability_find"]("audio.beat.generate")[0] == "ventusample", "audio capability must route to VentuSample")
+assert(reaper.portfolio_gateway["portfolio_capability_find"]("game.combat.simulate")[0] == "potreby", "game rules must route to Potreby")
+assert(reaper.portfolio_gateway["portfolio_capability_find"]("engine.world.simulate")[0] == "hope-you-rise", "engine simulation must route to HopeYouRise")
+
+make denied_hardware := reaper.portfolio_gateway["portfolio_plan"]("pytyliki", "hardware.inventory.read", [])
+make denied_write := reaper.portfolio_gateway["portfolio_plan"]("sam", "github.merge.request", [])
+make unknown := reaper.portfolio_gateway["portfolio_plan"]("unknown", "unknown", [])
+
+assert(denied_hardware["execution_enabled"] == false, "unqualified hardware adapter cannot execute")
+assert(denied_write["execution_enabled"] == false, "GitHub mutation remains disabled")
+assert(unknown["status"] == "rejected", "unknown repository must fail closed")
+emit "REAPER_PORTFOLIO_GATEWAY_TESTS_V1:PASS"

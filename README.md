@@ -100,6 +100,24 @@ Reaper `.rpr` is the canonical language and semantic source. The native C17 back
 The native C17 backend and self-host bootstrap are not yet feature-complete. The broad compatibility host is transitional; no native/self-hosting claim is made until the Python-absent acceptance gates pass.
 
 - [Portfolio-wide Reaper migration — 13 repositories](docs/REAPER_ECOSYSTEM_MIGRATION_V1.md)
+- [Unified 13-repository gateway](docs/REAPER_PORTFOLIO_GATEWAY_V1.md)
+- [Peer protocol and verified receipts](docs/REAPER_PEER_PROTOCOL_V1.md)
+- [Portfolio CLI](docs/REAPER_PORTFOLIO_CLI_V1.md)
+
+## One entry point for the complete repository portfolio
+
+Reaper exposes a single portfolio surface for all 13 Ivan-VHS repositories. Domain implementations remain in their owning projects; Reaper discovers peers, resolves exact capability ownership, validates declared effects and produces bounded invocation plans.
+
+```bash
+reaper portfolio list
+reaper portfolio show Ivan-VHS/VentuSample
+reaper portfolio plan --repository ventusample --operation audio.beat.generate --grant audio.compute filesystem.write
+reaper portfolio verify
+```
+
+The gateway is intentionally fail-closed. Peer descriptors and adapter contracts currently start as `contract-only`; a plan is not execution. A provider becomes callable only after its native/Reaper binding passes the owning repository's tests and returns a revision-bound receipt accepted by Reaper.
+
+See [Portfolio Gateway v1](docs/REAPER_PORTFOLIO_GATEWAY_V1.md), [Peer Protocol v1](docs/REAPER_PEER_PROTOCOL_V1.md) and [Portfolio CLI v1](docs/REAPER_PORTFOLIO_CLI_V1.md).
 
 ## Reaper-first architecture
 
