@@ -1,5 +1,4 @@
 #include "reaper/file_composition.h"
-#include "reaper/neko.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -48,67 +47,60 @@ static int atom_index(const char *atom) {
 ReaperComposeStatus reaper_file_extension_compose(
     const char *const *atoms, size_t atom_count, char *output,
     size_t output_capacity, ReaperComposeError *error) {
-    char combined[REAPER_NEKO_MAX_CODE_LENGTH + 1u] = "";
-    char next[REAPER_NEKO_MAX_CODE_LENGTH + 1u];
-    size_t i, combined_length = 0u;
-    ReaperNekoStatus neko_status;
-
+    unsigned char seen[sizeof supported_atoms / sizeof supported_atoms[0]] = {0u};
+    size_t i, used = 0u;
     if (error != NULL) memset(error, 0, sizeof *error);
     if (atoms == NULL || atom_count == 0u || output == NULL) {
         set_error(error, REAPER_COMPOSE_INVALID_ARGUMENT, 0u,
-                  "two-letter codes and output storage are required");
+                  "atoms, a non-zero atom count and output storage are required");
         return REAPER_COMPOSE_INVALID_ARGUMENT;
     }
-    if (atom_count > REAPER_FILE_EXTENSION_MAX_ATOMS) {
+    if (atom_count > REAPER_FILE_EXTENSION_MAX_ATOMS ||
+        output_capacity < atom_count * 2u + 1u) {
         set_error(error, REAPER_COMPOSE_CAPACITY_EXCEEDED, 0u,
-                  "too many extension-code pairs");
+                  "compound suffix exceeds the configured atom or output limit");
         return REAPER_COMPOSE_CAPACITY_EXCEEDED;
     }
-
+    output[0] = '\0';
     for (i = 0u; i < atom_count; ++i) {
-        char pair[3];
-        const char *value = atoms[i];
-        if (value != NULL && value[0] == '.') ++value;
-        neko_status = reaper_neko_pair_normalize(value, pair, sizeof pair);
-        if (neko_status != REAPER_NEKO_OK) {
+        const int index = atom_index(atoms[i]);
+        if (index < 0) {
             set_error(error, REAPER_COMPOSE_UNSUPPORTED_ATOM, i,
-                      "each extension component must contain exactly two ASCII letters");
-            if (output_capacity > 0u) output[0] = '\0';
+                      "only the registered two-letter atoms ne, ka and cp are supported");
+            output[0] = '\0';
             return REAPER_COMPOSE_UNSUPPORTED_ATOM;
         }
-        if (i == 0u) {
-            memcpy(combined, pair, sizeof pair);
-            combined_length = 2u;
-        } else {
-            size_t next_length = 0u;
-            neko_status = reaper_neko_compose_codes(
-                combined, pair, next, sizeof next, &next_length);
-            if (neko_status != REAPER_NEKO_OK) {
-                set_error(error, REAPER_COMPOSE_CAPACITY_EXCEEDED, i,
-                          "composed extension code exceeds the NEKO limit");
-                if (output_capacity > 0u) output[0] = '\0';
-                return REAPER_COMPOSE_CAPACITY_EXCEEDED;
-            }
-            memcpy(combined, next, next_length + 1u);
-            combined_length = next_length;
+        if (seen[(size_t)index] != 0u) {
+            set_error(error, REAPER_COMPOSE_DUPLICATE_ATOM, i,
+                      "a compound suffix cannot contain the same atom twice");
+            output[0] = '\0';
+            return REAPER_COMPOSE_DUPLICATE_ATOM;
+        }
+        seen[(size_t)index] = 1u;
+    }
+    /* Canonical ordering makes the same atom set produce the same filename. */
+    for (i = 0u; i < sizeof supported_atoms / sizeof supported_atoms[0]; ++i) {
+        if (seen[i] != 0u) {
+            output[used++] = supported_atoms[i][0];
+            output[used++] = supported_atoms[i][1];
         }
     }
-
-    if (output_capacity <= combined_length) {
-        set_error(error, REAPER_COMPOSE_CAPACITY_EXCEEDED, 0u,
-                  "output buffer is too small for the composed extension");
-        if (output_capacity > 0u) output[0] = '\0';
-        return REAPER_COMPOSE_CAPACITY_EXCEEDED;
-    }
-    memcpy(output, combined, combined_length + 1u);
+    output[used] = '\0';
     return REAPER_COMPOSE_OK;
 }
 
 static int is_valid_compound(const char *text, size_t length) {
-    size_t validated_length = 0u;
-    if (length > REAPER_NEKO_MAX_CODE_LENGTH) return 0;
-    if (reaper_neko_code_chain_validate(text, &validated_length) != REAPER_NEKO_OK) return 0;
-    return validated_length == length;
+    size_t offset;
+    unsigned char seen[sizeof supported_atoms / sizeof supported_atoms[0]] = {0u};
+    if (length == 0u || (length % 2u) != 0u ||
+        length > REAPER_FILE_EXTENSION_MAX_ATOMS * 2u) return 0;
+    for (offset = 0u; offset < length; offset += 2u) {
+        char atom[3] = {text[offset], text[offset + 1u], '\0'};
+        const int index = atom_index(atom);
+        if (index < 0 || seen[(size_t)index] != 0u) return 0;
+        seen[(size_t)index] = 1u;
+    }
+    return 1;
 }
 
 ReaperComposeStatus reaper_file_extension_parse(
