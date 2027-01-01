@@ -61,11 +61,11 @@ The provider dispatcher also accepts the existing `ReaperHostGatewayGrantV1` thr
 - `rpr_ecosystem_invoke_with_host_grant_v1(...)`
 - `rpr_ecosystem_invoke_capability_with_host_grant_v1(...)`
 
-This reuses Reaper's existing host grant as the admission decision for provider effects instead of inventing a parallel permission record. File reads require the host filesystem-read, rooted-path and resource-acquire permissions plus the filesystem adapter. File writes require the corresponding write permissions. Network requests require the connect/send/receive host permissions and the HTTPS adapter. Input and output sizes are capped by the grant's payload limit.
+This reuses Reaper's existing host grant as the admission decision for provider effects instead of inventing a parallel permission record. File reads require the host filesystem-read, rooted-path and resource-acquire permissions plus the filesystem adapter. File writes require the corresponding write permissions. Network requests require the connect/send/receive host permissions and the HTTPS adapter. Input and output sizes are capped by the grant's payload limit. This bridge currently accepts hosted/simulator grants only; kernel and boot profiles are denied.
 
 The current host gateway does not define provider grants for process execution, device mutation/access or real-time callbacks. Those effects are therefore denied by the bridge even when a provider declares them. They require future owner-specific host operations and explicit policy; they are not enabled by registration or by the ABI manifest.
 
-This bridge is an authorization/admission check, not syscall interception. A native callback is still trusted in-process code and could attempt effects outside the declared contract. The host must only link reviewed providers; untrusted modules need an isolated process and a narrower IPC transport.
+This bridge is an authorization/admission check, not syscall interception. Provider calls are synchronous; the host grant's timeout field is validated as grant metadata but is not an execution watchdog, so callbacks must not block indefinitely. A native callback is still trusted in-process code and could attempt effects outside the declared contract. The host must only link reviewed providers; untrusted modules need an isolated process and a narrower IPC transport.
 
 ## Important ownership and timing boundaries
 
