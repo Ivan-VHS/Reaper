@@ -213,15 +213,23 @@ HyrAudioStatus hyr_audio_mix_i16(
             mixed_left += scale_q15(left, left_gain);
             mixed_right += scale_q15(right, right_gain);
 
-            voice->phase_q32 += voice->step_q32;
-            if (voice->looping != 0u) {
+            {
                 const uint64_t loop_length = clip->frame_count << 32;
-                if (voice->phase_q32 >= loop_length) {
-                    voice->phase_q32 %= loop_length;
+                if (voice->looping != 0u) {
+                    /* Reduce the step before adding to avoid Q32 overflow in
+                       long-running voices at extreme source/mixer rate ratios. */
+                    const uint64_t step = voice->step_q32 % loop_length;
+                    if (step != 0u && voice->phase_q32 >= loop_length - step) {
+                        voice->phase_q32 -= loop_length - step;
+                    } else {
+                        voice->phase_q32 += step;
+                    }
+                } else if (voice->step_q32 >= loop_length - voice->phase_q32) {
+                    voice->active = 0u;
+                    voice->clip = NULL;
+                } else {
+                    voice->phase_q32 += voice->step_q32;
                 }
-            } else if (voice->phase_q32 >> 32 >= clip->frame_count) {
-                voice->active = 0u;
-                voice->clip = NULL;
             }
         }
 
