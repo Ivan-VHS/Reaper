@@ -2,10 +2,11 @@
   "schema_version": 1,
   "task_id": "2027-01-01-hyr-zig-native-profile",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Define Reaper-to-Zig native toolchain ownership and a narrow, versioned C ABI boundary; Python is excluded from the HopeYouRise bundle only.",
+  "contribution": "Coordinate the 13-repository HopeYouRise Zig-native conformance profile, preserve Reaper semantic/toolchain ownership, and maintain the canonical work order for the Python-free HopeYouRise bundle.",
   "deliverables": [
-    "docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md"
+    "docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md",
+    "portfolio-work-order.json"
   ],
-  "evidence": "GitHub commit 11faae758488075288e29d90ed43dd70fc0919ec adds docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md on the repository default branch. This repository-specific artifact is in place; cross-repository Zig CI and final package verification remain pending.",
+  "evidence": "Artifact commit 11faae758488075288e29d90ed43dd70fc0919ec adds the Reaper-to-Zig toolchain bridge; work-order commit 0a75f1773c6b8301545a9a6de34f6997d15aa8b7 updates all 13 repository contributions. The local task record is on main. Portfolio CI and Zig conformance remain pending.",
   "status": "implemented"
 }
