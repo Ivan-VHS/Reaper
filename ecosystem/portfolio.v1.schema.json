@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/ecosystem/portfolio.v1.schema.json",
+  "title": "Reaper portfolio registry v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "coordinator",
+    "protocol",
+    "security",
+    "repository_count",
+    "repositories"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema": {
+      "const": "ivan-vhs.reaper-portfolio.v1"
+    },
+    "version": {
+      "const": 1
+    },
+    "coordinator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "canonical_language",
+        "entrypoint",
+        "registry"
+      ],
+      "properties": {
+        "repository": {
+          "const": "Ivan-VHS/Reaper"
+        },
+        "canonical_language": {
+          "const": "Reaper"
+        },
+        "entrypoint": {
+          "type": "string",
+          "minLength": 1
+        },
+        "registry": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "request_format",
+        "response_format",
+        "discovery",
+        "provider_execution"
+      ],
+      "properties": {
+        "name": {
+          "const": "ivan-vhs.reaper-peer.v1"
+        },
+        "version": {
+          "const": 1
+        },
+        "request_format": {
+          "const": "bounded-json-envelope"
+        },
+        "response_format": {
+          "const": "bounded-json-receipt"
+        },
+        "discovery": {
+          "const": "local-checkout-manifest"
+        },
+        "provider_execution": {
+          "const": "explicitly-configured-host-adapter"
+        }
+      }
+    },
+    "security": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default_access",
+        "execution_enabled_by_default",
+        "require_local_checkout",
+        "require_exact_repository_identity",
+        "require_explicit_effect_grants",
+        "require_operator_approval_for_mutations",
+        "network_access",
+        "process_execution",
+        "cross_repository_writes",
+        "peer_code_trust"
+      ],
+      "properties": {
+        "default_access": {
+          "const": "deny"
+        },
+        "execution_enabled_by_default": {
+          "const": false
+        },
+        "require_local_checkout": {
+          "const": true
+        },
+        "require_exact_repository_identity": {
+          "const": true
+        },
+        "require_explicit_effect_grants": {
+          "const": true
+        },
+        "require_operator_approval_for_mutations": {
+          "const": true
+        },
+        "network_access": {
+          "type": "string"
+        },
+        "process_execution": {
+          "const": "fixed-argv-no-shell"
+        },
+        "cross_repository_writes": {
+          "const": "forbidden-by-default"
+        },
+        "peer_code_trust": {
+          "const": "not-implied-by-discovery"
+        }
+      }
+    },
+    "repository_count": {
+      "const": 13
+    },
+    "repositories": {
+      "type": "array",
+      "minItems": 13,
+      "maxItems": 13,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "repository",
+          "role",
+          "adapter",
+          "participant",
+          "state",
+          "capabilities"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "repository": {
+            "type": "string",
+            "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "adapter": {
+            "type": "string",
+            "minLength": 1
+          },
+          "participant": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "canonical",
+              "contract-only",
+              "qualified",
+              "disabled"
+            ]
+          },
+          "capabilities": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
