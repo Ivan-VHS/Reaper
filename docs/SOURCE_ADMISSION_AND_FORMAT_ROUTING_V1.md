@@ -23,14 +23,18 @@ Unknown and unregistered extensions fail closed. Reaper must not silently send a
 
 The contract also records `.gdx` as the GodRa GDX/1 interchange envelope and preserves existing Reaper-owned profiles (`.rflow`, `.rpru`, `.rclass`, `.rpr2`, `.most-uk`).
 
-## 3. CLI boundaries
+## 3. IDE and editor boundary
+
+Reaper IDE and Polyglot Studio recognize registered source suffixes in project navigation and allow them to be opened as text. `.ka`, `.most` and `.most-uk` receive Reaper-profile highlighting and are routed into the managed Reaper frontend. `.ptl`, `.opl`, `.gdr` and `.gdx` are not sent through the Reaper keyword highlighter or parser: they remain plain text/data views until their owning adapter provides its own editor integration. This prevents a generic editor fallback from being mistaken for a grammar implementation.
+
+## 4. CLI boundaries
 
 - `reaper-source-route FILE` reports the required owner, route and adapter using filename metadata only.
 - `reaper-c` is the native C17 canonical `.rpr` CLI. It rejects `.ka`, `.most`, `.gdr`, `.ptl`, `.opl` and unknown suffixes rather than parsing them with the wrong grammar. `.ka` and `.most` remain supported by the Reaper managed frontend; this is not a claim of native C17 keyword-profile parity.
 - `reaper-godra FILE.gdr` validates GodRa source syntax only. `reaper-godra --check-exchange FILE.gdx` validates the GDX/1 envelope and its embedded source.
-- `.ptl` is validated by the Pytyliki-owned target-contract adapter. `.opl` is checked/run by the OPlague-owned CLI, subject to the OPL v1 read-only limits.
+- `.ptl` is validated by the Pytyliki-owned KREMNIY v1 semantic frontend or the hardware-construct structural frontend, selected from the declared module/profile. `.opl` is checked/run by the OPlague-owned CLI, subject to the OPL v1 read-only limits.
 
-## 4. Capability and safety policy
+## 5. Capability and safety policy
 
 1. Extension lookup is bounded, ASCII case-insensitive and allocation-free.
 2. Unknown or malformed paths are rejected; there is no default parser fallback.
@@ -40,8 +44,8 @@ The contract also records `.gdx` as the GodRa GDX/1 interchange envelope and pre
 6. `.ptl` stays a declarative target/processor contract. A target declaration does not map physical memory or authorize hardware effects.
 7. Reaper and domain owners retain separate grammars and semantic authority. Reaper is the required admission/orchestration boundary, not a replacement for Pytyliki or OPlague.
 
-## 5. Conformance requirements
+## 6. Conformance requirements
 
-The native tests cover all five suffixes, `.gdx`, existing Reaper profiles, case-insensitive matching, nested paths, missing/unknown suffixes, explicit owner/adapter selection, and the non-executing boundaries of `.ptl`, `.opl` and `.gdr`. The C17 compiler and GodRa CLI reject files assigned to other adapters. The Reaper managed frontend selects `.ka`/`.most` profiles and refuses attempts to force delegated/static formats through the regular parser.
+The native tests cover all five suffixes, `.gdx`, existing Reaper profiles, case-insensitive matching, nested paths, missing/unknown suffixes, explicit owner/adapter selection, and the non-executing boundaries of `.ptl`, `.opl` and `.gdr`. The C17 compiler and GodRa CLI reject files assigned to other adapters. The Reaper managed frontend selects `.ka`/`.most`/`.most-uk` profiles and refuses attempts to force delegated/static formats through the regular parser.
 
 A format may be promoted to a full compiler/runtime frontend only after a content parser, typed semantics or verified descriptor model, stable diagnostics, positive/negative fixtures, bounded resource policy and end-to-end adapter tests all exist.
