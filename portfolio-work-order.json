@@ -153,6 +153,7 @@
         ".zigversion",
         ".github/workflows/zig.yml",
         "engine/hyr/CMakeLists.txt",
+        "README.md",
         "docs/HYR_ZIG_NATIVE_PROFILE_V1.md",
         "scripts/build_portfolio_bundle.sh",
         "provenance/PORTFOLIO_BUNDLE_INPUTS_V1.tsv",
@@ -160,7 +161,7 @@
         ".github/workflows/portfolio-bundle.yml",
         ".portfolio/task.json"
       ],
-      "evidence": "Zig source commit 75a14c5aac6bbdc657c4d9871bfa3e214463f652b54fafe199cd060d09e89f1c; CMake Zig integration commit e8803a3f9f7f4e09fbc52bbd166c0b9ace89d17f96710f8b53ba789af32196e2; archive workflow commit ae8693bfeec629ddcc029f5aa885854139aed915667f7e73df288804d9bd4ac4; bundle script final sparse-checkout fix commit c9c2a70b2d061c11a496e870c99daaefb48f5f0ef621a28fbaf4e6890cf10ddd; local task record commit 47b05c4a447b34fd6e5db9e42d3590812b1482f4f14a4982d9171987c03f7a68. CI results and archive artifact publication remain pending.",
+      "evidence": "Zig conformance source/tests formatted commit b8875a446cbb4a8c7aa27b8abf34f82cb0ce67df5f20e6b8be9dd2e0d323f166; CMake integration commit e8803a3f9f7f4e09fbc52bbd166c0b9ace89d17f96710f8b53ba789af32196e2; Python-excluding bundle script final sparse-checkout fix commit c9c2a70b2d061c11a496e870c99daaefb48f5f0ef621a28fbaf4e6890cf10ddd; input manifest commit d9a32baa569c8e5eb81a28f0a3a018299a5377e6f22acaa1c4ce90b284bc58d6; bundle workflow commit ae8693bfeec629ddcc029f5aa885854139aed915667f7e73df288804d9bd4ac4; local task record final commit fbc3f3301aef8eee8b8d1b200c5db9272073b2f2abb6db51846a49548d593613. GitHub Actions latest C17/Zig/archive runs are pending; no passing CI or published ZIP is claimed yet.",
       "status": "implemented"
     }
   ],
