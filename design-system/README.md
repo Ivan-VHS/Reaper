@@ -46,60 +46,12 @@ These are shared patterns, not a mandate to make every product use the same scre
 - Avoid expensive always-on blur, animated backgrounds and unnecessary polling. Visual polish must not increase idle CPU/GPU load or delay tool launch.
 - Keep data, code, safety and system boundaries more prominent than ornamental styling.
 
-## Product-specific direction
+The design-review workflow runs this check for pull requests. Update the palette JSON, its validator and the documented semantic contract together; do not silently fork shared tokens.
 
-The shared system supplies the frame and interaction grammar. Each application keeps the motif that explains its work:
+## Ivan-VHS portfolio binding
 
-| Product | Role | Visual motif |
-|---|---|---|
-| Reaper | Language, compiler and Studio IDE | Prism Synth · Strata Form · Chronos Weave · Veil Archive |
-| Pytyliki | Diagnostics and system utilities | Soma Diagnostics · Terra Ledger · Strata Form |
-| VentuSample | Audio workstation and sample generator | Prism Synth · Aether Flow · Chronos Weave |
-| OPlague | Security and inspection | Soma Diagnostics · Strata Form · Nous Forge |
-| Duck / Mora | Operating system and desktop shell | Strata Form · Aura Interface · Aether Flow |
-| SAM | Automation and coordination | Lumen Collab · Chronos Weave · Terra Ledger |
-| Kaskad | Research, evidence and knowledge | Terra Ledger · Nous Forge · Lumen Collab |
-| Kungen | Editorial knowledge and training | Veil Archive · Terra Ledger · Aura Interface |
+This repository's product-specific authoring and interface profile is recorded in [ivan-vhs-project-profile.v1.json](ivan-vhs-project-profile.v1.json). It binds the shared Ivan-VHS visual and engineering grammar to this product's own runtime stack, domain vocabulary, accessibility rules and maturity boundaries.
 
-## Authority and implementation order
+The registered product palette remains authoritative. When present, [product-palette.v2.json](product-palette.v2.json) is the source of product surface and accent values. Shared signal yellow is a semantic cue, not a replacement accent. Do not recolor diagnostics, proofs, telemetry, waveforms or source media.
 
-1. **Color:** the product's registered palette is authoritative; IVHS Triad 22 provides shared role names and reference colors where adopted. Use semantic token files, not copied hex values.
-2. **Material / composition:** `FUTURE_LUMINOUS_FUNCTIONALISM_V1.md`.
-3. **Typography:** `TYPOGRAPHY_SYSTEM_V1.md` and its JSON/CSS/QSS/native adapters where present. The shared source of truth is [UTS-30 in Reaper](https://github.com/Ivan-VHS/Reaper/blob/main/design-system/TYPOGRAPHY_SYSTEM_V1.md).
-4. **Layout / native surfaces:** the local `ui-resolution-layout-v2` and `native-application-2026.tokens.json` adapters where present.
-5. **Product theme:** local named theme adapter. A product theme may specialize the frame, but may not silently redefine shared semantic roles.
-
-If an adapter is missing, reference the shared contract and add a local adapter before migrating production screens. Do not invent a parallel token catalog.
-
-## Adoption checklist
-
-- [ ] Reuse semantic tokens from the active product palette; no new hard-coded palette values in shared chrome.
-- [ ] Align typography roles and remove one-off font choices.
-- [ ] Apply shared shell, workspace, inspector and status patterns.
-- [ ] Preserve each product's registered identity and domain-data colors.
-- [ ] Verify keyboard, focus, reduced motion, contrast and touch targets.
-- [ ] Compare screenshots at 16:9 / 4K and narrow-window layouts.
-- [ ] Run the repository's existing build, tests and visual/smoke checks.
-
-**Important:** this index defines the common direction and review contract. It does not claim that every legacy screen has already been migrated. A screen is considered adopted only after implementation and verification.
-
-## Local product profile
-
-**Product role:** Reaper language, compiler and Studio IDE.  
-**Recommended motifs:** Prism Synth + Strata Form + Chronos Weave + Veil Archive.  
-**Accent / domain boundary:** Use the shared Noir / Chalk / Signal Yellow frame. Keep syntax colors, diagnostics and editor selections semantic and readable; editor chrome must not recolor source meaning.
-
-## Available local adapters
-
-- [IVHS_COLOR_SYSTEM_V1.md](IVHS_COLOR_SYSTEM_V1.md)
-- [FUTURE_LUMINOUS_FUNCTIONALISM_V1.md](FUTURE_LUMINOUS_FUNCTIONALISM_V1.md)
-- [TYPOGRAPHY_SYSTEM_V1.md](TYPOGRAPHY_SYSTEM_V1.md)
-- [ivhs-color-system-v1.json](ivhs-color-system-v1.json)
-- [ivhs-color-system-v1.css](ivhs-color-system-v1.css)
-- [typography-v1.json](typography-v1.json)
-- [typography-v1.css](typography-v1.css)
-- [ui-resolution-layout-v2.json](ui-resolution-layout-v2.json)
-- [ui-resolution-layout-v2.css](ui-resolution-layout-v2.css)
-- [native-application-2026.tokens.json](native-application-2026.tokens.json)
-- [concept-visual-profile.v1.json](concept-visual-profile.v1.json)
-- [concept-visual-system.v1.css](concept-visual-system.v1.css)
+This file is an integration contract, not evidence that every legacy screen has been migrated. Production adoption requires a native adapter, owning-module tests and host verification.
