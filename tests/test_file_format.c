@@ -40,6 +40,12 @@ static void checks_basic_language_routes(void) {
     assert(strcmp(format->format_id, "god-ra.source") == 0);
     assert(strcmp(format->backend, "reaper-godra") == 0);
 
+    format = reaper_file_format_for_path("math/proof.gdx");
+    assert(format != NULL);
+    assert(strcmp(format->format_id, "god-ra.exchange") == 0);
+    assert(format->kind == REAPER_FILE_KIND_DATA);
+    assert(strcmp(format->backend, "reaper-godra") == 0);
+
     format = reaper_file_format_for_path("hardware/target.ptl");
     assert(format != NULL);
     assert(strcmp(format->format_id, "pytyliki.source") == 0);
