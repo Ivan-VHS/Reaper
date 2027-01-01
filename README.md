@@ -18,7 +18,7 @@
 
 **Make execution explicit. Give every effect a contract. Verify semantics before trusting a backend.**
 
-Reaper is a systems programming language with its own UTF-8 source format (.rpr), semantic specification, diagnostics and developer tools. Programs are modelled as typed flows: data movement, state transitions, invariants and effects are intended to be visible and checkable rather than hidden inside host-language conventions.
+[Project quality contract](docs/PROJECT_QUALITY_V1.md) · [Language features](docs/FEATURES.md) · [Полная спецификация языка](docs/REAPER_LANGUAGE_COMPLETE_SPEC_V1_RU.md) · [Stream Processing profile](docs/REAPER_STREAM_PROCESSING_V1.md) · [Rupture Symbolic Backend](docs/REAPER_RUPTURE_BACKEND_V1.md) (specified proposal) · [Architecture](docs/ARCHITECTURE.md) · [Studio and IDE](docs/REAPER_IDE.md)
 
 The project is being consolidated around one source language, Reaper-owned semantics and a Reaper-authored toolchain. A single workspace can move from writing a program to checking its syntax, exploring its behavior and connecting language tooling.
 
