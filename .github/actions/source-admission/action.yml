@@ -5,7 +5,7 @@ inputs:
   reaper-ref:
     description: Reaper revision containing the source-admission contract and CLI.
     required: false
-    default: feature/required-source-admission-v1
+    default: cb67ecac5cfefe3ac572b04eac7f952b556a73b1
 
 runs:
   using: composite
