@@ -208,7 +208,7 @@ static const uint8_t *find_section(
         const uint32_t name_offset = read32(header);
         if ((uint64_t)name_offset >= strings_size) continue;
         const char *name = strings + name_offset;
-        if (memchr(name, '\\0', (size_t)(strings_size - name_offset)) == NULL)
+        if (memchr(name, '\0', (size_t)(strings_size - name_offset)) == NULL)
             continue;
         if (strcmp(name, wanted_name) == 0) return header;
     }
