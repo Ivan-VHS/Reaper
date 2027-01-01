@@ -183,8 +183,118 @@ static void test_unresolved_symbol_and_wx_rejected(void) {
     reaper_elf64_buffer_destroy(&object);
 }
 
+static const uint8_t *find_section(
+    const ReaperElf64Buffer *image,
+    const char *wanted_name
+) {
+    const uint64_t shoff = read64(image->data + 40u);
+    const uint16_t shentsize = read16(image->data + 58u);
+    const uint16_t shnum = read16(image->data + 60u);
+    const uint16_t shstrndx = read16(image->data + 62u);
+    assert(shoff != 0u && shentsize == 64u && shnum >= 2u);
+    assert(shstrndx < shnum);
+
+    const uint8_t *shstr = image->data + (size_t)shoff +
+        (size_t)shstrndx * shentsize;
+    const uint64_t strings_offset = read64(shstr + 24u);
+    const uint64_t strings_size = read64(shstr + 32u);
+    assert(strings_offset <= image->size &&
+           strings_size <= image->size - strings_offset);
+    const char *strings = (const char *)(image->data + (size_t)strings_offset);
+
+    for (uint16_t i = 1u; i < shnum; ++i) {
+        const uint8_t *header = image->data + (size_t)shoff +
+            (size_t)i * shentsize;
+        const uint32_t name_offset = read32(header);
+        if ((uint64_t)name_offset >= strings_size) continue;
+        const char *name = strings + name_offset;
+        if (memchr(name, '\\0', (size_t)(strings_size - name_offset)) == NULL)
+            continue;
+        if (strcmp(name, wanted_name) == 0) return header;
+    }
+    return NULL;
+}
+
+static void test_limine_request_sections_survive_link(void) {
+    static const uint8_t text[] = {0xc3u};
+    static const uint8_t requests_start[16] = {
+        0x11u, 0x22u, 0x33u, 0x44u, 0x55u, 0x66u, 0x77u, 0x88u,
+        0x91u, 0xa2u, 0xb3u, 0xc4u, 0xd5u, 0xe6u, 0xf7u, 0x08u
+    };
+    static const uint8_t requests[32] = {
+        0x10u, 0x20u, 0x30u, 0x40u, 0x50u, 0x60u, 0x70u, 0x80u,
+        0x01u, 0x02u, 0x03u, 0x04u, 0x05u, 0x06u, 0x07u, 0x08u,
+        0x90u, 0xa0u, 0xb0u, 0xc0u, 0xd0u, 0xe0u, 0xf0u, 0x00u,
+        0x09u, 0x19u, 0x29u, 0x39u, 0x49u, 0x59u, 0x69u, 0x79u
+    };
+    static const uint8_t requests_end[16] = {
+        0xf1u, 0xe2u, 0xd3u, 0xc4u, 0xb5u, 0xa6u, 0x97u, 0x88u,
+        0x81u, 0x72u, 0x63u, 0x54u, 0x45u, 0x36u, 0x27u, 0x18u
+    };
+    const ReaperElf64Section sections[] = {
+        {".text", REAPER_ELF64_SHT_PROGBITS, 0x6u, 16u, 0u,
+         text, sizeof text},
+        {".limine_requests_start", REAPER_ELF64_SHT_PROGBITS, 0x2u, 8u, 0u,
+         requests_start, sizeof requests_start},
+        {".limine_requests", REAPER_ELF64_SHT_PROGBITS, 0x2u, 8u, 0u,
+         requests, sizeof requests},
+        {".limine_requests_end", REAPER_ELF64_SHT_PROGBITS, 0x2u, 8u, 0u,
+         requests_end, sizeof requests_end}
+    };
+    const ReaperElf64Symbol entry = {
+        "_start", 0u, 0u, sizeof text, REAPER_ELF64_STB_GLOBAL,
+        REAPER_ELF64_STT_FUNC, 0u
+    };
+    const ReaperElf64Object model = {
+        sections, 4u, &entry, 1u, NULL, 0u
+    };
+    ReaperElf64Buffer object = {0};
+    ReaperElf64Buffer executable = {0};
+    ReaperElf64Error error = {0};
+    assert(reaper_elf64_write_object(&model, &object, &error) ==
+           REAPER_ELF64_OK);
+
+    ReaperElf64Buffer objects[] = {object};
+    const ReaperElf64LinkInput input = {
+        objects, 1u, "_start", 0x400000u, 4096u
+    };
+    assert(reaper_elf64_link(&input, &executable, &error) ==
+           REAPER_ELF64_OK);
+    assert(read64(executable.data + 40u) != 0u);
+    assert(read16(executable.data + 58u) == 64u);
+    assert(read16(executable.data + 60u) == 6u);
+    assert(read16(executable.data + 62u) == 5u);
+
+    const char *names[] = {
+        ".limine_requests_start", ".limine_requests",
+        ".limine_requests_end"
+    };
+    const uint8_t *expected[] = {
+        requests_start, requests, requests_end
+    };
+    const size_t sizes[] = {
+        sizeof requests_start, sizeof requests, sizeof requests_end
+    };
+    for (size_t i = 0u; i < 3u; ++i) {
+        const uint8_t *section = find_section(&executable, names[i]);
+        assert(section != NULL);
+        assert(read32(section + 4u) == REAPER_ELF64_SHT_PROGBITS);
+        assert((read64(section + 8u) & REAPER_ELF64_SHF_ALLOC) != 0u);
+        const uint64_t offset = read64(section + 24u);
+        const uint64_t size = read64(section + 32u);
+        assert(size == sizes[i]);
+        assert(offset <= executable.size && size <= executable.size - offset);
+        assert(memcmp(executable.data + (size_t)offset, expected[i],
+                      sizes[i]) == 0);
+    }
+
+    reaper_elf64_buffer_destroy(&object);
+    reaper_elf64_buffer_destroy(&executable);
+}
+
 int main(void) {
     test_static_link_and_relocation();
+    test_limine_request_sections_survive_link();
     test_unresolved_symbol_and_wx_rejected();
     test_cross_object_symbol_resolution();
     test_duplicate_strong_symbol_rejected();
