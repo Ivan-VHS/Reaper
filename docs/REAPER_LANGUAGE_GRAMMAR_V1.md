@@ -236,27 +236,24 @@ The following extension is documented separately in [Backend Structural Markers 
 
 These rules have status `specified`, not `implemented`. They are not productions of `reaper.syntax/implemented-v1`; the current lexer/parser and reference runtime do not accept them as executable constructs. A future versioned profile must add the grammar, source-span diagnostics, canonical typed-IR nodes, verifier and backend conformance tests together.
 
-## 8. MORPH role declarations
 
-A module-level `morph` declaration creates one concept with explicit grammatical
-roles. A role is either a value (`noun := expression`) or a callable role
-(`verb(agent: Person) -> Result { ... }`). Callable roles use the ordinary
-parameter, block, return and effect conventions.
+## 9. Self-hosted execution-kernel extension v2
 
-Supported roles are `noun`, `adjective`, `verb`, `adverb`, `participle`,
-`gerund`, `pronoun` and `numeral`. Duplicate roles and unknown role names
-are parse errors. A concept must declare at least one role.
+The following extension is implemented in the Reaper-authored `lexer_core.rpr`, `program_parser_core.rpr`, `compiler.rpr`, and the shared IR/VM/native-backend path on branch `feat/selfhost-execution-kernel-v1`. It is an experimental executable subset, **not** a change to the compatibility profile `reaper.syntax/implemented-v1` or a claim that every Reaper frontend accepts it.
 
-When the left operand of `::` evaluates to a MorphConcept, the right operand
-selects a declared role: `Lucifer::noun`, `Lucifer::adjective("luciferian")`,
-or `Lucifer::verb("I", "everyone")`. For every other left operand, `::` keeps
-its existing pipeline meaning.
+```ebnf
+function-declaration = "craft", IDENT, "(", [ parameters ], ")", block ;
+each-statement       = "each", IDENT, "in", expression, block ;
+defer-statement      = "defer", block ;
+match-statement      = "match", expression, "{",
+                         { "case", scalar-literal, block },
+                         [ "otherwise", block ],
+                       "}" ;
+scalar-literal       = NUMBER | "true" | "false" ;
+```
 
-Role selection is explicit. The compiler does not invent semantic behavior
-from a concept name or silently derive an absent role. The static checker
-validates role existence, call arity, argument types and declared return types.
+The executable subset is narrower than these productions: `each` accepts homogeneous fixed `Array<i64>` literals; `match` accepts only `i64`/boolean scalar literals and at most one final `otherwise`; `craft` accepts up to six `i64` parameters and an `i64` result, with direct statically resolved calls; and deferred blocks cannot transfer control using `yield`, `break` or `continue`. Deferred blocks execute in LIFO order during lexical exits and loop/function transfers.
 
-Implemented: Python reference parser, tree-walk runtime and static type checker.
-Bytecode VM, native C17 parser, Typed IR lowering and self-hosted compiler support
-are not claimed here. Those paths must pass equivalent conformance before
-advertising MORPH support. See [the MORPH contract](REAPER_MORPH_ROLE_SYSTEM_V1.md).
+These nodes are semantically checked and lowered to the same verified `reaper.ir.v1` module consumed by the Reaper-written VM and x86-64 System V native assembly emitter. Backend parity remains feature-scoped; this extension does not add function values, closures, generic signatures, ranges, general iterators, match guards, destructuring, text/aggregate lowering or additional native targets.
+
+The conformance entry points are `selfhost/execution_kernel_v2_tests.rpr` and `selfhost/execution_kernel_native_smoke_v2.rpr`. See [Self-hosted Execution Kernel v2](SELFHOST_EXECUTION_KERNEL_V2.md) for IR, runtime and native target boundaries.
