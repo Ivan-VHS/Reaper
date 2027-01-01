@@ -21,6 +21,8 @@ else()
     target_compile_options(hyr PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+add_subdirectory(audio)
+
 if(HYR_ENABLE_TESTS)
     add_executable(hyr-tests tests/test_hyr.c)
     target_link_libraries(hyr-tests PRIVATE hyr)
