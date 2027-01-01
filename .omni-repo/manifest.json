@@ -1,0 +1,47 @@
+{
+  "schema": "ivhs.omni-repo-repository.v1",
+  "program": "OmniRepo",
+  "program_version": "1.0.0",
+  "repository": {
+    "id": "reaper",
+    "full_name": "Ivan-VHS/Reaper",
+    "default_branch": "main"
+  },
+  "portfolio_contract": {
+    "roster_size": 13,
+    "required": true,
+    "participates_in_every_task": true,
+    "local_contribution_required": true,
+    "forbidden_outcomes": [
+      "not_applicable",
+      "skip",
+      "out_of_scope"
+    ],
+    "minimum_deliverables": [
+      "project-native implementation, adapter, prototype, or authored content artifact",
+      "versioned integration contract or explicit interface",
+      "automated test, executable validation, or reproducible review check",
+      "evidence record with inputs, outputs, and result",
+      "documentation update describing the local contribution"
+    ]
+  },
+  "workstream": {
+    "domain": "language-toolchain-and-portfolio-orchestration",
+    "role": "Reaper language, toolchain, policy contracts, and task planning",
+    "responsibility": "Translate each task into Reaper language semantics, typed contracts, compiler/runtime tooling, code generation, verification, or the canonical portfolio task plan; delegate foreign execution to the owning repository.",
+    "task_translation": "Translate each task into Reaper language semantics, typed contracts, compiler/runtime tooling, code generation, verification, or the canonical portfolio task plan; delegate foreign execution to the owning repository.",
+    "owned_capabilities": [
+      "language semantics and typed contracts",
+      "compiler, runtime, and standard library",
+      "developer tooling and code generation",
+      "portfolio plans and conformance verification"
+    ],
+    "expected_outputs": [
+      "project-native implementation, adapter, prototype, or authored content artifact",
+      "versioned integration contract or explicit interface",
+      "automated test, executable validation, or reproducible review check",
+      "evidence record with inputs, outputs, and result",
+      "documentation update describing the local contribution"
+    ]
+  }
+}
