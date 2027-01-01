@@ -1,0 +1,48 @@
+# DAK Mora Reaper command palette conformance.
+import "../applications/duck/mora/command_palette.rpr" as palette
+
+make theme_results := palette["search_actions"]("theme")
+assert(theme_results[0], "theme query is valid")
+assert(size(theme_results[1]) > 0, "theme query returns matching built-in actions")
+assert(theme_results[1][0][0] == "theme-toggle", "theme command ranks as a matching result")
+
+make kavun_results := palette["search_actions"]("kavun")
+assert(kavun_results[0], "application alias query is valid")
+assert(size(kavun_results[1]) == 1, "Kavun alias returns its exact application result")
+assert(kavun_results[1][0][0] == "system.open.kavun", "application result uses a stable action ID")
+
+make no_results := palette["search_actions"]("no-such-command-identifier")
+assert(no_results[0] and size(no_results[1]) == 0, "unmatched query returns an empty result set")
+make all_results := palette["search_actions"]("")
+assert(all_results[0] and size(all_results[1]) <= palette["MAX_RESULTS"], "result count is bounded")
+
+make valid_action := palette["resolve_action"]("settings-import")
+assert(valid_action[0], "known import action resolves")
+assert(valid_action[1][5] == true, "settings import requires explicit confirmation")
+assert(not palette["resolve_action"]("run-arbitrary-shell")[0], "arbitrary action identifiers are rejected")
+
+make allowed_host_request := palette["host_request"]("system.open.kavun", 12, true)
+assert(allowed_host_request[0], "known local application request is admitted")
+assert(allowed_host_request[1][0] == "reaper.web.host-action.v1", "host requests use the typed action schema")
+assert(allowed_host_request[1][3] == "kavun", "action target remains the stable application ID")
+assert(not palette["host_request"]("system.open.kavun", 12, false)[0], "cross-session action requests are rejected")
+assert(not palette["host_request"]("run-arbitrary-shell", 12, true)[0], "unknown commands cannot become host actions")
+
+make wrap_previous := palette["move_selection"](0, -1, 3)
+assert(wrap_previous[0] and wrap_previous[1] == 2, "ArrowUp wraps to the last result")
+make wrap_next := palette["move_selection"](2, 1, 3)
+assert(wrap_next[0] and wrap_next[1] == 0, "ArrowDown wraps to the first result")
+make empty_move := palette["move_selection"](0, 1, 0)
+assert(empty_move[0] and empty_move[1] == nothing, "empty results do not select an item")
+make invalid_move := palette["move_selection"](0, 1, 21)
+assert(not invalid_move[0], "result counts above the limit are rejected")
+
+make selected := palette["select_result"](kavun_results[1], 0)
+assert(selected[0] and selected[1][3] == "kavun", "selected result is resolved to a stable target")
+assert(not palette["select_result"](kavun_results[1], 5)[0], "out-of-range selection is rejected")
+
+make plan := palette["compiled_plan"]
+assert(plan[0], "command palette compiles from Reaper")
+assert(plan[1][0] == "reaper.web.render-plan.v1", "command palette uses canonical render plan")
+
+emit "DAK Mora Reaper command palette checks passed"
