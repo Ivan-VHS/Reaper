@@ -147,21 +147,10 @@ For every substantial code task:
 The canonical schema is schemas/reaper.language-society-journal.v1.schema.json; task results use schemas/reaper.task-result.v1.schema.json. The CLI implementation is reaper/task_evolution.py, with C17 trend assessment in include/reaper/evolution.h and src/evolution.c.
 
 
-## Reaper APEX — universal engineering evolution contract
+## Mandatory maximalist visual direction
 
-The normative protocol is [docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md](docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md), with machine-readable policy at .architecture/reaper-apex.policy.v1.json.
+For every user-facing visual change—application UI, desktop shell, web surface, illustrations, character art, diagrams, documentation visuals, screenshots and visual assets—follow [Maximalist Art Direction Standard](design-system/MAXIMALIST_ART_DIRECTION_V1.md). Maximalism is normative and overrides conflicting minimalist, flat-placeholder or schematic visual directions.
 
-For every engineering task in this repository or an integrating repository:
+Do not substitute primitive vectors, stick figures, line-only silhouettes, flat planes or empty abstractions for complete human forms, spatial scenes, real materials and subject-specific imagery. Do not ship skeletal placeholder visuals as finished product work. Vector and SVG remain valid implementation formats when they deliver detailed, meaningful art or precise technical graphics; they must not be used to reduce expressive subjects to primitive geometry.
 
-1. Inspect the canonical Reaper repository at a depth proportional to risk and scope, plus the destination repository's ownership map, instructions, source, tests, build graph and CI.
-2. Choose exactly one primary workstream: Language Engineering, Hardware & Native Engineering, or Domain & Integration Engineering. Keep domain ownership and the existing VHS Language Work Router authoritative.
-3. Identify a meaningful Reaper contribution before implementation: .rpr logic, semantic/compiler/IR/verifier/runtime/stdlib/backend/ABI capability, policy, adapter, tooling, build integration, conformance or tests. A technically justified no-op must cite the inspected contracts and explain why a source change would duplicate ownership or break compatibility.
-4. Build missing enabling layers in the smallest complete vertical slice. Do not stop at parser acceptance, hide missing semantics behind a host shim, or claim backend/runtime/loader parity without evidence.
-5. Preserve the host stack and domain owner. Reaper participation is universal; replacement of C/C++, Python, Rust, JavaScript, platform SDKs, kernel/driver implementations, DSP or product frameworks is not. Use explicit, versioned contracts at boundaries.
-6. Add positive, negative, malformed, boundary, deterministic, differential, integration and target tests as applicable. Run the repository's real checks and report exact commands and outcomes.
-7. Update contracts, docs, schemas, manifests, PR metadata and CI together. Use the existing task-evolution journal; do not create a competing memory system.
-8. Record maturity precisely: specified, planned, scaffolded, partial, implemented, verified, qualified, deprecated or retired. Governance CI is not runtime/compiler/backend evidence.
-
-The complete feature gate spans specification, lexing, parsing, resolution, typing, effects/capabilities, semantic model, canonical typed IR, verification, optimization, execution, native lowering, ABI/runtime calls, tooling, conformance and migration. Add or change only the layers required by the actual feature, but never bypass a missing layer and then label the feature Reaper-native.
-
-The compounding-evolution objective is reusable capability, not unmeasured exponential claims. Prefer one shared semantic authority, one source of truth per artifact, verified interfaces, bounded resources, explicit authority, deterministic behavior and reviewable migration. Never weaken protected branches, required checks, human review, security policy or release gates to satisfy APEX.
+Preserve the product's identity, task hierarchy, engineering boundaries and native platform conventions. Maximalism means purposeful richness, not random clutter. Keep text readable, status truthful, controls functional, accessibility intact, motion respectful of user preferences, and performance/resource budgets bounded. Preserve APIs, ABIs, serialized formats, deterministic behavior, security boundaries and test contracts. A policy or documentation update alone does not count as a runtime visual migration; update source assets, generated adapters, regression checks and visual evidence together.
