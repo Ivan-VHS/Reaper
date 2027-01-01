@@ -74,5 +74,5 @@ packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "re
     "selfhost/optimizer_core.rpr",
     "selfhost/reaper_evolution_agent.rpr",
 ]
-"share/reaper/src" = ["src/compiler_runtime.c"]
-"share/reaper/include/reaper" = ["include/reaper/compiler_runtime.h"]
+"share/reaper/src" = ["src/compiler_runtime.c", "src/constructs_runtime.c"]
+"share/reaper/include/reaper" = ["include/reaper/compiler_runtime.h", "include/reaper/constructs_runtime.h"]
