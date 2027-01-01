@@ -14,6 +14,15 @@ set(CMAKE_C_EXTENSIONS OFF)
 add_library(reaper_sha256 STATIC src/sha256.c)
 target_include_directories(reaper_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Stable Win32 intent catalog, deterministic IGG planning and resource Pact core.
+add_library(reaper_win32_fabric STATIC src/win32_fabric.c)
+target_include_directories(reaper_win32_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_win32_fabric PRIVATE /W4)
+else()
+    target_compile_options(reaper_win32_fabric PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Shared portable Castagnoli CRC32C framing for HARW and Workframe WFRL.
 add_library(reaper_crc32c STATIC src/crc32c.c)
 target_include_directories(reaper_crc32c PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -724,6 +733,21 @@ if(REAPER_BUILD_TESTS)
     target_link_libraries(reaper2-catalog-tests PRIVATE reaper2_catalog)
     reaper_enable_native_test_assertions(reaper2-catalog-tests)
     add_test(NAME native-reaper2-catalog-selection COMMAND reaper2-catalog-tests)
+
+    add_executable(reaper-varint-tests tests/test_varint.c)
+    target_link_libraries(reaper-varint-tests PRIVATE reaper_varint)
+    reaper_enable_native_test_assertions(reaper-varint-tests)
+    add_test(NAME native-reaper-varint-canonical-codec COMMAND reaper-varint-tests)
+
+    add_executable(reaper-semantic-gate-tests tests/test_semantic_gate.c)
+    target_link_libraries(reaper-semantic-gate-tests PRIVATE reaper_semantic_gate)
+    reaper_enable_native_test_assertions(reaper-semantic-gate-tests)
+    add_test(NAME native-reaper-semantic-security-gate COMMAND reaper-semantic-gate-tests)
+
+    add_executable(reaper-win32-fabric-tests tests/test_win32_fabric.c)
+    target_link_libraries(reaper-win32-fabric-tests PRIVATE reaper_win32_fabric)
+    reaper_enable_native_test_assertions(reaper-win32-fabric-tests)
+    add_test(NAME native-win32-fabric-contract COMMAND reaper-win32-fabric-tests)
 endif()
 
 add_library(reaper_system STATIC src/system.c)
@@ -1624,6 +1648,8 @@ endif()
 add_subdirectory(studio/native)
 
 install(TARGETS reaper_fundamental_atoms ARCHIVE DESTINATION lib)
+install(TARGETS reaper_win32_fabric ARCHIVE DESTINATION lib)
+install(FILES include/reaper/win32_fabric.h DESTINATION include/reaper)
 install(FILES include/reaper/fundamental_atoms.h DESTINATION include/reaper)
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
