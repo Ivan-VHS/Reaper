@@ -31,8 +31,8 @@ class VHS66Window(tk.Toplevel):
         self._visible = ()
         self._selected_id: str | None = None
         self.title("VHS-66 // Reaper Studio IDE")
-        self.geometry("1180x760")
-        self.minsize(900, 590)
+        fit_studio_window(self, preferred_width=1440, preferred_height=900,
+                          min_width=900, min_height=560, aspect_ratio=16 / 9)
         self.transient(master)
         self._build()
         self._refresh()

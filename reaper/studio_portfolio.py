@@ -19,6 +19,8 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from typing import Iterable, Mapping
 
+from .ui_theme import apply_studio_surface, fit_studio_window
+
 
 @dataclass(frozen=True, slots=True)
 class PortfolioFeature:
@@ -344,9 +346,10 @@ class PortfolioWorkspaceWindow:
         self.parent = parent
         self.workspace_root = Path(workspace_root).expanduser().resolve() if workspace_root else detect_workspace_root()
         self.window = tk.Toplevel(parent)
+        apply_studio_surface(self.window)
         self.window.title("Reaper Studio · Portfolio Workspace")
-        self.window.geometry("1440x900")
-        self.window.minsize(960, 640)
+        fit_studio_window(self.window, preferred_width=1600, preferred_height=1000,
+                          min_width=900, min_height=600, aspect_ratio=16 / 9)
         self._selected_id = "reaper"
         self._action_queue: queue.Queue[tuple[str, str]] = queue.Queue()
         self._busy = False

@@ -530,6 +530,7 @@ def launch_gui(workspace: Path | None = None) -> int:
     try:
         import tkinter as tk
         from tkinter import filedialog, messagebox, simpledialog, ttk
+        from reaper.ui_theme import apply_studio_surface, fit_studio_window
     except ImportError as error:
         raise StudioError("Tkinter is required for the desktop interface") from error
 
@@ -537,8 +538,9 @@ def launch_gui(workspace: Path | None = None) -> int:
         def __init__(self, root: tk.Tk) -> None:
             self.root = root
             self.root.title(f"{APP_TITLE} · {APP_VERSION}")
-            self.root.geometry("1660x1000")
-            self.root.minsize(1180, 760)
+            apply_studio_surface(self.root)
+            fit_studio_window(self.root, preferred_width=1600, preferred_height=1000,
+                              min_width=980, min_height=620, aspect_ratio=16 / 9)
             self.workspace: Path | None = None
             self.open_buffers: dict[str, tk.Text] = {}
             self.buffer_frames: dict[str, ttk.Frame] = {}

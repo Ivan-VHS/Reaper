@@ -13,6 +13,8 @@ from tkinter import filedialog, font as tkfont, messagebox, ttk
 from time import perf_counter
 from typing import Any
 
+from .ui_theme import apply_studio_surface, fit_studio_window
+
 from .ui_theme import contrast_ratio
 
 UI_DOCUMENT_FORMAT = "reaper-studio-ui/v1"
@@ -225,16 +227,17 @@ class NativeUIBuilder:
     def __init__(self, parent: tk.Misc) -> None:
         self.parent = parent
         self.window = tk.Toplevel(parent)
+        apply_studio_surface(self.window)
         self.window.title("Reaper Studio — Native UI Builder")
-        self.window.geometry("1420x900")
-        self.window.minsize(1120, 720)
+        fit_studio_window(self.window, preferred_width=1600, preferred_height=1000,
+                          min_width=980, min_height=620, aspect_ratio=16 / 9)
         self.document = default_ui_document()
         self.document_path: Path | None = None
         self._dirty = False
         self.selected_id: str | None = None
         self.locale = tk.StringVar(value="ru")
         self.device = tk.StringVar(value="Desktop")
-        self.preview_theme = tk.StringVar(value="dark")
+        self.preview_theme = tk.StringVar(value="light")
         self.mode = tk.StringVar(value="builder")
         self.show_grid = tk.BooleanVar(value=True)
         self.zoom = tk.IntVar(value=100)

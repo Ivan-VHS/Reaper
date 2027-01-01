@@ -19,6 +19,7 @@ from tkinter.scrolledtext import ScrolledText
 from typing import Any
 
 from reaper import Interpreter
+from .ui_theme import apply_studio_surface, fit_studio_window
 
 PACKAGE_DIR = Path(__file__).resolve().with_name("ui_ux_builder")
 DOMAIN_PATH = PACKAGE_DIR / "domain.rpr"
@@ -209,6 +210,7 @@ class UIUXBuilderWindow(tk.Toplevel):
 
     def __init__(self, master: tk.Misc) -> None:
         super().__init__(master)
+        apply_studio_surface(self)
         self.master = master
         self.document = _default_document()
         self.current_path: Path | None = None
@@ -219,9 +221,9 @@ class UIUXBuilderWindow(tk.Toplevel):
         self._drag_id: str | None = None
         self._drag_origin: tuple[float, float, dict[str, Any]] | None = None
         self._inspector_after: str | None = None
-        inherited = dict(getattr(master, "_dak_palette", {}))
-        selected_theme = getattr(master, "_dak_theme", "dark")
-        self.palette = dict(PALETTES.get(selected_theme, PALETTES["dark"]))
+        inherited = dict(getattr(master, "_studio_palette", getattr(master, "_dak_palette", {})))
+        selected_theme = getattr(master, "_dak_theme", "light")
+        self.palette = dict(PALETTES.get(selected_theme, PALETTES["light"]))
         self.palette.update({
             "canvas": inherited.get("bg", self.palette["canvas"]),
             "surface": inherited.get("surface", self.palette["surface"]),
@@ -236,8 +238,8 @@ class UIUXBuilderWindow(tk.Toplevel):
         self._module_rows = _read_module_catalog()
 
         self.title("Reaper UI/UX Builder")
-        self.geometry("1440x920")
-        self.minsize(1080, 700)
+        fit_studio_window(self, preferred_width=1600, preferred_height=1000,
+                          min_width=980, min_height=620, aspect_ratio=16 / 9)
         self.configure(background=self.palette.get("bg", self.palette["canvas"]))
         self._build_styles()
         self._build_toolbar()

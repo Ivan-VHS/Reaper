@@ -36,9 +36,11 @@ from reaper.codex66 import export_json as export_codex66_json
 from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_ux_builder import UIUXBuilderWindow
-from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
+from reaper.ui_theme import apply_theme, apply_ui_theme, apply_studio_surface, fit_studio_window, set_dpi_awareness, toggle_theme
+from reaper.ui_materials import HardwareButton
+from reaper.studio_visual import studio_layout_for_viewport, studio_palette_for
 
-APP_TITLE = "Reaper Studio · Ivan-VHS"
+APP_TITLE = "Reaper Studio 2027 · RPR IDE"
 EDITOR_FONT_MIN = 10
 EDITOR_FONT_MAX = 22
 
@@ -61,11 +63,29 @@ class ReaperStudio(tk.Tk):
         if apply_sovereign_theme is not None:
             apply_sovereign_theme(self)
         self.title(APP_TITLE)
-        self.geometry("1320x860")
-        self.minsize(920, 640)
+        screen_width = self.winfo_screenwidth()
+        preferred_width = 2560 if screen_width >= 2560 else 1920 if screen_width >= 1920 else 1600
+        preferred_height = round(preferred_width * 9 / 16)
         self._theme_name = apply_theme(self, "reaper-studio")
+        self._studio_palette = apply_studio_surface(self, self._theme_name)
+        fit_studio_window(
+            self,
+            preferred_width=preferred_width,
+            preferred_height=preferred_height,
+            min_width=800,
+            min_height=450,
+            aspect_ratio=16 / 9,
+        )
+        self.language_service = LanguageService(workers=1)
+        self._language_uri = "reaper-studio://active-buffer.rpr"
+        self._language_version = 0
+        self._completion_window: tk.Toplevel | None = None
+        self._completion_items: list[dict[str, str]] = []
+        self._completion_job: str | None = None
+        self._debug_line: int | None = None
         self._editor_font_size = 14
-        self._editor_font = tkfont.Font(self, family="Cascadia Code", size=self._editor_font_size)
+        mono_family = getattr(self, "_studio_fonts", {}).get("mono", "TkFixedFont")
+        self._editor_font = tkfont.Font(self, family=mono_family, size=self._editor_font_size)
         self.plugin_manager = PluginManager()
         self._theme_mode = tk.StringVar(value=self._theme_name)
         self.current_file: Path | None = None
@@ -80,6 +100,9 @@ class ReaperStudio(tk.Tk):
         self._closing = False
         self._dirty = False
         self._highlight_job: str | None = None
+        self._workspace_layout_mode: str | None = None
+        self._workspace_layout_job: str | None = None
+        self._compact_toolbar_controls: list[ttk.Widget] = []
 
         self._configure_styles()
         apply_sovereign_ttk(self, accent=self._dak_palette.get("blue", "#A78BFA"),
@@ -107,105 +130,91 @@ class ReaperStudio(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
     def _configure_styles(self) -> None:
-        """Apply the active semantic palette to native Studio controls."""
+        """Apply the shared 2027 shell system plus Studio-specific component roles."""
+        self._studio_palette = apply_studio_surface(self, self._theme_name)
         style = ttk.Style(self)
         try:
             style.theme_use("clam")
         except tk.TclError:
             pass
-
-        palette = getattr(self, "_dak_palette", {})
-        page = palette.get("bg", "#050505")
-        surface = palette.get("surface", "#101010")
-        raised = palette.get("elevated", "#181818")
-        foreground = palette.get("fg", "#FFFFFF")
-        secondary = palette.get("secondary", "#D8D8D8")
-        muted = palette.get("muted", "#A3A3A3")
-        accent = palette.get("brand", palette.get("blue", "#FFE600"))
-        border = palette.get("border", "#343434")
-        selection = palette.get("selection", "#3B3000")
-
-        try:
-            installed = {family.casefold(): family for family in tkfont.families(self)}
-        except tk.TclError:
-            installed = {}
-        ui_font = next(
-            (installed[name.casefold()] for name in ("Inter", "Segoe UI Variable", "Segoe UI")
-             if name.casefold() in installed),
-            "TkDefaultFont",
-        )
-        mono_font = next(
-            (installed[name.casefold()] for name in ("JetBrains Mono", "IBM Plex Mono", "Cascadia Code", "Consolas")
-             if name.casefold() in installed),
-            "TkFixedFont",
-        )
-
-        style.configure(".", font=(ui_font, 10), background=page, foreground=foreground)
-        style.configure("TFrame", background=page)
-        style.configure("TLabel", background=page, foreground=foreground, font=(ui_font, 10))
-        style.configure(
-            "PaneTitle.TLabel", background=surface, foreground=accent,
-            font=(ui_font, 12, "bold"), padding=(6, 8),
-        )
-        style.configure(
-            "Toolbar.TButton", font=(ui_font, 9, "bold"), padding=(14, 10),
-            focusthickness=2, background=raised, foreground=foreground,
-            bordercolor=border,
-        )
-        style.map(
-            "Toolbar.TButton",
-            background=[("pressed", selection), ("active", raised)],
-            foreground=[("disabled", muted), ("active", accent)],
-            bordercolor=[("focus", accent), ("active", accent)],
-        )
-        style.configure(
-            "TButton", font=(ui_font, 9, "bold"), padding=(11, 8),
-            background=raised, foreground=foreground, bordercolor=border,
-            focusthickness=2,
-        )
-        style.map(
-            "TButton",
-            background=[("pressed", selection), ("active", surface)],
-            foreground=[("disabled", muted), ("active", accent)],
-            bordercolor=[("focus", accent), ("active", accent)],
-        )
-        style.configure("TNotebook", background=page, borderwidth=0, tabmargins=(3, 4, 3, 0))
-        style.configure(
-            "TNotebook.Tab", font=(ui_font, 9, "bold"), padding=(14, 9),
-            background=raised, foreground=muted,
-        )
-        style.map(
-            "TNotebook.Tab",
-            background=[("selected", surface), ("active", raised)],
-            foreground=[("selected", accent), ("active", foreground)],
-        )
-        style.configure(
-            "Treeview", rowheight=36, background=surface, fieldbackground=surface,
-            foreground=secondary, borderwidth=0, font=(ui_font, 9),
-        )
-        style.configure(
-            "Treeview.Heading", background=raised, foreground=accent,
-            font=(mono_font, 8, "bold"), relief="flat", padding=(10, 8),
-        )
-        style.map(
-            "Treeview", background=[("selected", selection)],
-            foreground=[("selected", foreground)],
-        )
-        style.configure("TPanedwindow", background=page)
+        p = self._studio_palette
+        surface, elevated, background = p.get("surface", "#FFFFFF"), p.get("elevated", "#F4F6FA"), p.get("bg", "#F2F5FA")
+        foreground, secondary, muted = p.get("fg", "#17243A"), p.get("secondary", "#35445D"), p.get("muted", "#64748B")
+        border, border_strong, accent = p.get("border", "#D9E2EF"), p.get("border_strong", "#B9C8DC"), p.get("brand", "#175FE8")
+        on_accent, selection, selection_text = p.get("on_brand", "#FFFFFF"), p.get("selection", "#E6EFFF"), p.get("selection_fg", foreground)
+        style.configure(".", font=("Segoe UI", 10), background=background, foreground=foreground)
+        for name, color in (("Studio.Header.TFrame", surface), ("Studio.Command.TFrame", elevated),
+                            ("Studio.Pane.TFrame", surface), ("Studio.PaneHeader.TFrame", surface),
+                            ("Studio.EditorHeader.TFrame", elevated), ("Studio.Status.TFrame", elevated)):
+            style.configure(name, background=color)
+        style.configure("Studio.PaneTitle.TLabel", background=surface, foreground=foreground, font=("Segoe UI Semibold", 10), padding=(0, 2))
+        style.configure("Studio.Brand.TLabel", background=surface, foreground=foreground, font=("Segoe UI Semibold", 17))
+        style.configure("Studio.Subtitle.TLabel", background=surface, foreground=muted, font=("Segoe UI", 9))
+        style.configure("Studio.Meta.TLabel", background=surface, foreground=muted, font=("Segoe UI", 9))
+        style.configure("Studio.Status.TLabel", background=elevated, foreground=secondary, font=("Segoe UI", 9))
+        style.configure("Studio.FileTab.TLabel", background=surface, foreground=foreground, font=("Segoe UI Semibold", 10), padding=(12, 7))
+        style.configure("Studio.Badge.TLabel", background=selection, foreground=selection_text, font=("Segoe UI Semibold", 8), padding=(7, 3))
+        style.configure("Studio.Nav.TButton", background=surface, foreground=secondary, borderwidth=0, relief="flat", padding=(12, 10), font=("Segoe UI Semibold", 9))
+        style.map("Studio.Nav.TButton", background=[("pressed", selection), ("active", elevated)], foreground=[("active", accent), ("pressed", accent)])
+        style.configure("Studio.NavActive.TButton", background=selection, foreground=accent, borderwidth=0, relief="flat", padding=(12, 10), font=("Segoe UI Semibold", 9, "bold"))
+        style.configure("Studio.Toolbar.TButton", background=elevated, foreground=foreground, bordercolor=border, lightcolor=elevated, darkcolor=border, borderwidth=1, relief="flat", padding=(11, 8), font=("Segoe UI Semibold", 9), focusthickness=2, focuscolor=accent)
+        style.map("Studio.Toolbar.TButton", background=[("disabled", elevated), ("pressed", selection), ("active", surface)], foreground=[("disabled", muted), ("active", foreground)], bordercolor=[("focus", accent), ("active", border_strong)])
+        style.configure("Studio.Primary.TButton", background=accent, foreground=on_accent, bordercolor=accent, lightcolor=accent, darkcolor=accent, borderwidth=1, relief="flat", padding=(12, 8), font=("Segoe UI Semibold", 9), focusthickness=2, focuscolor=accent)
+        style.map("Studio.Primary.TButton", background=[("disabled", elevated), ("pressed", accent), ("active", p.get("brand_hover", accent))], foreground=[("disabled", muted), ("!disabled", on_accent)])
+        style.configure("Studio.Rail.TButton", background=surface, foreground=secondary, borderwidth=0, relief="flat", padding=(5, 10), font=("Segoe UI", 8))
+        style.map("Studio.Rail.TButton", background=[("pressed", selection), ("active", elevated)], foreground=[("active", accent), ("pressed", accent)])
+        style.configure("Treeview", background=surface, fieldbackground=surface, foreground=foreground, bordercolor=border, relief="flat", rowheight=31, font=("Segoe UI", 9))
+        style.map("Treeview", background=[("selected", selection)], foreground=[("selected", selection_text)])
+        style.configure("Treeview.Heading", background=elevated, foreground=secondary, bordercolor=border, relief="flat", padding=(9, 7), font=("Segoe UI Semibold", 8))
+        style.map("Treeview.Heading", background=[("active", selection)], foreground=[("active", foreground)])
+        style.configure("TNotebook", background=surface, borderwidth=0, tabmargins=(0, 3, 0, 0))
+        style.configure("TNotebook.Tab", background=elevated, foreground=secondary, padding=(12, 8), font=("Segoe UI Semibold", 9))
+        style.map("TNotebook.Tab", background=[("selected", surface), ("active", selection)], foreground=[("selected", accent), ("active", foreground)])
+        style.configure("TEntry", fieldbackground=surface, foreground=foreground, insertcolor=foreground, bordercolor=border, padding=(9, 7))
+        style.map("TEntry", bordercolor=[("focus", accent)], fieldbackground=[("focus", surface)])
+        style.configure("TCombobox", fieldbackground=surface, background=elevated, foreground=foreground, arrowcolor=accent, bordercolor=border, padding=(8, 6))
+        style.map("TCombobox", fieldbackground=[("readonly", surface), ("focus", surface)], foreground=[("readonly", foreground)], bordercolor=[("focus", accent)])
+        style.configure("TLabelFrame", background=surface, foreground=foreground, bordercolor=border, padding=(10, 9))
+        style.configure("TLabelFrame.Label", background=surface, foreground=secondary, font=("Segoe UI Semibold", 9))
+        style.configure("Horizontal.TProgressbar", background=accent, troughcolor=elevated, bordercolor=border, thickness=6)
         style.configure("TSeparator", background=border)
-        style.configure(
-            "TScrollbar", background=raised, troughcolor=page,
-            bordercolor=page, arrowcolor=muted,
-        )
+        # Legacy popup windows still share the native Studio style registry.
+        style.configure("PaneTitle.TLabel", background=surface, foreground=foreground, font=("Segoe UI Semibold", 10), padding=(0, 4))
+        style.configure("Muted.TLabel", background=surface, foreground=muted, font=("Segoe UI", 9))
+        style.configure("Toolbar.TButton", background=elevated, foreground=foreground, bordercolor=border, padding=(11, 8), focusthickness=2, focuscolor=accent)
+        style.configure("Primary.TButton", background=accent, foreground=on_accent, bordercolor=accent, padding=(12, 8), focusthickness=2, focuscolor=accent)
+        style.map("Primary.TButton", background=[("disabled", elevated), ("pressed", accent), ("active", p.get("brand_hover", accent))], foreground=[("disabled", muted), ("!disabled", on_accent)])
+
+
     def _build_brand_strip(self) -> None:
-        """Paint the shared white-blue-red identity without changing editor layout."""
-        strip = tk.Frame(self, height=5, bd=0, highlightthickness=0)
-        strip.pack(fill="x")
-        strip.pack_propagate(False)
-        for color in ("#0039A6", "#FFFFFF", "#D52B1E"):
-            tk.Frame(strip, background=color, bd=0, highlightthickness=0).pack(
-                side="left", fill="both", expand=True
-            )
+        """Build the white concept's compact brand and command navigation."""
+        p = self._studio_palette
+        bar = ttk.Frame(self, style="Studio.Header.TFrame", padding=(16, 8))
+        bar.pack(fill="x")
+        mark = tk.Canvas(bar, width=40, height=40, background=p["surface"], borderwidth=0, highlightthickness=0)
+        mark.pack(side="left", padx=(0, 11))
+        mark.create_oval(5, 16, 30, 32, fill=p["brand"], outline=p["brand"])
+        mark.create_oval(21, 7, 34, 23, fill=p["brand"], outline=p["brand"])
+        mark.create_polygon(31, 13, 39, 15, 32, 19, fill="#E9AC32", outline="#E9AC32")
+        mark.create_polygon(8, 28, 3, 23, 6, 32, fill=p["brand"], outline=p["brand"])
+        mark.create_oval(28, 10, 30, 12, fill=p["on_brand"], outline=p["on_brand"])
+        identity = ttk.Frame(bar, style="Studio.Header.TFrame")
+        identity.pack(side="left", anchor="center")
+        ttk.Label(identity, text="Reaper Studio 2027", style="Studio.Brand.TLabel").pack(anchor="w")
+        ttk.Label(identity, text="RPR IDE  ·  Native  ·  Fast", style="Studio.Subtitle.TLabel").pack(anchor="w")
+        nav = ttk.Frame(bar, style="Studio.Header.TFrame")
+        nav.pack(side="left", padx=(38, 0), fill="y")
+        for label, command, style_name in (
+            ("CODE", lambda: self.editor.focus_set(), "Studio.NavActive.TButton"),
+            ("CHECK", self.check_source, "Studio.Nav.TButton"),
+            ("RUN", self.run_source, "Studio.Nav.TButton"),
+            ("DEBUG", self.debug_source, "Studio.Nav.TButton"),
+            ("TARGETS", self.embedded_show_targets, "Studio.Nav.TButton"),
+        ):
+            ttk.Button(nav, text=label, command=command, style=style_name).pack(side="left", padx=2)
+        ttk.Label(bar, text="RPR", style="Studio.Badge.TLabel").pack(side="right", padx=(10, 2))
+        ttk.Label(bar, text="Duck", style="Studio.Subtitle.TLabel").pack(side="right", padx=(0, 5))
+
 
     def _build_menu(self) -> None:
         menu = tk.Menu(self)
@@ -801,68 +810,99 @@ class ReaperStudio(tk.Tk):
         ttk.Label(frame, text="Сервисы работают в Python reference runtime; нативная C17-паритетность не заявляется.").pack(anchor="w", pady=(8, 0))
 
     def _build_toolbar(self) -> None:
-        bar = ttk.Frame(self, padding=(10, 8))
+        """Create a quiet command deck with one tactile primary action."""
+        bar = ttk.Frame(self, style="Studio.Command.TFrame", padding=(12, 7))
         bar.pack(fill="x")
-        for label, command in (
-            ("Создать", self.new_file), ("Открыть", self.open_file),
-            ("GUI Builder", self.open_gui_builder), ("Папка", self.open_folder),
-            ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
-        ):
-            ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
-        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
-        ttk.Button(bar, text="Проверить", command=self.check_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="AST", command=self.inspect_ast, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="▶ Запустить", command=self.run_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Run", command=self.run_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Check", command=self.check_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Debug", command=lambda: self.run_node_source(inspect=True), style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="JS Stop", command=self.stop_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Отладка", command=self.debug_source, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Точка останова", command=self.toggle_breakpoint, style="Toolbar.TButton").pack(side="left", padx=3)
-        ttk.Button(bar, text="Атмосфера", command=self.toggle_ui_theme, style="Toolbar.TButton").pack(side="left", padx=3)
+        for label, command in (("New", self.new_file), ("Open", self.open_file), ("Folder", self.open_folder), ("Save", self.save_file)):
+            ttk.Button(bar, text=label, command=command, style="Studio.Toolbar.TButton").pack(side="left", padx=(0, 5))
+        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8, pady=4)
+        builder_button = ttk.Button(bar, text="UI Builder", command=self.open_gui_builder, style="Studio.Toolbar.TButton")
+        plugins_button = ttk.Button(bar, text="Plugins", command=self.show_plugins, style="Studio.Toolbar.TButton")
+        embedded_button = ttk.Button(bar, text="Embedded build", command=self.embedded_build, style="Studio.Toolbar.TButton")
+        builder_button.pack(side="left", padx=4)
+        plugins_button.pack(side="left", padx=4)
+        embedded_button.pack(side="left", padx=4)
+        self._compact_toolbar_controls = [builder_button, plugins_button, embedded_button]
+        self.run_button = HardwareButton(bar, text="Run  F5", command=self.run_source, palette=self._studio_palette, width=100, height=46, variant="primary")
+        self.run_button.pack(side="left", padx=(12, 5))
+        ttk.Button(bar, text="Check", command=self.check_source, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
+        ttk.Button(bar, text="Debug", command=self.debug_source, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
+        ttk.Button(bar, text="Break", command=self.toggle_breakpoint, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
         self.file_label = tk.StringVar(value="Untitled.rpr")
-        ttk.Label(bar, textvariable=self.file_label, style="Muted.TLabel").pack(side="right", padx=8)
+        ttk.Label(bar, textvariable=self.file_label, style="Studio.Meta.TLabel").pack(side="right", padx=(10, 7))
+        ttk.Button(bar, text="⌕", command=self.show_command_palette, style="Studio.Toolbar.TButton", width=3).pack(side="right", padx=3)
+        ttk.Button(bar, text="Theme", command=self.toggle_ui_theme, style="Studio.Toolbar.TButton").pack(side="right", padx=3)
+
 
     def _build_workspace(self) -> None:
-        outer = ttk.Panedwindow(self, orient="horizontal")
-        outer.pack(fill="both", expand=True, padx=10, pady=(0, 8))
-        project = ttk.Frame(outer, width=245)
-        main = ttk.Frame(outer)
-        outer.add(project, weight=1)
-        outer.add(main, weight=4)
+        """Compose explorer, editor, debugger and terminal as one IDE workspace."""
+        p = self._studio_palette
+        self.workspace_layout = ttk.Panedwindow(self, orient="horizontal")
+        self.workspace_layout.pack(fill="both", expand=True, padx=10, pady=(8, 7))
+        project_shell = ttk.Frame(self.workspace_layout, style="Studio.Pane.TFrame", width=260)
+        center_shell = ttk.Frame(self.workspace_layout, style="Studio.Pane.TFrame")
+        inspector_shell = ttk.Frame(self.workspace_layout, style="Studio.Pane.TFrame", width=286)
+        self.project_shell = project_shell
+        self.center_shell = center_shell
+        self.inspector_shell = inspector_shell
+        self.workspace_layout.add(project_shell, weight=1)
+        self.workspace_layout.add(center_shell, weight=5)
+        self.workspace_layout.add(inspector_shell, weight=2)
 
-        ttk.Label(project, text="ПРОЕКТ", style="PaneTitle.TLabel", padding=(5, 7)).pack(anchor="w")
-        self.project_tree = ttk.Treeview(project, show="tree", selectmode="browse")
-        self.project_tree.pack(fill="both", expand=True)
+        activity = ttk.Frame(project_shell, style="Studio.Pane.TFrame", width=62)
+        activity.pack(side="left", fill="y")
+        activity.pack_propagate(False)
+        for label, command in (("Files", self._focus_project_tree), ("Search", self.find_text),
+                               ("Plugins", self.show_plugins), ("Build", self.embedded_build),
+                               ("Settings", self.show_motion_settings)):
+            ttk.Button(activity, text=label, command=command, style="Studio.Rail.TButton").pack(fill="x", padx=3, pady=3)
+
+        explorer = ttk.Frame(project_shell, style="Studio.Pane.TFrame")
+        explorer.pack(side="left", fill="both", expand=True)
+        project_heading = ttk.Frame(explorer, style="Studio.PaneHeader.TFrame", padding=(10, 11))
+        project_heading.pack(fill="x")
+        ttk.Label(project_heading, text="PROJECT EXPLORER", style="Studio.PaneTitle.TLabel").pack(side="left")
+        ttk.Button(project_heading, text="＋", command=self.open_folder, style="Studio.Toolbar.TButton", width=3).pack(side="right")
+        self.project_tree = ttk.Treeview(explorer, show="tree", selectmode="browse")
+        self.project_tree.pack(fill="both", expand=True, padx=(6, 4), pady=(3, 8))
         self.project_tree.bind("<Double-1>", self._open_tree_selection)
         self.project_tree.bind("<Return>", self._open_tree_selection)
         self.project_hint = ttk.Label(explorer, text="Open a folder to browse project files.",
                                       style="Studio.Meta.TLabel", wraplength=170, justify="left")
         self.project_hint.pack(anchor="w", padx=12, pady=(0, 12))
 
-        panes = ttk.Panedwindow(main, orient="vertical")
-        panes.pack(fill="both", expand=True)
-        editor_frame = ttk.Frame(panes)
-        output_frame = ttk.Frame(panes)
-        panes.add(editor_frame, weight=4)
-        panes.add(output_frame, weight=1)
-        ttk.Label(editor_frame, text="ИСХОДНЫЙ КОД", style="PaneTitle.TLabel", padding=(4, 5)).pack(anchor="w")
+        center_panes = ttk.Panedwindow(center_shell, orient="vertical")
+        self.center_panes = center_panes
+        center_panes.pack(fill="both", expand=True)
+        editor_frame = ttk.Frame(center_panes, style="Studio.Pane.TFrame")
+        output_frame = ttk.Frame(center_panes, style="Studio.Pane.TFrame")
+        center_panes.add(editor_frame, weight=5)
+        center_panes.add(output_frame, weight=2)
 
-        editor_shell = ttk.Frame(editor_frame)
-        editor_shell.pack(fill="both", expand=True)
-        self.line_numbers = tk.Canvas(editor_shell, width=52, highlightthickness=0, background="#181818")
+        editor_heading = ttk.Frame(editor_frame, style="Studio.EditorHeader.TFrame", padding=(8, 5))
+        editor_heading.pack(fill="x")
+        ttk.Label(editor_heading, text="R", style="Studio.Badge.TLabel").pack(side="left", padx=(2, 8))
+        ttk.Label(editor_heading, textvariable=self.file_label, style="Studio.FileTab.TLabel").pack(side="left")
+        ttk.Label(editor_heading, text="RPR", style="Studio.Meta.TLabel").pack(side="left", padx=8)
+        ttk.Button(editor_heading, text="+", command=self.new_file, style="Studio.Toolbar.TButton", width=3).pack(side="left", padx=4)
+        ttk.Label(editor_heading, text="UTF-8  ·  LF", style="Studio.Meta.TLabel").pack(side="right", padx=8)
+
+        editor_shell = tk.Frame(editor_frame, background=p["editor_bg"],
+                                highlightthickness=1, highlightbackground=p["border"])
+        editor_shell.pack(fill="both", expand=True, padx=5, pady=(0, 5))
+        self.line_numbers = tk.Canvas(editor_shell, width=54, highlightthickness=0,
+                                      background=p["editor_gutter"], borderwidth=0)
         self.line_numbers.pack(side="left", fill="y")
-        self.editor = ScrolledText(
-            editor_shell, wrap="none", undo=True, maxundo=-1,
-            font=self._editor_font, tabs=("4c",), padx=10, pady=10,
-        )
+        self.editor = ScrolledText(editor_shell, wrap="none", undo=True, maxundo=-1,
+                                   font=self._editor_font, tabs=("4c",), padx=15, pady=12,
+                                   relief="flat", borderwidth=0)
         self.editor.pack(side="left", fill="both", expand=True)
-        self.editor.configure(takefocus=True, highlightthickness=2, highlightbackground="#3A3A3A",
-                              highlightcolor="#FFE45C", insertwidth=2)
-        self.editor.tag_configure("keyword", foreground="#7c3aed")
-        self.editor.tag_configure("string", foreground="#0f766e")
-        self.editor.tag_configure("number", foreground="#b45309")
-        self.editor.tag_configure("comment", foreground="#64748b", font=("Cascadia Code", 12, "italic"))
+        self.editor.configure(takefocus=True, highlightthickness=0, insertwidth=2)
+        for tag, color in (("keyword", p["syntax_keyword"]), ("string", p["syntax_string"]),
+                           ("number", p["syntax_number"]), ("comment", p["syntax_comment"])):
+            self.editor.tag_configure(tag, foreground=color)
+        self.editor.tag_configure("debug-line", background=p["selection"])
+        self.editor.tag_configure("reference", background=p["selection"], foreground=p["selection_fg"])
         self.editor.bind("<<Modified>>", self._on_modified)
         self.editor.bind("<KeyRelease>", self._on_editor_key)
         self.editor.bind("<MouseWheel>", self._redraw_line_numbers)
@@ -880,61 +920,142 @@ class ReaperStudio(tk.Tk):
         self.editor.bind("<Return>", self._completion_key, add="+")
         self.editor.bind("<Escape>", self._completion_key, add="+")
 
-        header = ttk.Frame(output_frame)
-        header.pack(fill="x")
-        ttk.Label(header, text="ВЫВОД / ОТЛАДКА", style="PaneTitle.TLabel", padding=(5, 6)).pack(side="left")
-        ttk.Button(header, text="Очистить", command=self.clear_output).pack(side="right", padx=4)
-        tabs = ttk.Notebook(output_frame)
-        tabs.pack(fill="both", expand=True)
-        output_page = ttk.Frame(tabs)
-        variables_page = ttk.Frame(tabs)
-        stack_page = ttk.Frame(tabs)
-        types_page = ttk.Frame(tabs)
-        tabs.add(output_page, text="Вывод")
-        tabs.add(variables_page, text="Переменные")
-        tabs.add(stack_page, text="Стек вызовов")
-        tabs.add(types_page, text="Типы / Диагностика")
-        self.output_tabs = tabs
-        self.output = ScrolledText(output_page, height=9, wrap="word", font=("Cascadia Code", 12), state="disabled")
-        self.output.pack(fill="both", expand=True)
-        self.type_view = ttk.Treeview(
-            types_page,
-            columns=("file", "line", "column", "severity", "code", "message"),
-            show="headings",
-            selectmode="browse",
-        )
+        output_heading = ttk.Frame(output_frame, style="Studio.PaneHeader.TFrame", padding=(9, 7))
+        output_heading.pack(fill="x")
+        ttk.Label(output_heading, text="OUTPUT", style="Studio.PaneTitle.TLabel").pack(side="left")
+        ttk.Button(output_heading, text="Clear", command=self.clear_output, style="Studio.Toolbar.TButton").pack(side="right")
+        self.output_tabs = ttk.Notebook(output_frame)
+        self.output_tabs.pack(fill="both", expand=True, padx=5, pady=(0, 5))
+        terminal_page = ttk.Frame(self.output_tabs, style="Studio.Pane.TFrame")
+        problems_page = ttk.Frame(self.output_tabs, style="Studio.Pane.TFrame")
+        self.output_tabs.add(terminal_page, text="Terminal")
+        self.output_tabs.add(problems_page, text="Problems")
+        mono_family = getattr(self, "_studio_fonts", {}).get("mono", "TkFixedFont")
+        self.output = ScrolledText(terminal_page, height=7, wrap="word", font=(mono_family, 10),
+                                   state="disabled", relief="flat", borderwidth=0)
+        self.output.pack(fill="both", expand=True, padx=7, pady=6)
+        self.type_view = ttk.Treeview(problems_page, columns=("file", "line", "column", "severity", "code", "message"),
+                                      show="headings", selectmode="browse")
         for column, heading, width, stretch in (
-            ("file", "Файл", 190, False),
-            ("line", "Строка", 65, False),
-            ("column", "Колонка", 70, False),
-            ("severity", "Уровень", 95, False),
-            ("code", "Код", 110, False),
-            ("message", "Диагностика", 550, True),
+            ("file", "File", 160, False), ("line", "Line", 55, False), ("column", "Column", 65, False),
+            ("severity", "Severity", 82, False), ("code", "Code", 96, False), ("message", "Diagnostic", 420, True),
         ):
             self.type_view.heading(column, text=heading)
-            self.type_view.column(
-                column, width=width,
-                anchor="w" if column in {"file", "code", "message"} else "center",
-                stretch=stretch,
-            )
-        self.type_view.pack(fill="both", expand=True)
+            self.type_view.column(column, width=width, anchor="w" if column in {"file", "code", "message"} else "center", stretch=stretch)
+        self.type_view.pack(fill="both", expand=True, padx=5, pady=5)
         self.type_view.bind("<Double-1>", self._open_type_diagnostic)
-        self.variables_view = ttk.Treeview(variables_page, columns=("value",), show="tree headings")
-        self.variables_view.heading("#0", text="Имя")
-        self.variables_view.heading("value", text="Значение")
-        self.variables_view.column("#0", width=220, stretch=True)
-        self.variables_view.column("value", width=520, stretch=True)
-        self.variables_view.pack(fill="both", expand=True)
-        self.stack_view = tk.Listbox(stack_page, font=("Cascadia Code", 12))
-        self.stack_view.pack(fill="both", expand=True)
+
+        debugger_heading = ttk.Frame(inspector_shell, style="Studio.PaneHeader.TFrame", padding=(11, 11))
+        debugger_heading.pack(fill="x")
+        ttk.Label(debugger_heading, text="DEBUGGER", style="Studio.PaneTitle.TLabel").pack(side="left")
+        self.debug_state_var = tk.StringVar(value="Ready")
+        ttk.Label(debugger_heading, textvariable=self.debug_state_var, style="Studio.Meta.TLabel").pack(side="right")
+        debug_controls = ttk.Frame(inspector_shell, style="Studio.Pane.TFrame", padding=(8, 6))
+        debug_controls.pack(fill="x")
+        ttk.Button(debug_controls, text="Continue", command=self.continue_debug, style="Studio.Primary.TButton").pack(side="left", padx=2)
+        ttk.Button(debug_controls, text="Step", command=self.step_debug, style="Studio.Toolbar.TButton").pack(side="left", padx=2)
+        ttk.Button(debug_controls, text="Stop", command=self.stop_debug, style="Studio.Toolbar.TButton").pack(side="left", padx=2)
+
+        self.inspector_tabs = ttk.Notebook(inspector_shell)
+        self.inspector_tabs.pack(fill="both", expand=True, padx=5, pady=(2, 5))
+        self.variables_page = ttk.Frame(self.inspector_tabs, style="Studio.Pane.TFrame")
+        stack_page = ttk.Frame(self.inspector_tabs, style="Studio.Pane.TFrame")
+        breakpoints_page = ttk.Frame(self.inspector_tabs, style="Studio.Pane.TFrame")
+        self.inspector_tabs.add(self.variables_page, text="Variables")
+        self.inspector_tabs.add(stack_page, text="Call stack")
+        self.inspector_tabs.add(breakpoints_page, text="Breakpoints")
+        self.variables_view = ttk.Treeview(self.variables_page, columns=("value",), show="tree headings", selectmode="browse")
+        self.variables_view.heading("#0", text="Name")
+        self.variables_view.heading("value", text="Value")
+        self.variables_view.column("#0", width=105, stretch=False)
+        self.variables_view.column("value", width=150, stretch=True)
+        self.variables_view.pack(fill="both", expand=True, padx=5, pady=5)
+        self.stack_view = tk.Listbox(stack_page, font=(mono_family, 9), relief="flat",
+                                     borderwidth=0, activestyle="none", highlightthickness=0)
+        self.stack_view.pack(fill="both", expand=True, padx=5, pady=5)
+        self.breakpoints_view = ttk.Treeview(breakpoints_page, columns=("line", "file"),
+                                             show="headings", selectmode="browse")
+        self.breakpoints_view.heading("line", text="Line")
+        self.breakpoints_view.heading("file", text="Source")
+        self.breakpoints_view.column("line", width=50, stretch=False, anchor="center")
+        self.breakpoints_view.column("file", width=160, stretch=True)
+        self.breakpoints_view.pack(fill="both", expand=True, padx=5, pady=5)
+        self.breakpoints_view.bind("<Double-1>", self._open_breakpoint_selection)
+        self._update_breakpoints_view()
+
+    def _queue_workspace_layout(self, event: tk.Event | None = None) -> None:
+        """Debounce responsive pane sizing while a window is being resized."""
+        if event is not None and getattr(event, "widget", None) is not self:
+            return
+        if self._workspace_layout_job is not None:
+            try:
+                self.after_cancel(self._workspace_layout_job)
+            except tk.TclError:
+                pass
+        self._workspace_layout_job = self.after(90, self._apply_workspace_layout)
+
+    def _apply_workspace_layout(self) -> None:
+        """Rebalance side panes before the editor becomes cramped."""
+        self._workspace_layout_job = None
+        if not hasattr(self, "workspace_layout"):
+            return
+        width = self.workspace_layout.winfo_width()
+        height = self.workspace_layout.winfo_height()
+        if width < 240 or height < 200:
+            return
+
+        mode = studio_layout_for_viewport(width, height)
+        compact = mode == "compact"
+        if mode == self._workspace_layout_mode:
+            return
+        self._workspace_layout_mode = mode
+
+        if mode == "compact":
+            project_width, inspector_width = 190, 190
+        elif mode == "balanced":
+            project_width, inspector_width = 238, 240
+        elif mode == "ultra":
+            project_width, inspector_width = 340, 360
+        else:
+            project_width, inspector_width = 276, 300
+
+        project_width = min(project_width, max(150, int(width * 0.28)))
+        inspector_width = min(inspector_width, max(160, int(width * 0.30)))
+        try:
+            self.workspace_layout.sashpos(0, project_width)
+            self.workspace_layout.sashpos(
+                1,
+                max(project_width + 360, width - inspector_width),
+            )
+            if hasattr(self, "center_panes"):
+                output_height = 118 if compact else 160 if mode == "balanced" else 190 if mode == "wide" else 230
+                self.center_panes.sashpos(0, max(220, height - output_height))
+        except tk.TclError:
+            pass
+
+        for button in getattr(self, "_compact_toolbar_controls", ()):
+            try:
+                if compact and button.winfo_manager():
+                    button.pack_forget()
+                elif not compact and not button.winfo_manager():
+                    button.pack(side="left", padx=4, before=self.run_button)
+            except tk.TclError:
+                continue
+
+    def _focus_project_tree(self) -> None:
+        self.project_tree.focus_set()
+
 
     def _build_statusbar(self) -> None:
-        self.status = tk.StringVar(value="Готово · Reaper Studio")
-        self.cursor_status = tk.StringVar(value="Стр. 1, Столб. 1")
-        bar = ttk.Frame(self, padding=(8, 4))
+        """Expose editor and language status in a quiet bottom strip."""
+        self.status = tk.StringVar(value="Ready  ·  Reaper Studio")
+        self.cursor_status = tk.StringVar(value="Ln 1, Col 1")
+        bar = ttk.Frame(self, style="Studio.Status.TFrame", padding=(11, 5))
         bar.pack(fill="x")
-        ttk.Label(bar, textvariable=self.status, anchor="w").pack(side="left", fill="x", expand=True)
-        ttk.Label(bar, textvariable=self.cursor_status, anchor="e").pack(side="right")
+        ttk.Label(bar, textvariable=self.status, style="Studio.Status.TLabel", anchor="w").pack(side="left", fill="x", expand=True)
+        ttk.Label(bar, text="RPR  ·  UTF-8  ·  LF", style="Studio.Status.TLabel").pack(side="left", padx=12)
+        ttk.Label(bar, textvariable=self.cursor_status, style="Studio.Status.TLabel", anchor="e").pack(side="right")
+
 
     def _insert_starter(self) -> None:
         """Populate the editor with the checked-in starter sample."""
@@ -962,7 +1083,7 @@ class ReaperStudio(tk.Tk):
         self._redraw_line_numbers()
 
     def reset_editor_font(self) -> None:
-        self._editor_font_size = 22
+        self._editor_font_size = 14
         self._editor_font.configure(size=self._editor_font_size)
         self.status.set("Размер текста редактора сброшен: 14 pt")
         self._redraw_line_numbers()
@@ -991,76 +1112,45 @@ class ReaperStudio(tk.Tk):
             self._theme_name = colors["mode"]
         else:
             self._theme_name = apply_theme(self, "reaper-studio", mode)
+        self._studio_palette = apply_studio_surface(self, self._theme_name)
+        self._configure_styles()
         self._apply_editor_visuals()
-        rpr_editor = getattr(self, "_rpr_file_editor_window", None)
-        if self._widget_exists(rpr_editor):
-            rpr_editor.apply_host_theme()
         if hasattr(self, "run_button"):
             self.run_button.set_palette(self._studio_palette)
 
     def _apply_editor_visuals(self) -> None:
-        """Keep the code editor, syntax colors and line gutter in the active theme."""
-        self._configure_styles()
-        palette = getattr(self, "_dak_palette", {})
-        theme_name = getattr(self, "_dak_theme", self._theme_name)
-        dark = theme_name in {"dark", "night"}
-
-        editor_bg = palette.get("surface", "#0F2A45" if dark else "#FFFFFF")
-        editor_fg = palette.get("fg", "#E8EDF2" if dark else "#122C45")
-        gutter_bg = palette.get("elevated", "#173A5E" if dark else "#EAF1FA")
-        border = palette.get("border", "#31516F" if dark else "#CAD8E8")
-        focus = palette.get("focus", palette.get("blue", "#70A5FF" if dark else "#004E98"))
-        selection = palette.get("selection", "#244F82" if dark else "#D9E8FF")
-        selection_fg = palette.get("selection_fg", editor_fg)
-
-        self.editor.configure(
-            background=editor_bg,
-            foreground=editor_fg,
-            insertbackground=editor_fg,
-            selectbackground=selection,
-            selectforeground=selection_fg,
-            highlightbackground=border,
-            highlightcolor=focus,
-            highlightthickness=1,
-            borderwidth=0,
-        )
-        self.line_numbers.configure(
-            background=gutter_bg,
-            highlightbackground=border,
-            highlightcolor=focus,
-            highlightthickness=1,
-        )
-
-        syntax = (
-            {"keyword": "#C4B5FD", "string": "#5EEAD4",
-             "number": "#FCD34D", "comment": "#A7B4C7"}
-            if dark else
-            {"keyword": "#6D28D9", "string": "#0F766E",
-             "number": "#92400E", "comment": "#64748B"}
-        )
+        """Apply crisp opaque editor surfaces and syntax roles for the active skin."""
+        p = self._studio_palette
+        editor_bg, editor_fg = p.get("editor_bg", p["surface"]), p.get("editor_fg", p["fg"])
+        gutter_bg, border, focus = p.get("editor_gutter", p["elevated"]), p["border"], p.get("focus", p["brand"])
+        selection, selection_fg = p["selection"], p["selection_fg"]
+        self.editor.configure(background=editor_bg, foreground=editor_fg, insertbackground=focus,
+                              selectbackground=selection, selectforeground=selection_fg,
+                              highlightbackground=border, highlightcolor=focus, highlightthickness=1, borderwidth=0)
+        self.line_numbers.configure(background=gutter_bg, highlightbackground=border,
+                                    highlightcolor=focus, highlightthickness=0)
+        self.editor.tag_configure("debug-line", background=selection)
+        syntax = {
+            "keyword": p.get("syntax_keyword", "#6B35C8"),
+            "string": p.get("syntax_string", "#087C79"),
+            "number": p.get("syntax_number", "#9B5700"),
+            "comment": p.get("syntax_comment", "#64748B"),
+        }
         for token, color in syntax.items():
             self.editor.tag_configure(token, foreground=color)
-        self.editor.tag_configure(
-            "syntax_comment", foreground=syntax["comment"],
-            font=("Cascadia Code", 10, "italic")
-        )
-        self.editor.tag_configure(
-            "syntax_reserved", foreground=syntax["reserved"],
-            font=("Cascadia Code", 10, "italic")
-        )
-        self.editor.tag_configure(
-            "reference", background=selection, foreground=selection_fg
-        )
+        self.editor.tag_configure("comment", foreground=syntax["comment"], font=("Cascadia Code", 10, "italic"))
+        self.editor.tag_configure("reference", background=selection, foreground=selection_fg)
+        if hasattr(self, "output"):
+            self.output.configure(background=editor_bg, foreground=editor_fg, insertbackground=focus)
         self._redraw_line_numbers()
 
     def toggle_ui_theme(self) -> None:
         self._hide_completion_popup()
         self._theme_name = toggle_theme(self, "reaper-studio")
         self._theme_mode.set(self._theme_name)
+        self._studio_palette = studio_palette_for(self._theme_name, self._dak_palette)
+        self._configure_styles()
         self._apply_editor_visuals()
-        rpr_editor = getattr(self, "_rpr_file_editor_window", None)
-        if self._widget_exists(rpr_editor):
-            rpr_editor.apply_host_theme()
         if hasattr(self, "run_button"):
             self.run_button.set_palette(self._studio_palette)
 
@@ -1089,7 +1179,7 @@ class ReaperStudio(tk.Tk):
                 self.architecture_status.set("SOURCE CHANGED  /  REFRESHING")
                 self._schedule_architecture_refresh()
 
-    def _on_editor_key(self, _event: tk.Event | None = None) -> None:
+    def _on_editor_key(self, event: tk.Event | None = None) -> None:
         self._schedule_highlight()
         self._update_cursor_status()
         self._sync_language_document()
@@ -1119,53 +1209,45 @@ class ReaperStudio(tk.Tk):
                 self._hide_completion_popup()
                 return
             candidates = self.language_service.completion(self._language_uri, prefix)
-            self._completion_items = [
-                item for item in candidates
-                if item["label"].casefold().startswith(prefix.casefold())
-            ][:8]
+            self._completion_items = [item for item in candidates
+                                      if item["label"].casefold().startswith(prefix.casefold())][:8]
             if not self._completion_items:
                 self._hide_completion_popup()
                 return
             if self._completion_window is None or not self._completion_window.winfo_exists():
-                self._completion_window = ttk.Frame(self._editor_frame, style="Studio.Pane.TFrame", padding=4)
+                self._completion_window = tk.Toplevel(self)
+                self._completion_window.overrideredirect(True)
+                self._completion_window.transient(self)
                 self._completion_frame = tk.Frame(
-                    self._completion_window,
-                    background=self._studio_palette["surface"],
-                    highlightthickness=1,
-                    highlightbackground=self._studio_palette["border"],
-                )
-                self._completion_frame.pack(fill="x", expand=True)
+                    self._completion_window, background=self._studio_palette["surface"],
+                    highlightthickness=1, highlightbackground=self._studio_palette["border"])
+                self._completion_frame.pack(fill="both", expand=True, padx=1, pady=1)
                 self._completion_list = tk.Listbox(
-                    self._completion_frame, height=5, width=31, activestyle="none",
+                    self._completion_frame, height=8, width=31, activestyle="none",
                     exportselection=False, relief="flat", borderwidth=0,
-                    font=(mono_font, 9), highlightthickness=0)
+                    font=("Cascadia Code", 9), highlightthickness=0)
                 self._completion_list.pack(side="left", fill="both", expand=True, padx=4, pady=4)
-                detail = tk.Frame(
-                    self._completion_frame, background=self._studio_palette["elevated"], width=175
-                )
+                detail = tk.Frame(self._completion_frame, background=self._studio_palette["elevated"], width=175)
                 detail.pack(side="left", fill="y", padx=(0, 4), pady=4)
                 detail.pack_propagate(False)
                 tk.Label(detail, text="RPR COMPLETION", anchor="w",
                          background=self._studio_palette["elevated"], foreground=self._studio_palette["muted"],
-                         font=(ui_font, 8, "bold")).pack(fill="x", padx=9, pady=(9, 5))
+                         font=("Segoe UI", 8, "bold")).pack(fill="x", padx=9, pady=(9, 5))
                 self._completion_name = tk.StringVar(value="Select a symbol")
                 tk.Label(detail, textvariable=self._completion_name, anchor="w",
                          background=self._studio_palette["elevated"], foreground=self._studio_palette["fg"],
-                         font=(mono_font, 10, "bold"), wraplength=150, justify="left").pack(fill="x", padx=9, pady=4)
+                         font=("Cascadia Code", 10, "bold"), wraplength=150, justify="left").pack(fill="x", padx=9, pady=4)
                 self._completion_kind = tk.StringVar(value="Language vocabulary")
                 tk.Label(detail, textvariable=self._completion_kind, anchor="w",
                          background=self._studio_palette["elevated"], foreground=self._studio_palette["muted"],
-                         font=(ui_font, 8)).pack(fill="x", padx=9, pady=(2, 9))
+                         font=("Segoe UI", 8)).pack(fill="x", padx=9, pady=(2, 9))
                 self._completion_list.bind("<<ListboxSelect>>", self._completion_selection_changed)
                 self._completion_list.bind("<Double-Button-1>", lambda _event: self._accept_completion())
                 self._completion_list.bind("<Return>", lambda _event: self._accept_completion())
-            palette = self._studio_palette
-            self._completion_frame.configure(background=palette["surface"],
-                                              highlightbackground=palette["border"])
-            self._completion_list.configure(
-                background=palette["surface"], foreground=palette["fg"],
-                selectbackground=palette["selection"], selectforeground=palette["selection_fg"],
-            )
+            p = self._studio_palette
+            self._completion_frame.configure(background=p["surface"], highlightbackground=p["border"])
+            self._completion_list.configure(background=p["surface"], foreground=p["fg"],
+                                            selectbackground=p["selection"], selectforeground=p["selection_fg"])
             self._completion_list.delete(0, "end")
             for item in self._completion_items:
                 self._completion_list.insert("end", f'{item["label"]:<22} {item["kind"]}')
@@ -1173,8 +1255,14 @@ class ReaperStudio(tk.Tk):
             self._completion_list.selection_set(0)
             self._completion_list.activate(0)
             self._completion_selection_changed()
-            if not self._completion_window.winfo_ismapped():
-                self._completion_window.pack(fill="x", side="bottom", padx=5, pady=(0, 5))
+            position = self.editor.bbox("insert")
+            if position is None:
+                self._hide_completion_popup()
+                return
+            x = self.editor.winfo_rootx() + position[0]
+            y = self.editor.winfo_rooty() + position[1] + position[3] + 5
+            self._completion_window.geometry(f"+{x}+{y}")
+            self._completion_window.deiconify()
         except (KeyError, tk.TclError, ValueError):
             self._hide_completion_popup()
 
@@ -1187,12 +1275,7 @@ class ReaperStudio(tk.Tk):
         self._completion_kind.set(f'{item["kind"].title()} · Reaper language service')
 
     def _completion_key(self, event: tk.Event) -> str | None:
-        if (
-            not self._completion_items
-            or self._completion_window is None
-            or not self._completion_window.winfo_exists()
-            or not self._completion_window.winfo_ismapped()
-        ):
+        if not self._completion_items or self._completion_window is None or not self._completion_window.winfo_exists():
             return None
         if event.keysym == "Escape":
             self._hide_completion_popup()
@@ -1240,9 +1323,11 @@ class ReaperStudio(tk.Tk):
         if self._completion_window is not None:
             try:
                 if self._completion_window.winfo_exists():
-                    self._completion_window.pack_forget()
+                    self._completion_window.withdraw()
             except tk.TclError:
                 pass
+
+
 
     def _confirm_discard(self) -> bool:
         if not self._dirty:
@@ -1451,8 +1536,11 @@ class ReaperStudio(tk.Tk):
     def _populate_project_tree(self) -> None:
         self.project_tree.delete(*self.project_tree.get_children())
         if self.project_root is None:
+            self.project_hint.pack(anchor="w", padx=12, pady=(0, 12))
             return
-        root_id = self.project_tree.insert("", "end", text=self.project_root.name, values=(str(self.project_root),), open=True)
+        self.project_hint.pack_forget()
+        root_id = self.project_tree.insert("", "end", text=self.project_root.name,
+                                           values=(str(self.project_root),), open=True)
         self._project_entries_remaining = 2000
         self._add_project_children(root_id, self.project_root, 0)
 
@@ -1978,7 +2066,7 @@ class ReaperStudio(tk.Tk):
         if not hasattr(self, "line_numbers"):
             return
         p = getattr(self, "_studio_palette", self._dak_palette)
-        line_number_color, active_color = p.get("muted", "#5F6F85"), p.get("brand", "#175FE8")
+        line_number_color, active_color = p.get("muted", "#64748B"), p.get("brand", "#175FE8")
         self.line_numbers.delete("all")
         try:
             index = self.editor.index("@0,0")
@@ -1989,7 +2077,7 @@ class ReaperStudio(tk.Tk):
                 line = int(index.split(".")[0])
                 fill = active_color if line in self.breakpoints else line_number_color
                 self.line_numbers.create_text(43, info[1], anchor="ne", text=str(line),
-                                              fill=fill, font=(mono_font, 9))
+                                              fill=fill, font=("Cascadia Code", 9))
                 index = self.editor.index(f"{index}+1line")
                 if self.editor.compare(index, ">", "end-1c"):
                     break
@@ -2123,6 +2211,8 @@ class ReaperStudio(tk.Tk):
         if self._node_process and self._node_process.poll() is None:
             self._node_process.terminate()
         self._closing = True
+        self._hide_completion_popup()
+        self.language_service.shutdown()
         self.destroy()
 
 
