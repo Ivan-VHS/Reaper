@@ -11,7 +11,7 @@
   "repositories": [
     {
       "name": "Pytyliki",
-      "rpr_files": 362,
+      "rpr_files": 364,
       "python_files": 0,
       "native_boundary": [
         "C11 hardware core",
@@ -21,7 +21,7 @@
     },
     {
       "name": "Reaper",
-      "rpr_files": 3164,
+      "rpr_files": 3170,
       "python_files": 0,
       "native_boundary": [
         "C17 runtime/ABI",
@@ -32,7 +32,7 @@
     },
     {
       "name": "OPlague",
-      "rpr_files": 469,
+      "rpr_files": 471,
       "python_files": 0,
       "native_boundary": [
         "Rust/Slint desktop",
@@ -42,7 +42,7 @@
     },
     {
       "name": "VentuSample",
-      "rpr_files": 344,
+      "rpr_files": 346,
       "python_files": 0,
       "native_boundary": [
         "C++20/C11 DSP",
@@ -52,7 +52,7 @@
     },
     {
       "name": "DAK",
-      "rpr_files": 6256,
+      "rpr_files": 6258,
       "python_files": 0,
       "native_boundary": [
         "C11 kernel/driver/boot",
@@ -62,7 +62,7 @@
     },
     {
       "name": "Kaskad",
-      "rpr_files": 293,
+      "rpr_files": 295,
       "python_files": 0,
       "native_boundary": [
         "optional verified C/C++ compute kernels"
@@ -71,7 +71,7 @@
     },
     {
       "name": "SAM",
-      "rpr_files": 300,
+      "rpr_files": 302,
       "python_files": 0,
       "native_boundary": [
         "C#/.NET host contracts",
@@ -81,7 +81,7 @@
     },
     {
       "name": "Kungen",
-      "rpr_files": 199,
+      "rpr_files": 201,
       "python_files": 0,
       "native_boundary": [
         "native desktop/filesystem presentation"
@@ -90,18 +90,18 @@
     },
     {
       "name": "Potreby",
-      "rpr_files": 2451,
-      "python_files": 1618,
+      "rpr_files": 4066,
+      "python_files": 0,
       "native_boundary": [
         "C++20 combat/rendering",
         "C11 platform primitives"
       ],
       "domain": "game rules, combat, AI and replay",
-      "migration_note": "Large tracked legacy Python surface; migrate behavior-first with golden parity fixtures before removal."
+      "migration_note": "1,613 Python source files were converted to Reaper (.rpr) by AST transpilation (commit 7b6cbdd); all .py paths are now absent on main. Semantic/runtime parity remains to be qualified across the converted modules."
     },
     {
       "name": "DIND",
-      "rpr_files": 400,
+      "rpr_files": 402,
       "python_files": 0,
       "native_boundary": [
         "native media codecs and rendering providers"
@@ -110,7 +110,7 @@
     },
     {
       "name": "Noi",
-      "rpr_files": 95,
+      "rpr_files": 97,
       "python_files": 0,
       "native_boundary": [
         "C++20 media/frame kernel",
@@ -120,7 +120,7 @@
     },
     {
       "name": "Builder-UPT",
-      "rpr_files": 61,
+      "rpr_files": 63,
       "python_files": 0,
       "native_boundary": [
         "OS process-spawn adapter",
@@ -130,7 +130,7 @@
     },
     {
       "name": "HopeYouRise",
-      "rpr_files": 49,
+      "rpr_files": 51,
       "python_files": 12,
       "native_boundary": [
         "C17 game runtime",
