@@ -46,8 +46,15 @@ test("every repository has one unique capability and fail-closed activation", ()
   assert.equal(new Set(capabilities).size, capabilities.length);
 
   for (const provider of catalog.providers) {
-    assert.equal(provider.runtime_state, "not_registered");
-    assert.equal(provider.maturity, "contract-only");
+    if (provider.id === "hope-you-rise") {
+      assert.equal(provider.runtime_state, "adapter_built_not_registered");
+      assert.equal(provider.maturity, "partial");
+      assert.equal(provider.module.initializer, "rpr_hope_you_rise_provider_v1");
+      assert.equal(provider.module.status, "implementation_available_not_registered");
+    } else {
+      assert.equal(provider.runtime_state, "not_registered");
+      assert.equal(provider.maturity, "contract-only");
+    }
     assert.ok(Array.isArray(provider.required_effects));
     assert.ok(provider.exports.length > 0);
   }
@@ -82,4 +89,18 @@ test("peer provider ABI is independent from Reaper host-runtime headers", () => 
   assert.match(hostBridgeHeader, /reaper\\/host_gateway\\.h/);
   assert.match(publicProviderHeader, /rpr_ecosystem_invoke\\(/);
   assert.match(hostBridgeHeader, /rpr_ecosystem_invoke_with_host_grant_v1\\(/);
+});
+
+test("provider module loader pins artifacts and retains registered modules", () => {
+  const loader = readFileSync("src/ecosystem_module_host.c", "utf8");
+  const loaderHeader = readFileSync("include/reaper/ecosystem_module_host.h", "utf8");
+  const cmake = readFileSync("CMakeLists.txt", "utf8");
+  assert.match(loader, /reaper_native_module_open/);
+  assert.match(loader, /reaper_native_module_symbol/);
+  assert.match(loader, /rpr_ecosystem_provider_register/);
+  assert.match(loader, /strcmp\(slot->descriptor\.repository_id, repository_id\)/);
+  assert.match(loaderHeader, /expected_sha256/);
+  assert.match(loaderHeader, /rpr_ecosystem_module_host_release_v1/);
+  assert.match(cmake, /reaper_ecosystem_module_host/);
+  assert.match(cmake, /native-reaper-ecosystem-pinned-module-host-v1/);
 });
