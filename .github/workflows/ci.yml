@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   genreflow-bootstrap:
-    name: Verify GENREFLOW (Python 3.12)
+    name: Verify GENREFLOW (transitional Reaper compatibility host)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -24,8 +24,8 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Use Reaper toolchain (Python retired)
-        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
+      - name: Use transitional Reaper compatibility host
+        run: echo 'Reaper .rpr is canonical; this compatibility-host job remains Python-backed until native parity gates pass.'
       - name: Validate GENREFLOW domain contract
         run: python -m reaper --check domains/genreflow/conformance.rpr
       - name: Execute GENREFLOW contract on reference engine
@@ -67,7 +67,7 @@ jobs:
           NODE
 
   test:
-    name: Python ${{ matrix.python-version }}
+    name: Reaper compatibility host (migration) — Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
