@@ -1,6 +1,8 @@
 add_library(reaper_polyglot STATIC
     src/polyglot.c
+    src/provider_transport.c
     include/reaper/polyglot.h
+    include/reaper/provider_transport.h
 )
 
 target_include_directories(reaper_polyglot
@@ -20,5 +22,23 @@ if(MSVC)
 else()
     target_compile_options(reaper_polyglot PRIVATE
         -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+    )
+endif()
+
+if(REAPER_BUILD_TESTS)
+    add_executable(reaper-polyglot-provider-transport-tests
+        tests/test_provider_transport.c
+    )
+    target_link_libraries(reaper-polyglot-provider-transport-tests PRIVATE reaper_polyglot)
+    if(MSVC)
+        target_compile_options(reaper-polyglot-provider-transport-tests PRIVATE /W4)
+    else()
+        target_compile_options(reaper-polyglot-provider-transport-tests PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+        )
+    endif()
+    add_test(
+        NAME native-polyglot-provider-transport-v1
+        COMMAND reaper-polyglot-provider-transport-tests
     )
 endif()
