@@ -1,0 +1,104 @@
+{
+  "schema": "reaper.apex.universal-engineering-evolution/v1",
+  "system": "REAPER_APEX",
+  "canonical_repository": "Ivan-VHS/Reaper",
+  "canonical_language": "Reaper",
+  "source_document": "docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md",
+  "mandatory_scope": [
+    "engineering tasks with code, architecture, automation, build, testing, system, integration, compiler, runtime, backend, or repository impact",
+    "tasks performed in another repository or technology stack",
+    "tasks that consume an existing Reaper contract without modifying its source"
+  ],
+  "required_actions": [
+    "inspect_reaper_repository_at_task_relevant_depth",
+    "inspect_destination_repository_and_ownership_map",
+    "identify_one_primary_workstream",
+    "identify_and_record_reaper_participation",
+    "reuse_existing_capabilities_before_adding_subsystems",
+    "identify_required_infrastructure_layers",
+    "preserve_host_stack_and_domain_ownership",
+    "verify_changed_contracts_and_behavior",
+    "report_unavailable_checks_and_unverified_claims",
+    "record_reusable_evolution_evidence"
+  ],
+  "primary_workstreams": [
+    "language_engineering",
+    "hardware_native_engineering",
+    "domain_integration_engineering"
+  ],
+  "reaper_participation_kinds": [
+    "implementation",
+    "compiler",
+    "frontend",
+    "semantic_core",
+    "ir",
+    "verifier",
+    "optimizer",
+    "runtime",
+    "standard_library",
+    "backend",
+    "abi",
+    "system_contract",
+    "policy",
+    "adapter",
+    "tooling",
+    "build",
+    "test",
+    "conformance",
+    "documentation",
+    "evidence_backed_no_op"
+  ],
+  "infrastructure_layers": [
+    "lexer_parser",
+    "resolver_type_effects",
+    "typed_ast",
+    "canonical_ir",
+    "ir_verifier",
+    "optimization",
+    "lowering",
+    "codegen",
+    "backend",
+    "abi_ffi",
+    "runtime",
+    "standard_library",
+    "loader_linker",
+    "host_services",
+    "kernel_os_boundary",
+    "build_toolchain",
+    "debugger_language_services",
+    "tests_conformance"
+  ],
+  "maturity_states": [
+    "specified",
+    "planned",
+    "scaffolded",
+    "partial",
+    "implemented",
+    "verified",
+    "qualified",
+    "deprecated",
+    "retired"
+  ],
+  "ownership": {
+    "Reaper": "language semantics, compiler, typed IR, runtime contracts, standard library, tooling, backend policy and domain-facing orchestration",
+    "Pytyliki": "delegated bounded native mechanisms, target-specific primitives and host characterization",
+    "DAK": "kernel, boot, privileged services, OS policy and DABI64 system implementation",
+    "VentuSample": "offline audio authoring and DSP domain implementation",
+    "OPlague": "device/package inspection and its local reversible domain transactions",
+    "Kaskad": "mathematical definitions, proof status and research evidence"
+  },
+  "non_goals": [
+    "rewrite_every_host_language_in_reaper",
+    "duplicate_domain_owned_kernel_driver_audio_or_ui_engines",
+    "promote_specification_or_registry_to_implementation_evidence",
+    "claim_exponential_performance_without_measurement",
+    "bypass_compatibility_security_or_repository_review_gates"
+  ],
+  "evidence_policy": {
+    "tests_required_for_behavior_change": true,
+    "differential_tests_required_for_semantic_migration": true,
+    "target_evidence_required_for_target_claims": true,
+    "host_authority_must_be_checked_at_operation_boundary": true,
+    "governance_ci_is_not_runtime_evidence": true
+  }
+}

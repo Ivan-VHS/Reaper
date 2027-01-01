@@ -71,7 +71,19 @@ PROJECT-SPECIFIC CONSTRAINTS
 - The Semantic Core, grammar profile, conformance corpus, versioned IR/ABI schemas and accepted ADRs remain authoritative for the surfaces they own.
 
 NON-NEGOTIABLES
-- Correctness and safety take precedence over aesthetic uniformity.
-- Never claim functionality, compatibility, proof, benchmark, hardware support, provider integration or verification without repository evidence.
-- Do not guess missing behavior. Inspect source and tests, record uncertainty and choose the smallest compatible change.
-- When a shared rule conflicts with local architecture, security, safety, licensing or public contracts, preserve the local rule and document the conflict before changing the shared standard.
+- Local architecture, security, safety, ABI/API, licensing and contribution contracts remain authoritative and cannot be weakened by this shared style document.
+- Never claim an implementation, test, benchmark, theorem, capability or provider integration exists without evidence from this repository.
+- Do not commit secrets, credentials, private user data or biometric/personality profile details.
+- Do not guess missing behavior. Inspect the code and tests; record uncertainty and choose the smallest compatible change.
+
+
+REAPER APEX — UNIVERSAL ENGINEERING EVOLUTION
+- Normative system: docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md
+- Machine policy: .architecture/reaper-apex.policy.v1.json
+- For every engineering task, inspect the current canonical Reaper repository and the destination repository at risk-appropriate depth, even when the primary stack is different.
+- Identify one primary workstream and the exact Reaper participation point before coding.
+- Prefer real Reaper .rpr implementation; when a required language/runtime layer is missing, extend the canonical frontend, semantics, typed IR, verifier, optimizer, lowering, backend, ABI, runtime, standard library, loader, tooling or tests as appropriate.
+- Preserve the owning host stack and domain boundaries. Reaper participates through implementation, policy, contracts, adapters, codegen or verification; it does not displace kernel/driver, bounded native, DSP, platform SDK or UI ownership without a reviewed migration.
+- Reuse the complete relevant repository capability map. Do not create duplicate runtimes, IR authorities, registries, journals or domain engines.
+- Verify behavior across every affected layer. Report exact commands, results, blocked targets and scoped maturity. Governance checks do not certify runtime or native behavior.
+- Use the existing Reaper task-evolution journal for durable outcomes. Never claim repository access, tests, measurements or implementation that did not occur.

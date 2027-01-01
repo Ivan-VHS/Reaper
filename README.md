@@ -113,4 +113,15 @@ Repository owner / maintainer handle: `Ivan-VHS`. No personal GPG fingerprint is
 
 ## Search visibility and project growth
 
-See the [Reaper growth and search-visibility playbook](docs/GROWTH_VISIBILITY_PLAYBOOK_2026.md), [offline HTML visibility audit](growth/search_visibility_audit.py) and [Google Sheets measurement workbook](growth/google_sheets_dashboard.gs). The playbook distinguishes implemented runtime capabilities from evolving native work.
+Use the [Reaper growth and search-visibility playbook](docs/GROWTH_VISIBILITY_PLAYBOOK_2026.md), [offline HTML visibility audit](growth/search_visibility_audit.py) and [Google Sheets measurement workbook](growth/google_sheets_dashboard.gs). The playbook distinguishes implemented runtime capabilities from evolving native work.
+
+
+## REAPER APEX — universal engineering evolution
+
+This repository uses **Reaper APEX** as its engineering operating contract: every engineering task inspects the canonical Reaper capability map, preserves the destination stack and domain owner, makes a meaningful Reaper contribution (or records an evidence-backed exception), and verifies the complete affected path from language semantics and IR through runtime, backend, ABI and system boundaries as applicable.
+
+- [Reaper APEX — full normative system](docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md)
+- [Machine-readable APEX policy](.architecture/reaper-apex.policy.v1.json)
+- [APEX governance checker](scripts/check_reaper_apex_contract.py)
+
+The workflow enforces governance wiring only. It does not claim compiler, runtime, backend, kernel or target completion; those remain governed by the existing build and conformance suites.
