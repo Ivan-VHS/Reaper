@@ -3,7 +3,9 @@
 **ID:** ivhs.sovereign-roadmap · **Version:** 2027.1 · **Effective:** 2027-01-01  
 **Authority:** Ivan-VHS/Reaper · **Machine contract:** sovereign-roadmap.v1.json
 
-> Одна дорожная карта. Тринадцать владельцев репозиториев. Оркестрация на Reaper. Реализация остаётся в том репозитории, который владеет соответствующей системой.
+> Одна дорожная карта. Тринадцать владельцев репозиториев. Семь фаз S0–S6 и 86 задач с явными зависимостями и критериями приёмки. Оркестрация на Reaper; реализация остаётся у владельца соответствующей системы.
+
+**Состав портфеля 2027.1:** Reaper — 13 задач; Pytyliki — 4; OPlague — 4; VentuSample — 12; DAK — 8; Kaskad — 6; SAM — 5; Kungen — 6; Potreby — 5; DIND — 8; Noi — 4; Builder-UPT — 5; HopeYouRise — 6. Всего 86 задач. Их машинные ID, зависимости, статус и приёмка находятся в `sovereign-roadmap.v1.json`.
 
 ## 1. Полномочия и порядок изменений
 
@@ -113,19 +115,19 @@
 
 | Репозиторий | Каноническая роль | Первый пакет |
 |---|---|---|
-| Reaper | Язык, компилятор, семантика, .rpr governance и execution planner | Реализовать и протестировать Sovereign Roadmap Engine; затем закрывать compiler/conformance gaps |
-| Pytyliki | C11 processor/systems workbench | Подтвердить bounded read-only discovery, закрыть parser/layout/ELF gates |
-| OPlague | Windows device/driver evidence workbench | Усилить bounded package parsing и compatibility evidence |
-| VentuSample | Единственный владелец beat/sample generation, DSP и audio production | Deterministic DSP/render fixtures, cohesive pack manifest, offline export |
-| DAK | Экспериментальная x86_64 ОС и Mora integration tree | Boot/memory/process/syscall/capability path с host и QEMU evidence |
+| Reaper | Язык, компилятор, семантика, .rpr governance и execution planner | 13 задач RPR-001–013: planner, language 0.3–1.0, semantic core/IR/VM parity, 66×5 catalogue, 48 quality gates, app suite и RIL ABI |
+| Pytyliki | C11 processor/systems workbench | 4 задачи PYT-001–004: hardware discovery, bounded readers, layout/ELF и provenance-backed measurements |
+| OPlague | Windows device/driver evidence workbench | 4 задачи OPL-001–004: PnP inventory, bounded INF/ZIP inspection, compatibility evidence и approval-gated mutation |
+| VentuSample | Единственный владелец beat/sample generation, DSP и audio production | 12 задач VS-001–012: V7–V14, CRATE/MPC, synthesis, CINEFORGE packs, quality, sessions, VAS/VST3 и releases |
+| DAK | Экспериментальная x86_64 ОС и Mora integration tree | 8 задач DAK-001–008: kernel/ABI, capabilities/services, Mora, mobile target, secure installer/recovery и source-linked maturity register |
 | Kaskad | Vyunenko Theory K3 research corpus, Institute and book series | Formal proof obligations, exact computation, governance/independent review and reproducible book production (KAS-001–KAS-006) |
-| SAM | GitHub delivery control plane | Fail-closed PR eligibility, evidence reconciliation и merge queue |
-| Kungen | Karate curriculum и methodology handbook | Traceable curriculum, instructor/safety materials и provenance |
-| Potreby | Fighting game, потребитель HopeYouRise | Combat determinism, engine boundary и реальная host integration |
-| DIND | Reaper-native video/animation production | Versioned brief-to-shot/job DAG и QC/provider adapter |
-| Noi | Offline media player и visual look-development | Native playback/decode bounds и local review/catalog flow |
-| Builder-UPT | Local build/release orchestration | Manifest/DAG safety, deterministic receipts и artifact verification |
-| HopeYouRise | Reusable C17 game engine, не отдельная игра | Public engine contracts, deterministic simulation/replay и consumer conformance |
+| SAM | GitHub delivery control plane | 5 задач SAM-001–005: fail-closed PR eligibility, signed/idempotent receipts, queue, guarded auto-merge и contract exchange |
+| Kungen | Karate curriculum и methodology handbook | 6 задач KUNG-001–006: authored methodology, curriculum, safeguarding, publication, legal boundary и recognition contingency |
+| Potreby | Fighting game, потребитель HopeYouRise | 5 задач POT-001–005: product scope, combat determinism, engine/DAK integration, renderer/assets и save/replay/modes |
+| DIND | Reaper-native video/animation production | 8 задач DIND-001–008: editorial DAG, ingest/playback, compositing/render, provider execution, QC и VentuSample-only audio integration |
+| Noi | Offline media player и visual look-development | 4 задачи NOI-001–004: local playback, LUT/lens catalogs, bounded decode/recovery and offline review shell |
+| Builder-UPT | Local build/release orchestration | 5 задач BUPT-001–005: manifests, DAG, bounded build runs, artifact/package receipts и HYR Studio/Zig release profile |
+| HopeYouRise | Reusable C17 game engine, не отдельная игра | 6 задач HYR-001–006: public engine API, world/physics, CPU renderer, scenes/assets/input, replay и editor ABI |
 
 ## 6. Зависимости портфеля
 
