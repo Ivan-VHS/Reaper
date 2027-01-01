@@ -24,13 +24,8 @@
     "comments": {
       "patterns": [
         {
-          "name": "comment.line.double-slash.most",
-          "match": "//.*$"
-        },
-        {
-          "name": "comment.block.most",
-          "begin": "/\\*",
-          "end": "\\*/"
+          "name": "comment.line.number-sign.most",
+          "match": "#[^\\n]*$"
         }
       ]
     },
@@ -81,5 +76,9 @@
         }
       ]
     }
-  }
+  },
+  "name": "Reaper MOST",
+  "fileTypes": [
+    "most"
+  ]
 }

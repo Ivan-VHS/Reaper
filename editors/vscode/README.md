@@ -2,25 +2,26 @@
 
 # Підтримка мов Reaper у Visual Studio Code
 
-Ця тека містить синтаксичну підтримку VS Code для `.ka`, `.rpr`, `.most` і `.gen`: реєстрацію мов, дужки, коментарі, рядки, відступи та граматики TextMate.
+Ця тека містить синтаксичну підтримку VS Code для `.rpr`, `.rpr2`, `.ka`, `.most` і `.gen`: реєстрацію мов, дужки, коментарі, рядки, відступи та граматики TextMate.
+
+## Ідентифікатори мов
+
+| Ідентифікатор VS Code | Розширення | Призначення |
+|---|---|---|
+| `reaper` | `.rpr`, `.rpr2` | Канонічна мова Reaper та opt-in профіль expressive-v2 |
+| `most` | `.most` | Російський профіль МОСТ зі спільною семантикою Reaper |
+| `ka` | `.ka` | Український профіль KA зі спільною семантикою Reaper |
+| `genreflow` | `.gen` | Окремий доменний формат GENREFLOW |
+
+`.rpr` і `.rpr2` зареєстровано під окремим стабільним ідентифікатором `reaper`. `.most` і `.ka` зберігають власні ідентифікатори, оскільки вибирають локалізовані поверхні ключових слів; вони не створюють окремих runtime або семантик.
+
+Кожен ідентифікатор має відповідну граматику TextMate та scope. Коментарі Reaper використовують `#`; граматика МОСТ підтримує те саме правило коментарів.
 
 **KA (Код українською)** має окремий ідентифікатор `ka`, розширення `.ka`, українські ключові слова й власну граматику TextMate. KA використовує спільний парсер і семантику Reaper.
 
-GENREFLOW має окремий ідентифікатор `genreflow`, розширення `.gen` та граматику для музичних структур. Реєстрація Reaper/MOST продовжує обслуговувати `.rpr` і `.most`.
+GENREFLOW має окремий ідентифікатор `genreflow`, розширення `.gen` та граматику для музичних структур. C17-компілятор початкового рівня й доменний контракт Reaper розміщено в `domains/genreflow/`; граматика не заявляє про повний семантичний аналіз, живу діагностику чи генерацію MIDI у VS Code.
 
-[Головний README Reaper](../../README.md) · [Контракт Studio та IDE](../../docs/REAPER_IDE.md) · [Матриця можливостей](../../docs/FEATURES.md) · [Профіль KA](../../docs/KA_UKRAINIAN_CODING_PROFILE_V1.md) · [GENREFLOW](../../domains/genreflow/README.md)
-
-## Підтримка KA
-
-## MORA editor themes
-
-Choose **MORA Dark** or **MORA Light** from **Preferences: Color Theme**. Both use the same Reaper semantic scopes and editor chrome palette. The existing MOST White Red Blue theme remains available. The `.rpr` and `.most` extensions remain registered to the existing `most` language ID for compatibility.
-
-## Install and develop
-
-## Підтримка GENREFLOW
-
-Граматика GENREFLOW підсвічує оголошення жанрів, секції композиції, часові й акустичні одиниці, музичні ролі, назви ладів, зерна та оператори потоку. Це лише редакторське представлення. C17-компілятор початкового рівня й доменний контракт Reaper розміщено в `domains/genreflow/`; граматика не заявляє про повний семантичний аналіз, живу діагностику чи генерацію MIDI у VS Code.
+[Головний README Reaper](../../README.md) · [Канон мови](../../docs/LANGUAGE_CANON.md) · [Контракт Studio та IDE](../../docs/REAPER_IDE.md) · [Матриця можливостей](../../docs/FEATURES.md) · [Профіль KA](../../docs/KA_UKRAINIAN_CODING_PROFILE_V1.md) · [GENREFLOW](../../domains/genreflow/README.md)
 
 ## Встановлення та розробка
 
@@ -30,7 +31,7 @@ Choose **MORA Dark** or **MORA Light** from **Preferences: Color Theme**. Both u
 
 | Поверхня | Доступно | Не входить до цього розширення |
 |---|---|---|
-| Реєстрація мов | `.ka`, `.rpr`, `.most`, `.gen` | Виконання програм |
+| Реєстрація мов | `.rpr`, `.rpr2`, `.ka`, `.most`, `.gen` | Виконання програм |
 | Синтаксичне представлення | Коментарі, рядки, дужки, відступи, граматики TextMate | Семантичний AST і міжфайловий аналіз типів |
 | Інструменти мови | Окремі служби Reaper через stdio | Автоматично активований VS Code LSP-клієнт |
 
@@ -42,6 +43,10 @@ Choose **MORA Dark** or **MORA Light** from **Preferences: Color Theme**. Both u
 - `reaper-dap` — підтримувані точки зупинки на рядках і покрокове виконання операторів.
 
 Ці служби не упаковані як клієнт VS Code у цій теці та не активуються автоматично. Не слід заявляти міжфайлове виведення типів, рефакторинг AST, умовні точки зупинки, обчислення довільних виразів, профілювання або повну паритетність нативного C17.
+
+## GitHub Linguist
+
+Підтримка VS Code/TextMate не означає, що GitHub.com уже розпізнає Reaper у мовній статистиці. Внесок до upstream Linguist ще не прийнято. Поточні дані про використання, вимоги супровідників і точні умови подання описано в [GitHub Linguist readiness](../../docs/GITHUB_LINGUIST_READINESS.md). Не заявляйте, що GitHub уже класифікує `.rpr` як Reaper.
 
 ## Безпека та доступність
 

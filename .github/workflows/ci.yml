@@ -57,10 +57,15 @@ jobs:
           const grammar = JSON.parse(fs.readFileSync("editors/vscode/syntaxes/genreflow.tmLanguage.json", "utf8"));
           const language = manifest.contributes.languages.find((item) => item.id === "genreflow");
           const contribution = manifest.contributes.grammars.find((item) => item.language === "genreflow");
-          const reaper = manifest.contributes.languages.find((item) => item.id === "most");
+          const reaper = manifest.contributes.languages.find((item) => item.id === "reaper");
+          const most = manifest.contributes.languages.find((item) => item.id === "most");
+          const reaperGrammar = manifest.contributes.grammars.find((item) => item.language === "reaper");
+          const reaperSyntax = JSON.parse(fs.readFileSync("editors/vscode/syntaxes/reaper.tmLanguage.json", "utf8"));
           if (!language || !language.extensions.includes(".gen")) throw new Error("GENREFLOW .gen registration missing");
           if (!contribution || contribution.scopeName !== "source.genreflow" || grammar.scopeName !== "source.genreflow") throw new Error("GENREFLOW TextMate grammar mismatch");
-          if (!reaper || !reaper.extensions.includes(".rpr")) throw new Error("Reaper .rpr language ownership changed");
+          if (!reaper || !reaper.extensions.includes(".rpr") || !reaper.extensions.includes(".rpr2")) throw new Error("Reaper source registration missing");
+          if (!reaperGrammar || reaperGrammar.scopeName !== "source.reaper" || reaperSyntax.scopeName !== "source.reaper") throw new Error("Reaper TextMate grammar mismatch");
+          if (!most || most.extensions.length !== 1 || most.extensions[0] !== ".most") throw new Error("MOST profile must remain separate from canonical Reaper");
           console.log("GENREFLOW_VSCODE_REGISTRATION:PASS");
           NODE
 

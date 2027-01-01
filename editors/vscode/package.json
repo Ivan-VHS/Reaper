@@ -14,13 +14,13 @@
   "contributes": {
     "languages": [
       {
-        "id": "most",
+        "id": "reaper",
         "aliases": [
-          "MOST",
-          "most"
+          "Reaper",
+          "reaper",
+          "Reaper Programming Language"
         ],
         "extensions": [
-          ".most",
           ".rpr",
           ".rpr2",
           ".rpru"
@@ -50,11 +50,24 @@
           ".gen"
         ],
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "most",
+        "aliases": [
+          "МОСТ",
+          "MOST",
+          "most",
+          "Reaper Russian Profile"
+        ],
+        "extensions": [
+          ".most"
+        ],
+        "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
       {
-        "language": "most",
+        "language": "reaper",
         "scopeName": "source.reaper",
         "path": "./syntaxes/reaper.tmLanguage.json"
       },
@@ -67,6 +80,11 @@
         "language": "genreflow",
         "scopeName": "source.genreflow",
         "path": "./syntaxes/genreflow.tmLanguage.json"
+      },
+      {
+        "language": "most",
+        "scopeName": "source.most",
+        "path": "./syntaxes/most.tmLanguage.json"
       }
     ],
     "themes": [
