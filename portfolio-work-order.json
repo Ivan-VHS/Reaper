@@ -36,7 +36,7 @@
     {
       "repository": "Ivan-VHS/Reaper",
       "role": "Canonical language, compiler, runtime and portfolio coordinator",
-      "contribution": "Add the 13-repository registry, gateway, protocol schemas, admission module, conformance fixtures and canonical orchestration documentation. Expose the portfolio gateway as the `reaper portfolio` CLI command.",
+      "contribution": "Add the 13-repository registry, gateway, protocol schemas, admission module, conformance fixtures and canonical orchestration documentation. Expose the portfolio gateway as the `reaper portfolio` CLI command. Publish the canonical Reaper self-participant manifest and shared participant schema.",
       "deliverables": [
         "ecosystem/portfolio.v1.json",
         "ecosystem/portfolio.v1.schema.json",
@@ -54,9 +54,11 @@
         "reaper/__main__.rpr",
         "tests/portfolio_cli_v1.rpr",
         "docs/REAPER_PORTFOLIO_CLI_V1.md",
-        "README.md"
+        "README.md",
+        "ecosystem/reaper-participant.v1.json",
+        "ecosystem/participant.v1.schema.json"
       ],
-      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt. The package dispatcher now routes `reaper portfolio` to the portfolio CLI; README documents list, show, plan and verify commands. CLI conformance source was authored but not executed.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt. The package dispatcher now routes `reaper portfolio` to the portfolio CLI; README documents list, show, plan and verify commands. CLI conformance source was authored but not executed. The coordinator now also has a canonical self-participant manifest validated by the common participant schema.",
       "status": "implemented"
     },
     {
