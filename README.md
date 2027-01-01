@@ -24,7 +24,7 @@ Reaper is a flow-first programming language and toolchain for `.rpr` source. Its
 
 - Lexer, parser, syntax profiles and structured runtime for `.rpr` programs.
 - Typed FlowIR and a staged source → validation → lowering → artifact pipeline.
-- Selectable Python bytecode VM, with the tree-walk interpreter retained as a compatibility path.
+- Reaper bytecode execution and semantic models are authored in `.rpr`; the native C17 backend executes a documented, bounded subset.
 - Static diagnostics, REPL, JSON output, execution limits and optional hash-chained audit records.
 - Modules with explicit imports, isolated scopes, cached exports and dependency-cycle diagnostics.
 - Developer surfaces including Clo Reaper Studio, the multi-document RPR File Editor, NEKO tools and SPIT framework utilities.
@@ -38,7 +38,7 @@ Reaper is a flow-first programming language and toolchain for `.rpr` source. Its
 | Area | Details |
 |---|---|
 | Language sources | `.rpr` |
-| Runtime and tooling | Python |
+| Runtime and tooling | Reaper (.rpr); native C17 backend (bounded) |
 | Native components | C17 / CMake |
 | Developer surfaces | CLI, REPL, Studio and editor tools |
 | Integration model | Versioned contracts and separately configured adapters |
@@ -48,20 +48,20 @@ Reaper is a flow-first programming language and toolchain for `.rpr` source. Its
 **Start the REPL**
 
 ```bash
-python -m reaper --version
-python -m reaper --repl
+reaper --version
+reaper --repl
 ```
 
 **Check source without executing it**
 
 ```bash
-python -m reaper --check path/to/program.rpr
+reaper --check path/to/program.rpr
 ```
 
 **Run a source file**
 
 ```bash
-python -m reaper path/to/program.rpr
+reaper path/to/program.rpr
 ```
 
 Optional native targets:
@@ -81,7 +81,7 @@ cmake --build build --parallel
 
 ## Engineering boundary
 
-The current default VM is a Python bytecode runtime; the tree-walk path remains for compatibility. CMake builds the repository's native targets, but the presence of native components does not mean every `.rpr` program is already compiled to a standalone native executable. Provider-specific adapters remain separate, explicitly configured integrations.
+Reaper `.rpr` is the canonical language and semantic source. The native C17 backend currently covers only its verified subset; the broader compatibility host and self-host bootstrap remain transitional work. CMake builds native targets, but the presence of native components does not mean every `.rpr` program is already a standalone native executable. Python-backed compatibility surfaces are not the target production architecture and may be retired only after native parity and Python-absent acceptance gates pass.
 
 ## Documentation
 
@@ -95,6 +95,13 @@ The current default VM is a Python bytecode runtime; the tree-walk path remains 
 
 - [Licensing and collaboration](LICENSING_AND_COLLABORATION.md)
 - [Release history](https://github.com/Ivan-VHS/Reaper/releases)
+
+
+The native C17 backend and self-host bootstrap are not yet feature-complete. The broad compatibility host is transitional; no native/self-hosting claim is made until the Python-absent acceptance gates pass.
+
+## Reaper-first architecture
+
+Reaper (`.rpr`) is the canonical language for this repository's application logic, domain rules, workflow orchestration, validation, tests and developer tools. Native components are retained only for the documented platform, ABI, hardware, rendering, media or real-time boundaries. Python is not an accepted target dependency for shipped runtime or first-party tooling; remaining legacy paths are migration work and must be replaced behavior-first with parity evidence. See [Reaper-first architecture](docs/REAPER_FIRST_ARCHITECTURE_V1.md).
 
 ## Maintainer
 
