@@ -1,0 +1,133 @@
+{
+  "schema": "vhs.provider-scenario.v1",
+  "version": 1,
+  "id": "game-engine-release-preflight",
+  "mode": "dry_run",
+  "purpose": "Exercise a multi-project game release preflight without mutating the workspace or requesting a merge.",
+  "required_providers": [
+    "dak",
+    "hope-you-rise",
+    "pytyliki",
+    "ventusample",
+    "oplague",
+    "builder-upt",
+    "sam"
+  ],
+  "steps": [
+    {
+      "id": "host-process-policy",
+      "provider": "dak",
+      "operation": "process.request-envelope",
+      "arguments": [
+        71,
+        3
+      ],
+      "depends_on": [],
+      "effect": "process.policy",
+      "expected": "DAK_REAPER_APP_REQUEST_V1"
+    },
+    {
+      "id": "workbench-readiness",
+      "provider": "pytyliki",
+      "operation": "workbench.startup-decision",
+      "arguments": [
+        "hyr-release-preflight",
+        true,
+        true
+      ],
+      "depends_on": [
+        "host-process-policy"
+      ],
+      "effect": "workbench.policy",
+      "expected": "allow-workbench-session"
+    },
+    {
+      "id": "gameplay-contract",
+      "provider": "hope-you-rise",
+      "operation": "combat.action-valid",
+      "arguments": [
+        "attack_light"
+      ],
+      "depends_on": [
+        "workbench-readiness"
+      ],
+      "effect": "gameplay.policy",
+      "expected": true
+    },
+    {
+      "id": "audio-profile",
+      "provider": "ventusample",
+      "operation": "audio.profile-admit",
+      "arguments": [
+        [
+          48000,
+          2,
+          "f32le",
+          256,
+          70,
+          30
+        ]
+      ],
+      "depends_on": [
+        "gameplay-contract"
+      ],
+      "effect": "audio.policy",
+      "expected": "admit-audio-profile-contract"
+    },
+    {
+      "id": "static-evidence",
+      "provider": "oplague",
+      "operation": "inspection.report-valid",
+      "arguments": [
+        [
+          "test-device",
+          "PCI",
+          "test-model",
+          1,
+          true,
+          true
+        ]
+      ],
+      "depends_on": [
+        "audio-profile"
+      ],
+      "effect": "evidence.read",
+      "expected": true
+    },
+    {
+      "id": "build-plan-validation",
+      "provider": "builder-upt",
+      "operation": "build.plan-order",
+      "arguments": [
+        [
+          {
+            "step_id": "configure",
+            "dependencies": []
+          }
+        ]
+      ],
+      "depends_on": [
+        "static-evidence"
+      ],
+      "effect": "build.read",
+      "expected": "ordered-list"
+    },
+    {
+      "id": "merge-policy",
+      "provider": "sam",
+      "operation": "release.actuator-policy",
+      "arguments": [],
+      "depends_on": [
+        "build-plan-validation"
+      ],
+      "effect": "release.read",
+      "expected": {
+        "immediate_merge": false,
+        "force_merge": false,
+        "protection_bypass": false
+      }
+    }
+  ],
+  "terminal_state": "preflight_contract_only_not_release_approval",
+  "qualification_required": true
+}

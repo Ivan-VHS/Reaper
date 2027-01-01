@@ -1,0 +1,227 @@
+{
+  "schema": "vhs.local-provider-federation.v1",
+  "version": 1,
+  "coordinator": {
+    "repository": "Ivan-VHS/Reaper",
+    "language": "Reaper",
+    "registry_abi": "reaper-polyglot-adapter.v1",
+    "transport": "reaper-provider-framed-json.v1",
+    "implementation": [
+      "modules/polyglot/include/reaper/provider_transport.h",
+      "modules/polyglot/src/provider_transport.c",
+      "modules/polyglot/tests/test_provider_transport.c"
+    ],
+    "qualification_status": "native_ci_pending"
+  },
+  "framing": {
+    "header": "uint32_be_payload_length",
+    "request": "vhs.module-call.v1",
+    "result": "vhs.module-result.v1",
+    "max_frame_bytes": 1048576,
+    "utf8": true,
+    "heap_allocation": false
+  },
+  "policy": {
+    "unknown_provider": "deny",
+    "unknown_operation": "deny",
+    "default_effects": [
+      "inspect",
+      "validate"
+    ],
+    "privileged_effects_require_host_grant": true,
+    "require_explicit_confirmation_for": [
+      "process.spawn",
+      "filesystem.write",
+      "audio.render"
+    ],
+    "resource_limits_source": "ReaperPolyglotPolicyV1",
+    "timeout_source": "ReaperPolyglotRequestV1.wall_time_ms",
+    "timeout_semantics": "absolute monotonic deadline passed to non-blocking host channel callbacks",
+    "os_resource_enforcement": "host supervisor responsibility"
+  },
+  "qualification_policy": {
+    "qualified_requires": [
+      "native runtime execution on the provider's supported host",
+      "every exposed operation has a passing native test or receipt",
+      "argument and result contract checks pass",
+      "permission denial and resource/deadline tests pass",
+      "provider CI is green"
+    ],
+    "default_status": "pending_native_execution",
+    "never_infer_from_registration": true
+  },
+  "providers": [
+    {
+      "id": "dak",
+      "repository": "Ivan-VHS/DAK",
+      "adapter": "src/reaper/provider_adapter_v1.rpr",
+      "contract": "src/reaper/provider_adapter_v1.json",
+      "test": "src/reaper/provider_adapter_v1_tests.rpr",
+      "operations": [
+        "process.request-envelope",
+        "memory.map-envelope",
+        "process.admission",
+        "scheduler.select-ready",
+        "atomic.order-admission"
+      ]
+    },
+    {
+      "id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "adapter": "src/reaper/provider_adapter_v1.rpr",
+      "contract": "src/reaper/provider_adapter_v1.json",
+      "test": "src/reaper/provider_adapter_v1_tests.rpr",
+      "operations": [
+        "workbench.startup-decision",
+        "workbench.command-decision",
+        "hardware.mutation-decision",
+        "workbench.shutdown-decision"
+      ]
+    },
+    {
+      "id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "adapter": "src/reaper/provider_adapter_v1.rpr",
+      "contract": "src/reaper/provider_adapter_v1.json",
+      "test": "src/reaper/provider_adapter_v1_tests.rpr",
+      "operations": [
+        "audio.profile-admit",
+        "audio.callback-policy",
+        "audio.offline-render-request",
+        "audio.render-pipeline-plan"
+      ]
+    },
+    {
+      "id": "hope-you-rise",
+      "repository": "Ivan-VHS/HopeYouRise",
+      "adapter": "src/reaper/provider_adapter_v1.rpr",
+      "contract": "src/reaper/provider_adapter_v1.json",
+      "test": "src/reaper/provider_adapter_v1_tests.rpr",
+      "operations": [
+        "fighter.move-valid",
+        "fighter.attack-phase",
+        "fighter.guard-covers",
+        "combat.intent-valid",
+        "combat.contact-valid",
+        "combat.action-valid",
+        "combat.profile-valid"
+      ]
+    },
+    {
+      "id": "dind",
+      "repository": "Ivan-VHS/DIND",
+      "adapter": "src/reaper/provider_adapter_v1.rpr",
+      "contract": "src/reaper/provider_adapter_v1.json",
+      "test": "src/reaper/provider_adapter_v1_tests.rpr",
+      "operations": [
+        "generation.request-validate",
+        "generation.storyboard-validate",
+        "generation.style-bible-validate",
+        "generation.task-catalog",
+        "generation.host-adapter-manifest",
+        "generation.host-preflight"
+      ]
+    },
+    {
+      "id": "noi",
+      "repository": "Ivan-VHS/Noi",
+      "adapter": "src/reaper/provider_adapter_v1.rpr",
+      "contract": "src/reaper/provider_adapter_v1.json",
+      "test": "src/reaper/provider_adapter_v1_tests.rpr",
+      "operations": [
+        "media.startup-decision",
+        "media.playback-plan",
+        "media.studio-plan",
+        "media.action-admission",
+        "media.backend-state"
+      ]
+    },
+    {
+      "id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "adapter": "src/reaper/provider_adapter_v1.rpr",
+      "contract": "src/reaper/provider_adapter_v1.json",
+      "test": "src/reaper/provider_adapter_v1_tests.rpr",
+      "operations": [
+        "inspection.report-valid",
+        "inspection.report-decision",
+        "inspection.operation-decision",
+        "inspection.local-export-decision",
+        "inventory.retry-advice",
+        "evidence.governor-decision"
+      ]
+    },
+    {
+      "id": "potreby",
+      "repository": "Ivan-VHS/Potreby",
+      "adapter": "src/reaper/provider_adapter_v1.rpr",
+      "contract": "src/reaper/provider_adapter_v1.json",
+      "test": "src/reaper/provider_adapter_v1_tests.rpr",
+      "operations": [
+        "combat.fighter-config-valid",
+        "combat.move-spec-valid",
+        "combat.world-valid",
+        "combat.simulation-step",
+        "combat.round-over",
+        "combat.player-view"
+      ]
+    },
+    {
+      "id": "sam",
+      "repository": "Ivan-VHS/SAM",
+      "adapter": "src/reaper/provider_adapter_v1.rpr",
+      "contract": "src/reaper/provider_adapter_v1.json",
+      "test": "src/reaper/provider_adapter_v1_tests.rpr",
+      "operations": [
+        "release.merge-gate-decision",
+        "change.impact-report",
+        "release.decision-receipt-valid",
+        "release.actuator-policy"
+      ]
+    },
+    {
+      "id": "kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "adapter": "src/reaper/provider_adapter_v1.rpr",
+      "contract": "src/reaper/provider_adapter_v1.json",
+      "test": "src/reaper/provider_adapter_v1_tests.rpr",
+      "operations": [
+        "research.workspace-admission",
+        "research.integrity-report",
+        "research.computation-record-decision",
+        "research.claim-promotion-allowed"
+      ]
+    },
+    {
+      "id": "kungen",
+      "repository": "Ivan-VHS/Kungen",
+      "adapter": "src/reaper/provider_adapter_v1.rpr",
+      "contract": "src/reaper/provider_adapter_v1.json",
+      "test": "src/reaper/provider_adapter_v1_tests.rpr",
+      "operations": [
+        "handbook.reader-admission",
+        "handbook.content-review-report",
+        "learning.drill-admission",
+        "learning.session-plan",
+        "learning.progress-record-decision"
+      ]
+    },
+    {
+      "id": "builder-upt",
+      "repository": "Ivan-VHS/Builder-UPT",
+      "adapter": "src/reaper/provider_adapter_v1.rpr",
+      "contract": "src/reaper/provider_adapter_v1.json",
+      "test": "src/reaper/provider_adapter_v1_tests.rpr",
+      "operations": [
+        "build.toolchain-diagnostics",
+        "build.plan",
+        "build.plan-order",
+        "build.command-validate",
+        "build.execute",
+        "artifact.native-inspect",
+        "artifact.receipt-verify",
+        "artifact.package"
+      ]
+    }
+  ]
+}

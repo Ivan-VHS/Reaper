@@ -1,0 +1,109 @@
+{
+  "schema": "vhs.provider-scenario.v1",
+  "version": 1,
+  "id": "offline-media-and-research-evidence-review",
+  "mode": "dry_run",
+  "purpose": "Coordinate offline media, AI pipeline catalogue, combat fixtures, research integrity, handbook admission and release policy without starting jobs or changing content.",
+  "required_providers": [
+    "noi",
+    "dind",
+    "potreby",
+    "kaskad",
+    "kungen",
+    "sam"
+  ],
+  "steps": [
+    {
+      "id": "offline-media-admission",
+      "provider": "noi",
+      "operation": "media.startup-decision",
+      "arguments": [
+        true,
+        true,
+        true
+      ],
+      "depends_on": [],
+      "effect": "media.policy",
+      "expected": "allow-offline-media-workspace"
+    },
+    {
+      "id": "generation-catalog",
+      "provider": "dind",
+      "operation": "generation.task-catalog",
+      "arguments": [],
+      "depends_on": [
+        "offline-media-admission"
+      ],
+      "effect": "generation.read",
+      "expected": "non-empty-task-catalog"
+    },
+    {
+      "id": "combat-fixture",
+      "provider": "potreby",
+      "operation": "combat.fighter-config-valid",
+      "arguments": [
+        [
+          "Rook",
+          100,
+          100
+        ]
+      ],
+      "depends_on": [
+        "generation-catalog"
+      ],
+      "effect": "combat.read",
+      "expected": true
+    },
+    {
+      "id": "research-workspace",
+      "provider": "kaskad",
+      "operation": "research.workspace-admission",
+      "arguments": [
+        "offline-review",
+        true,
+        true
+      ],
+      "depends_on": [
+        "combat-fixture"
+      ],
+      "effect": "research.read",
+      "expected": "allow-offline-corpus-review"
+    },
+    {
+      "id": "handbook-access",
+      "provider": "kungen",
+      "operation": "handbook.reader-admission",
+      "arguments": [
+        true,
+        true,
+        true
+      ],
+      "depends_on": [
+        "research-workspace"
+      ],
+      "effect": "handbook.read",
+      "expected": "allow-offline-reader-workflow"
+    },
+    {
+      "id": "release-denial-fixture",
+      "provider": "sam",
+      "operation": "release.merge-gate-decision",
+      "arguments": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "depends_on": [
+        "handbook-access"
+      ],
+      "effect": "release.policy",
+      "expected": "deny-invalid-snapshot"
+    }
+  ],
+  "terminal_state": "offline_review_ready_merge_denied_without_fresh_evidence",
+  "qualification_required": true
+}

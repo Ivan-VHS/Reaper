@@ -1,6 +1,8 @@
 add_library(reaper_polyglot STATIC
     src/polyglot.c
+    src/provider_transport.c
     include/reaper/polyglot.h
+    include/reaper/provider_transport.h
 )
 
 target_include_directories(reaper_polyglot

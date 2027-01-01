@@ -1,0 +1,36 @@
+name: Local provider transport native tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "modules/polyglot/**"
+      - "providers/**"
+      - "language-fabric/v1/module-result.schema.json"
+      - "CMakeLists.txt"
+      - ".github/workflows/local-provider-transport.yml"
+  push:
+    branches: ["feat/reaper-provider-fabric-2027-01-01"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-provider-transport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake
+      - name: Configure Reaper C17 native tests
+        run: cmake -S . -B build/provider-transport -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON -DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE
+      - name: Build only the Polyglot bridge and provider transport tests
+        run: cmake --build build/provider-transport --target reaper-polyglot-tests reaper-polyglot-provider-transport-tests --parallel 2
+      - name: Run registry and local-provider transport tests
+        run: ctest --test-dir build/provider-transport -R 'native-polyglot-(runtime-bridge|provider-transport)-v1' --output-on-failure --no-tests=error
