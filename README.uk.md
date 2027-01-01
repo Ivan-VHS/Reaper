@@ -49,19 +49,19 @@ Reaper — мова програмування та набір інструме�
 
 ```bash
 reaper --version
-python -m reaper --repl
+reaper --repl
 ```
 
 **Перевірити вихідний код без виконання**
 
 ```bash
-python -m reaper --check path/to/program.rpr
+reaper --check path/to/program.rpr
 ```
 
 **Запустити файл**
 
 ```bash
-python -m reaper path/to/program.rpr
+reaper path/to/program.rpr
 ```
 
 Optional native targets:
