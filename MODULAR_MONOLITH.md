@@ -24,7 +24,7 @@ These are bounded modules inside one compiler product. Do not create competing c
 - Make all frontends call shared parsing, diagnostics and compiler APIs.
 - Keep filesystem, process, network, device and other effects explicit and capability-gated.
 - Keep target-specific behavior in versioned backend/ABI packs; host discovery belongs to Pytyliki.
-- DAK owns OS/kernel behavior; VentuSample owns audio/DSP; SAM owns merge actuation; other products own their domain data.
+- Duck owns OS/kernel behavior; VentuSample owns audio/DSP; SAM owns merge actuation; other products own their domain data.
 - Cross-repository integration uses versioned schemas and public APIs, never peer private source imports.
 - Preserve supported source profiles, diagnostics, ABI and artifact compatibility.
 
