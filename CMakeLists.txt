@@ -373,13 +373,13 @@ endif()
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
 target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Typed C17 preflight for explicit Reaper repository-rule host requests.
-add_library(reaper_repo_rule_host_contract STATIC src/repo_rule_host_contract.c)
-target_include_directories(reaper_repo_rule_host_contract PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+# C17 cross-repository BAV verdict policy shared by native Reaper hosts.
+add_library(reaper_bav_federation STATIC src/bav_federation.c)
+target_include_directories(reaper_bav_federation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
-    target_compile_options(reaper_repo_rule_host_contract PRIVATE /W4)
+    target_compile_options(reaper_bav_federation PRIVATE /W4)
 else()
-    target_compile_options(reaper_repo_rule_host_contract PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_bav_federation PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 # Strict, statically typed C17 representations for fixed domain contracts.
@@ -899,10 +899,10 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
- add_executable(reaper-q16-fixed-tests tests/test_rvoid_fixed.c)
- target_link_libraries(reaper-q16-fixed-tests PRIVATE reaper_fixed_q16)
- reaper_enable_native_test_assertions(reaper-q16-fixed-tests)
- add_test(NAME native-rvoid-q16-fixed-arithmetic COMMAND reaper-q16-fixed-tests)
+ add_executable(reaper-bav-federation-tests tests/test_bav_federation.c)
+ target_link_libraries(reaper-bav-federation-tests PRIVATE reaper_bav_federation)
+ reaper_enable_native_test_assertions(reaper-bav-federation-tests)
+ add_test(NAME native-bav-federation-verdict-contract COMMAND reaper-bav-federation-tests)
 
  add_executable(reaper-resource-runtime-abi-tests tests/test_resource_runtime_abi.c)
  target_link_libraries(reaper-resource-runtime-abi-tests PRIVATE reaper_resource_runtime)

@@ -119,15 +119,41 @@ Verdict precedence is monotonic:
 
 The unified risk score is the maximum of the component scores, not a sum; this avoids double-counting the same underlying exposure when both scanners observe it. All distinct findings remain in the report.
 
-#### 5.1 Reaper-language policy gate
+### 6. DAK endpoint federation
 
-The final decision is independently re-derived by `reaper/security/bav_policy_core.rpr`, executed by the Reaper reference runtime. It checks the report schema, required Beelzebul and Java Guard components, each component verdict and risk range, the exact findings count, and the aggregate maximum risk score. It then applies the monotonic verdict rule: `blocked` wins; otherwise findings or `review` produce `review`; only complete, consistent clear reports produce `clear`.
+DAK owns endpoint/file scanning in Ivan-VHS/DAK under apps/beelzebub-av. Reaper does not copy that engine or treat its output as source-code SAST. It accepts one explicitly selected DAK report as separate endpoint evidence.
 
-The Python/Java aggregation and the Reaper-language decision must match exactly. A missing policy module, malformed input, inconsistent score or disagreement is an execution error, never a green result. The .rpr module is included in the Python wheel and exercised by dedicated Reaper-runtime regression tests.
+Build and verify the DAK user-space scanner, then scan a selected directory:
 
-This is a real Reaper-language policy component on the reference runtime. It is not evidence of native C17 backend parity: the Reaper native backend remains a limited subset. The file-scanning engines remain the existing read-only repository/source scanners; this gate does not turn them into an on-access endpoint antivirus.
+```sh
+dak beelzebub status
+dak beelzebub build
+dak beelzebub self-test
+dak beelzebub scan /path/to/selected-directory --report /path/to/dak-endpoint.json
+```
 
-## 6. Safety and maturity boundaries
+Merge that report with the repository BAV run:
+
+```sh
+reaper-bav --root . --policy security/beelzebul.v1.json \
+  --endpoint-report /path/to/dak-endpoint.json \
+  --json --output bav-federated-report.json
+```
+
+The legacy bav.security.report.v1 remains unchanged when no endpoint report is supplied. With DAK evidence, the adapter emits bav.federated.security.report.v2 and retains each endpoint finding's stable BAV-E-xxx rule ID, SHA-256, path and source report digest.
+
+Federation verdict semantics are fail-closed:
+
+1. A repository blocked verdict remains blocked.
+2. Any repository review or endpoint detection produces review.
+3. clear requires both repository engines to be clear and a complete DAK scan with no skipped files, failures or cancellation.
+4. Missing or incomplete DAK evidence produces unknown, never a federated clear.
+
+Endpoint detections are review evidence only. This integration never automatically quarantines files, terminates processes or blocks network traffic. Quarantine remains an explicit DAK operation requiring operator intent. The endpoint report digest records provenance but is not a signature: authenticity still depends on the trusted local handoff and protected report storage.
+
+The C17 contract in include/reaper/bav_federation.h mirrors the decision precedence for native Reaper hosts; its regression tests are run by the BAV workflow. DAK's C11 evidence ingress contract independently validates the producer-side record shape. These contracts do not claim kernel enforcement.
+
+### 7. Safety and maturity boundaries
 
 BAV is a repository/source security scanner and CI gate. It is **not yet** a general-purpose endpoint antivirus, kernel anti-malware driver, firewall, runtime EDR, process monitor, malware-signature cloud, disk quarantine service or operating-system sandbox. It does not claim to deliver those capabilities.
 
