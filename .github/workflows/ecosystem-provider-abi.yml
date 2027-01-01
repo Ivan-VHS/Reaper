@@ -7,6 +7,11 @@ on:
       - "include/reaper/ecosystem_provider_host.h"
       - "include/reaper/host_gateway.h"
       - "src/ecosystem_provider.c"
+      - "src/ecosystem_module_host.c"
+      - "src/native_module.c"
+      - "tests/test_ecosystem_module_host.c"
+      - "tests/fixtures/ecosystem_provider_fixture.c"
+      - "include/reaper/ecosystem_module_host.h"
       - "tests/test_ecosystem_provider.c"
       - "tests/ecosystem-portfolio-provider-manifest.test.mjs"
       - "ecosystem/portfolio-providers.v1.json"
@@ -47,5 +52,25 @@ jobs:
             -o "$RUNNER_TEMP/reaper-ecosystem-provider-tests"
       - name: Run native provider ABI tests
         run: "$RUNNER_TEMP/reaper-ecosystem-provider-tests"
+      - name: Build SHA-pinned native provider module fixture
+        run: |
+          set -euo pipefail
+          cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror \
+            -fPIC -shared -I include \
+            tests/fixtures/ecosystem_provider_fixture.c \
+            -o "$RUNNER_TEMP/libreaper-ecosystem-provider-fixture.so"
+      - name: Compile SHA-pinned module host and loader tests
+        run: |
+          set -euo pipefail
+          cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror \
+            -I include \
+            src/ecosystem_module_host.c src/native_module.c \
+            src/ecosystem_provider.c src/sha256.c \
+            tests/test_ecosystem_module_host.c \
+            -ldl -o "$RUNNER_TEMP/reaper-ecosystem-module-host-tests"
+      - name: Run SHA-pinned module host tests
+        run: |
+          "$RUNNER_TEMP/reaper-ecosystem-module-host-tests" \
+            "$RUNNER_TEMP/libreaper-ecosystem-provider-fixture.so"
       - name: Validate portfolio and addon registry parity
         run: node --test tests/ecosystem-portfolio-provider-manifest.test.mjs
