@@ -118,7 +118,7 @@
 | OPlague | Windows device/driver evidence workbench | Усилить bounded package parsing и compatibility evidence |
 | VentuSample | Единственный владелец beat/sample generation, DSP и audio production | Deterministic DSP/render fixtures, cohesive pack manifest, offline export |
 | DAK | Экспериментальная x86_64 ОС и Mora integration tree | Boot/memory/process/syscall/capability path с host и QEMU evidence |
-| Kaskad | Vyunenko Theory K3 research corpus | Формальные claims/proof obligations и точные воспроизводимые векторы |
+| Kaskad | Vyunenko Theory K3 research corpus, Institute and book series | Formal proof obligations, exact computation, governance/independent review and reproducible book production (KAS-001–KAS-006) |
 | SAM | GitHub delivery control plane | Fail-closed PR eligibility, evidence reconciliation и merge queue |
 | Kungen | Karate curriculum и methodology handbook | Traceable curriculum, instructor/safety materials и provenance |
 | Potreby | Fighting game, потребитель HopeYouRise | Combat determinism, engine boundary и реальная host integration |
