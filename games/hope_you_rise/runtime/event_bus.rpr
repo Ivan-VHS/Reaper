@@ -1,0 +1,117 @@
+# HopeYouRise deterministic event bus v2.
+# Events are immutable policy records; subscribers cannot rewrite the producer's sequence.
+
+export make HYREB_SCHEMA := "hope-you-rise.event-bus/v2"
+export make HYREB_MAX_EVENTS := 16384
+export make HYREB_MAX_PAYLOAD_ITEMS := 64
+export make HYREB_EVENT_KINDS := [
+    "world.entity.created", "world.entity.destroyed",
+    "combat.intent.accepted", "combat.contact.confirmed",
+    "combat.round.started", "combat.round.finished",
+    "animation.state.changed", "particle.effect.requested",
+    "audio.cue.confirmed", "asset.chunk.requested",
+    "scene.chunk.resident", "ai.action.proposed"
+]
+
+export craft hyreb_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Event: [sequence, tick, priority, source_id, source_generation, kind, payload].
+export craft hyreb_event_valid(event) {
+    when kind(event) != "list" or size(event) != 7 or
+         not hyreb_integer_between(event[0], 1, 9007199254740991) or
+         not hyreb_integer_between(event[1], 0, 9007199254740991) or
+         not hyreb_integer_between(event[2], 0, 65535) or
+         not hyreb_integer_between(event[3], 1, 9007199254740991) or
+         not hyreb_integer_between(event[4], 1, 4294967295) or
+         not contains(HYREB_EVENT_KINDS, event[5]) or
+         kind(event[6]) != "list" or size(event[6]) > HYREB_MAX_PAYLOAD_ITEMS {
+        yield false
+    }
+    yield true
+}
+
+export craft hyreb_batch_valid(events, maximum_events) {
+    when kind(events) != "list" or
+         not hyreb_integer_between(maximum_events, 1, HYREB_MAX_EVENTS) or
+         size(events) > maximum_events {
+        yield false
+    }
+    vary sequences := []
+    each event in events {
+        when not hyreb_event_valid(event) or contains(sequences, event[0]) {
+            yield false
+        }
+        change sequences := push(sequences, event[0])
+    }
+    yield true
+}
+
+# Dispatch order: tick ascending, priority descending, sequence ascending.
+export craft hyreb_before(left, right) {
+    when left[1] < right[1] { yield true }
+    when left[1] > right[1] { yield false }
+    when left[2] > right[2] { yield true }
+    when left[2] < right[2] { yield false }
+    yield left[0] < right[0]
+}
+
+export craft hyreb_dispatch_order(events, maximum_events) {
+    when not hyreb_batch_valid(events, maximum_events) {
+        yield ["ERR", "HYREB-E0001"]
+    }
+    vary remaining := []
+    vary ordered := []
+    vary index := 0
+    loop while index < size(events) {
+        change remaining := push(remaining, index)
+        change index := index + 1
+    }
+    loop while size(remaining) > 0 {
+        vary selected_position := 0
+        vary selected_index := remaining[0]
+        vary position := 1
+        each candidate_index in remaining {
+            when position > 0 and hyreb_before(events[candidate_index], events[selected_index]) {
+                change selected_position := position
+                change selected_index := candidate_index
+            }
+            change position := position + 1
+        }
+        change ordered := push(ordered, events[selected_index])
+        vary next_remaining := []
+        position := 0
+        each candidate_index in remaining {
+            when position != selected_position {
+                change next_remaining := push(next_remaining, candidate_index)
+            }
+            change position := position + 1
+        }
+        change remaining := next_remaining
+    }
+    yield ["OK", ordered]
+}
+
+export craft hyreb_subscriber_admissible(subscriber, event_kind, required_capability, granted_capabilities) {
+    when kind(subscriber) != "text" or size(subscriber) == 0 or
+         not contains(HYREB_EVENT_KINDS, event_kind) or
+         kind(required_capability) != "text" or
+         kind(granted_capabilities) != "list" {
+        yield false
+    }
+    yield contains(granted_capabilities, required_capability)
+}
+
+export craft hyreb_contract_valid() {
+    make a := [2, 10, 1, 7, 1, "animation.state.changed", []]
+    make b := [3, 10, 9, 7, 1, "combat.contact.confirmed", []]
+    make c := [1, 9, 0, 7, 1, "world.entity.created", []]
+    make dispatch := hyreb_dispatch_order([a, b, c], 8)
+    yield dispatch[0] == "OK" and
+        dispatch[1][0][0] == 1 and
+        dispatch[1][1][0] == 3 and
+        dispatch[1][2][0] == 2 and
+        not hyreb_subscriber_admissible("ui", "combat.contact.confirmed", "combat.write", ["ui.read"])
+}
