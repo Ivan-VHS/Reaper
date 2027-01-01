@@ -14,19 +14,17 @@ Atlas is a projection over the existing Reaper project checker and module loader
 
 ## 2. Inputs and compatibility
 
-The command accepts a repository atlas manifest, a project manifest/directory or one source file:
+The command accepts four forms:
 
-1. A repository root containing `project-atlas/atlas.json` (architecture view).
-2. The `project-atlas/atlas.json` manifest itself.
-3. A directory containing `reaper.project.json`.
-4. A `reaper.project/v1` project manifest or a Studio-managed `reaper.studio-project.v1` manifest.
-5. One Reaper source file, including `.rpr`.
+1. A directory containing `reaper.project.json`.
+2. A `reaper.project/v1` project manifest.
+3. A Studio-managed `reaper.studio-project.v1` manifest.
+4. One Reaper source file, including `.rpr`.
 
-The existing manifest contracts are deliberately adapted at the Atlas boundary:
+The two existing project manifests are deliberately adapted at the Atlas boundary:
 
 | Existing schema | Source of truth | Atlas treatment |
 |---|---|---|
-| `project-atlas.v1` | Repository architecture registry | Validated and rendered as the repository-level compiler spine, system-module catalog, source registry, verification recipes and ecosystem map; it does not claim a source build or static project pass. |
 | `reaper.project/v1` | Project checker | Validated unchanged by `check_project` |
 | `reaper.studio-project.v1` | Studio project backend | Strictly validated, then mapped in memory to one checker entrypoint |
 | Single `.rpr` source | Source file | Mapped in memory to a single-entrypoint project |
@@ -36,12 +34,6 @@ The source manifest is never rewritten by Atlas. Studio project identifiers and 
 ## 3. Commands
 
 ~~~sh
-# Build the repository-level map from the Reaper repository root
-reaper project atlas .
-
-# Or point directly at the checked-in architecture manifest
-reaper project atlas project-atlas/atlas.json
-
 # Build the default report in .reaper/reports/project-atlas.html
 reaper project atlas path/to/project
 
@@ -64,9 +56,7 @@ When the active editor buffer has unsaved changes, Studio asks the existing save
 
 ## 4. Report model
 
-The project-level report extends `reaper.project-check-report/v1` with a normalized graph projection. When `project-atlas/atlas.json` is found, the report also carries an `architecture` section containing the repository identity, compiler flow, system-module catalog, canonical documentation sources, verification recipes, ownership boundaries and ecosystem links. The repository-only view is marked `INDEXED`, not `PASS`; it does not run a source-level project check.
-
-The project-level report adds these graph fields:
+The static report extends `reaper.project-check-report/v1` with a normalized graph projection:
 
 - `modules[]`: relative path, module kind, SHA-256, source byte length, local effects, imports and static analysis status.
 - `edges[]`: resolved `from` / `to` module relationships.
@@ -78,12 +68,9 @@ Module kinds distinguish project sources from the packaged Reaper standard libra
 
 ## 5. Visual artifact
 
-The HTML report contains (when a repository manifest is present, both architectural and project-level views are shown):
+The HTML report contains:
 
 - Project identity, revision and manifest contract.
-- Repository compiler spine: Source → Frontend → Meaning → FlowIR → Verify → Lower.
-- Declared system modules and clickable links to the canonical architecture/reference files.
-- Verification recipes, ownership boundaries and ecosystem connections.
 - Summary counts for modules, import edges, entrypoints and source bytes.
 - Selectable dependency graph.
 - Searchable module inventory.
@@ -95,9 +82,7 @@ The HTML file is self-contained: its CSS, graph renderer, report data and intera
 
 ## 6. Evidence and maturity rules
 
-For a project manifest or `.rpr` source, Atlas runs the existing non-executing `check_project` analysis. It parses each entrypoint and transitive import, performs the existing static module checks, observes path and source-size limits, and reports the inferred effect closure.
-
-For a repository-only `project-atlas.v1` input, Atlas validates the manifest schema and that every referenced source document stays inside the repository and exists. It renders the declared architecture as an index; it does not run a compiler graph, infer implementation dependencies or claim that the documented modules are independently verified. When an `.rpr` file is selected inside a repository carrying this manifest, Atlas combines the declared architecture layer with the real static import graph for that source project.
+Atlas runs the existing non-executing `check_project` analysis. It parses each entrypoint and transitive import, performs the existing static module checks, observes path and source-size limits, and reports the inferred effect closure.
 
 Atlas does **not**:
 
@@ -115,7 +100,6 @@ The page marks build/compile and tests/runtime as **Not assessed**. A passing st
 - Project entrypoints and imports remain confined by the existing project checker to the project root and packaged Reaper standard library.
 - The existing import-depth, module-count, per-source and total-source budgets remain in force.
 - Studio manifests are validated with an exact schema and safe relative entrypoint before adaptation.
-- Repository Atlas manifests are versioned, reject duplicate IDs/keys and validate all linked documentation paths inside the repository.
 - Duplicate JSON object keys are rejected at the Atlas boundary.
 - HTML text is escaped and embedded JSON escapes HTML-significant characters; interactive rendering uses text nodes rather than interpreting source text as markup.
 - Output is written through a same-directory temporary file and atomic replacement.
@@ -133,4 +117,4 @@ python -m unittest tests.test_project_cli tests.test_project_atlas -v
 python -m compileall -q reaper/project_cli.py reaper/project_atlas.py reaper/desktop.py tests/test_project_atlas.py
 ~~~
 
-The new test module covers repository Atlas validation and rendering, inherited repository architecture for `.rpr` inputs, Studio manifest adaptation, single-source input, directory discovery, graph edges, offline HTML generation, hostile-name escaping, duplicate keys, unsafe paths and protected output targets.
+The new test module covers legacy Studio manifest adaptation, single-source input, directory discovery, graph edges, offline HTML generation, hostile-name escaping, duplicate keys, unsafe entrypoints and protected output paths.

@@ -1468,18 +1468,16 @@ class ReaperStudio(tk.Tk):
         target: Path | None = None
         if self.project_root is not None:
             project_manifest = self.project_root / "reaper.project.json"
-            repository_atlas = self.project_root / "project-atlas" / "atlas.json"
-            if project_manifest.is_file() or repository_atlas.is_file():
+            if project_manifest.is_file():
                 target = self.project_root
         if target is None and self.current_file is not None:
             target = self.current_file
         if target is None:
             selected = filedialog.askopenfilename(
                 parent=self,
-                title="Выберите Project Atlas, Reaper project manifest или .rpr source",
+                title="Выберите Reaper project manifest или .rpr source",
                 filetypes=[
                     ("Reaper project/source", "reaper.project.json *.rpr"),
-                    ("Repository Atlas", "atlas.json"),
                     ("Project manifest", "reaper.project.json"),
                     ("Reaper source", "*.rpr"),
                     ("All files", "*.*"),
@@ -1512,12 +1510,7 @@ class ReaperStudio(tk.Tk):
                 f"HTML-отчёт сохранён локально:\n{atlas_path}",
                 parent=self,
             )
-        if not report.get("static_check", True):
-            architecture = report.get("architecture") or {}
-            self.status.set(
-                f"Project Atlas проиндексирован · {len(architecture.get('modules', []))} компонентов архитектуры · {atlas_path.name}"
-            )
-        elif report.get("ok"):
+        if report.get("ok"):
             self.status.set(
                 f"Project Atlas готов · {report.get('module_count', 0)} модулей · {atlas_path.name}"
             )

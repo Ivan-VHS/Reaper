@@ -442,7 +442,7 @@ def main(argv: list[str] | None = None) -> int:
     atlas.add_argument(
         "project",
         type=Path,
-        help="project directory, project-atlas/atlas.json, reaper.project.json or Studio manifest, or .rpr source",
+        help="project directory, reaper.project.json manifest, Studio project manifest or .rpr source",
     )
     atlas.add_argument("--output", type=Path, help="HTML output path (defaults to .reaper/reports/project-atlas.html)")
     atlas.add_argument("--json", action="store_true", help="emit the analysis report as JSON")
@@ -463,14 +463,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.json:
             print(json.dumps({"atlas": str(output_path), "report": report}, ensure_ascii=False, sort_keys=True))
         else:
-            static_check = bool(report.get("static_check", True))
-            state = ("PASS" if report["ok"] else "FAIL") if static_check else "INDEXED"
+            state = "PASS" if report["ok"] else "FAIL"
             print(f"Project Atlas: {output_path}")
-            if static_check:
-                print(f"{report.get('project', args.project.stem)} · {report.get('module_count', 0)} module(s) · {len(report.get('entrypoints', []))} entrypoint(s)")
-            else:
-                architecture = report.get("architecture") or {}
-                print(f"{report.get('project', args.project.stem)} · {len(architecture.get('modules', []))} architecture component(s) · {len(architecture.get('flow', []))} pipeline stage(s)")
+            print(f"{report.get('project', args.project.stem)} · {report.get('module_count', 0)} module(s) · {len(report.get('entrypoints', []))} entrypoint(s)")
             print(f"REAPER_PROJECT_ATLAS_V1:{state}")
         return 0 if report["ok"] else 1
 
