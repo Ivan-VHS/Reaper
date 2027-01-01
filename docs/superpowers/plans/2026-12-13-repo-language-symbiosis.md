@@ -16,7 +16,7 @@
 - Do not enable live runtime grammar mutation or arbitrary dynamic code registration.
 - Keep unknown adapters inspect-only and require versioned contracts, explicit effects and conformance evidence.
 - Preserve local language owners, public interfaces, ABIs, formats, source provenance and domain semantics.
-- Keep DAK OS naming distinct from the repository identifier Ivan-VHS/DAK.
+- Keep Duck OS naming distinct from the repository identifier Ivan-VHS/DAK.
 - Preserve Kaskad mathematical claims, Kungen documentation scope, MEMENTO RIFT data semantics, SAM's single canonical policy and Ynifed's six-repository YNI v1 graph.
 - Do not promote partial, specified-only or source-pinned integrations without tests.
 

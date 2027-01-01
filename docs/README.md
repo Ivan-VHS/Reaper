@@ -41,7 +41,8 @@ The root [README](../README.md) describes the language, current implementation m
 
 ## Language authority
 
-- [Native Stream Processing frontend v1](REAPER_STREAM_PROCESSING_NATIVE_V1.md) — opt-in C17 structural parser and `.neka.rpr` manifest validation; execution and IR lowering remain gated.
+- [REPO-LANG-SYMBIOSIS v1](REPO_LANGUAGE_SYMBIOSIS_V1.md) — ten-repository portfolio contracts, staged language extension and explicit integration graph.
+
 - [Semantic Core v1](REAPER_SEMANTIC_CORE_V1.md) — normative behavior for the currently supported `.rpr` language slice.
 - [Reaper Project Loom v1](REAPER_PROJECT_LOOM_V1.md) — unified read-only project map of `.rpr` imports, static analysis, package lock integrity and delivery evidence.
 - [Universal language expansion v1](REAPER_UNIVERSAL_LANGUAGE_EXPANSION_V1_RU.md) — target design for a general-purpose `.rpr` language, native systems programming, kernel/firmware, hosted applications, runtime profiles and complete backend gates; specification only.

@@ -21,7 +21,7 @@ This standard extends VHS Language Fabric; it does not replace the four-language
 |---|---|---|
 | Product policy, general workflows, language semantics and cross-domain orchestration | Reaper | Canonical control language and coordination |
 | Bounded native mechanisms, host services, target-specific operations and resource accounting | Pytyliki | Canonical native-mechanism language |
-| OS-specific implementation and privileged system ownership | DAK / DAK | Boot, kernel, memory, drivers, services and target integration |
+| OS-specific implementation and privileged system ownership | DAK / Duck | Boot, kernel, memory, drivers, services and target integration |
 | Domain implementation | Owning specialist repository | Audio, device evidence, mathematics, decisions, merge policy or methodology |
 | Language interchange and module calls | VHS Language Fabric | Typed values, source provenance, ownership, effects, capabilities and budgets |
 | Portfolio integration | Directed contract registry | Declares only real provider/consumer relationships |
@@ -56,7 +56,7 @@ The central machine-readable portfolio registry is .vhs/repo-language-symbiosis.
 | Pytyliki | Native systems and hardware mechanisms | Processor, memory, ABI, bounded measurement and native host services | Reaper policy/ABI and declared OS target contracts |
 | OPlague | Read-only device/driver evidence | Bounded OPL inspection, package metadata and provenance-bearing snapshots | Reaper's bounded expression/policy boundary |
 | VentuSample | Offline audio generation and DSP | VENTU and Audio Script semantics, native DSP and deterministic rendering | Reaper orchestration only through a versioned audio contract |
-| DAK | DAK OS and platform | OS-specific boot, kernel, services, device and target contracts | Reaper policy and Pytyliki target/layout validation |
+| DAK | Duck OS and platform | OS-specific boot, kernel, services, device and target contracts | Reaper policy and Pytyliki target/layout validation |
 | Kaskad | Mathematical research and computational evidence | K3 notation, finite operations, definitions, proofs, claims and reference vectors | Only explicitly declared research-workflow or exact-computation interfaces |
 | Ynifed | Decision archive and bounded federation DSLs | YNI topology manifests, YNQ records, provenance and decision lifecycle | Reaper-owned workflow semantics; no remote repository execution |
 | MEMENTO | Local-first RIFT data and lifecycle | Typed records, state transitions, deterministic projections and recovery contracts | Reaper reference runtime for source-level demonstrations |
