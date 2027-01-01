@@ -1,0 +1,32 @@
+# Potreby — Reaper product-site semantic source.
+import "../../stdlib/ivhs_product_site.rpr" as site
+
+export make compiled_plan := site["build_product_site"](
+    "potreby.product-site",
+    "Potreby",
+    "Potreby — Tactical Fighting Game with Planned Rounds",
+    "Outthink the round before it resolves.",
+    "Built around a specific job. Clear about the boundaries.",
+    "Potreby turns a fight into a tactical commitment. Each side locks an ordered eight-slot plan built from Hand, Foot and Guard actions; then the round resolves in a deterministic 60 Hz simulation. Read the opponent, shape the sequence and learn from the result.",
+    "https://github.com/Ivan-VHS/Potreby",
+    "https://github.com/Ivan-VHS/Potreby/blob/main/README.md",
+    [
+        ["planning", "Eight-slot planning", "Commit to a precise ordered sequence before a round begins."],
+        ["actions", "Three action families", "Build plans from Hand, Foot and Guard choices."],
+        ["resolution", "Deterministic resolution", "Watch the complete locked round resolve in a 60 Hz simulation."],
+        ["catalog", "Character and arena catalog", "Explore the current roster catalogue and versioned arena/resource data."]
+    ],
+    [
+        ["01", "Choose", "Select a fighter and review the available arena and character data."],
+        ["02", "Plan", "Build an ordered eight-slot sequence from Hand, Foot and Guard actions."],
+        ["03", "Lock", "Commit both plans before the round begins resolving."],
+        ["04", "Resolve", "Observe the deterministic exchange and inspect the result."]
+    ],
+    [
+        ["prototype", "Prototype scope", "Potreby is an experimental tactical fighting game, not a finished online fighter."],
+        ["ownership", "Native simulation", "Combat rules, frame timing, input and rendering remain owned by the native game runtime."],
+        ["content", "Catalogue maturity", "Roster entries and resources do not imply a fully animated or production-complete character."]
+    ]
+)
+assert(compiled_plan[0], "Potreby product-site compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Potreby product-site uses canonical render-plan schema")
