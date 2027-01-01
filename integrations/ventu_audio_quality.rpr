@@ -171,19 +171,19 @@ export craft export_quality_decision(report, target_lufs, ceiling_dbtp) {
     }
     when report[1] > ceiling_dbtp {
         change peak_risk := true
-        when status != "REJECT" { change status := "REVIEW" }
+        when status != "REJECT" { change status := "REJECT" }
     }
     when report[2] < target_lufs - 1.5 or report[2] > target_lufs + 1.5 {
         change loudness_risk := true
-        when status != "REJECT" { change status := "REVIEW" }
+        when status != "REJECT" { change status := "REJECT" }
     }
     when report[3] < -0.25 {
         change phase_risk := true
-        when status != "REJECT" { change status := "REVIEW" }
+        when status != "REJECT" { change status := "REJECT" }
     }
     when report[4] > 0.001 {
         change dc_risk := true
-        when status != "REJECT" { change status := "REVIEW" }
+        when status != "REJECT" { change status := "REJECT" }
     }
 
     yield [
@@ -216,4 +216,35 @@ export craft neural_worker_admission(backend, local_assets_ready, network_enable
         yield "DENY_OFFLINE_BOUNDARY"
     }
     yield "ALLOW_LOCAL_OFFLINE_WORKER"
+}
+
+
+# Consumes VentuSample's reaper_policy_projection:
+# [status, technical_status, commercial_release_eligible,
+#  blocked_count, warning_count, rights_status].
+# Release is READY or REJECT only; all corrections happen in VentuSample.
+export craft sample_pack_release_decision(report) {
+    when kind(report) != "list" or size(report) != 6 {
+        yield ["REJECT", "invalid VentuSample conformance projection"]
+    }
+    when kind(report[0]) != "text" or
+         kind(report[1]) != "text" or
+         kind(report[2]) != "boolean" or
+         kind(report[3]) != "number" or
+         kind(report[4]) != "number" or
+         kind(report[5]) != "text" {
+        yield ["REJECT", "conformance projection has invalid field types"]
+    }
+    when report[3] < 0 or report[4] < 0 {
+        yield ["REJECT", "conformance issue counts cannot be negative"]
+    }
+    when report[0] != "PASS" or
+         report[1] != "PASS" or
+         report[2] != true or
+         report[3] > 0 or
+         report[4] > 0 or
+         (report[5] != "attested" and report[5] != "native_generated") {
+        yield ["REJECT", "automatic conformance failed; correct the source pipeline or provenance metadata"]
+    }
+    yield ["READY", "VentuSample sample-pack profile and automated provenance policy passed"]
 }

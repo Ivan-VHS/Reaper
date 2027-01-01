@@ -51,7 +51,7 @@ export craft generation_intelligence_plan(request) {
         "render_bounded_candidates",
         "measure_signal_and_cadence",
         "rank_with_deterministic_tiebreak",
-        "return_recommendation_for_review",
+        "auto_admit_only_quality_passing_candidate",
         "explicit_user_export_only"
     ]
 }

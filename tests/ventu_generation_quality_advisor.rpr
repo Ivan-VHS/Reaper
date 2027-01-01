@@ -62,7 +62,7 @@ assert(advisor["quality_flags_valid"](hot_flags), "hot signal flags must be well
 assert(hot_flags[1] and hot_flags[2] and hot_flags[3] and hot_flags[4], "peak, clipping, DC and phase risks must be visible")
 assert(hot_flags[5] and hot_flags[6] and hot_flags[7] and hot_flags[8], "low-end, tonal and crest risks must be visible")
 assert(advisor["quality_readiness_score"](hot_flags) == 16, "weighted triage score must be deterministic")
-assert(advisor["quality_grade"](hot_flags)[0] == "rework", "multiple severe findings must require review")
+assert(advisor["quality_grade"](hot_flags)[0] == "BLOCKED", "multiple severe findings must be blocked automatically")
 
 make LOCAL_REQUEST := [
     "ventusample.generation-request.v1", "local_procedural", 1337,
@@ -80,14 +80,14 @@ assert(advisor["generation_request_admission"]([
 assert(advisor["audio_operation_context_admission"]("generation", "audio_callback") == "DENY_NON_REALTIME_WORK_IN_CALLBACK", "generation must never run in an audio callback")
 assert(advisor["audio_operation_context_admission"]("analysis", "offline_worker") == "ALLOW_BOUNDED_OFFLINE_WORK", "analysis may run in a bounded offline worker")
 
-make APPROVED_FEEDBACK := [
+make HIGH_RATED_FEEDBACK := [
     "ventusample.generation-feedback.v1", "heavyweight_hiphop",
-    1337, 4, 5, true, true, "offline_worker",
+    1337, 4, 5, true, "offline_worker",
     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 ]
-make REJECTED_FEEDBACK := [
+make LOW_RATED_FEEDBACK := [
     "ventusample.generation-feedback.v1", "heavyweight_hiphop",
-    1337, 4, 1, false, true, "offline_worker",
+    1337, 4, 1, false, "offline_worker",
     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 ]
 assert(advisor["feedback_record_valid"](APPROVED_FEEDBACK), "explicit feedback receipt must validate")
@@ -95,8 +95,9 @@ assert(advisor["feedback_next_step"](APPROVED_FEEDBACK)[0] == "RETAIN_APPROVED_V
 assert(advisor["feedback_next_step"](REJECTED_FEEDBACK)[0] == "PROPOSE_NEXT_DETERMINISTIC_VARIATION", "negative feedback must propose the next deterministic variation")
 assert(advisor["feedback_next_step"]([
     "ventusample.generation-feedback.v1", "heavyweight_hiphop",
-    1337, 4, 1, false, false, "offline_worker",
+    1337, 4, 1, false, "offline_worker",
     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-])[0] == "REJECT", "feedback without explicit confirmation must not alter the loop")
+])[0] == "PROPOSE_NEXT_DETERMINISTIC_VARIATION",
+   "optional preference feedback does not need an approval stage")
 
 emit "REAPER_VENTUSAMPLE_GENERATION_QUALITY_ADVISOR:PASS"

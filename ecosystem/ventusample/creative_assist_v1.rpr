@@ -171,21 +171,18 @@ export craft bounded_peak_ceiling(value) {
 
 # Each pass changes only a small allow-listed subset. The next render must be
 # measured again; recommendations are not applied to the current source buffer.
-export craft propose_quality_iteration(candidate, report, iteration, approved) {
+export craft propose_quality_iteration(candidate, report, iteration) {
     when not candidate_valid(candidate) or not quality_report_valid(report) {
-        yield ["reject", candidate, "invalid_candidate_or_report"]
+        yield ["BLOCKED", candidate, "invalid_candidate_or_report"]
     }
     when kind(iteration) != "number" or iteration % 1 != 0 or iteration < 0 or iteration > MAX_REFINEMENT_ROUNDS {
-        yield ["reject", candidate, "iteration_out_of_range"]
-    }
-    when kind(approved) != "boolean" {
-        yield ["reject", candidate, "approval_flag_invalid"]
+        yield ["BLOCKED", candidate, "iteration_out_of_range"]
     }
     when quality_gate_passes(candidate, report) {
-        yield ["accepted", candidate, "technical_gate_passed"]
+        yield ["PASS", candidate, "technical_gate_passed"]
     }
     when iteration >= MAX_REFINEMENT_ROUNDS {
-        yield ["stop", candidate, "refinement_round_limit"]
+        yield ["BLOCKED", candidate, "automatic_refinement_limit_reached"]
     }
 
     vary saturation := candidate[0]
@@ -221,12 +218,9 @@ export craft propose_quality_iteration(candidate, report, iteration, approved) {
 
     make proposal := [saturation, warmth, punch, width, de_harsh, peak_ceiling]
     when not changed {
-        yield ["manual_review", proposal, "no_safe_rule_matches_the_report"]
+        yield ["BLOCKED", proposal, "no_safe_automatic_rule_matches_the_report"]
     }
-    when not approved {
-        yield ["review_required", proposal, "owner_approval_required_before_next_render"]
-    }
-    yield ["approved_candidate", proposal, "render_again_and_measure_the_new_output"]
+    yield ["AUTO_NEXT_CANDIDATE", proposal, "render_again_and_measure_the_new_output"]
 }
 
 # Neural-model boundary. This admits only structured local/offline suggestions;
@@ -260,5 +254,5 @@ export craft admit_ai_suggestion(request, suggestion) {
     when not candidate_valid(suggestion) {
         yield "deny_unbounded_model_output"
     }
-    yield "allow_local_suggestion_for_owner_review_only"
+    yield "allow_structured_suggestion_to_deterministic_validator"
 }

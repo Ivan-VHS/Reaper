@@ -97,8 +97,7 @@ export craft quality_grade(flags) {
     make score := quality_readiness_score(flags)
     when score < 0 { yield ["invalid", -1] }
     when score >= 90 { yield ["clean", score] }
-    when score >= 75 { yield ["review", score] }
-    yield ["rework", score]
+    yield ["BLOCKED", score]
 }
 
 export craft assess_generation_quality(metrics, profile) {
@@ -133,27 +132,26 @@ export craft audio_operation_context_admission(operation, context) {
     yield "DENY_UNKNOWN_EXECUTION_CONTEXT"
 }
 
-# Feedback: [schema, profile, seed, variation, rating_0_to_5, accepted,
-#            user_confirmed, offline_worker, source_fingerprint].
+# Optional local preference data: [schema, profile, seed, variation, rating_0_to_5,
+#                                   accepted, offline_worker, source_fingerprint].
 # The host may persist this receipt locally; this policy does not train weights.
 export craft feedback_record_valid(record) {
-    when kind(record) != "list" or size(record) != 9 { yield false }
+    when kind(record) != "list" or size(record) != 8 { yield false }
     when record[0] != FEEDBACK_SCHEMA { yield false }
     when kind(record[1]) != "text" or size(record[1]) == 0 or size(record[1]) > 64 { yield false }
     when kind(record[2]) != "number" or record[2] < 0 or record[2] > 4294967295 or record[2] % 1 != 0 { yield false }
     when kind(record[3]) != "number" or record[3] < 0 or record[3] > 1000000 or record[3] % 1 != 0 { yield false }
     when kind(record[4]) != "number" or record[4] < 0 or record[4] > 5 or record[4] % 1 != 0 { yield false }
-    when kind(record[5]) != "boolean" or kind(record[6]) != "boolean" { yield false }
-    when record[7] != "offline_worker" { yield false }
-    when kind(record[8]) != "text" or size(record[8]) != 64 { yield false }
+    when kind(record[5]) != "boolean" { yield false }
+    when record[6] != "offline_worker" { yield false }
+    when kind(record[7]) != "text" or size(record[7]) != 64 { yield false }
     yield true
 }
 
 export craft feedback_next_step(record) {
     when not feedback_record_valid(record) { yield ["REJECT", "invalid-feedback-record"] }
-    when record[6] != true { yield ["REJECT", "explicit-user-confirmation-required"] }
     when record[3] >= 1000000 and (record[5] != true or record[4] <= 2) { yield ["STOP", record[3], "variation-bound-reached"] }
-    when record[5] == true and record[4] >= 4 { yield ["RETAIN_APPROVED_VARIATION", record[3], record[1]] }
+    when record[5] == true and record[4] >= 4 { yield ["RETAIN_HIGH_RATED_VARIATION", record[3], record[1]] }
     when record[5] == false or record[4] <= 2 { yield ["PROPOSE_NEXT_DETERMINISTIC_VARIATION", record[3] + 1, record[1]] }
     yield ["HOLD_CURRENT_PROFILE", record[3], record[1]]
 }
