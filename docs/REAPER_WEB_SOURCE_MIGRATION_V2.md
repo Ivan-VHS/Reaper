@@ -91,3 +91,16 @@ The current default-branch inventory covers **13 repositories and 1,331 source f
 These are source-file counts, not a count of active product screens. They include tests, tooling, design tokens, examples, archived/recovered paths and vendored integrations. The detailed source paths, Git blob SHAs, reserved Reaper target paths and scope classifications are recorded in each repository at `.vhs/reaper-web-source-inventory.v1.json`; the corresponding Reaper-readable inventory is `reaper-migration/web_source_inventory.v1.rpr`.
 
 **Migration status at this snapshot: inventory registered; source conversion and parity are not claimed.** The target paths in the inventories are reserved destinations, not files already materialized. All legacy sources remain in place. This is deliberate: current Reaper Web Frontend limitations around browser-side handler execution and full CSS compatibility make early deletion unsafe.
+
+
+## Implemented conversion batch 1 — January 1, 2027
+
+The following Reaper sources are now materialized in this branch rather than reserved as inventory targets:
+
+- The shared `stdlib/ivhs_control_center.rpr` builder now emits a search input, a JennyFlash signal and a typed binding; action buttons carry stable action IDs, a declared product dispatch capability and an explicit confirmation requirement. The missing primary style declaration was repaired.
+- Product control-center sources now include DIND, Noi, Builder-UPT and HopeYouRise in addition to the existing DAK, Pytyliki, OPlague, VentuSample, Kaskad, Potreby, SAM, Kungen and Reaper sources.
+- `applications/hopeyou_rise/frame_inspector.rpr` re-authors the frame-inspector view and its reusable behavior functions: bounded zoom, pointer-to-image coordinate mapping, byte-size formatting, RGBA/HEX conversion, dimension/memory admission and typed local-file/export/clipboard host-action requests.
+- The Reaper Web Frontend accepts semantic range inputs and a `pointer_move` event. The browser host maps that event to `pointermove`; the C17 event queue has a matching append-only event-kind value and native test coverage.
+- The smoke fixtures `examples/web_migration_product_smoke.rpr` and `examples/hyr_frame_inspector_smoke.rpr` compile the product surfaces and test the frame utility functions.
+
+This is a first executable conversion batch, not completion of the 1,331-file inventory. In particular, the current browser host still forwards named events to a host adapter; it does not yet resolve and execute arbitrary Reaper handler functions inside the browser. File decoding, canvas drawing, clipboard access and PNG encoding remain explicit host services. Legacy HTML/CSS/JS stays in place until each exact source has differential behavior, interaction, visual, accessibility, capability, target-build and rollback evidence.
