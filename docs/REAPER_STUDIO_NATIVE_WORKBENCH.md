@@ -2,7 +2,7 @@
 
 **Implementation:** `reaper/studio_native.py`  
 **Host:** existing Tkinter Reaper Studio desktop application  
-**Access:** View → Native Workbench, toolbar button, or Ctrl+Alt+W
+**Access:** Reaper Studio → Studio · Workbench tab, toolbar button, or Ctrl+Alt+W
 
 The workbench is a native Tk window linked to the active Reaper Studio editor. It is not a WebView and does not add a second parser or interpreter. Source edits remain owned by the existing editor; analysis is obtained from `reaper.parser.parse` and `reaper.typecheck.TypeChecker`.
 

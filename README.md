@@ -14,6 +14,7 @@ Reaper is a language and tooling project for readable systems and application co
 - Explicit language syntax and typed program structures.
 - Diagnostics and conformance tests for language behavior.
 - Command-line workflows and a desktop Studio environment.
+- **RPR File Editor:** a multi-document `.rpr` source workbench integrated into Reaper Studio, with canonical syntax/type diagnostics, syntax highlighting, safe saves and formatting.
 - Shared contracts and integrations across the Ivan-VHS project family.
 
 ## Quick start
@@ -25,19 +26,9 @@ python -m pip install -e .
 python -m reaper --check examples/flow.rpr
 ~~~
 
-## Reaper Loom — Workspace Fabric
+## Reaper Studio RPR File Editor
 
-[Open the Reaper Loom workbench](web-surfaces/reaper-loom/index.html) · [Architecture and contracts](docs/REAPER_LOOM_WORKSPACE_FABRIC_V1.md)
-
-One read-only view across Reaper's lexer/parser, semantic core, compiler and backends, runtime/VM, self-hosting, native C17 layer, Studio and verification evidence. Loom delegates to the existing module loader, project checker, file-format registry and toolchain inventory.
-
-```sh
-python -m reaper loom scan . --output reaper.loom.report.json
-python -m reaper loom doctor . --output reaper.loom.doctor.json
-python -m reaper loom graph examples/flow.rpr --output flow.loom.graph.json
-```
-
-`.rpr` is Reaper language source; `.ka` selects its Ukrainian source profile. Loom does not treat `.rpr` files as DAW sessions.
+Open the dedicated editor from **Reaper Studio → Internal Products → RPR File Editor**, the toolbar, or `Ctrl+Shift+R`. It supports multiple `.rpr` tabs, UTF-8 open/save, bounded document size, syntax highlighting, canonical parser/type-check diagnostics (`F5`), and token-preserving formatting (`Ctrl+Shift+F`). Saving uses an atomic same-directory replacement and refuses symbolic-link targets. Source is edited but never executed implicitly. See [RPR File Editor](docs/RPR_FILE_EDITOR.md).
 
 ## Status
 

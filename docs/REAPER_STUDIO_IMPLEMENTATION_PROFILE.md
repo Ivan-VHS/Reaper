@@ -65,7 +65,7 @@ The branch adds or strengthens the following usable foundations:
 
 VHS-66 is a metadata catalogue with implemented, partial, planned and unsupported states; it does not turn roadmap entries into features. The editor now exposes local LanguageService completion, current-document definition lookup, lexical references and current-document rename. It does not provide cross-file type inference, AST-safe refactoring or cloud AI.
 
-The existing editor is a single-document workbench. The AST-backed visual UI Builder now provides a bounded v1 design model, layer tree, canvas preview and source-buffer synchronization for `make ui` declarations; it does not yet provide a production layout/runtime engine, live data binding, route/state graphs or automated accessibility/localization analysis. Multi-tab sessions, cross-file semantic intelligence, integrated Git review and plugin execution are not claimed as complete.
+The unified Reaper Studio host now mounts the IDE editor and Native Workbench in one three-tab desktop shell, with a searchable adapter registry for first-party tools and protocol maturity. The editor remains a single-document workbench. The AST-backed visual UI Builder now provides a bounded v1 design model, layer tree, canvas preview and source-buffer synchronization for `make ui` declarations; it does not yet provide a production layout/runtime engine, live data binding, route/state graphs or automated accessibility/localization analysis. Multi-tab sessions, cross-file semantic intelligence, integrated Git review and plugin execution are not claimed as complete.
 
 ## 4. Architecture boundaries
 
