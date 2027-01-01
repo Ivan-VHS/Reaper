@@ -1,5 +1,15 @@
 # HopeYouRise deterministic event bus v2.
 # Events are immutable policy records; subscribers cannot rewrite the producer's sequence.
+# Native ABI boundary:
+# HopeYouRise C17 (engine/hyr/include/hyr/hyr_event_bus.h) is a separate bounded
+# transport: 256 queued records, 32 inline payload bytes, monotonic sequence IDs,
+# nondecreasing ticks, and atomic drain-through-tick. The native record has no
+# priority field. This Reaper policy bus is an author-time/domain scheduler:
+# priority ordering and the larger policy batch limits stay here. Do not describe
+# this file's list shape or dispatch order as a binary-compatible HyrEvent ABI.
+# Adapters must explicitly lower/validate the shared fields and preserve the
+# source generation/correlation semantics; neither side becomes a second world
+# authority.
 
 export make HYREB_SCHEMA := "hope-you-rise.event-bus/v2"
 export make HYREB_MAX_EVENTS := 16384
