@@ -231,7 +231,6 @@ class TypeChecker:
         children = node.children or []
         if node.kind == "declare":
             name, mutable = node.value[:2]
-            declared_type = node.value[2] if len(node.value) > 2 else None
             value_type = self._infer(children[0])
             if declared_type is not None:
                 if not is_fixed_integer_type(declared_type):
