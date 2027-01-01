@@ -6,6 +6,16 @@ on:
       - "domains/web_migration/**"
       - "examples/web_migration_contract_smoke.rpr"
       - "docs/REAPER_WEB_SOURCE_MIGRATION_V2.md"
+      - "applications/**"
+      - "stdlib/ivhs_control_center.rpr"
+      - "dom/web/frontend.rpr"
+      - "runtime/web/**"
+      - "include/reaper/web_frontend.h"
+      - "src/web_frontend.c"
+      - "tests/test_web_frontend.c"
+      - "examples/web_migration_product_smoke.rpr"
+      - "examples/hyr_frame_inspector_smoke.rpr"
+      - "examples/web_frontend_smoke.rpr"
       - ".github/workflows/reaper-web-migration-contract.yml"
   push:
     branches: [main]
@@ -13,6 +23,16 @@ on:
       - "domains/web_migration/**"
       - "examples/web_migration_contract_smoke.rpr"
       - "docs/REAPER_WEB_SOURCE_MIGRATION_V2.md"
+      - "applications/**"
+      - "stdlib/ivhs_control_center.rpr"
+      - "dom/web/frontend.rpr"
+      - "runtime/web/**"
+      - "include/reaper/web_frontend.h"
+      - "src/web_frontend.c"
+      - "tests/test_web_frontend.c"
+      - "examples/web_migration_product_smoke.rpr"
+      - "examples/hyr_frame_inspector_smoke.rpr"
+      - "examples/web_frontend_smoke.rpr"
       - ".github/workflows/reaper-web-migration-contract.yml"
 
 permissions:
@@ -33,3 +53,9 @@ jobs:
         run: python -m reaper --check domains/web_migration/contract.v1.rpr
       - name: Execute migration contract smoke tests
         run: python -m reaper examples/web_migration_contract_smoke.rpr
+      - name: Verify every repository product UI descriptor
+        run: python -m reaper examples/web_migration_product_smoke.rpr
+      - name: Verify HopeYouRise frame inspector behavior
+        run: python -m reaper examples/hyr_frame_inspector_smoke.rpr
+      - name: Verify range controls and pointer-move frontend descriptors
+        run: python -m reaper examples/web_frontend_smoke.rpr
