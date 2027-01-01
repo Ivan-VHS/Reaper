@@ -201,6 +201,8 @@ int main(void) {
     assert(reaper_repository_provider_register_v1(&kernel, &provider) ==
         REAPER_REPOSITORY_UNKNOWN_REPOSITORY);
 
+    assert(reaper_repository_provider_unregister_v1(&kernel, "pytyliki") ==
+        REAPER_REPOSITORY_OK);
     provider.repository_id = "pytyliki";
     provider.operations = operations;
     provider.operation_count = sizeof(operations) / sizeof(operations[0]);
