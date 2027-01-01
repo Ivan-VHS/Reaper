@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <windowsx.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "reaper/gui_builder_win32.h"
 
@@ -22,6 +23,18 @@ static COLORREF to_color(uint32_t rgb) {
     return RGB((BYTE)((rgb >> 16) & 0xffu),
                (BYTE)((rgb >> 8) & 0xffu),
                (BYTE)(rgb & 0xffu));
+}
+
+static int draw_utf8_text(HDC dc, const char *text, RECT *frame, UINT format) {
+    wchar_t wide_text[RGUI_NODE_TEXT_CAPACITY];
+    int converted = MultiByteToWideChar(
+        CP_UTF8, MB_ERR_INVALID_CHARS, text, -1,
+        wide_text, (int)(sizeof(wide_text) / sizeof(wide_text[0]))
+    );
+    if (converted <= 0) {
+        return DrawTextA(dc, text, -1, frame, format);
+    }
+    return DrawTextW(dc, wide_text, -1, frame, format);
 }
 
 static int is_button_kind(RguiComponentKind kind) {
@@ -74,7 +87,10 @@ static void draw_document(RguiWin32Session *session, HDC dc) {
                                   session->options->theme.button_text :
                                   session->options->theme.text));
         InflateRect(&frame, -8, -4);
-        DrawTextA(dc, caption, -1, &frame, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        (void)draw_utf8_text(
+            dc, caption, &frame,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS
+        );
     }
 }
 
