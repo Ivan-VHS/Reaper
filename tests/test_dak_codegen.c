@@ -42,6 +42,7 @@ static void emits_dak_abi_note_and_call_contract(void) {
     char *b = contents(second);
     assert(strcmp(a, b) == 0);
     assert(strstr(a, ".note.dak.abi") != NULL);
+    assert(strstr(a, ".long 4\\n") != NULL);
     assert(strstr(a, ".globl dak_program") != NULL);
     assert(strstr(a, "testq %r11, %r11") != NULL);
     assert(strstr(a, "testq $15, %r11") != NULL);
