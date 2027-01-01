@@ -268,7 +268,36 @@
         "brand_2027_json_export",
         "brand_2027_css_export",
         "brand_2027_typography_css_export",
-        "brand_2027_contract_valid"
+        "brand_2027_contract_valid",
+        "visual_icon_catalog",
+        "visual_component_catalog",
+        "visual_hex_color_valid",
+        "visual_icon_valid",
+        "visual_icon_svg",
+        "visual_icon_sprite_sheet",
+        "visual_svg_document_valid",
+        "visual_component_catalog_valid",
+        "visual_responsive_profile",
+        "visual_motion_resolve",
+        "visual_asset_toolkit_contract_valid"
+      ],
+      "effects": []
+    },
+    {
+      "name": "visual_assets_2027",
+      "source": "visual_assets_2027.rpr",
+      "exports": [
+        "visual_icon_catalog",
+        "visual_component_catalog",
+        "visual_hex_color_valid",
+        "visual_icon_valid",
+        "visual_icon_svg",
+        "visual_icon_sprite_sheet",
+        "visual_svg_document_valid",
+        "visual_component_catalog_valid",
+        "visual_responsive_profile",
+        "visual_motion_resolve",
+        "visual_asset_toolkit_contract_valid"
       ],
       "effects": []
     }
