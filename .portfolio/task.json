@@ -2,7 +2,7 @@
   "schema_version": 1,
   "task_id": "2027-01-01-hyr-replay-zig-foundation",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, enforce host-selected file capabilities, and coordinate the 13-repository work order.",
+  "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
   "deliverables": [
     "applications/hope_you_rise/replay_policy.rpr",
     "tests/hope_you_rise_replay_policy.rpr",
@@ -13,6 +13,6 @@
     "applications/hope_you_rise/architecture_policy.rpr",
     "tests/hope_you_rise_architecture.rpr"
   ],
-  "evidence": "Reaper replay policy/test source commit c14e92fd5f51aed226750e74d6ad572d0472bbbd plus architecture/manifest integration updates are present on feat/hyr-replay-foundation-2027-01-01. The stale HYR audio-runtime assignment and audio output capability have been removed; the app manifest now points to Reaper replay policy and explicit Duck user-selected file capabilities. Reaper policy tests and global portfolio gate remain pending.",
+  "evidence": "Reaper replay policy/test source and architecture/manifest integration are present on feat/hyr-replay-foundation-2027-01-01. The stale HYR audio-runtime assignment and audio output capability have been removed; the application manifest now points to Reaper replay policy, while audio implementation remains with VentuSample and file access remains with DAK. Reaper policy tests and global portfolio gate remain pending.",
   "status": "implemented"
 }

@@ -42,9 +42,7 @@
     "game.input.read",
     "game.simulation.advance",
     "graphics.surface.acquire",
-    "graphics.surface.present",
-    "user.file.read.selected",
-    "user.file.write.selected"
+    "graphics.surface.present"
   ],
   "kernel_loading": false,
   "automatic_execution": false
