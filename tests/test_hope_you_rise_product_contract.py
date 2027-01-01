@@ -115,7 +115,6 @@ class HopeYouRiseProductContractTests(unittest.TestCase):
         self.assertNotIn("hyr_audio", self.cmake)
         self.assertNotIn("src/audio.c", self.cmake)
         self.assertNotIn("tests/test_audio.c", self.cmake)
-        self.assertNotIn("hyr_audio", self.cmake)
 
         for test_target in (
             "hyr-tests", "hyr-render-plus-tests", "hyr-services-tests",
