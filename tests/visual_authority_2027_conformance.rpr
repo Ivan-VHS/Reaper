@@ -1,0 +1,40 @@
+import "../reaper/stdlib/visual_authority_2027.rpr" as brand
+
+assert(brand["brand_2027_contract_valid"](), "visual authority contract is invalid")
+assert(brand["brand_2027_palette_valid"](), "palette rows are invalid")
+assert(size(brand["brand_2027_palette"]()) == 15, "palette token count changed")
+assert(brand["brand_2027_theme_valid"]("dark"), "dark theme is invalid")
+assert(brand["brand_2027_theme_valid"]("light"), "light theme is invalid")
+assert(not brand["brand_2027_theme_valid"]("system"), "unsupported theme was accepted")
+
+make background := brand["brand_2027_relative_luminance"](5, 5, 8)
+make primary := brand["brand_2027_relative_luminance"](240, 240, 245)
+make secondary := brand["brand_2027_relative_luminance"](160, 160, 176)
+make tertiary := brand["brand_2027_relative_luminance"](96, 96, 112)
+assert(brand["brand_2027_aaa_text_pass"](primary[1], background[1]), "primary text must meet AAA")
+assert(brand["brand_2027_aaa_text_pass"](secondary[1], background[1]), "secondary text must meet AAA")
+assert(not brand["brand_2027_aaa_text_pass"](tertiary[1], background[1]), "tertiary text must not be classified as AAA")
+assert(brand["brand_2027_contrast_ratio"](primary[1], background[1])[1] > 17, "primary contrast audit changed")
+assert(brand["brand_2027_srgb_channel_linear"](256)[0] == "ERR", "out-of-range color channel was accepted")
+
+make motion := brand["brand_2027_motion_resolve"](500, false)
+make reduced := brand["brand_2027_motion_resolve"](500, true)
+assert(motion[0] == "OK" and motion[1][1] == 500, "normal motion duration changed")
+assert(reduced[0] == "OK" and reduced[1][1] == 0, "reduced motion must suppress nonessential animation")
+assert(brand["brand_2027_motion_resolve"](1001, false)[0] == "ERR", "unbounded motion duration was accepted")
+
+make css := brand["brand_2027_css_export"]("dark")
+make type_css := brand["brand_2027_typography_css_export"]()
+make json := brand["brand_2027_json_export"]("dark")
+assert(css[0] == "OK" and contains(css[1], "--brand-page: #050508"), "dark CSS token export failed")
+assert(contains(type_css, "--brand-font-code"), "typography CSS export failed")
+assert(json[0] == "OK" and contains(json[1], "ivhs.visual-authority.v1"), "JSON token export failed")
+
+make roles := brand["brand_2027_typography_roles"]()
+assert(size(roles[0][1]) >= 4 and roles[2][0] == "code", "font role catalogue changed")
+make geometry := brand["brand_2027_geometry_policy"]()
+assert(geometry[0][1] == 8 and geometry[2][1] == 60 and geometry[3][1] == 80, "layout geometry changed")
+make locale := brand["brand_2027_localization_policy"]()
+assert(locale[0][1] == 30 and locale[2][1] == true, "localization policy changed")
+
+emit "VISUAL_AUTHORITY_2027:PASS"
