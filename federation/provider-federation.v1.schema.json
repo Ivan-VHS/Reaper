@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reaper Provider Federation v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "schema_version",
+    "host",
+    "graph",
+    "activation_requirements",
+    "test_status",
+    "providers"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.provider-federation.v1"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "providers": {
+      "type": "array",
+      "minItems": 12,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": [
+          "provider_id",
+          "repository",
+          "transport",
+          "source_branch",
+          "pull_request",
+          "entrypoint",
+          "operations",
+          "consumer_allowlist",
+          "artifact",
+          "maturity",
+          "status",
+          "binding_enabled"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "pattern": "^Ivan-VHS/[A-Za-z0-9_.-]+$"
+          },
+          "transport": {
+            "enum": [
+              "native-c-abi",
+              "reaper-module"
+            ]
+          },
+          "pull_request": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "artifact": {
+            "type": "object",
+            "properties": {
+              "absolute_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "absolute_path",
+              "sha256"
+            ]
+          },
+          "source_revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "manifest_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "maturity": {
+            "enum": [
+              "implemented",
+              "verified"
+            ]
+          },
+          "status": {
+            "enum": [
+              "awaiting_ci_and_artifact_pin",
+              "verified"
+            ]
+          },
+          "binding_enabled": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}
