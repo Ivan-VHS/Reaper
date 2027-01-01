@@ -1,0 +1,76 @@
+# Reaper Web Source Migration Contract smoke tests.
+import "../domains/web_migration/contract.v1.rpr" as migration
+
+make sha := "0123456789abcdef0123456789abcdef01234567"
+make inventory := migration["source_record"](
+    "desktop/index.html",
+    "html",
+    sha,
+    "reaper-migration/surfaces/desktop/index.html.rpr",
+    "inventory",
+    []
+)
+assert(inventory[0], "HTML source can be inventoried with a Reaper target")
+
+make wrong_kind := migration["source_record"](
+    "desktop/index.html",
+    "css",
+    sha,
+    "reaper-migration/surfaces/desktop/index.html.rpr",
+    "inventory",
+    []
+)
+assert(not wrong_kind[0], "source kind must match the source extension")
+
+make wrong_target := migration["source_record"](
+    "desktop/styles.css",
+    "css",
+    sha,
+    "reaper-migration/surfaces/desktop/styles.css",
+    "inventory",
+    []
+)
+assert(not wrong_target[0], "migration targets must be Reaper source files")
+
+make premature := migration["source_record"](
+    "desktop/app.js",
+    "javascript",
+    sha,
+    "reaper-migration/surfaces/desktop/app.js.rpr",
+    "parity_verified",
+    []
+)
+assert(not premature[0], "parity cannot be claimed without all evidence")
+
+make evidence := [
+    "source_inventory",
+    "parse",
+    "typed_ui_ir",
+    "behavior_parity",
+    "renderer_parity",
+    "interaction_parity",
+    "accessibility_parity",
+    "capability_audit",
+    "differential_tests",
+    "target_build",
+    "rollback"
+]
+make verified := migration["source_record"](
+    "desktop/app.js",
+    "javascript",
+    sha,
+    "reaper-migration/surfaces/desktop/app.js.rpr",
+    "parity_verified",
+    evidence
+)
+assert(verified[0], "complete migration evidence admits parity verification")
+make retirement := migration["retirement_allowed"](verified[1])
+assert(retirement[0], "legacy retirement is admitted only after parity evidence")
+
+make duplicate_inventory := migration["validate_inventory"](
+    "Ivan-VHS/Reaper",
+    [inventory[1], inventory[1]]
+)
+assert(not duplicate_inventory[0], "duplicate source paths are rejected")
+
+emit "Reaper Web Source Migration Contract checks passed"
