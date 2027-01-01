@@ -1,24 +1,39 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import unittest
 
-from reaper.cli import build_parser
+from reaper.cli import main
 
 
-class OperatorCatalogCLIArgumentTests(unittest.TestCase):
-    def test_operator_catalog_flags_are_registered(self) -> None:
-        parser = build_parser()
-        args = parser.parse_args(["--operators"])
-        self.assertTrue(args.operators)
-        self.assertFalse(args.operators_json)
+class OperatorCatalogCliTests(unittest.TestCase):
+    def run_cli(self, *arguments: str) -> tuple[int, str, str]:
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = main(list(arguments))
+        return code, stdout.getvalue(), stderr.getvalue()
 
-        args = parser.parse_args(["--operators-json"])
-        self.assertTrue(args.operators_json)
-        self.assertFalse(args.operators)
+    def test_human_readable_operator_catalogue(self) -> None:
+        code, stdout, stderr = self.run_cli("--operators")
+        self.assertEqual(code, 0, stderr)
+        self.assertIn("ID    GLYPH", stdout)
 
-    def test_operator_json_command_runs_without_missing_namespace_fields(self) -> None:
-        parser = build_parser()
-        args = parser.parse_args(["--operators-json"])
-        self.assertTrue(hasattr(args, "operators"))
-        self.assertTrue(hasattr(args, "operators_json"))
+    def test_json_operator_catalogue(self) -> None:
+        code, stdout, stderr = self.run_cli("--operators-json")
+        self.assertEqual(code, 0, stderr)
+        result = json.loads(stdout)
+        self.assertIsInstance(result, list)
+        self.assertTrue(result)
+        self.assertTrue(all("glyph" in item and "id" in item for item in result))
+
+    def test_systems_ecosystem_command_uses_declared_arguments(self) -> None:
+        code, stdout, stderr = self.run_cli("--systems-ecosystems")
+        self.assertEqual(code, 0, stderr)
+        self.assertIn("Systems ecosystem matrix:", stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

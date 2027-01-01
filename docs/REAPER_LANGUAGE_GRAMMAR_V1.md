@@ -219,8 +219,6 @@ The current compatibility lexer records half-open source ranges in both host cod
 
 The parser stores typed local declarations as `declare` AST nodes with a third `declared_type` field. The executable fixed-width types are `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64` and `u64`. Their range is checked by the type checker and both reference execution engines; arithmetic on a fixed-width value rejects mixed fixed-width types and overflow. Generic/reference type expressions in function signatures are preserved for static checking; this does not activate user-defined structs/enums/traits, general borrow checking or native AOT parity.
 
-The parser stores typed local declarations as `declare` AST nodes with a third `declared_type` field. The executable fixed-width types are `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64` and `u64`. Their range is checked by the type checker and both reference execution engines; arithmetic on a fixed-width value rejects mixed fixed-width types and overflow. Generic/reference type expressions in function signatures are preserved for static checking; this does not activate user-defined structs/enums/traits, general borrow checking or native AOT parity.
-
 The grammar profile also does not imply that all parsed constructs have identical maturity in every backend. Module loading, dynamic values, effects, resource limits, and host functions have separate semantic and capability contracts. Native support is declared per conformance fixture and remains deliberately narrower than the language grammar.
 
 Any syntax change must update this document, the lexer/parser, localized alias mappings, Semantic Core contract, golden fixtures, formatter, LSP and all backends claiming support.
