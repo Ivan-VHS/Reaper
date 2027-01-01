@@ -1,0 +1,32 @@
+# SAM — Reaper product-site semantic source.
+import "../../stdlib/ivhs_product_site.rpr" as site
+
+export make compiled_plan := site["build_product_site"](
+    "sam.product-site",
+    "SAM",
+    "SAM — Safe GitHub Merge Automation & Policy Control",
+    "Merge decisions you can explain and verify.",
+    "Built around a specific job. Clear about the boundaries.",
+    "SAM makes pull-request automation reviewable. It evaluates required evidence, plans merge queues, records idempotent decisions and reconciles remote state—while GitHub branch protection remains the final authority.",
+    "https://github.com/Ivan-VHS/SAM",
+    "https://github.com/Ivan-VHS/SAM/blob/main/README.md",
+    [
+        ["policy", "Fail-closed policy gate", "Require fresh review and CI evidence before an item is eligible."],
+        ["queue", "Queue planning", "Organize approved work through an explicit merge queue plan."],
+        ["actuator", "Guarded GitHub actuator", "Use a least-privilege side-effect path with an idempotency boundary."],
+        ["receipts", "Reconciliation and receipts", "Distinguish request accepted from a confirmed remote merge and preserve decision evidence."]
+    ],
+    [
+        ["01", "Evaluate", "Gather the current review, CI, policy and branch evidence."],
+        ["02", "Plan", "Build an ordered merge plan from eligible pull requests."],
+        ["03", "Request", "Submit an authorized, idempotent merge request through the guarded actuator."],
+        ["04", "Reconcile", "Read remote state again and record whether the merge actually completed."]
+    ],
+    [
+        ["fail-closed", "Fail-closed admission", "Missing or stale evidence blocks a merge request instead of being silently ignored."],
+        ["authority", "GitHub remains authoritative", "SAM does not bypass branch protection, required checks or repository review policy."],
+        ["receipts", "Request is not completion", "An accepted API request is not represented as a completed merge until remote state confirms it."]
+    ]
+)
+assert(compiled_plan[0], "SAM product-site compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "SAM product-site uses canonical render-plan schema")
