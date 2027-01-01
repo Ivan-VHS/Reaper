@@ -56,7 +56,11 @@ target_include_directories(reaper_repo_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
 target_link_libraries(reaper_repo_fabric PUBLIC reaper_sha256)
 
 # Canonical C17 dispatch kernel for the 13-repository Reaper ecosystem.
-add_library(reaper_repository_kernel STATIC src/repository_kernel.c)
+add_library(reaper_repository_kernel STATIC
+    src/repository_kernel.c
+    src/ecosystem_addons.c
+    src/ecosystem_core.c
+)
 target_include_directories(reaper_repository_kernel PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
     target_compile_options(reaper_repository_kernel PRIVATE /W4)
