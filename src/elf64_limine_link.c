@@ -125,18 +125,6 @@ static int section_name(
     return 1;
 }
 
-static int contains_index(
-    const uint16_t *indices,
-    uint32_t count,
-    uint16_t wanted
-) {
-    for (uint32_t i = 0u; i < count; ++i) {
-        if (indices[i] == wanted) {
-            return 1;
-        }
-    }
-    return 0;
-}
 
 static ReaperElf64Status apply_limine_profile(
     ReaperElf64Buffer *image,
@@ -148,7 +136,6 @@ static ReaperElf64Status apply_limine_profile(
     uint8_t *old_file;
     uint8_t *new_file = NULL;
     uint16_t *request_sections = NULL;
-    uint16_t *request_phdrs = NULL;
     uint64_t *request_relative = NULL;
     uint8_t *request_phdr_mask = NULL;
     uint64_t old_size;
@@ -161,6 +148,9 @@ static ReaperElf64Status apply_limine_profile(
     uint64_t group_size = 0u;
     uint64_t maximum_memory_end = 0u;
     uint64_t request_memory_offset;
+    uint64_t request_memory_end;
+    uint64_t request_virtual_end;
+    uint64_t request_physical_end;
     uint64_t request_file_offset;
     uint64_t new_shstr_offset;
     uint64_t new_shoff;
@@ -228,11 +218,10 @@ static ReaperElf64Status apply_limine_profile(
     }
 
     request_sections = (uint16_t *)calloc(shnum, sizeof *request_sections);
-    request_phdrs = (uint16_t *)calloc(shnum, sizeof *request_phdrs);
     request_relative = (uint64_t *)calloc(shnum, sizeof *request_relative);
     request_phdr_mask = (uint8_t *)calloc(phnum, sizeof *request_phdr_mask);
-    if (request_sections == NULL || request_phdrs == NULL ||
-        request_relative == NULL || request_phdr_mask == NULL) {
+    if (request_sections == NULL || request_relative == NULL ||
+        request_phdr_mask == NULL) {
         status = fail(error, 0u, REAPER_ELF64_OUT_OF_MEMORY,
                       "cannot allocate bounded Limine section map");
         goto done;
@@ -379,7 +368,6 @@ static ReaperElf64Status apply_limine_profile(
                           "Limine request segment must be read-only");
             goto done;
         }
-        request_phdrs[i] = matched_phdr;
         request_phdr_mask[matched_phdr] = 1u;
         if (first_request_phdr == UINT16_MAX) {
             first_request_phdr = matched_phdr;
@@ -409,19 +397,25 @@ static ReaperElf64Status apply_limine_profile(
 
     if (!checked_align(maximum_memory_end, group_alignment,
                        &request_memory_offset) ||
+        !checked_add(request_memory_offset, group_size, &request_memory_end) ||
+        !checked_add(virtual_base, request_memory_end, &request_virtual_end) ||
+        !checked_add(physical_base, request_memory_end, &request_physical_end) ||
         !checked_align(shstr_offset, group_alignment, &request_file_offset) ||
         !checked_add(request_file_offset, group_size, &new_shstr_offset) ||
-        new_shstr_offset < shstr_offset) {
+        new_shstr_offset < shstr_offset ||
+        new_shstr_offset > UINT32_MAX * UINT64_C(0x1000000)) {
         status = fail(error, 0u, REAPER_ELF64_RANGE_ERROR,
                       "Limine request segment placement overflows");
         goto done;
     }
+    (void)request_virtual_end;
+    (void)request_physical_end;
     const uint64_t insertion_size = new_shstr_offset - shstr_offset;
     if (!checked_add(old_size, insertion_size, &new_size) ||
         !checked_add(shoff, insertion_size, &new_shoff) ||
         new_size > (uint64_t)SIZE_MAX ||
-        !checked_add(virtual_base, request_memory_offset, &maximum_memory_end) ||
-        !checked_add(physical_base, request_memory_offset, &maximum_memory_end)) {
+        new_shstr_offset > new_shoff ||
+        !range_ok(shstr_offset, shstr_size, shoff)) {
         status = fail(error, 0u, REAPER_ELF64_RANGE_ERROR,
                       "final Limine image exceeds addressable ranges");
         goto done;
@@ -492,15 +486,12 @@ static ReaperElf64Status apply_limine_profile(
 
     for (uint32_t i = 0u; i < request_count; ++i) {
         const uint16_t section_index = request_sections[i];
-        const uint8_t *old_header = old_file + (size_t)shoff +
-            (size_t)section_index * LIMINE_ELF_SHDR_SIZE;
         const uint64_t virtual_address =
             virtual_base + request_memory_offset + request_relative[i];
         const uint64_t file_offset =
             request_file_offset + request_relative[i];
         uint8_t *new_header = new_file + (size_t)new_shoff +
             (size_t)section_index * LIMINE_ELF_SHDR_SIZE;
-        (void)old_header;
         write64(new_header + 16u, virtual_address);
         write64(new_header + 24u, file_offset);
     }
@@ -514,7 +505,6 @@ static ReaperElf64Status apply_limine_profile(
 done:
     free(new_file);
     free(request_sections);
-    free(request_phdrs);
     free(request_relative);
     free(request_phdr_mask);
     return status;
