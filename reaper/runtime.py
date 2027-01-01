@@ -1759,8 +1759,59 @@ class Interpreter:
             option = require_option(value)
             return option.value if option.is_some else fallback
 
-        def option_is_some(value: Any) -> bool:
-            return isinstance(value, OptionValue) and value.is_some
+        def option_map(value: Any, function: Any) -> OptionValue:
+            """Transform a present value without evaluating the callback for None."""
+            option = require_option(value)
+            callback(function)
+            if not option.is_some:
+                return option
+            token = Token("BUILTIN", "option_map", 1, 1)
+            mapped = self._call(function, [option.value], token)
+            return OptionValue.some(mapped)
+
+        def option_and_then(value: Any, function: Any) -> OptionValue:
+            """Chain an Option-returning function and stop at the first None."""
+            option = require_option(value)
+            callback(function)
+            if not option.is_some:
+                return option
+            token = Token("BUILTIN", "option_and_then", 1, 1)
+            return require_option(self._call(function, [option.value], token))
+
+        def option_or_else(value: Any, fallback: Any) -> OptionValue:
+            """Create a fallback Option only when the original value is None."""
+            option = require_option(value)
+            callback(fallback)
+            if option.is_some:
+                return option
+            token = Token("BUILTIN", "option_or_else", 1, 1)
+            return require_option(self._call(fallback, [], token))
+
+        def result_and_then(value: Any, function: Any) -> ResultValue:
+            """Chain a Result-returning function and preserve an earlier Err."""
+            result = require_result(value)
+            callback(function)
+            if not result.is_ok:
+                return result
+            token = Token("BUILTIN", "result_and_then", 1, 1)
+            return require_result(self._call(function, [result.value], token))
+
+        def result_recover(value: Any, recover: Any) -> ResultValue:
+            """Recover an Err with a function that must return another Result."""
+            result = require_result(value)
+            callback(recover)
+            if result.is_ok:
+                return result
+            token = Token("BUILTIN", "result_recover", 1, 1)
+            return require_result(self._call(recover, [result.error], token))
+
+        def map_ok(value: Any, function: Any) -> ResultValue:
+            result = require_result(value)
+            callback(function)
+            if not result.is_ok:
+                return result
+            mapped = self._call(function, [result.value], Token("BUILTIN", "map_ok", 1, 1))
+            return ResultValue.ok(mapped)
 
         def option_is_none(value: Any) -> bool:
             return value is None or (isinstance(value, OptionValue) and not value.is_some)
@@ -2013,18 +2064,17 @@ class Interpreter:
         register("result_is_err", lambda value: not require_result(value).is_ok, 1, 1)
         register("result_value", result_value, 1, 1)
         register("result_error", result_error, 1, 1)
-        register("result_context", result_context, 1, 1)
-        register("result_map", result_map_builtin, 2, 2)
-        register("result_bind", result_bind_builtin, 2, 2)
-        register("result_and_then", result_bind_builtin, 2, 2)
-        register("result_recover", result_recover_builtin, 2, 2)
-        register("result_or", result_unwrap_or, 2, 2)
-        register("unwrap", result_value, 1, 1)
-        register("unwrap_or", result_unwrap_or, 2, 2)
-        register("recover", result_unwrap_or, 2, 2)
-        register("try_call", result_try_call, 1, 9)
-        register("map_ok", result_map_builtin, 2, 2)
-        register("map_err", result_map_error, 2, 2)
+        register("option_is_some", lambda value: require_option(value).is_some, 1, 1)
+        register("option_is_none", lambda value: not require_option(value).is_some, 1, 1)
+        register("option_value", option_value, 1, 1)
+        register("option_or", option_or, 2, 2)
+        register("option_map", option_map, 2, 2)
+        register("option_and_then", option_and_then, 2, 2)
+        register("option_or_else", option_or_else, 2, 2)
+        register("result_and_then", result_and_then, 2, 2)
+        register("result_recover", result_recover, 2, 2)
+        register("map_ok", map_ok, 2, 2)
+        register("map_err", map_err, 2, 2)
         register("zip_ok", lambda left, right: zip_results([left, right]), 2, 2)
         register("zip3_ok", lambda first, second, third: zip_results([first, second, third]), 3, 3)
         register("request_context", result_profile.request_context, 1, 4)
