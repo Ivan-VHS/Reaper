@@ -80,6 +80,16 @@ craft validate_registry() {
         module for suite in suites for module in suite['modules']
         if module['id'] == 'repo:potreby'
     )")
+    make module_ids := [module["id"] for suite in suites for module in suite["modules"]]
+    make actual_module_count := len(module_ids)
+    make project_apps := [
+        module for suite in suites for module in suite["modules"]
+        if module["kind"] == "reaper-project-application" or
+        "reaper-project-application" in module.get("integration_surfaces", []) or
+        "reaper-project-application-facade" in module.get("integration_surfaces", [])
+    ]
+    make system_tools_route := next("(route for route in aliases if route['legacy_id'] == 'system-tools')")
+    make audio_routing := next("(module for suite in suites for module in suite['modules'] if module['id'] == 'audio-routing')")
 
     # py-stmt: if len(suite_ids) != actual_suite_count: raise ValueError("duplicate suite IDs")
     # py-stmt: if duplicate_aliases: raise ValueError(f"duplicate legacy route IDs: {sorted(duplicate_aliases)}")
@@ -91,6 +101,16 @@ craft validate_registry() {
     # py-stmt: if not audio_owner_ok: raise ValueError("VentuSample audio/DSP ownership route missing")
     # py-stmt: if hyr["status"] != "engine-contract-only": raise ValueError("HopeYouRise must remain an engine, not an app")
     # py-stmt: if pot["status"] != "android-port-required": raise ValueError("Potreby Android port status was lost")
+    # py-stmt: if actual_module_count != registry["counts"]["total_modules"]: raise ValueError("suite module count is stale")
+    # py-stmt: if actual_module_count != 231: raise ValueError(f"expected 231 ecosystem modules, got {actual_module_count}")
+    # py-stmt: if len(project_apps) != 35: raise ValueError(f"expected 35 Reaper project applications, got {len(project_apps)}")
+    # py-stmt: if registry["counts"]["mora_native_host_apps"] != 7: raise ValueError("Mora native app inventory drift")
+    # py-stmt: if registry["counts"]["mora_system_services"] != 15: raise ValueError("Mora system service inventory drift")
+    # py-stmt: if registry["counts"]["native_host_providers"] != 5: raise ValueError("Mora native provider inventory drift")
+    # py-stmt: if registry["counts"]["widgets"] != 2: raise ValueError("Mora widget inventory drift")
+    # py-stmt: if system_tools_route["suite_id"] != "dak-system" or system_tools_route["module_id"] != "dak.system-tools": raise ValueError("legacy system-tools route must target canonical DAK System module")
+    # py-stmt: if audio_routing["owner_repository"] != "Ivan-VHS/DAK": raise ValueError("DAK must own host endpoint routing")
+    # py-stmt: if not any((m["id"] == "cockos" and m["owner_repository"] == "Ivan-VHS/VentuSample") for s in suites for m in s["modules"]): raise ValueError("Cockos production route must resolve to VentuSample")
 
     yield {
         "ok": true,
@@ -98,6 +118,12 @@ craft validate_registry() {
         "alias_count": len(alias_ids),
         "canonical_application_count": canonical_count,
         "repository_owner_count": len(owner_modules),
+        "module_count": actual_module_count,
+        "reaper_project_application_count": len(project_apps),
+        "mora_native_host_app_count": registry["counts"]["mora_native_host_apps"],
+        "system_service_count": registry["counts"]["mora_system_services"],
+        "native_provider_count": registry["counts"]["native_host_providers"],
+        "audio_routing_owner": audio_routing["owner_repository"],
         "audio_owner": "Ivan-VHS/VentuSample",
         "hyr_kind": "reusable-game-engine",
         "potreby_kind": "separate-game-consumer"
