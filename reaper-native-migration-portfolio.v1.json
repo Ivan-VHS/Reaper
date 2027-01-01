@@ -1,0 +1,122 @@
+{
+  "schema": "reaper.native-migration-portfolio.v1",
+  "version": "1.0.0",
+  "created_on": "2027-01-01",
+  "coordinator": "Ivan-VHS/Reaper",
+  "target_standard": {
+    "application_language": "Reaper",
+    "source_extension": ".rpr",
+    "native_language": "C17",
+    "native_build_system": "CMake",
+    "production_python": "forbidden-after-parity",
+    "native_abi": "versioned Reaper FFI/DABI"
+  },
+  "repositories": [
+    {
+      "name": "Pytyliki",
+      "pr": 925,
+      "role": "systems-workbench",
+      "status": "contract-added"
+    },
+    {
+      "name": "Reaper",
+      "pr": 1491,
+      "role": "language-compiler-runtime-toolchain",
+      "status": "contract-added"
+    },
+    {
+      "name": "OPlague",
+      "pr": 760,
+      "role": "windows-device-driver-workbench",
+      "status": "contract-added"
+    },
+    {
+      "name": "VentuSample",
+      "pr": 789,
+      "role": "audio-production-sample-generator",
+      "status": "contract-added"
+    },
+    {
+      "name": "DAK",
+      "pr": 1266,
+      "role": "operating-system-kernel-services-desktop",
+      "status": "contract-added"
+    },
+    {
+      "name": "Kaskad",
+      "pr": 646,
+      "role": "mathematical-research-corpus",
+      "status": "contract-added"
+    },
+    {
+      "name": "SAM",
+      "pr": 359,
+      "role": "github-delivery-control-plane",
+      "status": "contract-added"
+    },
+    {
+      "name": "Kungen",
+      "pr": 341,
+      "role": "offline-handbook-reader",
+      "status": "contract-added"
+    },
+    {
+      "name": "Potreby",
+      "pr": 184,
+      "role": "native-linux-game-consuming-HopeYouRise",
+      "status": "contract-added"
+    },
+    {
+      "name": "DIND",
+      "pr": 144,
+      "role": "Reaper-native-video-animation-studio",
+      "status": "contract-added"
+    },
+    {
+      "name": "Noi",
+      "pr": 83,
+      "role": "offline-video-look-development-workstation",
+      "status": "contract-added"
+    },
+    {
+      "name": "Builder-UPT",
+      "pr": 77,
+      "role": "local-build-release-orchestrator",
+      "status": "contract-added"
+    },
+    {
+      "name": "HopeYouRise",
+      "pr": 17,
+      "role": "reusable-deterministic-game-engine",
+      "status": "contract-added"
+    }
+  ],
+  "phases": [
+    {
+      "id": "M0",
+      "name": "inventory-and-contract-freeze",
+      "status": "pending"
+    },
+    {
+      "id": "M1",
+      "name": "Reaper-application-and-tooling-port",
+      "status": "pending"
+    },
+    {
+      "id": "M2",
+      "name": "C17-CMake-native-substrate",
+      "status": "pending"
+    },
+    {
+      "id": "M3",
+      "name": "native-execution-and-parity",
+      "status": "pending"
+    },
+    {
+      "id": "M4",
+      "name": "remove-transitional-Python",
+      "status": "pending"
+    }
+  ],
+  "note": "This is a migration coordination registry, not evidence that source conversion is complete. Each repository PR contains its own ownership map and acceptance gates."
+}
