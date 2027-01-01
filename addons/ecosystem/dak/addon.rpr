@@ -1,0 +1,30 @@
+# Reaper Ecosystem Addon: Ivan-VHS/DAK
+# Layer: kernel-and-os-abi | Native target: dak-dabi64-v1
+
+make ADDON_SCHEMA := "reaper.ecosystem-addon.v1"
+make ADDON_ID := "reaper.addon.dak"
+make SOURCE_REPO := "Ivan-VHS/DAK"
+make ADDON_LAYER := "kernel-and-os-abi"
+make NATIVE_TARGET := "dak-dabi64-v1"
+make ADDON_ROLE := "OS kernel, Ring 3 process ABI, DABI64 syscall surface, and demand-paging memory model"
+make CAPABILITIES := ["dabi64-abi", "ring3-boot", "vm-paging", "syscalls", "fs-vfs"]
+
+craft capabilities() {
+    yield CAPABILITIES
+}
+
+craft register_backend_extension() {
+    yield {
+        "schema": ADDON_SCHEMA,
+        "id": ADDON_ID,
+        "source_repo": SOURCE_REPO,
+        "layer": ADDON_LAYER,
+        "native_target": NATIVE_TARGET,
+        "capabilities": CAPABILITIES,
+        "parity_required": true
+    }
+}
+
+craft addon_status() {
+    yield ADDON_ID ++ " | target=" ++ NATIVE_TARGET ++ " | layer=" ++ ADDON_LAYER
+}

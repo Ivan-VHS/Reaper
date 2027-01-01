@@ -1,0 +1,88 @@
+{
+  "schema": "reaper.ecosystem-core.v1",
+  "version": "1.0.0",
+  "host_repository": "Ivan-VHS/Reaper",
+  "standalone": true,
+  "python_policy": "retired",
+  "legacy_policy": "preserved_until_parity_pass",
+  "subsystem_count": 11,
+  "subsystems": [
+    {
+      "subsystem": "kernel_abi",
+      "addon_id": "reaper.addon.dak",
+      "source_repo": "Ivan-VHS/DAK",
+      "native_target": "dak-dabi64-v1",
+      "purpose": "Core OS ABI, syscalls, Ring 3 process model, and VM memory contract"
+    },
+    {
+      "subsystem": "pipeline",
+      "addon_id": "reaper.addon.dind",
+      "source_repo": "Ivan-VHS/DIND",
+      "native_target": "x86_64",
+      "purpose": "Core deterministic build and artifact pipeline graph"
+    },
+    {
+      "subsystem": "builder",
+      "addon_id": "reaper.addon.builder_upt",
+      "source_repo": "Ivan-VHS/Builder-UPT",
+      "native_target": "elf64",
+      "purpose": "Core native toolchain builder and target packaging"
+    },
+    {
+      "subsystem": "graphics",
+      "addon_id": "reaper.addon.noi",
+      "source_repo": "Ivan-VHS/Noi",
+      "native_target": "x86_64",
+      "purpose": "Core graphics surface and shader IR contract"
+    },
+    {
+      "subsystem": "stdlib_learning",
+      "addon_id": "reaper.addon.kungen",
+      "source_repo": "Ivan-VHS/Kungen",
+      "native_target": "dak-dabi64-v1",
+      "purpose": "Core stdlib reference examples and conformance guides"
+    },
+    {
+      "subsystem": "control_plane",
+      "addon_id": "reaper.addon.sam",
+      "source_repo": "Ivan-VHS/SAM",
+      "native_target": "x86_64",
+      "purpose": "Core CI gate policy and merge control plane"
+    },
+    {
+      "subsystem": "math_ir",
+      "addon_id": "reaper.addon.kaskad",
+      "source_repo": "Ivan-VHS/Kaskad",
+      "native_target": "x86_64",
+      "purpose": "Core cascade verification IR and numerical parity checks"
+    },
+    {
+      "subsystem": "audio_dsp",
+      "addon_id": "reaper.addon.ventusample",
+      "source_repo": "Ivan-VHS/VentuSample",
+      "native_target": "x86_64",
+      "purpose": "Core deterministic audio DSP and PCM buffer contracts"
+    },
+    {
+      "subsystem": "hardware_ir",
+      "addon_id": "reaper.addon.pytyliki",
+      "source_repo": "Ivan-VHS/Pytyliki",
+      "native_target": "elf64",
+      "purpose": "Core bare-metal MMIO descriptors and PTL hardware IR"
+    },
+    {
+      "subsystem": "device_safety",
+      "addon_id": "reaper.addon.oplague",
+      "source_repo": "Ivan-VHS/OPlague",
+      "native_target": "elf64",
+      "purpose": "Core host device safety guards and OPL policy lowering"
+    },
+    {
+      "subsystem": "simulation",
+      "addon_id": "reaper.addon.potreby",
+      "source_repo": "Ivan-VHS/Potreby",
+      "native_target": "x86_64",
+      "purpose": "Core simulation loop timing and asset integrity layer"
+    }
+  ]
+}

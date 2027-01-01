@@ -1,0 +1,30 @@
+# Reaper Ecosystem Addon: Ivan-VHS/Kaskad
+# Layer: research-and-math-ir | Native target: x86_64
+
+make ADDON_SCHEMA := "reaper.ecosystem-addon.v1"
+make ADDON_ID := "reaper.addon.kaskad"
+make SOURCE_REPO := "Ivan-VHS/Kaskad"
+make ADDON_LAYER := "research-and-math-ir"
+make NATIVE_TARGET := "x86_64"
+make ADDON_ROLE := "Research integrity engine, cascade verification IR, and numerical/differential checks"
+make CAPABILITIES := ["cascade-ir", "differential-checks", "numeric-verification"]
+
+craft capabilities() {
+    yield CAPABILITIES
+}
+
+craft register_backend_extension() {
+    yield {
+        "schema": ADDON_SCHEMA,
+        "id": ADDON_ID,
+        "source_repo": SOURCE_REPO,
+        "layer": ADDON_LAYER,
+        "native_target": NATIVE_TARGET,
+        "capabilities": CAPABILITIES,
+        "parity_required": true
+    }
+}
+
+craft addon_status() {
+    yield ADDON_ID ++ " | target=" ++ NATIVE_TARGET ++ " | layer=" ++ ADDON_LAYER
+}

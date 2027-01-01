@@ -1,0 +1,30 @@
+# Reaper Ecosystem Addon: Ivan-VHS/Pytyliki
+# Layer: hardware-and-low-level-ir | Native target: elf64
+
+make ADDON_SCHEMA := "reaper.ecosystem-addon.v1"
+make ADDON_ID := "reaper.addon.pytyliki"
+make SOURCE_REPO := "Ivan-VHS/Pytyliki"
+make ADDON_LAYER := "hardware-and-low-level-ir"
+make NATIVE_TARGET := "elf64"
+make ADDON_ROLE := "Hardware register workbench, Kremniy/PTL IR lowering, and bare-metal device descriptors"
+make CAPABILITIES := ["hardware-ir", "mmio-descriptors", "ptl-lowering", "baremetal-abi"]
+
+craft capabilities() {
+    yield CAPABILITIES
+}
+
+craft register_backend_extension() {
+    yield {
+        "schema": ADDON_SCHEMA,
+        "id": ADDON_ID,
+        "source_repo": SOURCE_REPO,
+        "layer": ADDON_LAYER,
+        "native_target": NATIVE_TARGET,
+        "capabilities": CAPABILITIES,
+        "parity_required": true
+    }
+}
+
+craft addon_status() {
+    yield ADDON_ID ++ " | target=" ++ NATIVE_TARGET ++ " | layer=" ++ ADDON_LAYER
+}

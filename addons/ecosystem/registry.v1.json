@@ -1,0 +1,154 @@
+{
+  "schema": "reaper.ecosystem-addons-registry.v1",
+  "host_repository": "Ivan-VHS/Reaper",
+  "addon_count": 11,
+  "legacy_policy": "preserved_until_parity_pass",
+  "addons": [
+    {
+      "id": "reaper.addon.dak",
+      "source_repo": "Ivan-VHS/DAK",
+      "layer": "kernel-and-os-abi",
+      "native_target": "dak-dabi64-v1",
+      "addon_path": "addons/ecosystem/dak/addon.rpr",
+      "capabilities": [
+        "dabi64-abi",
+        "ring3-boot",
+        "vm-paging",
+        "syscalls",
+        "fs-vfs"
+      ],
+      "role": "OS kernel, Ring 3 process ABI, DABI64 syscall surface, and demand-paging memory model"
+    },
+    {
+      "id": "reaper.addon.dind",
+      "source_repo": "Ivan-VHS/DIND",
+      "layer": "pipeline-and-orchestration",
+      "native_target": "x86_64",
+      "addon_path": "addons/ecosystem/dind/addon.rpr",
+      "capabilities": [
+        "pipeline-graph",
+        "stage-runner",
+        "artifact-attestation"
+      ],
+      "role": "Production build pipeline, stage graph execution, and deterministic artifact delivery"
+    },
+    {
+      "id": "reaper.addon.builder_upt",
+      "source_repo": "Ivan-VHS/Builder-UPT",
+      "layer": "native-build-system",
+      "native_target": "elf64",
+      "addon_path": "addons/ecosystem/builder_upt/addon.rpr",
+      "capabilities": [
+        "build-manifest",
+        "toolchain-select",
+        "target-packaging"
+      ],
+      "role": "Native toolchain builder, target packaging, and reproducible C17/Reaper build manifests"
+    },
+    {
+      "id": "reaper.addon.noi",
+      "source_repo": "Ivan-VHS/Noi",
+      "layer": "graphics-and-shaders",
+      "native_target": "x86_64",
+      "addon_path": "addons/ecosystem/noi/addon.rpr",
+      "capabilities": [
+        "shader-contract",
+        "render-graph",
+        "surface-composition"
+      ],
+      "role": "Graphics surface runtime, shader contracts (GLSL IR bridge), and visual composition primitives"
+    },
+    {
+      "id": "reaper.addon.kungen",
+      "source_repo": "Ivan-VHS/Kungen",
+      "layer": "learning-and-stdlib",
+      "native_target": "dak-dabi64-v1",
+      "addon_path": "addons/ecosystem/kungen/addon.rpr",
+      "capabilities": [
+        "stdlib-guides",
+        "conformance-examples",
+        "interactive-specs"
+      ],
+      "role": "Standard library documentation, educational runtime examples, and conformance snippets"
+    },
+    {
+      "id": "reaper.addon.sam",
+      "source_repo": "Ivan-VHS/SAM",
+      "layer": "control-plane-and-merge",
+      "native_target": "x86_64",
+      "addon_path": "addons/ecosystem/sam/addon.rpr",
+      "capabilities": [
+        "merge-policy",
+        "gate-telemetry",
+        "queue-coordination"
+      ],
+      "role": "Safe auto-merge control plane, policy evaluation, and CI gate telemetry integration"
+    },
+    {
+      "id": "reaper.addon.kaskad",
+      "source_repo": "Ivan-VHS/Kaskad",
+      "layer": "research-and-math-ir",
+      "native_target": "x86_64",
+      "addon_path": "addons/ecosystem/kaskad/addon.rpr",
+      "capabilities": [
+        "cascade-ir",
+        "differential-checks",
+        "numeric-verification"
+      ],
+      "role": "Research integrity engine, cascade verification IR, and numerical/differential checks"
+    },
+    {
+      "id": "reaper.addon.ventusample",
+      "source_repo": "Ivan-VHS/VentuSample",
+      "layer": "audio-dsp-native",
+      "native_target": "x86_64",
+      "addon_path": "addons/ecosystem/ventusample/addon.rpr",
+      "capabilities": [
+        "audio-dsp",
+        "pcm-buffers",
+        "realtime-contracts"
+      ],
+      "role": "Low-latency native audio DSP contracts, buffer specs, and deterministic PCM pipeline hooks"
+    },
+    {
+      "id": "reaper.addon.pytyliki",
+      "source_repo": "Ivan-VHS/Pytyliki",
+      "layer": "hardware-and-low-level-ir",
+      "native_target": "elf64",
+      "addon_path": "addons/ecosystem/pytyliki/addon.rpr",
+      "capabilities": [
+        "hardware-ir",
+        "mmio-descriptors",
+        "ptl-lowering",
+        "baremetal-abi"
+      ],
+      "role": "Hardware register workbench, Kremniy/PTL IR lowering, and bare-metal device descriptors"
+    },
+    {
+      "id": "reaper.addon.oplague",
+      "source_repo": "Ivan-VHS/OPlague",
+      "layer": "device-safety-and-drivers",
+      "native_target": "elf64",
+      "addon_path": "addons/ecosystem/oplague/addon.rpr",
+      "capabilities": [
+        "device-safety",
+        "opl-lowering",
+        "driver-boundaries"
+      ],
+      "role": "Windows/host device safety guards, OPL policy lowering, and bounded driver inspection"
+    },
+    {
+      "id": "reaper.addon.potreby",
+      "source_repo": "Ivan-VHS/Potreby",
+      "layer": "game-and-asset-runtime",
+      "native_target": "x86_64",
+      "addon_path": "addons/ecosystem/potreby/addon.rpr",
+      "capabilities": [
+        "game-loop",
+        "asset-integrity",
+        "sim-tick"
+      ],
+      "role": "Native game loop contracts, asset integrity verification, and deterministic simulation timing"
+    }
+  ]
+}

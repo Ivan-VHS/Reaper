@@ -1,0 +1,30 @@
+# Reaper Ecosystem Addon: Ivan-VHS/Builder-UPT
+# Layer: native-build-system | Native target: elf64
+
+make ADDON_SCHEMA := "reaper.ecosystem-addon.v1"
+make ADDON_ID := "reaper.addon.builder_upt"
+make SOURCE_REPO := "Ivan-VHS/Builder-UPT"
+make ADDON_LAYER := "native-build-system"
+make NATIVE_TARGET := "elf64"
+make ADDON_ROLE := "Native toolchain builder, target packaging, and reproducible C17/Reaper build manifests"
+make CAPABILITIES := ["build-manifest", "toolchain-select", "target-packaging"]
+
+craft capabilities() {
+    yield CAPABILITIES
+}
+
+craft register_backend_extension() {
+    yield {
+        "schema": ADDON_SCHEMA,
+        "id": ADDON_ID,
+        "source_repo": SOURCE_REPO,
+        "layer": ADDON_LAYER,
+        "native_target": NATIVE_TARGET,
+        "capabilities": CAPABILITIES,
+        "parity_required": true
+    }
+}
+
+craft addon_status() {
+    yield ADDON_ID ++ " | target=" ++ NATIVE_TARGET ++ " | layer=" ++ ADDON_LAYER
+}
