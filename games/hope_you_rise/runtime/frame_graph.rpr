@@ -1,0 +1,183 @@
+# HopeYouRise render frame graph contracts v2.
+# Reaper validates dependencies and resource hazards; GPU execution remains a native host provider.
+
+export make HYRFG_SCHEMA := "hope-you-rise.frame-graph/v2"
+export make HYRFG_RESOURCE_SCHEMA := "hope-you-rise.frame-resource/v1"
+export make HYRFG_MAX_RESOURCES := 4096
+export make HYRFG_MAX_PASSES := 1024
+export make HYRFG_MAX_DIMENSION := 32768
+export make HYRFG_FORMATS := ["rgba8", "rgba16f", "r32f", "depth24", "depth32f", "buffer"]
+export make HYRFG_QUEUES := ["graphics", "compute", "transfer", "host"]
+
+export craft hyrfg_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Resource: [schema, id, width, height, format, byte_size, external].
+export craft hyrfg_resource_valid(resource) {
+    when kind(resource) != "list" or size(resource) != 7 or
+         resource[0] != HYRFG_RESOURCE_SCHEMA or
+         kind(resource[1]) != "text" or size(resource[1]) == 0 or
+         not hyrfg_integer_between(resource[2], 1, HYRFG_MAX_DIMENSION) or
+         not hyrfg_integer_between(resource[3], 1, HYRFG_MAX_DIMENSION) or
+         not contains(HYRFG_FORMATS, resource[4]) or
+         not hyrfg_integer_between(resource[5], 1, 17179869184) or
+         kind(resource[6]) != "boolean" {
+        yield false
+    }
+    when resource[4] == "buffer" { yield resource[3] == 1 }
+    yield true
+}
+
+# Pass: [pass_id, queue, read_resource_ids, write_resource_ids, dependency_pass_ids].
+export craft hyrfg_pass_valid(pass, resources, passes) {
+    when kind(pass) != "list" or size(pass) != 5 or
+         kind(pass[0]) != "text" or size(pass[0]) == 0 or
+         not contains(HYRFG_QUEUES, pass[1]) or
+         kind(pass[2]) != "list" or kind(pass[3]) != "list" or
+         kind(pass[4]) != "list" {
+        yield false
+    }
+    when size(unique(pass[2])) != size(pass[2]) or
+         size(unique(pass[3])) != size(pass[3]) or
+         size(unique(pass[4])) != size(pass[4]) {
+        yield false
+    }
+    each resource_id in pass[2] {
+        vary found := false
+        each resource in resources {
+            when resource[1] == resource_id { change found := true }
+        }
+        when not found or contains(pass[3], resource_id) { yield false }
+    }
+    each resource_id in pass[3] {
+        vary found := false
+        each resource in resources {
+            when resource[1] == resource_id { change found := true }
+        }
+        when not found { yield false }
+    }
+    each dependency in pass[4] {
+        when dependency == pass[0] or not contains(passes, dependency) { yield false }
+    }
+    yield true
+}
+
+# Deterministic topological order; source list order breaks ties.
+export craft hyrfg_topological_order(passes) {
+    when kind(passes) != "list" or size(passes) == 0 or
+         size(passes) > HYRFG_MAX_PASSES {
+        yield ["ERR", "HYRFG-E0001"]
+    }
+    vary remaining := []
+    vary all_ids := []
+    each pass in passes {
+        when kind(pass) != "list" or size(pass) != 5 or
+             kind(pass[0]) != "text" or contains(all_ids, pass[0]) {
+            yield ["ERR", "HYRFG-E0002"]
+        }
+        change all_ids := push(all_ids, pass[0])
+        change remaining := push(remaining, pass[0])
+    }
+    vary ordered := []
+    vary rounds := 0
+    loop while size(remaining) > 0 and rounds < size(passes) {
+        vary next_remaining := []
+        vary progress := false
+        each pass_id in remaining {
+            make pass_index := -1
+            vary index := 0
+            each pass in passes {
+                when pass[0] == pass_id { change pass_index := index }
+                change index := index + 1
+            }
+            make pass := passes[pass_index]
+            vary ready := true
+            each dependency in pass[4] {
+                when contains(remaining, dependency) { change ready := false }
+            }
+            when ready {
+                change ordered := push(ordered, pass_id)
+                change progress := true
+            } otherwise {
+                change next_remaining := push(next_remaining, pass_id)
+            }
+        }
+        when not progress { yield ["ERR", "HYRFG-E0003"] }
+        change remaining := next_remaining
+        change rounds := rounds + 1
+    }
+    yield ["OK", ordered]
+}
+
+export craft hyrfg_graph_valid(graph) {
+    when kind(graph) != "list" or size(graph) != 4 or
+         graph[0] != HYRFG_SCHEMA or
+         kind(graph[1]) != "list" or kind(graph[2]) != "list" or
+         not hyrfg_integer_between(graph[3], 1, 17179869184) or
+         size(graph[1]) == 0 or size(graph[1]) > HYRFG_MAX_RESOURCES or
+         size(graph[2]) == 0 or size(graph[2]) > HYRFG_MAX_PASSES {
+        yield false
+    }
+    vary resource_ids := []
+    each resource in graph[1] {
+        when not hyrfg_resource_valid(resource) or contains(resource_ids, resource[1]) {
+            yield false
+        }
+        change resource_ids := push(resource_ids, resource[1])
+    }
+    vary pass_ids := []
+    each pass in graph[2] {
+        when kind(pass) != "list" or size(pass) != 5 or
+             contains(pass_ids, pass[0]) {
+            yield false
+        }
+        change pass_ids := push(pass_ids, pass[0])
+    }
+    each pass in graph[2] {
+        when not hyrfg_pass_valid(pass, graph[1], pass_ids) { yield false }
+    }
+
+    # A transient resource has exactly one producer. External resources are imported.
+    vary written_ids := []
+    each pass in graph[2] {
+        each resource_id in pass[3] {
+            when contains(written_ids, resource_id) { yield false }
+            change written_ids := push(written_ids, resource_id)
+        }
+    }
+    each pass in graph[2] {
+        each resource_id in pass[2] {
+            vary external := false
+            each resource in graph[1] {
+                when resource[1] == resource_id { change external := resource[6] }
+            }
+            when not external and not contains(written_ids, resource_id) { yield false }
+        }
+    }
+    make order := hyrfg_topological_order(graph[2])
+    when order[0] != "OK" { yield false }
+    yield true
+}
+
+export craft hyrfg_contract_valid() {
+    make resources := [
+        [HYRFG_RESOURCE_SCHEMA, "scene", 640, 360, "rgba8", 921600, true],
+        [HYRFG_RESOURCE_SCHEMA, "lit", 640, 360, "rgba16f", 1843200, false],
+        [HYRFG_RESOURCE_SCHEMA, "depth", 640, 360, "depth24", 691200, false]
+    ]
+    make passes := [
+        ["geometry", "graphics", ["scene"], ["depth"], []],
+        ["lighting", "compute", ["scene", "depth"], ["lit"], ["geometry"]],
+        ["present", "graphics", ["lit"], [], ["lighting"]]
+    ]
+    make graph := [HYRFG_SCHEMA, resources, passes, 67108864]
+    when not hyrfg_graph_valid(graph) { yield false }
+    make order := hyrfg_topological_order(passes)
+    when order[0] != "OK" or order[1] != ["geometry", "lighting", "present"] { yield false }
+    yield not hyrfg_graph_valid([HYRFG_SCHEMA, resources, [
+        ["a", "graphics", [], ["depth"], ["b"]],
+        ["b", "graphics", [], ["lit"], ["a"]]
+    ], 67108864])
+}
