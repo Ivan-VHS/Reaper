@@ -98,8 +98,23 @@ class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+", "??"}
-    _ONE_CHAR = set("+-*/%<>(){}[],:;>")
+    _ONE_CHAR = set("+-*/%<>(){}[],:;>=.&")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
+    _DOMAIN_TAGS = frozenset({"bus"})
+    _RESERVED_MULTI_CHAR = frozenset({
+        "...", "=>", "|>>", "|=>", "-+", "--", "&&&", "|||",
+        "<<<", ">>>", "::@", "::*", "::?", "::!",
+    })
+    # Scan registered multi-character forms longest-first. Keep :: and ..
+    # on their contextual paths, and leave ?? behind the expressive-v2 gate.
+    _MULTI_CHAR = tuple(sorted(
+        (_TWO_CHAR - {"::", "..", "??"})
+        | {
+            "...", "=>", "|>>", "|=>", "-+", "&&&", "|||",
+            "<<<", ">>>", "::@", "::*", "::?", "::!",
+        },
+        key=lambda value: (-len(value), value),
+    ))
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
         self.original_source = source
