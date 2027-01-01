@@ -66,5 +66,6 @@
     "test": "tests/test_game_audio.c",
     "device_provider": "Duck or another trusted host",
     "real_time_contract": "single-producer/single-consumer command queue; immutable caller-owned PCM; no render-callback allocation, blocking locks, filesystem or device I/O"
-  }
+  },
+  "native_product_target": "HopeYouRise::Runtime"
 }
