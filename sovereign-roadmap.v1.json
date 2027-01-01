@@ -72,7 +72,68 @@
         "xml_well_formedness",
         "render_regression",
         "accessibility_and_metadata_integrity"
-      ]
+      ],
+      "audit_baseline": {
+        "snapshot": "2027-01-01T18:13:00+02:00",
+        "branch": "governance/sovereign-roadmap-2027-01-01",
+        "source": "Git tree blob sizes; content/render checks still required",
+        "repositories": {
+          "pytyliki": {
+            "total_svg": 30,
+            "below_floor": 0
+          },
+          "reaper": {
+            "total_svg": 31,
+            "below_floor": 31
+          },
+          "oplague": {
+            "total_svg": 28,
+            "below_floor": 28
+          },
+          "ventusample": {
+            "total_svg": 15,
+            "below_floor": 0
+          },
+          "dak": {
+            "total_svg": 334,
+            "below_floor": 334
+          },
+          "kaskad": {
+            "total_svg": 13,
+            "below_floor": 0
+          },
+          "sam": {
+            "total_svg": 12,
+            "below_floor": 0
+          },
+          "kungen": {
+            "total_svg": 112,
+            "below_floor": 112
+          },
+          "potreby": {
+            "total_svg": 114,
+            "below_floor": 114
+          },
+          "dind": {
+            "total_svg": 3,
+            "below_floor": 2
+          },
+          "noi": {
+            "total_svg": 3,
+            "below_floor": 2
+          },
+          "builder-upt": {
+            "total_svg": 3,
+            "below_floor": 0
+          },
+          "hope-you-rise": {
+            "total_svg": 3,
+            "below_floor": 2
+          }
+        },
+        "total_svg": 701,
+        "below_floor": 625
+      }
     }
   },
   "repositories": [
@@ -96,7 +157,8 @@
         "RPR-011",
         "RPR-012",
         "RPR-013",
-        "RPR-014"
+        "RPR-014",
+        "RPR-015"
       ]
     },
     {
@@ -109,7 +171,8 @@
         "PYT-001",
         "PYT-002",
         "PYT-003",
-        "PYT-004"
+        "PYT-004",
+        "PYT-005"
       ]
     },
     {
@@ -122,7 +185,8 @@
         "OPL-001",
         "OPL-002",
         "OPL-003",
-        "OPL-004"
+        "OPL-004",
+        "OPL-005"
       ]
     },
     {
@@ -143,7 +207,8 @@
         "VS-009",
         "VS-010",
         "VS-011",
-        "VS-012"
+        "VS-012",
+        "VS-013"
       ]
     },
     {
@@ -160,7 +225,8 @@
         "DAK-005",
         "DAK-006",
         "DAK-007",
-        "DAK-008"
+        "DAK-008",
+        "DAK-009"
       ]
     },
     {
@@ -175,7 +241,8 @@
         "KAS-003",
         "KAS-004",
         "KAS-005",
-        "KAS-006"
+        "KAS-006",
+        "KAS-007"
       ]
     },
     {
@@ -189,7 +256,8 @@
         "SAM-002",
         "SAM-003",
         "SAM-004",
-        "SAM-005"
+        "SAM-005",
+        "SAM-006"
       ]
     },
     {
@@ -204,7 +272,8 @@
         "KUNG-003",
         "KUNG-004",
         "KUNG-005",
-        "KUNG-006"
+        "KUNG-006",
+        "KUNG-007"
       ]
     },
     {
@@ -218,7 +287,8 @@
         "POT-002",
         "POT-003",
         "POT-004",
-        "POT-005"
+        "POT-005",
+        "POT-006"
       ]
     },
     {
@@ -235,7 +305,8 @@
         "DIND-005",
         "DIND-006",
         "DIND-007",
-        "DIND-008"
+        "DIND-008",
+        "DIND-009"
       ]
     },
     {
@@ -248,7 +319,8 @@
         "NOI-001",
         "NOI-002",
         "NOI-003",
-        "NOI-004"
+        "NOI-004",
+        "NOI-005"
       ]
     },
     {
@@ -262,7 +334,8 @@
         "BUPT-002",
         "BUPT-003",
         "BUPT-004",
-        "BUPT-005"
+        "BUPT-005",
+        "BUPT-006"
       ]
     },
     {
@@ -277,7 +350,8 @@
         "HYR-003",
         "HYR-004",
         "HYR-005",
-        "HYR-006"
+        "HYR-006",
+        "HYR-007"
       ]
     }
   ],
@@ -1867,6 +1941,227 @@
         "artifact_or_test_evidence"
       ],
       "risk": "medium"
+    },
+    {
+      "id": "RPR-015",
+      "owner": "reaper",
+      "phase": "S2",
+      "title": "Enforce and complete the portfolio SVG asset floor in Reaper",
+      "dependencies": [
+        "RPR-014"
+      ],
+      "acceptance": "Baseline audit: 31 SVG files, 31 below 209920 bytes as of 2027-01-01. all Reaper SVG files meet 209920 bytes and pass XML/render/accessibility checks; 31 baseline files were below the floor, all must be expanded with meaningful vector/metadata content. No meaningless padding, invalid XML or visual/functional regressions.",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "PYT-005",
+      "owner": "pytyliki",
+      "phase": "S2",
+      "title": "Enforce and complete the portfolio SVG asset floor in Pytyliki",
+      "dependencies": [
+        "RPR-014"
+      ],
+      "acceptance": "Baseline audit: 30 SVG files, 0 below 209920 bytes as of 2027-01-01. all 30 SVG files remain above the floor and pass XML/render/accessibility checks; CI prevents new undersized files. No meaningless padding, invalid XML or visual/functional regressions.",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "low"
+    },
+    {
+      "id": "OPL-005",
+      "owner": "oplague",
+      "phase": "S2",
+      "title": "Enforce and complete the portfolio SVG asset floor in OPlague",
+      "dependencies": [
+        "RPR-014"
+      ],
+      "acceptance": "Baseline audit: 28 SVG files, 28 below 209920 bytes as of 2027-01-01. all 28 baseline SVG files reach 209920 bytes by meaningful content/metadata; XML, visual output and accessibility remain unchanged. No meaningless padding, invalid XML or visual/functional regressions.",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "VS-013",
+      "owner": "ventusample",
+      "phase": "S2",
+      "title": "Enforce and complete the portfolio SVG asset floor in VentuSample",
+      "dependencies": [
+        "RPR-014"
+      ],
+      "acceptance": "Baseline audit: 15 SVG files, 0 below 209920 bytes as of 2027-01-01. all 15 SVG files remain above the floor and pass XML/render/accessibility checks; asset build gate prevents regressions. No meaningless padding, invalid XML or visual/functional regressions.",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "low"
+    },
+    {
+      "id": "DAK-009",
+      "owner": "dak",
+      "phase": "S2",
+      "title": "Enforce and complete the portfolio SVG asset floor in DAK",
+      "dependencies": [
+        "RPR-014"
+      ],
+      "acceptance": "Baseline audit: 334 SVG files, 334 below 209920 bytes as of 2027-01-01. all 334 baseline SVG files, including cursors/icons, reach 209920 bytes through useful vector layers, metadata and real variants; XML, pointer/render behavior, dimensions and accessibility remain intact. No meaningless padding, invalid XML or visual/functional regressions.",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "KAS-007",
+      "owner": "kaskad",
+      "phase": "S2",
+      "title": "Enforce and complete the portfolio SVG asset floor in Kaskad",
+      "dependencies": [
+        "RPR-014"
+      ],
+      "acceptance": "Baseline audit: 13 SVG files, 0 below 209920 bytes as of 2027-01-01. all 13 SVG files remain above the floor and pass XML/render/accessibility checks; CI prevents new undersized files. No meaningless padding, invalid XML or visual/functional regressions.",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "low"
+    },
+    {
+      "id": "SAM-006",
+      "owner": "sam",
+      "phase": "S2",
+      "title": "Enforce and complete the portfolio SVG asset floor in SAM",
+      "dependencies": [
+        "RPR-014"
+      ],
+      "acceptance": "Baseline audit: 12 SVG files, 0 below 209920 bytes as of 2027-01-01. all 12 SVG files remain above the floor and pass XML/render/accessibility checks; CI prevents new undersized files. No meaningless padding, invalid XML or visual/functional regressions.",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "low"
+    },
+    {
+      "id": "KUNG-007",
+      "owner": "kungen",
+      "phase": "S2",
+      "title": "Enforce and complete the portfolio SVG asset floor in Kungen",
+      "dependencies": [
+        "RPR-014"
+      ],
+      "acceptance": "Baseline audit: 112 SVG files, 112 below 209920 bytes as of 2027-01-01. all 112 baseline SVG templates and illustrations reach 209920 bytes through useful editable layers, print/export metadata and documented variants; visual and accessibility regressions are rejected. No meaningless padding, invalid XML or visual/functional regressions.",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "POT-006",
+      "owner": "potreby",
+      "phase": "S2",
+      "title": "Enforce and complete the portfolio SVG asset floor in Potreby",
+      "dependencies": [
+        "RPR-014"
+      ],
+      "acceptance": "Baseline audit: 114 SVG files, 114 below 209920 bytes as of 2027-01-01. all 114 baseline SVGs across game assets, UI and embedded DAK copies reach 209920 bytes using meaningful art/detail/variants; preserve dimensions, game rendering, accessibility and asset references. No meaningless padding, invalid XML or visual/functional regressions.",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "DIND-009",
+      "owner": "dind",
+      "phase": "S2",
+      "title": "Enforce and complete the portfolio SVG asset floor in DIND",
+      "dependencies": [
+        "RPR-014"
+      ],
+      "acceptance": "Baseline audit: 3 SVG files, 2 below 209920 bytes as of 2027-01-01. all 3 SVG files meet the floor; expand the two undersized brand assets with useful vector detail/metadata; validate render and embed behavior. No meaningless padding, invalid XML or visual/functional regressions.",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "NOI-005",
+      "owner": "noi",
+      "phase": "S2",
+      "title": "Enforce and complete the portfolio SVG asset floor in Noi",
+      "dependencies": [
+        "RPR-014"
+      ],
+      "acceptance": "Baseline audit: 3 SVG files, 2 below 209920 bytes as of 2027-01-01. all 3 SVG files meet the floor; expand the two undersized brand assets with meaningful content/metadata and preserve visual output. No meaningless padding, invalid XML or visual/functional regressions.",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "BUPT-006",
+      "owner": "builder-upt",
+      "phase": "S2",
+      "title": "Enforce and complete the portfolio SVG asset floor in Builder-UPT",
+      "dependencies": [
+        "RPR-014"
+      ],
+      "acceptance": "Baseline audit: 3 SVG files, 0 below 209920 bytes as of 2027-01-01. all 3 SVG files remain above the floor and pass XML/render/accessibility checks; CI prevents regressions. No meaningless padding, invalid XML or visual/functional regressions.",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "low"
+    },
+    {
+      "id": "HYR-007",
+      "owner": "hope-you-rise",
+      "phase": "S2",
+      "title": "Enforce and complete the portfolio SVG asset floor in HopeYouRise",
+      "dependencies": [
+        "RPR-014"
+      ],
+      "acceptance": "Baseline audit: 3 SVG files, 2 below 209920 bytes as of 2027-01-01. all 3 SVG files meet the floor; expand the two undersized brand assets with meaningful vector content/metadata and preserve engine/editor branding output. No meaningless padding, invalid XML or visual/functional regressions.",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "high"
     }
   ]
 }
