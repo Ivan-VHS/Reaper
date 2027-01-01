@@ -96,6 +96,21 @@ typedef ReaperProviderStatus (*ReaperProviderExchangeV1)(
     uint32_t *response_frame_size, uint64_t deadline_ns,
     void *host_context);
 
+#if !defined(_WIN32)
+/* A connected, host-authenticated AF_UNIX stream. The host creates/connects
+ * the socket and verifies peer credentials before exposing this descriptor. */
+typedef struct {
+    int socket_fd;
+} ReaperProviderPosixStreamV1;
+
+uint64_t reaper_provider_posix_monotonic_now_ns(void *host_context);
+ReaperProviderStatus reaper_provider_posix_stream_exchange_v1(
+    const uint8_t *request_frame, uint32_t request_frame_size,
+    uint8_t *response_frame, uint32_t response_frame_capacity,
+    uint32_t *response_frame_size, uint64_t deadline_ns,
+    void *host_context);
+#endif
+
 typedef struct {
     uint32_t struct_size;
     ReaperProviderAuthorizeV1 authorize;
