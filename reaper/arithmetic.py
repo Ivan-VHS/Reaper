@@ -1,196 +1,116 @@
-"""Numeric and sequence operations used by the Reaper runtime."""
+"""Compatibility facade for Reaper's canonical arithmetic module.
+
+The implementation lives in reaper/stdlib/arithmetic.rpr. This module preserves
+the historical Python import surface for host applications during migration;
+it intentionally contains no arithmetic policy or algorithms.
+"""
 
 from __future__ import annotations
 
-import math
-from collections.abc import Sequence
 from typing import Any
+
 
 MAX_FACTOR_INPUT = 1_000_000_000_000
 
 
-def _number(value: Any, label: str = "value") -> int | float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise TypeError(f"{label} must be a real number")
-    if isinstance(value, float) and not math.isfinite(value):
-        raise ValueError(f"{label} must be finite")
-    return value
-
-
-def _checked(value: Any, label: str = "result") -> int | float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise TypeError(f"{label} must be a real number")
-    if isinstance(value, float) and not math.isfinite(value):
-        raise ValueError(f"{label} is not finite")
-    return value
-
-
-def _sequence(values: Any, label: str = "values") -> Sequence[Any]:
+def _sequence(values: Any, label: str = "values") -> list[Any]:
     if not isinstance(values, (list, tuple, range)):
         raise TypeError(f"{label} must be a list, tuple, or range")
-    return values
+    return list(values)
+
+
+def _invoke(name: str, *arguments: Any) -> Any:
+    # Imports are lazy to avoid a runtime <-> compatibility-facade cycle.
+    from .errors import ReaperRuntimeError
+    from .lexer import Token
+    from .runtime import Interpreter
+
+    interpreter = Interpreter(
+        output=lambda _line: None,
+        max_steps=10_000_000,
+        max_collection_items=1_000_000,
+    )
+    exports = interpreter.module_loader.load("stdlib/arithmetic.rpr", "<memory>")
+    try:
+        return interpreter._call(
+            exports[name],
+            list(arguments),
+            Token("BUILTIN", name, 1, 1),
+        )
+    except ReaperRuntimeError as error:
+        message = str(error)
+        if "RPR-ARITH-TYPE" in message:
+            raise TypeError(message) from error
+        raise ValueError(message) from error
 
 
 def multiply(left: Any, right: Any) -> int | float:
-    return _checked(_number(left, "left") * _number(right, "right"))
+    return _invoke("multiply", left, right)
 
 
 def product(values: Any) -> int | float:
-    items = _sequence(values)
-    result: int | float = 1
-    for index, item in enumerate(items):
-        result = _checked(result * _number(item, f"values[{index}]"))
-    return result
+    return _invoke("product", _sequence(values))
 
 
 def compute(left: Any, right: Any, operation: Any = "multiply") -> int | float:
-    a, b = _number(left, "left"), _number(right, "right")
-    if not isinstance(operation, str):
-        raise TypeError("operation must be text")
-    if operation == "divide" and b == 0:
-        raise ValueError("division by zero")
-    operations = {
-        "add": lambda: a + b,
-        "subtract": lambda: a - b,
-        "multiply": lambda: a * b,
-        "divide": lambda: a / b,
-        "power": lambda: math.pow(a, b),
-    }
-    if operation not in operations:
-        raise ValueError("operation must be add, subtract, multiply, divide, or power")
-    return _checked(operations[operation]())
+    return _invoke("compute", left, right, operation)
 
 
 def scale(values: Any, factor: Any) -> list[int | float]:
-    items = _sequence(values)
-    multiplier = _number(factor, "factor")
-    return [_checked(_number(item, f"values[{i}]") * multiplier) for i, item in enumerate(items)]
+    return _invoke("scale", _sequence(values), factor)
 
 
 def amplify(value: Any, factor: Any) -> int | float:
-    return multiply(value, factor)
+    return _invoke("amplify", value, factor)
 
 
 def compound(left: Any, right: Any) -> list[int | float]:
-    a, b = _sequence(left, "left"), _sequence(right, "right")
-    if len(a) != len(b):
-        raise ValueError("compound vectors must have equal lengths")
-    return [
-        _checked(_number(x, f"left[{i}]") * _number(y, f"right[{i}]"))
-        for i, (x, y) in enumerate(zip(a, b))
-    ]
+    return _invoke("compound", _sequence(left, "left"), _sequence(right, "right"))
 
 
 def expand(values: Any, repetitions: Any) -> list[Any]:
-    items = _sequence(values)
-    if isinstance(repetitions, bool) or not isinstance(repetitions, int) or repetitions < 0:
-        raise ValueError("repetitions must be a non-negative whole number")
-    return list(items) * repetitions
+    return _invoke("expand", _sequence(values), repetitions)
 
 
 def accumulate(values: Any) -> list[int | float]:
-    items = _sequence(values)
-    total: int | float = 0
-    result: list[int | float] = []
-    for index, item in enumerate(items):
-        total = _checked(total + _number(item, f"values[{index}]"))
-        result.append(total)
-    return result
+    return _invoke("accumulate", _sequence(values))
 
 
 def cross_multiply(left: Any, right: Any) -> list[list[int | float]]:
-    a, b = _sequence(left, "left"), _sequence(right, "right")
-    right_values = [_number(item, f"right[{i}]") for i, item in enumerate(b)]
-    return [
-        [_checked(_number(value, f"left[{i}]") * other) for other in right_values]
-        for i, value in enumerate(a)
-    ]
+    return _invoke("cross_multiply", _sequence(left, "left"), _sequence(right, "right"))
 
 
 def exponentiate(base: Any, exponent: Any) -> int | float:
-    a, b = _number(base, "base"), _number(exponent, "exponent")
-    return _checked(math.pow(a, b))
+    return _invoke("exponentiate", base, exponent)
 
 
 def factor(value: Any) -> list[int]:
-    number = _number(value, "value")
-    if isinstance(number, float) and not number.is_integer():
-        raise ValueError("factor() expects a whole number")
-    integer = int(number)
-    if integer < 1 or integer > MAX_FACTOR_INPUT:
-        raise ValueError(f"value must be between 1 and {MAX_FACTOR_INPUT}")
-    remaining = integer
-    result: list[int] = []
-    divisor = 2
-    while divisor <= remaining // divisor:
-        while remaining % divisor == 0:
-            result.append(divisor)
-            remaining //= divisor
-        divisor = 3 if divisor == 2 else divisor + 2
-    if remaining > 1:
-        result.append(remaining)
-    return result
+    return _invoke("factor", value)
 
 
 def combine(left: Any, right: Any) -> list[int | float]:
-    a, b = _sequence(left, "left"), _sequence(right, "right")
-    if len(a) != len(b):
-        raise ValueError("combine vectors must have equal lengths")
-    return [
-        _checked(_number(x, f"left[{i}]") + _number(y, f"right[{i}]"))
-        for i, (x, y) in enumerate(zip(a, b))
-    ]
+    return _invoke("combine", _sequence(left, "left"), _sequence(right, "right"))
 
 
 def fuse(left: Any, right: Any) -> list[Any]:
-    a, b = _sequence(left, "left"), _sequence(right, "right")
-    return [*a, *b]
+    return _invoke("fuse", _sequence(left, "left"), _sequence(right, "right"))
 
 
 def aggregate(values: Any) -> dict[str, int | float]:
-    items = _sequence(values)
-    if not items:
-        raise ValueError("aggregate() expects at least one value")
-    numbers = [_number(item, f"values[{i}]") for i, item in enumerate(items)]
-    total = _checked(sum(numbers))
-    multiplied = product(numbers)
-    return {
-        "count": len(numbers),
-        "sum": total,
-        "product": multiplied,
-        "mean": total / len(numbers),
-        "minimum": min(numbers),
-        "maximum": max(numbers),
-    }
+    return _invoke("aggregate", _sequence(values))
 
 
 def pair(left: Any, right: Any) -> list[Any]:
-    return [left, right]
+    return _invoke("pair", left, right)
 
 
 def couple(left: Any, right: Any) -> list[list[Any]]:
-    a, b = _sequence(left, "left"), _sequence(right, "right")
-    if len(a) != len(b):
-        raise ValueError("couple() expects sequences of equal length")
-    return [[x, y] for x, y in zip(a, b)]
+    return _invoke("couple", _sequence(left, "left"), _sequence(right, "right"))
 
 
 def convolve(signal: Any, kernel: Any) -> list[int | float]:
-    values = [_number(x, f"signal[{i}]") for i, x in enumerate(_sequence(signal, "signal"))]
-    weights = [_number(x, f"kernel[{i}]") for i, x in enumerate(_sequence(kernel, "kernel"))]
-    if not values or not weights:
-        raise ValueError("convolve() expects two non-empty sequences")
-    size = len(values) + len(weights) - 1
-    result: list[int | float] = []
-    for index in range(size):
-        terms = [
-            values[i] * weights[index - i]
-            for i in range(max(0, index - len(weights) + 1), min(index, len(values) - 1) + 1)
-        ]
-        result.append(_checked(math.fsum(terms)))
-    return result
+    return _invoke("convolve", _sequence(signal, "signal"), _sequence(kernel, "kernel"))
 
 
 def cartesianize(left: Any, right: Any) -> list[list[Any]]:
-    a, b = _sequence(left, "left"), _sequence(right, "right")
-    return [[x, y] for x in a for y in b]
+    return _invoke("cartesianize", _sequence(left, "left"), _sequence(right, "right"))
