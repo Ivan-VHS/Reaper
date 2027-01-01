@@ -1,0 +1,159 @@
+# DAK / Mora Preference Contract — canonical Reaper source.
+import "../../../frameworks/stacked_options.rpr" as options
+import "../../../reaper/stdlib/text.rpr" as text_tools
+
+export make PREFERENCE_SCHEMA := "dak.mora.preferences.v2"
+
+make DEFAULTS := [
+    ["version", 2],
+    ["theme", "dark"],
+    ["dayStart", "07:00"],
+    ["nightStart", "19:00"],
+    ["reducedMotion", false],
+    ["highContrast", false],
+    ["dockAutoHide", false],
+    ["zoom", 1],
+    ["focusUntil", 0],
+    ["profile", "general"],
+    ["pinned", []],
+    ["layout", "bento"],
+    ["density", "comfortable"]
+]
+make THEMES := ["dark", "light", "auto"]
+make PROFILES := ["general", "code", "media", "reading", "presentation"]
+make LAYOUTS := ["bento", "feed", "kanban", "table"]
+make DENSITIES := ["comfortable", "compact", "presentation"]
+
+craft read_option(values, key, fallback) {
+    make found := options["lookup"](values, key)
+    yield pick(found[0], found[1], fallback)
+}
+
+craft ascii_digit(value) {
+    yield kind(value) == "text" and size(value) == 1 and value >= "0" and value <= "9"
+}
+
+export craft valid_clock(value) {
+    when kind(value) != "text" or size(value) != 5 { yield false }
+    when value[2] != ":" { yield false }
+    when not ascii_digit(value[0]) or not ascii_digit(value[1]) or
+         not ascii_digit(value[3]) or not ascii_digit(value[4]) {
+        yield false
+    }
+    make hour := text_tools["split_text"](value, ":")
+    when size(hour) != 2 { yield false }
+    make hh := int(hour[0])
+    make mm := int(hour[1])
+    yield hh >= 0 and hh <= 23 and mm >= 0 and mm <= 59
+}
+
+export craft normalize_preferences(input) {
+    when kind(input) != "list" { change input := [] }
+    make shape := options["validate_shape"](input)
+    when not shape[0] { change input := [] }
+    make resolved := options["resolve"](DEFAULTS, [], [], input)
+
+    make requested_theme := read_option(resolved, "theme", "dark")
+    make theme := pick(contains(THEMES, requested_theme), requested_theme, "dark")
+
+    make requested_day_start := read_option(resolved, "dayStart", "07:00")
+    make day_start := pick(valid_clock(requested_day_start), requested_day_start, "07:00")
+    make requested_night_start := read_option(resolved, "nightStart", "19:00")
+    make night_start := pick(valid_clock(requested_night_start), requested_night_start, "19:00")
+
+    make requested_zoom := read_option(resolved, "zoom", 1)
+    make zoom := 1
+    when kind(requested_zoom) == "number" and requested_zoom == requested_zoom {
+        change zoom := min(1.4, max(0.8, requested_zoom))
+    }
+
+    make requested_focus := read_option(resolved, "focusUntil", 0)
+    make focus_until := 0
+    when kind(requested_focus) == "number" and requested_focus > 0 and requested_focus % 1 == 0 {
+        change focus_until := requested_focus
+    }
+
+    make requested_profile := read_option(resolved, "profile", "general")
+    make profile := pick(contains(PROFILES, requested_profile), requested_profile, "general")
+    make requested_layout := read_option(resolved, "layout", "bento")
+    make layout := pick(contains(LAYOUTS, requested_layout), requested_layout, "bento")
+    make requested_density := read_option(resolved, "density", "comfortable")
+    make density := pick(contains(DENSITIES, requested_density), requested_density, "comfortable")
+
+    make requested_pinned := read_option(resolved, "pinned", [])
+    vary pinned := []
+    when kind(requested_pinned) == "list" {
+        each item in requested_pinned {
+            when kind(item) == "text" and size(trim(item)) > 0 and size(item) <= 80 and not contains(pinned, item) and size(pinned) < 24 {
+                change pinned := push(pinned, item)
+            }
+        }
+    }
+
+    yield [
+        ["version", 2],
+        ["theme", theme],
+        ["dayStart", day_start],
+        ["nightStart", night_start],
+        ["reducedMotion", read_option(resolved, "reducedMotion", false) == true],
+        ["highContrast", read_option(resolved, "highContrast", false) == true],
+        ["dockAutoHide", read_option(resolved, "dockAutoHide", false) == true],
+        ["zoom", zoom],
+        ["focusUntil", focus_until],
+        ["profile", profile],
+        ["pinned", pinned],
+        ["layout", layout],
+        ["density", density]
+    ]
+}
+
+export craft theme_for(input, local_time) {
+    make state := normalize_preferences(input)
+    make theme := read_option(state, "theme", "dark")
+    when theme == "light" or theme == "dark" { yield theme }
+    when not valid_clock(local_time) { yield "dark" }
+
+    make day_start := read_option(state, "dayStart", "07:00")
+    make night_start := read_option(state, "nightStart", "19:00")
+    make is_day := false
+    when day_start <= night_start {
+        change is_day := local_time >= day_start and local_time < night_start
+    } otherwise {
+        change is_day := local_time >= day_start or local_time < night_start
+    }
+    yield pick(is_day, "light", "dark")
+}
+
+export craft profile_preset(name) {
+    when name == "code" {
+        yield [
+            ["layout", "table"], ["density", "compact"],
+            ["theme", "dark"], ["reducedMotion", true]
+        ]
+    }
+    when name == "media" {
+        yield [
+            ["layout", "kanban"], ["density", "comfortable"], ["theme", "dark"]
+        ]
+    }
+    when name == "reading" {
+        yield [
+            ["layout", "feed"], ["density", "comfortable"],
+            ["theme", "light"], ["reducedMotion", true]
+        ]
+    }
+    when name == "presentation" {
+        yield [
+            ["layout", "bento"], ["density", "presentation"],
+            ["highContrast", true], ["dockAutoHide", false]
+        ]
+    }
+    yield [
+        ["layout", "bento"], ["density", "comfortable"]
+    ]
+}
+
+export craft apply_profile(current, name) {
+    make preset := profile_preset(name)
+    yield normalize_preferences(options["merge"](normalize_preferences(current), preset))
+}
